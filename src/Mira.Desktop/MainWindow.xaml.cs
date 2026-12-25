@@ -32,6 +32,9 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _externalRefresh = new() { Interval = TimeSpan.FromMilliseconds(600) };
     /// <summary>Checks every 45 s whether the page needs a refresh Jellyfin's WebSocket did not ask for (see Cadence.RefreshDue).</summary>
     private readonly DispatcherTimer _fallbackRefresh = new() { Interval = Cadence.RefreshUnheard };
+    /// <summary>Jellyfin answered that it is still starting: the page asked again within seconds (<see cref="Cadence.StartingRetry"/>), and how many times it was.</summary>
+    private readonly DispatcherTimer _startingRefresh = new() { Interval = Cadence.StartingRetry };
+    private int _startingTries;
     /// <summary>Jellyfin's WebSocket is open: library changes are heard as they happen.</summary>
     private bool _listening;
     /// <summary>When the last refresh that reached Jellyfin started.</summary>
@@ -137,7 +140,12 @@ public partial class MainWindow : Window
         _fallbackRefresh.Tick += async (_, _) =>
         {
             // Offline, the page on screen tries again behind another app too (the Dell's kiosk in front): « Offline » lifts as Jellyfin answers.
-            if (!_demo && !_playing && OwnClient is not null && (IsActive || _offlineSince is not null && !OutOfSight) && Cadence.RefreshDue(_listening, _lastRefresh, DateTimeOffset.UtcNow)) await RefreshAsync(quiet: true);
+            if (!_demo && !_playing && OwnClient is not null && (IsActive || _offlineSince is not null && !OutOfSight) && Cadence.RefreshDue(_listening, _lastRefresh, DateTimeOffset.UtcNow, _offlineSince is not null)) await RefreshAsync(quiet: true);
+        };
+        _startingRefresh.Tick += async (_, _) =>
+        {
+            _startingRefresh.Stop();
+            if (!_demo && !_playing && OwnClient is not null && _offlineSince is not null && !OutOfSight) await RefreshAsync(quiet: true);
         };
         _playerTimer.Tick += PlayerTick;
         InitializeEpisodeNotices(); InitializeTogether(); InitializeChoices(); WatchSettingChanges();
@@ -386,7 +394,7 @@ public partial class MainWindow : Window
         _images = new ImageCache(_client, _profile.DirectoryPath); FitArtwork(_images); _sync = sync;
         _metadata = new MetadataCache(_client); _sizes = new TitleSizes(_client); _heroLoads.Leave();
         _sync.Changed += SyncChanged;
-        _connectionLifetime = new(); _pageGenres.Clear(); _pageGenresAsked.Clear(); _listening = false; _lastRefresh = DateTimeOffset.MinValue; _offlineSince = null; _silence.Answered();
+        _connectionLifetime = new(); _pageGenres.Clear(); _pageGenresAsked.Clear(); _listening = false; _lastRefresh = DateTimeOffset.MinValue; _offlineSince = null; _silence.Answered(); _startingTries = 0;
         // --smooth-check's Jellyfin has no WebSocket, and its new episodes would only add requests to what it measures.
         if (!_args.Contains("--visual-check") && !_args.Contains("--smooth-check") && !_args.Contains("--ui-audit")) _ = ListenSafelyAsync(_client, _connectionLifetime.Token, steered: !_demo);
         if (!_args.Contains("--visual-check") && !_args.Contains("--smooth-check") && !_args.Contains("--ui-audit")) { StartEpisodeNotices(); ChoicesChanged(); }
@@ -405,10 +413,7 @@ public partial class MainWindow : Window
         // to another address keeps it.
         if (previous is not null && (previous.UserId != connection.UserId || (previous.Origin ?? previous.Server) != (connection.Origin ?? connection.Server))
             && (SettingsOverlay.Visibility == Visibility.Visible || GuideOverlay.Visibility == Visibility.Visible))
-        {
-            if (SettingsOverlay.Visibility == Visibility.Visible) AutoSaveSettings();
-            SettingsOverlay.Visibility = GuideOverlay.Visibility = Visibility.Collapsed; ForgetBackdrop(); UpdateNavigation();
-        }
+            CloseSheets();
         LoginOverlay.Visibility = Visibility.Collapsed; _catalog.View = "home"; _catalog.ParentId = null; SearchBox.Text = "";
         try
         {
@@ -443,8 +448,9 @@ public partial class MainWindow : Window
             if (reopened) { Changed(); RejoinGroup(client); }
             if (open) _silence.Answered();
             // Jellyfin answers again (its socket open): « Offline » goes now, not at the next refresh that reaches it, which
-            // could be 5 min away (Dell, 2026-12-09, after Jellyfin restarted). The page follows with the refresh above.
-            if (open && _offlineSince is not null) { _offlineSince = null; SyncChanged(); }
+            // could be 5 min away (Dell, 2026-12-09, after Jellyfin restarted). The page follows with the refresh above, or
+            // with its own when none was read yet (Mira opened while Jellyfin starts).
+            if (open && _offlineSince is not null) { _offlineSince = null; SyncChanged(); if (!reopened) Changed(); }
             // A party's guest: the host may have taken the link back, which ends its session.
             if (!open && InParty) _ = CheckPartyAsync(client);
         });
@@ -658,7 +664,7 @@ public partial class MainWindow : Window
             // Jellyfin answers: the posters a failure left blurred are asked for again as the page is drawn.
             RetryMissedArtwork();
             var saidBefore = _refreshErrorSaid;
-            _catalog.Loading = false; _lastRefresh = started; _offlineSince = null; _silence.Answered(); _moveFruitless = 0; _refreshErrorSaid = null; RenderLibrary();
+            _catalog.Loading = false; _lastRefresh = started; _offlineSince = null; _silence.Answered(); _moveFruitless = _startingTries = 0; _refreshErrorSaid = null; RenderLibrary();
             if (homeRows) StartTimes.Mark(StartupTimeline.JellyfinHome, DateTimeOffset.Now);
             // A row Jellyfin refused (a 500): said as any answered error, once and not at each quiet try.
             if (rowRefused is not null && !Unanswered(rowRefused)) { var said = Friendly(rowRefused); if (!quiet || said != saidBefore) SetError(said); _refreshErrorSaid = said; }
@@ -683,7 +689,12 @@ public partial class MainWindow : Window
             // The session expired: the sign-in form once. Already open, each refresh (every 45 s) leaves what is being typed,
             // the error and the focus as they are.
             if (ex is UnauthorizedAccessException && LoginOverlay.Visibility == Visibility.Visible) return true;
-            if (ex is UnauthorizedAccessException)
+            // A profile of the home: « Who's watching? » once its session is over; refused for now (the account's hours), said
+            // over the page, the other profiles in reach. Never a Jellyfin password it has no reason to know.
+            var ofHome = ex is UnauthorizedAccessException && _home is not null && Mira.Core.Family.HomeStart.IsProfileSession(client.Connection);
+            if (ofHome && await ProfileSessionEndedAsync(client)) return true;
+            if (version != _viewVersion) return false;
+            if (ex is UnauthorizedAccessException && !ofHome)
             {
                 ServerBox.Text = client.Connection.Server; UsernameBox.Text = client.Connection.UserName; LoginError.Text = Friendly(ex);
                 LogoutButton.Visibility = Visibility.Visible; BackToLibrary.Visibility = Visibility.Collapsed; ShowSignInForm();
@@ -708,7 +719,7 @@ public partial class MainWindow : Window
                 // connexion » nor « ne répond pas », as on Mac (MainWindow.Unanswered.cs). Said once, not at each try.
                 if (!Unanswered(ex))
                 {
-                    var said = Friendly(ex);
+                    var said = ofHome ? JellyfinClient.AccountRefused : Friendly(ex);
                     if (!quiet || said != _refreshErrorSaid) SetError(said);
                     _refreshErrorSaid = said;
                     _catalog.Loading = false; RenderLibrary();
@@ -719,6 +730,7 @@ public partial class MainWindow : Window
                 // status no longer replaces it.
                 var wasOffline = _sync is { } current && SyncStatus.Offline(current.LastSynced, _offlineSince);
                 _offlineSince = DateTimeOffset.Now;
+                if (ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.ServiceUnavailable } && _startingTries < Cadence.StartingTries) { _startingTries++; _startingRefresh.Stop(); _startingRefresh.Start(); }
                 // Said once as Jellyfin stops answering, not at each try (every 45 s): « Hors connexion » then stays in
                 // the title bar until it answers again.
                 // The box may have given Jellyfin's PC another address: looked for there before saying anything.
@@ -855,6 +867,16 @@ public partial class MainWindow : Window
     }
     /// <summary>Signed out (or the session ended): the form says « Se connecter » again.</summary>
     private void SignInHeading() { LoginHeading.Text = L("Se connecter", "Sign in"); LoginSignedIn.Visibility = Visibility.Collapsed; }
+    /// <summary>
+    /// The form with nobody signed in, whatever it said before (« Your account », « Signed in as… », « Back to library »,
+    /// left by <see cref="Account_Click"/>): the home left or turned off, « I have my own account » without a session.
+    /// </summary>
+    private void ShowSignedOutForm()
+    {
+        ShowSignInForm(); SignInHeading(); LoginError.Text = "";
+        BackToLibrary.Visibility = Visibility.Collapsed;
+        LogoutButton.Visibility = _profile.LoadConnection() is null ? Visibility.Collapsed : Visibility.Visible;
+    }
     /// <summary>The first empty field gets the caret, so typing can start at once.</summary>
     private void FocusLogin() => Dispatcher.BeginInvoke(() =>
     {
@@ -879,15 +901,19 @@ public partial class MainWindow : Window
             await DisconnectServicesAsync();
             // After the last progress reports, which still need the session; a few seconds at most, answered or not.
             var closed = false;
-            if (connection is not null) using (var client = new JellyfinClient(connection)) closed = await client.LogoutAsync();
+            if (connection is not null) using (var client = new JellyfinClient(connection, ServerHandler)) closed = await client.LogoutAsync();
             PasswordBox.Clear(); _catalog.Items = []; _catalog.Resume = []; _catalog.NextUp = []; _hero = null; _catalog.TotalCount = 0;
             var erased = erase && connection is not null ? await AccountData.EraseAsync(_profile.DirectoryPath, connection) : (bool?)null;
             // Its titles kept on this PC too, wherever they were put.
             if (erased is not null && connection is not null) { var roots = OfflineRoots; erased &= await Task.Run(() => OfflineCopies.Erase(roots, connection)); _profile.ForgetAccount(connection); }
             RenderLibrary(); _ = RefreshTorLinkLibrariesAsync();
             _loginPicture = null; ComposeLoginBackdrop();
-            LogoutButton.Visibility = BackToLibrary.Visibility = Visibility.Collapsed;
-            LoginError.Text = connection is null ? L("Session déconnectée sur ce PC.", "Signed out on this PC.") : AccountData.SignedOut(L("ce PC", "this PC"), closed, erased); FocusLogin();
+            LogoutButton.Visibility = BackToLibrary.Visibility = Visibility.Collapsed; SignInHeading();
+            var said = connection is null ? L("Session déconnectée sur ce PC.", "Signed out on this PC.") : AccountData.SignedOut(L("ce PC", "this PC"), closed, erased);
+            // Done as asked: under the heading, where it said who was signed in. What is left to do, in the errors' place.
+            if (connection is null || closed && erased is not false) { LoginError.Text = ""; LoginSignedIn.Text = said; LoginSignedIn.Visibility = Visibility.Visible; }
+            else LoginError.Text = said;
+            FocusLogin();
         }
         finally { _signingOut = false; LoginOverlay.IsEnabled = true; LogoutButton.Content = L("Déconnecter ce compte", "Sign out of this account"); EraseAccountData.IsChecked = false; FocusLogin(); }
     }

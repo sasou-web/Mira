@@ -113,6 +113,13 @@ public partial class MainWindow
                 if (asked) SetError(Friendly(ex)); else if (said) WithdrawNotice(MiraWeb.Restarting(asked));
                 return;
             }
+            if (!ReferenceEquals(client, OwnClient)) return;
+            // « Offline », from a page asked while Jellyfin restarted: gone before what it restarted for is said.
+            if (_offlineSince is not null && !_playing)
+            {
+                await RefreshAsync(quiet: true);
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            }
             if (ReferenceEquals(client, OwnClient)) SetNotice(MiraWeb.Restarted(serving));
         }
         finally { _miraWebRestarting = false; }

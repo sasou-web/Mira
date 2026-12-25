@@ -23,6 +23,9 @@ public sealed partial class MainWindow
     /// <summary>When the last page that reached Jellyfin was asked (<see cref="Cadence.RefreshDue"/>).</summary>
     private DateTimeOffset _lastRefresh = DateTimeOffset.MinValue;
     private readonly DispatcherTimer _fallbackRefresh = new() { Interval = Cadence.RefreshUnheard };
+    /// <summary>Jellyfin answered that it is still starting: asked again within seconds (<see cref="Cadence.StartingRetry"/>), and how many times it was since a page came.</summary>
+    private readonly DispatcherTimer _startingRefresh = new() { Interval = Cadence.StartingRetry };
+    private int _startingTries;
     private Squircle _offlineBadge = null!;
     private readonly TextBlock _offlineText = new() { FontSize = 12, Foreground = Ui.WarningText, VerticalAlignment = VerticalAlignment.Center };
     private Button _offlineRetry = null!;
@@ -53,13 +56,18 @@ public sealed partial class MainWindow
         ToolTip.SetTip(badge, L("Jellyfin ne répond pas : Mira montre ce qu’il avait gardé et réessaie tout seul.", "Jellyfin isn’t answering: Mira shows what it had kept and tries again on its own."));
         Grid.SetColumnSpan(badge, 2);
         _fallbackRefresh.Tick += async (_, _) => await FallbackRefreshAsync();
+        _startingRefresh.Tick += async (_, _) =>
+        {
+            _startingRefresh.Stop();
+            if (Session is not null && !InParty && Player is null && !Away) await RetryJellyfinAsync(saysStill: false);
+        };
         return badge;
     }
 
     /// <summary>A new account's session: nothing known of it yet, its reports' line followed.</summary>
     private void FollowSession(Session session)
     {
-        _offlineSince = null; _lastRefresh = DateTimeOffset.MinValue; _unansweredSaid = null;
+        _offlineSince = null; _lastRefresh = DateTimeOffset.MinValue; _unansweredSaid = null; _startingTries = 0;
         session.Sync.Changed += () => Dispatcher.UIThread.Post(() => { if (ReferenceEquals(session, Session)) SyncChanged(); });
         _fallbackRefresh.Start();
         SyncChanged();
@@ -67,7 +75,7 @@ public sealed partial class MainWindow
     /// <summary>The session closed: no « Hors connexion » left over, nothing said of it.</summary>
     private void ForgetUnanswered()
     {
-        _fallbackRefresh.Stop();
+        _fallbackRefresh.Stop(); _startingRefresh.Stop();
         _offlineSince = null; _lastRefresh = DateTimeOffset.MinValue; _unansweredSaid = null;
         _offlineShown = false; _offlineBadge.IsVisible = false; _offlineBadge.Opacity = 0;
         SyncShown?.Invoke();
@@ -157,7 +165,9 @@ public sealed partial class MainWindow
     /// <summary>
     /// « Réessayer », and the fallback refresh while offline: Jellyfin asked whether it answers, whatever page shows (the
     /// titles kept on this Mac, a page that does not ask Jellyfin), then the page shown asked again. Still silent: looked for
-    /// elsewhere before it is said, as after a page (at once for « Réessayer », at its own pace for Mira's tries).
+    /// elsewhere before it is said, as after a page (at once for « Réessayer », at its own pace for Mira's tries). Its ping
+    /// answers a while before its pages do as it starts: not back until it serves them (<see cref="JellyfinClient.ReadyAsync"/>),
+    /// or « Offline » left for a page still refused, asked again 5 min later, and the copies waiting were given up.
     /// </summary>
     private async Task RetryJellyfinAsync(bool saysStill)
     {
@@ -166,11 +176,18 @@ public sealed partial class MainWindow
         try
         {
             var started = DateTimeOffset.UtcNow;
-            bool answers;
-            try { answers = await session.Client.PingAsync(session.Lifetime); }
-            catch (OperationCanceledException) { answers = false; }
+            bool answers, ready = false;
+            try { answers = await session.Client.PingAsync(session.Lifetime); ready = answers && await session.Client.ReadyAsync(session.Lifetime); }
+            // Its client disposed: another account took over meanwhile (told below).
+            catch (Exception ex) when (NoAnswer(ex) || ex is ObjectDisposedException) { answers = false; }
             if (!ReferenceEquals(session, Session)) return;
-            if (answers) { Reached(started); await RefreshPagesAsync(fromServer: !saysStill); }
+            if (ready) { Reached(started); await RefreshPagesAsync(fromServer: !saysStill); }
+            else if (answers)
+            {
+                AskAgainSoon();
+                if (saysStill) Notice(JellyfinClient.StatusMessage(System.Net.HttpStatusCode.ServiceUnavailable), tone: NoticeTone.Info);
+                return;
+            }
             else
             {
                 _offlineSince = DateTimeOffset.Now;
@@ -181,6 +198,12 @@ public sealed partial class MainWindow
         if (saysStill && ReferenceEquals(session, Session) && SyncStatus.Offline(session.Sync.LastSynced, _offlineSince))
             Notice(L("Jellyfin ne répond toujours pas. Mira réessaie tout seul et te le dira dès qu’il répond.", "Jellyfin still isn’t answering. Mira keeps trying on its own and will tell you as soon as it answers."), tone: NoticeTone.Error);
     }
+    /// <summary>Jellyfin still starting: asked again in a few seconds, for a minute at most, then at the usual pace.</summary>
+    private void AskAgainSoon()
+    {
+        if (_startingTries >= Cadence.StartingTries) return;
+        _startingTries++; _startingRefresh.Stop(); _startingRefresh.Start();
+    }
     /// <summary>
     /// Every 45 s while Jellyfin's WebSocket is closed (every 5 min while it is open), as on Windows: the page shown asked
     /// again, never while something plays, Mira away or behind another window, nor during the checks (their timing is theirs).
@@ -188,7 +211,7 @@ public sealed partial class MainWindow
     private async Task FallbackRefreshAsync()
     {
         if (Session is null || InParty || Player is not null || !IsActive || Away || IsCheckRun) return;
-        if (!Cadence.RefreshDue(_listening, _lastRefresh, DateTimeOffset.UtcNow)) return;
+        if (!Cadence.RefreshDue(_listening, _lastRefresh, DateTimeOffset.UtcNow, _offlineShown)) return;
         if (_offlineShown) await RetryJellyfinAsync(saysStill: false);
         else await RefreshPagesAsync(fromServer: true);
     }
@@ -201,7 +224,7 @@ public sealed partial class MainWindow
         var asked = Session;
         try { await page.RefreshAsync(); }
         catch (Exception ex) when (LeftBehind(asked, ex)) { }
-        catch (Exception ex) when (Errors.Expected(ex)) { if (!Unreached(ex) && say) Say(ex); }
+        catch (Exception ex) when (Errors.Expected(ex)) { if (!Unreached(ex)) { if (say) Say(ex); else RefusedQuietly(asked, ex); } }
     }
     /// <summary>« Synchroniser maintenant » (Réglages → Compte et serveur), as on Windows: the reports waiting sent, Jellyfin asked again.</summary>
     public async Task SyncNowAsync()

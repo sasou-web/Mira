@@ -97,7 +97,8 @@ public partial class MainWindow
                 // Away from home, the profile's Jellyfin is only reached through the home's node: the hall says why when it cannot.
                 if (!await ReachHomeAsync(home, null, hallOnFailure: true)) return true;
                 await ActivateConnectionAsync(saved!);
-                _ = RefreshHallAsync();
+                // Its session over meanwhile: the home was asked already.
+                if (_client is not null) _ = RefreshHallAsync();
                 return true;
             default:
                 ShowHall();
@@ -237,6 +238,7 @@ public partial class MainWindow
     /// <summary>
     /// The home's profiles as it says now; the hall says why not when it cannot (the home's node, the network, out of the home).
     /// <paramref name="opened"/>: the new link of this home just opened, which brings this PC back when it is no longer in it.
+    /// The profile's session that ended (<see cref="HomeText.ProfileEnded"/>), if the hall says it, is still said once the profiles are there.
     /// </summary>
     private async Task RefreshHallAsync(HomeLink? opened = null)
     {
@@ -250,12 +252,12 @@ public partial class MainWindow
             if (!ReferenceEquals(_home, there)) return;
             _home = there with { Profiles = now.Profiles, Current = now.Current, DeviceId = now.DeviceId };
             SaveHome();
-            if (FamilyHall.Visibility == Visibility.Visible && FamilyOverlay.Visibility == Visibility.Visible) { RenderTiles(_home); FamilyHallStatus.Text = _home.Profiles.Count == 0 ? HomeText.NoProfiles : ""; }
+            if (FamilyHall.Visibility == Visibility.Visible && FamilyOverlay.Visibility == Visibility.Visible) { RenderTiles(_home); FamilyHallStatus.Text = _home.Profiles.Count == 0 ? HomeText.NoProfiles : FamilyHallStatus.Text == HomeText.ProfileEnded ? HomeText.ProfileEnded : ""; }
         }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.OutOfHome)
         {
             if (opened?.Expired(DateTimeOffset.UtcNow) == false) AskHomePassword(opened with { Name = home.Name });
-            else AskHomePasswordAgain(_home ?? home, ex.Message);
+            else await OutOfHomeAsync(home, ex.Message);
         }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.NoHome) { HallSays(ex.Message, retry: false); }
         catch (Exception ex) when (IsExpected(ex)) { HallSays(HomeText.Unreachable(home.Name), retry: true); }
@@ -268,6 +270,42 @@ public partial class MainWindow
     }
 
     private async void FamilyRetry_Click(object sender, RoutedEventArgs e) => await RefreshHallAsync();
+
+    private bool _profileEnding;
+    /// <summary>
+    /// Jellyfin refuses <paramref name="client"/>: once it says that the session is over (its 401; a 403 may be the
+    /// account's hours), and it is the one of a home's profile (the home's password changed, this PC or the profile taken
+    /// out of it, signed out from its dashboard), « Who's watching? » says so and the home is asked, whose card asks for
+    /// its own password when this PC is out of it. The Jellyfin sign-in form came instead, with a password the family does
+    /// not have, and no way back to the home before Mira was opened again (Dell, 2026-12-25). False for any other session,
+    /// and when Jellyfin does not say that this one is over.
+    /// </summary>
+    private async Task<bool> ProfileSessionEndedAsync(JellyfinClient client)
+    {
+        if (_home is null || !HomeStart.IsProfileSession(client.Connection)) return false;
+        // Another profile opening on this PC ends the session of the one before: nothing to say of it.
+        if (_familyBusy || _profileEnding) return true;
+        _profileEnding = true;
+        try
+        {
+            try { if (await client.SessionValidAsync(_connectionLifetime.Token)) return false; }
+            catch (Exception ex) when (IsExpected(ex) || ex is ObjectDisposedException) { return !ReferenceEquals(client, _client); }
+            if (!ReferenceEquals(client, _client) || _familyBusy) return true;
+            CloseSheets();
+            try { _profile.ClearConnection(); } catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
+            await DisconnectServicesAsync();
+            // « Can't play this » stays over everything: closed with nothing to go back to under it.
+            if (PlayerErrorShown) { _returnToDetail = null; _returnToShelf = _returnToSettings = false; HidePlayerError(); ReturnToLibrary(reveal: false); }
+            // Its card already asks for the home's password (read at Mira's start, beside the library), a friend's page, or
+            // another profile's PIN being typed: left as it is.
+            if (FamilyOverlay.Visibility == Visibility.Visible && (FamilyJoin.Visibility == Visibility.Visible || FamilyFriend.Visibility == Visibility.Visible
+                || FamilyPin.Visibility == Visibility.Visible && _pinProfile is not null)) return true;
+            ShowHall(HomeText.ProfileEnded);
+            await RefreshHallAsync();
+            return true;
+        }
+        finally { _profileEnding = false; }
+    }
 
     /// <summary>« Ask every time Mira opens », of this PC: kept with the home, read at the next start (<see cref="HomeStart"/>).</summary>
     private void FamilyAsk_Click(object sender, RoutedEventArgs e)
@@ -440,7 +478,7 @@ public partial class MainWindow
                 case HomeRefusal.PinAsked: AskPin(profile); break;
                 case HomeRefusal.PinWrong: AskPin(profile, HomeText.PinLeft(ex.Left ?? 0)); break;
                 case HomeRefusal.PinWait: AskPin(profile, HomeText.PinWait(ex.Wait ?? 300)); break;
-                case HomeRefusal.OutOfHome: AskHomePasswordAgain(_home ?? home, ex.Message); break;
+                case HomeRefusal.OutOfHome: await OutOfHomeAsync(home, ex.Message); break;
                 default: FamilyFailed(ex.Message); await RefreshHallAsync(); break;
             }
         }
@@ -588,9 +626,41 @@ public partial class MainWindow
         Dispatcher.BeginInvoke(() => FamilyPassword.Focus(), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
+    /// <summary>The home no longer knows this PC: turned off, it is forgotten here; otherwise its card asks for the password again.</summary>
+    private async Task OutOfHomeAsync(HomeMembership home, string said)
+    {
+        if (!await HomeTurnedOffAsync(home) && (_home is not { } now || now.SameHome(home))) AskHomePasswordAgain(_home ?? home, said);
+    }
+
+    /// <summary>
+    /// The home turned off by its administrator, once its Jellyfin says it has none (the extension answers a device's
+    /// token as after a new password: its card asked for the password of a home that no longer exists, at each start):
+    /// forgotten on this PC, whose way in is an account of its own. False when it does not say so.
+    /// </summary>
+    private async Task<bool> HomeTurnedOffAsync(HomeMembership home)
+    {
+        bool? on;
+        try { using var client = HomeClient(HomeAt(home)); on = await client.HomeOnAsync(); }
+        catch (Exception ex) when (IsExpected(ex)) { return false; }
+        if (on != false) return false;
+        // Left, or joined again, meanwhile: nothing to say of the one before.
+        if (_home is not { } known || !known.SameHome(home)) return true;
+        await ForgetHomeAsync(known);
+        FamilyOverlay.Visibility = Visibility.Collapsed;
+        if (_client is not null) { SetNotice(HomeText.TurnedOff(known.Name)); return true; }
+        if (LoginOverlay.Visibility != Visibility.Visible) Motion.Reveal(LoginOverlay);
+        ShowSignedOutForm();
+        ServerBox.Text = known.Server; UsernameBox.Text = known.Profiles.FirstOrDefault(x => x.Id == known.Current)?.Name ?? "";
+        LoginSignedIn.Text = HomeText.TurnedOffSignIn(known.Name); LoginSignedIn.Visibility = Visibility.Visible;
+        FocusLogin();
+        return true;
+    }
+
     /// <summary>Out of the home (removed, its password changed): the password again, where it was.</summary>
     private void AskHomePasswordAgain(HomeMembership home, string said)
     {
+        // Asked twice (at Mira's start, by the hall and by the profile's session that ended): what is being typed stays.
+        if (_homeLink is null && _homeFound?.Server == home.Server && FamilyOverlay.Visibility == Visibility.Visible && FamilyJoin.Visibility == Visibility.Visible) return;
         _homeLink = null;
         _homeFound = (home.Server, home.Name, home.ServerId);
         ShowJoin(HomeText.Join(home.Name), home.ThroughTailnet ? "link" : "wifi", HomeText.HomeOf(home.Name), home.ThroughTailnet ? HomeText.FromLinkNote : HomeText.FoundHere, said);
@@ -625,7 +695,7 @@ public partial class MainWindow
             // A short home link has no name: the server's own.
             var learned = serverId is { Length: > 0 } ? null : await client.ServerNameAsync();
             var joined = await client.HomeJoinAsync(password, _profile.DeviceId, HomeText.DeviceName("Mira", Environment.MachineName));
-            _home = trial with { Server = client.Connection.Server, ServerId = id ?? serverId, Name = learned ?? name, Token = joined.Token, DeviceId = joined.DeviceId, Profiles = joined.Profiles, Current = null };
+            _home = (trial with { Server = client.Connection.Server, ServerId = id ?? serverId, Name = learned ?? name, Token = joined.Token, DeviceId = joined.DeviceId, Profiles = joined.Profiles, Current = null }).WithChoicesOf(_home);
             _homeLink = null; _homeFound = null;
             SaveHome();
             if (LoginOverlay.Visibility == Visibility.Visible) LoginOverlay.Visibility = Visibility.Collapsed;
@@ -645,7 +715,7 @@ public partial class MainWindow
         // The home's Jellyfin, most likely the one of this account: written in, still free to change.
         if (_home is { } home && ServerBox.Text.Trim().Length == 0) ServerBox.Text = home.Server;
         if (LoginOverlay.Visibility != Visibility.Visible) Motion.Reveal(LoginOverlay);
-        ShowSignInForm(); FocusLogin();
+        ShowSignedOutForm(); FocusLogin();
     }
 
     // ---- Leaving ----
@@ -669,22 +739,26 @@ public partial class MainWindow
             var told = false;
             if (await ReachHomeAsync(home, null).WaitAsync(TimeSpan.FromSeconds(20)).ContinueWith(t => t.IsCompletedSuccessfully && t.Result))
                 using (var client = HomeClient(HomeAt(home))) told = await client.HomeLeaveAsync(home.Token);
-            if (home.ThroughTailnet) await FamilyNode.LeaveAsync();
-            _home = null; _familyFaces.Clear();
-            // Joined again once Jellyfin has another address, each profile finds its data on this PC.
-            _profile.RememberProfiles(home);
-            try { _profile.ClearHome(); } catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
-            // The profile's session was the home's: it ended with the device on the server.
-            if (_profile.LoadConnection() is { } saved && saved.DeviceId.StartsWith(FamilyNodePrefix, StringComparison.Ordinal))
-            {
-                try { _profile.ClearConnection(); } catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
-                await DisconnectServicesAsync();
-            }
+            await ForgetHomeAsync(home);
             FamilyOverlay.Visibility = Visibility.Collapsed;
-            if (_client is null) { LoginOverlay.Visibility = Visibility.Visible; ShowSignInForm(); FocusLogin(); }
+            if (_client is null) { LoginOverlay.Visibility = Visibility.Visible; ShowSignedOutForm(); FocusLogin(); }
             SetNotice(told ? HomeText.Left(home.Name) : HomeText.LeftHere(home.Name));
         }
         finally { _familyBusy = false; }
+    }
+
+    /// <summary>This PC out of the home, on its side: the home's node off the tailnet, what is kept of the home gone, and its profile's session closed.</summary>
+    private async Task ForgetHomeAsync(HomeMembership home)
+    {
+        if (home.ThroughTailnet) await FamilyNode.LeaveAsync();
+        _home = null; _familyFaces.Clear();
+        // Joined again once Jellyfin has another address, each profile finds its data on this PC.
+        _profile.RememberProfiles(home);
+        try { _profile.ClearHome(); } catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
+        // The profile's session was the home's: it ended with the device on the server.
+        if (_profile.LoadConnection() is not { } saved || !saved.DeviceId.StartsWith(FamilyNodePrefix, StringComparison.Ordinal)) return;
+        try { _profile.ClearConnection(); } catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
+        await DisconnectServicesAsync();
     }
 
     // ---- The rail's picture: its menu is built by MainWindow.Away.cs (D « Le menu du profil »), with these pieces ----

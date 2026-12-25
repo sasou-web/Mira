@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Threading;
 using Mira.Checks;
 using Mira.Core;
+using Mira.Core.Family;
 using Mira.Desktop.Services;
 
 namespace Mira.Desktop;
@@ -24,7 +25,8 @@ public partial class MainWindow
     /// Home the slow case kept, on the same slow Jellyfin, must lift the black on that Home before Jellyfin answers; another
     /// account must draw nothing of it meanwhile. report.txt (with each step of this run's own start, <see
     /// cref="StartupTimeline"/>) and summary.md in the folder. Nothing goes on the network but the WebSocket's name, which
-    /// does not exist. Last, a new install whose sign-in finds a home (<see cref="CheckHomeOnNewInstallAsync"/>).
+    /// does not exist. Last, a new install whose sign-in finds a home (<see cref="CheckHomeOnNewInstallAsync"/>), then a
+    /// profile of that home whose session ends (<see cref="CheckHomeSessionOverAsync"/>).
     /// </summary>
     private async Task RunStartCheckAsync()
     {
@@ -134,7 +136,8 @@ public partial class MainWindow
             return done();
         }
         void Expect(bool held, string otherwise) { if (!held) failures.Add($"{name}: {otherwise}"); }
-        ServerHandler = new StandInJellyfin { Home = true };
+        var jellyfin = new StandInJellyfin { Home = true };
+        ServerHandler = jellyfin;
         var found = new ServerSearch.Found(StandInJellyfin.Server, "Jellyfin de mesure", "stand-in-server", ServerSearch.Place.Home);
         LoginOverlay.Visibility = Visibility.Visible; LoginOverlay.Opacity = 1; ShowSignInForm();
         _settings.SeenVersion = ""; ShowStartupScreen();
@@ -158,12 +161,109 @@ public partial class MainWindow
             string[] over = [.. new FrameworkElement[] { WelcomeOverlay, LoginOverlay, FamilyOverlay }.Where(x => x.Visibility == Visibility.Visible).Select(x => x.Name)];
             Expect(over.Length == 0, $"the profile open, {string.Join(" and ", over)} still over its Home.");
             lines.Add($"{name}: password, PIN, {_catalog.Items.Count} titles, over the Home: {(over.Length == 0 ? "nothing" : string.Join(", ", over))}");
+            if (over.Length == 0) await CheckHomeSessionOverAsync(jellyfin, Until, lines, failures);
         }
         finally
         {
             _home = null; _profile.ClearHome(); _profile.ClearConnection();
             await DisconnectServicesAsync();
         }
+    }
+
+    /// <summary>
+    /// With a home's profile open, what the trial on a real PC showed (2026-12-25): its session over on Jellyfin, « Who's
+    /// watching? » says so, or the home's card asks for its new password when this PC is out of it, never the Jellyfin
+    /// sign-in form; « Ask every time Mira opens » stays on; « Offline » leaves within seconds once Jellyfin, which said
+    /// it was starting (503), answers again; signed out, the form no longer says who was signed in. Around them: the same
+    /// found out as Mira opens, an account refused for now (403), « I have my own account », and the home turned off.
+    /// </summary>
+    private async Task CheckHomeSessionOverAsync(StandInJellyfin jellyfin, Func<Func<bool>, Task<bool>> until, List<string> lines, List<string> failures)
+    {
+        const string name = "Home, session over";
+        void Expect(bool held, string otherwise) { if (!held) failures.Add($"{name}: {otherwise}"); }
+        string Shown() => LoginOverlay.Visibility == Visibility.Visible ? "the Jellyfin sign-in form, « " + LoginError.Text + " »" : FamilyOverlay.Visibility != Visibility.Visible ? "the library"
+            : FamilyJoin.Visibility == Visibility.Visible ? "the home's card, « " + FamilyJoinError.Text + " »" : "« Who's watching? », « " + FamilyHallStatus.Text + " »";
+        async Task<bool> OpenAsync()
+        {
+            if (_home is not { Profiles: [var profile, ..] }) return false;
+            await ChooseProfileAsync(profile); FamilyPinBox.Text = StandInJellyfin.HomePin;
+            return await until(() => _client is not null && !_familyBusy && FamilyOverlay.Visibility != Visibility.Visible && _catalog.Items.Count > 0);
+        }
+        bool Library() => _client is not null && LoginOverlay.Visibility != Visibility.Visible && FamilyOverlay.Visibility != Visibility.Visible;
+        // Refused for now (the account's hours), its session kept: said over the page, the rail and its profiles in reach.
+        jellyfin.Refusing = true;
+        await RefreshAsync(quiet: true);
+        Expect(Library() && !_catalog.Loading, "an account refused for now (403), Mira shows " + Shown() + ", not the library.");
+        jellyfin.Refusing = false;
+        await RefreshAsync(quiet: true);
+        // Its account page opened then closed: what it says must not be found again on the sign-in form below.
+        Account_Click(this, new()); LoginOverlay.Visibility = Visibility.Collapsed;
+
+        // Still in the home (signed out from Jellyfin's dashboard).
+        jellyfin.SessionOver = true;
+        await RefreshAsync(quiet: true);
+        var hall = await until(() => _client is null && FamilyOverlay.Visibility == Visibility.Visible && FamilyHall.Visibility == Visibility.Visible && FamilyHallStatus.Text == HomeText.ProfileEnded);
+        Expect(hall && LoginOverlay.Visibility != Visibility.Visible && _profile.LoadConnection() is null, "still in the home, Mira shows " + Shown() + ", not « Who's watching? » with why.");
+        FamilyOwnAccount_Click(this, new());
+        Expect(LoginOverlay.Visibility == Visibility.Visible && LoginHeading.Text == L("Se connecter", "Sign in") && LoginSignedIn.Visibility != Visibility.Visible && BackToLibrary.Visibility != Visibility.Visible,
+            $"« I have my own account » from there, the form says « {LoginHeading.Text} », « {LoginSignedIn.Text} ».");
+        LoginOverlay.Visibility = Visibility.Collapsed; ShowHall();
+        jellyfin.SessionOver = false;
+        Expect(await OpenAsync(), "a profile did not open again from there: " + Shown());
+        // The same found out as Mira opens: said, and still said once the home has answered.
+        jellyfin.SessionOver = true;
+        await OpenHomeAtStartAsync();
+        var atStart = await until(() => _client is null && FamilyHall.Visibility == Visibility.Visible && FamilyHallStatus.Text == HomeText.ProfileEnded);
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        Expect(atStart && FamilyHallStatus.Text == HomeText.ProfileEnded && LoginOverlay.Visibility != Visibility.Visible, "found out as Mira opens, it shows " + Shown() + ", not « Who's watching? » with why.");
+        jellyfin.SessionOver = false;
+        Expect(await OpenAsync(), "a profile did not open again after that start: " + Shown());
+
+        // Out of the home (its password changed elsewhere), « Ask every time Mira opens » on.
+        if (_home is not { } home) return;
+        _home = home with { AskEveryOpening = true }; SaveHome();
+        jellyfin.SessionOver = jellyfin.OutOfHome = true;
+        await RefreshAsync(quiet: true);
+        var card = await until(() => _client is null && FamilyOverlay.Visibility == Visibility.Visible && FamilyJoin.Visibility == Visibility.Visible);
+        Expect(card && LoginOverlay.Visibility != Visibility.Visible, "out of the home, Mira shows " + Shown() + ", not the home's card.");
+        jellyfin.SessionOver = false;
+        if (!card) return;
+        FamilyPassword.Password = StandInJellyfin.HomePassword; FamilyJoin_Click(FamilyJoinButton, new());
+        Expect(await until(() => FamilyHall.Visibility == Visibility.Visible && !_familyBusy), "the home was not joined again: " + Shown());
+        Expect(_home?.AskEveryOpening == true && _profile.LoadHome()?.AskEveryOpening == true, "back in the home, « Ask every time Mira opens » turned itself off.");
+        if (!await OpenAsync()) { Expect(false, "back in the home, its profile did not open: " + Shown()); return; }
+
+        // Jellyfin restarting: « Offline », then gone soon after it answers, not at the next usual pace (45 s, or 5 min).
+        jellyfin.Starting = true;
+        await RefreshAsync(quiet: true);
+        Expect(_offlineSince is not null, "Jellyfin starting (503), Mira is not « Offline ».");
+        await Task.Delay(TimeSpan.FromSeconds(4));
+        jellyfin.Starting = false;
+        var clock = Stopwatch.StartNew();
+        var lifted = await until(() => _offlineSince is null);
+        Expect(lifted, "« Offline » still there 10 s after Jellyfin answers again.");
+        var after = clock.Elapsed;
+
+        // An account of one's own, opened from the rail then signed out: the form names nobody any more.
+        var own = new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, _profile.DeviceId);
+        _profile.SaveConnection(own); await ActivateConnectionAsync(own);
+        Account_Click(this, new());
+        Expect(LoginSignedIn.Visibility == Visibility.Visible && LoginSignedIn.Text.Contains(StandInJellyfin.UserName, StringComparison.Ordinal), "the account page does not say who is signed in.");
+        Logout_Click(LogoutButton, new());
+        var signedOut = await until(() => !_signingOut);
+        var done = AccountData.SignedOut(L("ce PC", "this PC"), true, null);
+        Expect(signedOut && LoginHeading.Text == L("Se connecter", "Sign in") && LoginSignedIn.Visibility == Visibility.Visible && LoginSignedIn.Text == done && LoginError.Text.Length == 0, $"signed out, the form says « {LoginHeading.Text} », « {LoginSignedIn.Text} », and as an error « {LoginError.Text} ».");
+
+        // The home turned off by its administrator: forgotten on this PC, no card for a password that no longer exists.
+        LoginOverlay.Visibility = Visibility.Collapsed; ShowHall();
+        if (!await OpenAsync()) { Expect(false, "its profile did not open again after the account of one's own: " + Shown()); return; }
+        jellyfin.HomeOff = jellyfin.SessionOver = true;
+        await RefreshAsync(quiet: true);
+        var off = await until(() => _client is null && LoginOverlay.Visibility == Visibility.Visible && FamilyOverlay.Visibility != Visibility.Visible);
+        Expect(off && _home is null && _profile.LoadHome() is null && LoginSignedIn.Visibility == Visibility.Visible && ServerBox.Text == StandInJellyfin.Server && UsernameBox.Text == StandInJellyfin.UserName,
+            $"the home turned off, Mira shows {Shown()}, « {LoginSignedIn.Text} », server « {ServerBox.Text} », name « {UsernameBox.Text} ».");
+        jellyfin.HomeOff = jellyfin.SessionOver = false;
+        lines.Add(string.Create(CultureInfo.InvariantCulture, $"{name}: « Who's watching? » {(hall ? "with why" : "missing")}, out of the home its card {(card ? "asked" : "missing")}, « Offline » {(lifted ? $"gone {after.TotalSeconds:0.0} s after Jellyfin answered" : "still there")}, signed out: « {done} », the home turned off: « {LoginSignedIn.Text} »"));
     }
 
     /// <summary>How a case of <see cref="RunStartCheckAsync"/> opens: as the others, or under the start's black (the Home kept, another account).</summary>

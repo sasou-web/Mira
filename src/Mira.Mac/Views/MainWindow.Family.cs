@@ -196,6 +196,7 @@ public sealed partial class MainWindow
     /// <summary>
     /// The home's profiles as it says now; the hall says why not when it cannot (the home's node, the network, out of the home).
     /// <paramref name="opened"/>: the new link of this home just opened, which brings this Mac back when it is no longer in it.
+    /// The profile's session that ended (<see cref="HomeText.ProfileEnded"/>), if the hall says it, is still said once the profiles are there.
     /// </summary>
     private async Task RefreshHallAsync(HomeLink? opened = null)
     {
@@ -209,15 +210,29 @@ public sealed partial class MainWindow
             if (!ReferenceEquals(_home, there)) return;
             Home = there with { Profiles = now.Profiles, Current = now.Current, DeviceId = now.DeviceId };
             await SaveHomeAsync();
-            if (_family is { Shown: FamilyView.Stage.Hall, Parent: not null }) ShowHall();
+            if (_family is { Shown: FamilyView.Stage.Hall, Parent: not null } hall) ShowHall(_home?.Profiles.Count > 0 && hall.HallStatus == HomeText.ProfileEnded ? HomeText.ProfileEnded : null);
         }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.OutOfHome)
         {
             if (opened?.Expired(DateTimeOffset.UtcNow) == false) AskHomePassword(opened with { Name = home.Name });
-            else AskHomePasswordAgain(_home ?? home, ex.Message);
+            else await OutOfHomeAsync(home, ex.Message);
         }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.NoHome) { HallSays(ex.Message, retry: false); }
         catch (Exception ex) when (Errors.Expected(ex)) { HallSays(HomeText.Unreachable(home.Name), retry: true); }
+    }
+
+    /// <summary>
+    /// The session of the profile open here is over (<see cref="SessionEndedAsync"/>): « Who's watching? » says so and the
+    /// home is asked, whose card asks for its own password when this Mac is out of it, as on Windows.
+    /// </summary>
+    private async Task ProfileEndedAsync()
+    {
+        DropPages();
+        // Its card already asks for the home's password (read at Mira's start, beside the library), a friend's page, or
+        // another profile's PIN being typed: left as it is.
+        if (_family is { Shown: FamilyView.Stage.Join or FamilyView.Stage.Friend, Parent: not null } || _family is { Shown: FamilyView.Stage.Pin, Parent: not null } && _pinProfile is not null) return;
+        ShowHall(HomeText.ProfileEnded);
+        await RefreshHallAsync();
     }
 
     private void HallSays(string text, bool retry)
@@ -388,7 +403,7 @@ public sealed partial class MainWindow
                 case HomeRefusal.PinAsked: AskPin(profile); break;
                 case HomeRefusal.PinWrong: AskPin(profile, HomeText.PinLeft(ex.Left ?? 0)); break;
                 case HomeRefusal.PinWait: AskPin(profile, HomeText.PinWait(ex.Wait ?? 300)); break;
-                case HomeRefusal.OutOfHome: AskHomePasswordAgain(_home ?? home, ex.Message); break;
+                case HomeRefusal.OutOfHome: await OutOfHomeAsync(home, ex.Message); break;
                 default: FamilyFailed(ex.Message); await RefreshHallAsync(); break;
             }
         }
@@ -482,9 +497,37 @@ public sealed partial class MainWindow
         RevealFamily().ShowJoin(L("Se connecter", "Sign in"), "wifi", HomeText.HomeOf(found.Name), HomeText.FoundHere, null, L("Une adresse ou mon propre compte", "Use an address or my own account"), canJoin: true);
     }
 
+    /// <summary>The home no longer knows this Mac: turned off, it is forgotten here; otherwise its card asks for the password again.</summary>
+    private async Task OutOfHomeAsync(HomeMembership home, string said)
+    {
+        if (!await HomeTurnedOffAsync(home) && (_home is not { } now || now.SameHome(home))) AskHomePasswordAgain(_home ?? home, said);
+    }
+
+    /// <summary>
+    /// The home turned off by its administrator, once its Jellyfin says it has none (the extension answers a device's
+    /// token as after a new password: its card asked for the password of a home that no longer exists, at each start):
+    /// forgotten on this Mac, whose way in is an account of its own. False when it does not say so. As on Windows.
+    /// </summary>
+    private async Task<bool> HomeTurnedOffAsync(HomeMembership home)
+    {
+        bool? on;
+        try { using var client = HomeClient(await HomeAtAsync(home)); on = await client.HomeOnAsync(); }
+        catch (Exception ex) when (Errors.Expected(ex)) { return false; }
+        if (on != false) return false;
+        // Left, or joined again, meanwhile: nothing to say of the one before.
+        if (_home is not { } known || !known.SameHome(home)) return true;
+        await ForgetHomeAsync(known);
+        if (Session is not null) { _rail.IsVisible = Login is null && !InParty; Notice(HomeText.TurnedOff(known.Name), tone: NoticeTone.Info); return true; }
+        ShowLogin(HomeText.TurnedOffSignIn(known.Name));
+        if (Login is { } login) { login.Server = known.Server; login.User = known.Profiles.FirstOrDefault(x => x.Id == known.Current)?.Name ?? ""; login.FocusPassword(); }
+        return true;
+    }
+
     /// <summary>Out of the home (removed, its password changed): the password again, where it was.</summary>
     private void AskHomePasswordAgain(HomeMembership home, string said)
     {
+        // Asked twice (at Mira's start, by the hall and by the profile's session that ended): what is being typed stays.
+        if (_homeLink is null && _homeFound?.Server == home.Server && _family is { Shown: FamilyView.Stage.Join, Parent: not null }) return;
         _homeLink = null;
         _homeFound = (home.Server, home.Name, home.ServerId);
         RevealFamily().ShowJoin(HomeText.Join(home.Name), home.ThroughTailnet ? "link" : "wifi", HomeText.HomeOf(home.Name), home.ThroughTailnet ? HomeText.FromLinkNote : HomeText.FoundHere, said, HomeText.OwnAccount, canJoin: true);
@@ -512,7 +555,7 @@ public sealed partial class MainWindow
             // A short home link has no name: the server's own.
             var learned = serverId is { Length: > 0 } ? null : await client.ServerNameAsync();
             var joined = await client.HomeJoinAsync(password, Profile.DeviceId, HomeText.DeviceName("Mira", MacName()));
-            Home = trial with { Server = client.Connection.Server, ServerId = id ?? serverId, Name = learned ?? name, Token = joined.Token, DeviceId = joined.DeviceId, Profiles = joined.Profiles, Current = null };
+            Home = (trial with { Server = client.Connection.Server, ServerId = id ?? serverId, Name = learned ?? name, Token = joined.Token, DeviceId = joined.DeviceId, Profiles = joined.Profiles, Current = null }).WithChoicesOf(_home);
             _homeLink = null; _homeFound = null;
             await SaveHomeAsync();
             ShowHall();
@@ -561,30 +604,34 @@ public sealed partial class MainWindow
             var reach = ReachHomeAsync(home, null);
             if (await Task.WhenAny(reach, Task.Delay(TimeSpan.FromSeconds(20))) == reach && reach.Result)
                 using (var client = HomeClient(await HomeAtAsync(home))) told = await client.HomeLeaveAsync(home.Token);
-            if (home.ThroughTailnet) await FamilyNode.LeaveAsync();
-            Home = null; _familyFaces.Clear();
-            // In turn with the saves (SaveHomeAsync): one still writing the home would put it back on disk after it was
-            // erased, and Mira would open on the home it left (seen in the Mac's self-check, 5 times from 2026-11-20).
-            await _homeSaving.WaitAsync();
-            // Joined again once Jellyfin has another address, each profile finds its data on this Mac.
-            try { await Task.Run(() => { Profile.RememberProfiles(home); Profile.ClearHome(); }); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            finally { _homeSaving.Release(); }
-            if (_family is { } view) _overlay.Children.Remove(view);
-            // The profile's session was the home's: it ended with the device on the server.
-            var homeSession = Session is { } session ? session.Connection.DeviceId.StartsWith(FamilyDevicePrefix, StringComparison.Ordinal)
-                : (await Task.Run(Profile.LoadConnection))?.DeviceId.StartsWith(FamilyDevicePrefix, StringComparison.Ordinal) == true;
-            if (homeSession)
-            {
-                await StopPlaybackAsync();
-                await CloseSessionAsync(); SetPhoto(null);
-                try { await Task.Run(Profile.ClearConnection); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            }
+            await ForgetHomeAsync(home);
             if (Session is null) { ShowLogin(); if (Login is { } login) login.Server = home.ThroughTailnet ? "" : home.Server; }
             else _rail.IsVisible = true;
             Notice(told ? HomeText.Left(home.Name) : HomeText.LeftHere(home.Name), tone: told ? NoticeTone.Done : NoticeTone.Info);
         }
         finally { _familyBusy = false; }
+    }
+
+    /// <summary>This Mac out of the home, on its side: the home's node off the tailnet, what is kept of the home and its pages gone, and its profile's session closed.</summary>
+    private async Task ForgetHomeAsync(HomeMembership home)
+    {
+        if (home.ThroughTailnet) await FamilyNode.LeaveAsync();
+        Home = null; _familyFaces.Clear();
+        // In turn with the saves (SaveHomeAsync): one still writing the home would put it back on disk after it was
+        // erased, and Mira would open on the home it left (seen in the Mac's self-check, 5 times from 2026-11-20).
+        await _homeSaving.WaitAsync();
+        // Joined again once Jellyfin has another address, each profile finds its data on this Mac.
+        try { await Task.Run(() => { Profile.RememberProfiles(home); Profile.ClearHome(); }); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        finally { _homeSaving.Release(); }
+        if (_family is { } view) _overlay.Children.Remove(view);
+        // The profile's session was the home's: it ended with the device on the server.
+        var homeSession = Session is { } session ? session.Connection.DeviceId.StartsWith(FamilyDevicePrefix, StringComparison.Ordinal)
+            : (await Task.Run(Profile.LoadConnection))?.DeviceId.StartsWith(FamilyDevicePrefix, StringComparison.Ordinal) == true;
+        if (!homeSession) return;
+        await StopPlaybackAsync();
+        await CloseSessionAsync(); SetPhoto(null);
+        try { await Task.Run(Profile.ClearConnection); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     // —— The rail's picture: its menu is built by MainWindow.Away.cs (D « Le menu du profil ») ——

@@ -28,6 +28,16 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
     /// <summary>With Mira's extension and a home (/Mira/home): one profile, behind a PIN.</summary>
     public bool Home { get; init; }
     public const string HomePassword = "stand-in-home", HomePin = "1234";
+    /// <summary>
+    /// The account's session over on Jellyfin (its 401); the account refused for now, its session kept (403, its hours);
+    /// this device out of the home until it types its password; the home turned off; Jellyfin still starting (503 to everything).
+    /// </summary>
+    public bool SessionOver { get => _sessionOver; set => _sessionOver = value; }
+    public bool Refusing { get => _refusing; set => _refusing = value; }
+    public bool HomeOff { get => _homeOff; set => _homeOff = value; }
+    public bool OutOfHome { get => _outOfHome; set => _outOfHome = value; }
+    public bool Starting { get => _starting; set => _starting = value; }
+    private volatile bool _sessionOver, _refusing, _outOfHome, _homeOff, _starting;
     /// <summary>What it did not know (« GET path » and how many times): the report lists them.</summary>
     public ConcurrentDictionary<string, int> Unknown { get; } = new();
     public int Requests => _requests;
@@ -146,6 +156,7 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
         var path = request.RequestUri!.AbsolutePath.TrimStart('/');
         var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
         var parts = path.Split('/');
+        if (_starting) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
         // Pictures are drawn away from the interface's thread, as Jellyfin sends them from another machine.
         if (parts is ["Items", var pictured, "Images", var type, ..])
         {
@@ -158,6 +169,8 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
         }
         if (Discover && parts is ["Mira", "discover", ..] or ["Persons", _]) return await AnswerDiscoverAsync(parts, query, cancellationToken).ConfigureAwait(false);
         if (Home && parts is ["Mira", "home", ..]) return await AnswerHomeAsync(request, parts, cancellationToken).ConfigureAwait(false);
+        if (_sessionOver && parts is not ["System", "Info", "Public"] and not ["System", "Ping"]) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        if (_refusing && parts is not ["System", "Info", "Public"] and not ["System", "Ping"]) return new HttpResponseMessage(HttpStatusCode.Forbidden);
         if (request.Method != HttpMethod.Get)
         {
             if (parts is ["UserFavoriteItems" or "UserPlayedItems", ..]) return Json(new UserData());
@@ -209,16 +222,18 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
     }
 
     /// <summary>The home as the extension answers a device that joins it and opens its profile.</summary>
-    private static async Task<HttpResponseMessage> AnswerHomeAsync(HttpRequestMessage request, string[] parts, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> AnswerHomeAsync(HttpRequestMessage request, string[] parts, CancellationToken cancellationToken)
     {
         const string device = Mira.Core.Family.HomeStart.DevicePrefix + "stand-in";
         object[] profiles = [new { id = UserId, name = UserName, imageTag = (string?)null, pin = true }];
         var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         string? Field(string name) { using var json = JsonDocument.Parse(body); return json.RootElement.TryGetProperty(name, out var value) ? value.GetString() : null; }
         static HttpResponseMessage Refused(HttpStatusCode status, object answer) { var response = Json(answer); response.StatusCode = status; return response; }
+        if (parts is [_, _, "join"] && Field("password") == HomePassword) _outOfHome = false;
+        if ((_outOfHome || _homeOff) && parts is [_, _, "profiles" or "open"]) return Refused(HttpStatusCode.Unauthorized, new { error = "Not in the home." });
         return parts switch
         {
-            [_, _] => Json(new { home = true }),
+            [_, _] => Json(new { home = !_homeOff }),
             [_, _, "join"] => Field("password") == HomePassword ? Json(new { token = "stand-in-home-token", profiles, deviceId = device }) : Refused(HttpStatusCode.Unauthorized, new { error = "Wrong password." }),
             [_, _, "profiles"] => Json(new { profiles, deviceId = device }),
             [_, _, "open"] => Field("pin") == HomePin ? Json(new { accessToken = Token, userId = UserId, userName = UserName, deviceId = device, serverId = "stand-in-server" }) : Refused(HttpStatusCode.Forbidden, new { error = "This profile has a PIN.", pin = true }),

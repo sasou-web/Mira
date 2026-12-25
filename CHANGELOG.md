@@ -46,6 +46,12 @@
 - **Mira's extension on Jellyfin keeps up from a Mac too (Windows, Mac)**: installed from a Mac, it stayed at that day's version for good, and on a PC that asks “Who's watching?” or opens on a child's profile it could stay behind as well. It now follows Mira each time Jellyfin's administrator opens their account, and Jellyfin restarts only when nobody is watching.
 - **A repository added by hand is never taken back (Windows, Mac)**: a Mira not updated yet no longer holds Jellyfin at its own older version of the extension, even when Jellyfin has no Internet for a moment.
 - **“Restart now” leaves with the administrator (Windows, Mac)**: the messages about Jellyfin's restart no longer stay on the screen of the profile chosen next.
+- **Changing the home's password keeps you in (Windows, Mac, Jellyfin extension)**: changed from your profile of the home, it no longer puts that device out: only the others have the new password to type.
+- **No more Jellyfin sign-in for the family (Windows, Mac)**: when the home's password had changed, or a profile's session had ended, Mira asked for a Jellyfin name and password nobody at home knows. It now goes back to “Who's watching?”, or asks for the home's new password. A profile outside its allowed hours no longer hides the others either (Windows).
+- **A home that was turned off is over everywhere (Windows, Mac)**: its devices kept asking for the password of a home that no longer existed, each time Mira opened. They now say it was turned off and give you the sign-in page.
+- **“Ask every time Mira opens” stays on (Windows, Mac)**: it turned itself off when a device came back into its home.
+- **“Offline” leaves as soon as Jellyfin is back (Windows, Mac)**: after Jellyfin restarted, it could stay at the top of the window for up to five minutes.
+- **Signed out, and it says so (Windows)**: the sign-in page still said “Signed in as…” after signing out, with the good news written as an error.
 
 ## 0.9.34 — 2026-12-25
 
