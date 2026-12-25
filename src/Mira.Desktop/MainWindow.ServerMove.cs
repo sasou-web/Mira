@@ -35,7 +35,8 @@ public partial class MainWindow
             var tailnet = await TailnetDevicesAsync();
             var moved = await ServerMove.FindAsync(client.Connection, tailnet: tailnet, ct: lifetime);
             if (moved is null) _moveFruitless++;
-            if (moved is null || !ReferenceEquals(client, _client) || _playing || InParty) return false;
+            // Answered at its own address meanwhile (_offlineSince forgotten): it stays there.
+            if (moved is null || _offlineSince is null || !ReferenceEquals(client, _client) || _playing || InParty) return false;
             await OpenMovedAsync(client.Connection, moved);
             return true;
         }
@@ -130,12 +131,12 @@ public partial class MainWindow
     /// <summary>
     /// A refresh found Jellyfin silent: at another address, it opens there; otherwise said once, as it stops answering,
     /// and again only when Tailscale now says why in other words (its PC seen off after a time-out said first). An older
-    /// failure, slower to look for Jellyfin elsewhere, says nothing over a later one's words.
+    /// failure, slower to look for Jellyfin elsewhere, says nothing over a later one's words, nor once Jellyfin answered.
     /// </summary>
     private async Task UnansweredAsync(JellyfinClient client, Exception error, bool wasOffline)
     {
         var turn = ++_unansweredTurn;
-        if (await FindMovedServerAsync(client) || !ReferenceEquals(client, _client) || turn < _unansweredSaidTurn) return;
+        if (await FindMovedServerAsync(client) || _offlineSince is null || !ReferenceEquals(client, _client) || turn < _unansweredSaidTurn) return;
         if (wasOffline && (FriendSays(client.Connection, error) is not null || TailnetSays(client.Connection.Server, error) is not { } now || now.Text == _unansweredSaid)) return;
         _unansweredSaidTurn = turn;
         await SayUnansweredAsync(client, error, Friendly(error) + L(" Les informations déjà chargées restent disponibles.", " What’s already loaded stays available."));

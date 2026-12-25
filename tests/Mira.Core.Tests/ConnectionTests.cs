@@ -407,6 +407,18 @@ internal static class ConnectionTests
             var busy = new Handler(async request => { if (request.RequestUri!.Host == "192.168.1.42") await Task.Delay(TimeSpan.FromSeconds(3)); return await new HttpMessageInvoker(Answers(new() { ["192.168.1.42"] = id, ["100.88.12.34"] = id })).SendAsync(request, default); });
             var stayed = await ServerMove.FindAsync(connection, busy, nobody, [(IPAddress.Parse("192.168.1.10"), 24)], ["100.88.12.34"]);
             Assert(stayed is null, "A slow Jellyfin at home left for Tailscale: " + stayed);
+            // A laptop waking at home: its Wi-Fi comes back during the search, after the home address was refused at once, and
+            // Tailscale (its adapter always there) answers a connection asked before it: home all the same.
+            var woke = Stopwatch.StartNew();
+            var waking = new Handler(async request =>
+            {
+                var home = request.RequestUri!.Host == "192.168.1.42";
+                if (home && woke.Elapsed < TimeSpan.FromSeconds(1.5)) throw new HttpRequestException("The network is unreachable.");
+                if (request.RequestUri.Host == "100.88.12.34" && woke.Elapsed < TimeSpan.FromSeconds(1.5)) await Task.Delay(TimeSpan.FromSeconds(3));
+                return await new HttpMessageInvoker(Answers(new() { ["192.168.1.42"] = id, ["100.88.12.34"] = id })).SendAsync(request, default);
+            });
+            stayed = await ServerMove.FindAsync(connection, waking, nobody, [(IPAddress.Parse("192.168.1.10"), 24)], ["100.88.12.34"]);
+            Assert(stayed is null, "A laptop waking at home sent through Tailscale: " + stayed);
             // Another server of the tailnet is never taken; a tailnet that does not answer, nothing.
             Assert(await ServerMove.FindAsync(connection, Answers(new() { ["100.90.1.3"] = "autre" }), nobody, hotel, ["100.90.1.3"]) is null, "Another device taken");
             // With the key, a device of the tailnet proves it too: one that answers with the id only is not taken.

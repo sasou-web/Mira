@@ -37,7 +37,8 @@ public sealed partial class MainWindow
             var moved = MoveForCheck is { } check ? await check(session.Connection)
                 : await ServerMove.FindAsync(session.Connection, tailnet: await TailnetDevicesAsync(), ct: session.Lifetime);
             if (moved is null) _moveFruitless++;
-            if (moved is null || !ReferenceEquals(session, Session) || Player is not null || InParty) return false;
+            // Answered at its own address meanwhile (_offlineSince forgotten): it stays there.
+            if (moved is null || _offlineSince is null || !ReferenceEquals(session, Session) || Player is not null || InParty) return false;
             await OpenMovedAsync(session.Connection, moved);
             return true;
         }
