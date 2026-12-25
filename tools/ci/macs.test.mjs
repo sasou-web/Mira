@@ -29,6 +29,9 @@ test('only the latest run of a branch, ended red, of this repository, not a rele
   assert.deepEqual(chosen({ status: 'queued', conclusion: null }), []);
   assert.deepEqual(chosen({ head_repository: { full_name: 'someone/Mira' } }), []);
   assert.deepEqual(chosen({ head_repository: null }), []);
+  // A fork's newer run on a branch of the same name says nothing of ours.
+  assert.deepEqual(chosen({}, { id: 11, head_repository: { full_name: 'someone/Mira' } }), [10]);
+  assert.deepEqual(chosen({}, { id: 11, head_repository: null }), [10]);
   assert.deepEqual(chosen({ head_branch: 'release/v1.2.3' }), []);
   assert.deepEqual(chosen({ run_attempt: ATTEMPTS - 1 }), [10]);
   assert.deepEqual(chosen({ run_attempt: ATTEMPTS }), []);
