@@ -179,6 +179,78 @@ internal static class SyncTests
             Assert(older.UserData.PlaybackPositionTicks == 60 * TimeSpan.TicksPerSecond, "A later play elsewhere wins");
             return Task.CompletedTask;
         });
+        await Test("Reprise : la place est redemandée au lancement, celle de l'iPhone gagne, même sur une copie gardée (B1-5, B1-6)", async () =>
+        {
+            var store = Store("place-again"); var runtime = 7_200 * TimeSpan.TicksPerSecond; var minute = 60 * TimeSpan.TicksPerSecond; var now = DateTimeOffset.UtcNow;
+            // Left at 20 min here two days ago, delivered since; at 1 h 10 on the iPhone last night.
+            store.Enqueue("stop", Report(20 * minute) with { ItemId = "film" }, now.AddDays(-2));
+            while (store.Peek() is { } entry) store.Acknowledge(entry.Id);
+            var asked = new List<string>();
+            using var client = new JellyfinClient(new("http://localhost/", "u", "Alice", "token", "device"), new Handler(request =>
+            {
+                asked.Add(request.RequestUri!.PathAndQuery);
+                return Task.FromResult(JsonResponse(new { Items = new object[]
+                {
+                    new { Id = "film", UserData = new { PlaybackPositionTicks = 70 * minute, LastPlayedDate = now.AddHours(-10) } },
+                    new { Id = "seen", UserData = new { Played = true, PlaybackPositionTicks = 0L, LastPlayedDate = now.AddHours(-9) } }
+                } }));
+            }));
+            MediaItem Copy(string id) => new() { Id = id, RunTimeTicks = runtime, UserData = new() { PlaybackPositionTicks = 20 * minute, LastPlayedDate = now.AddDays(-2) } };
+            var film = Copy("film"); var seen = Copy("seen"); var gone = Copy("gone");
+            Assert(PlaybackSession.StartAt(film, remember: true) == 1_200, "The place of the copy first");
+            Assert(await LastPlace.AskAsync(client, store, [film, seen, gone], kept: true), "Something changed");
+            Assert(PlaybackSession.StartAt(film, remember: true) == 4_200, $"The iPhone's place: {PlaybackSession.StartAt(film, remember: true)}");
+            Assert(seen.UserData.Played && PlaybackSession.StartAt(seen, remember: true) == 0, "Finished elsewhere: from the start");
+            Assert(PlaybackSession.StartAt(gone, remember: true) == 1_200, "Not on Jellyfin any more: the copy's place stays");
+            Assert(asked.Count == 1 && asked[0].Contains("ids=film,seen,gone") && asked[0].Contains("userId=u"), "One request: " + string.Join(" ", asked));
+            Assert(!await LastPlace.AskAsync(client, store, [film, seen], kept: true), "The same answer: nothing to draw again");
+        });
+        await Test("Reprise : ce qui vient de s'arrêter ici, ou attend encore d'être envoyé, gagne sur Jellyfin", async () =>
+        {
+            var store = Store("place-here"); var runtime = 7_200 * TimeSpan.TicksPerSecond; var minute = 60 * TimeSpan.TicksPerSecond; var now = DateTimeOffset.UtcNow;
+            // Stopped here ten seconds ago (delivered); an episode watched offline three hours ago, not sent yet.
+            store.Enqueue("stop", Report(50 * minute) with { ItemId = "just" }, now.AddSeconds(-10));
+            while (store.Peek() is { } entry) store.Acknowledge(entry.Id);
+            store.Enqueue("stop", Report(15 * minute) with { ItemId = "waiting" }, now.AddHours(-3));
+            using var client = new JellyfinClient(new("http://localhost/", "u", "Alice", "token", "device"), new Handler(_ => Task.FromResult(JsonResponse(new { Items = new object[]
+            {
+                new { Id = "just", UserData = new { PlaybackPositionTicks = 40 * minute, LastPlayedDate = now.AddMinutes(-20) } },
+                new { Id = "waiting", UserData = new { PlaybackPositionTicks = 5 * minute, LastPlayedDate = now.AddDays(-1) } }
+            } }))));
+            var just = new MediaItem { Id = "just", RunTimeTicks = runtime }; var waiting = new MediaItem { Id = "waiting", RunTimeTicks = runtime };
+            await LastPlace.AskAsync(client, store, [just, waiting], kept: false);
+            Assert(just.UserData.PlaybackPositionTicks == 50 * minute && waiting.UserData.PlaybackPositionTicks == 15 * minute, $"This device's: {just.UserData.PlaybackPositionTicks / minute} and {waiting.UserData.PlaybackPositionTicks / minute} min");
+        });
+        await Test("Reprise : Jellyfin muet ou en panne, la place connue sert sans attendre plus que la patience", async () =>
+        {
+            var store = Store("place-silent"); var minute = 60 * TimeSpan.TicksPerSecond;
+            store.Enqueue("stop", Report(30 * minute) with { ItemId = "film" }, DateTimeOffset.UtcNow.AddDays(-1));
+            while (store.Peek() is { } entry) store.Acknowledge(entry.Id);
+            MediaItem Copy() => new() { Id = "film", RunTimeTicks = 120 * minute, UserData = new() { PlaybackPositionTicks = 10 * minute, LastPlayedDate = DateTimeOffset.UtcNow.AddDays(-3) } };
+            var late = new TaskCompletionSource<HttpResponseMessage>();
+            using var silent = new JellyfinClient(new("http://localhost/", "u", "Alice", "token", "device"), new Handler(_ => late.Task));
+            var clock = System.Diagnostics.Stopwatch.StartNew(); var kept = Copy();
+            await LastPlace.AskAsync(silent, store, [kept], kept: true, TimeSpan.FromMilliseconds(80));
+            Assert(clock.ElapsedMilliseconds < 1_500 && kept.UserData.PlaybackPositionTicks == 30 * minute, $"The place this device last had: {kept.UserData.PlaybackPositionTicks / minute} min in {clock.ElapsedMilliseconds} ms");
+            // The answer that comes once the title plays changes nothing under it.
+            late.SetResult(JsonResponse(new { Items = new[] { new { Id = "film", UserData = new { PlaybackPositionTicks = minute } } } })); await Task.Delay(60);
+            Assert(kept.UserData.PlaybackPositionTicks == 30 * minute, "A late answer is dropped");
+            using var broken = new JellyfinClient(new("http://localhost/", "u", "Alice", "token", "device"), new Handler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable))));
+            kept = Copy(); await LastPlace.AskAsync(broken, store, [kept], kept: true);
+            Assert(kept.UserData.PlaybackPositionTicks == 30 * minute, "Jellyfin starting: this device's place");
+            kept = Copy(); await LastPlace.AskAsync(null, store, [kept], kept: true);
+            Assert(kept.UserData.PlaybackPositionTicks == 30 * minute, "No account open: this device's place");
+        });
+        await Test("Fiche ouverte : redessinée quand une place, un « vu », un favori ou un épisode change, pas sinon (B1-5)", () =>
+        {
+            MediaItem Episode(string id, long ticks = 0, bool played = false, bool favorite = false, DateTimeOffset? at = null) =>
+                new() { Id = id, Name = "Episode " + id, Type = "Episode", UserData = new() { PlaybackPositionTicks = ticks, Played = played, IsFavorite = favorite, LastPlayedDate = at } };
+            var drawn = LastPlace.Marks([Episode("1"), Episode("2")]);
+            Assert(drawn == LastPlace.Marks([Episode("1", at: DateTimeOffset.UtcNow), Episode("2")]), "The date of the last play alone shows nothing");
+            foreach (var other in new[] { new[] { Episode("1", ticks: 5), Episode("2") }, [Episode("1", played: true), Episode("2")], [Episode("1", favorite: true), Episode("2")], [Episode("1")], [Episode("1"), Episode("2") with { Name = "Renamed" }] })
+                Assert(drawn != LastPlace.Marks(other), "Said the same: " + LastPlace.Marks(other));
+            return Task.CompletedTask;
+        });
         await Test("Marquage vu : échec puis reprise sans renvoyer l’arrêt déjà livré", async () =>
         {
             var online = false; var stops = 0; var marks = 0;

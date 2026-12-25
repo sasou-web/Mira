@@ -527,6 +527,9 @@ public sealed partial class MainWindow : Window
     /// <summary>Opens the library of a signed-in account.</summary>
     public async Task ActivateAsync(Connection connection, HttpMessageHandler? handler = null)
     {
+        // What plays is the profile's being left: stopped before its session goes, or its place was written to the one that
+        // opens (B2-1). The page under it goes too: not read again, the other profile would wait for Jellyfin.
+        if (Player is { } player) { await player.StopAsync(); await CloseOverlayPlayerAsync(player, refresh: false); }
         await CloseSessionAsync();
         _handler = handler;
         JellyfinClient.DeviceName = "Mac";
@@ -1060,7 +1063,7 @@ public sealed partial class MainWindow : Window
         // In a group, Lecture puts the title on for everyone, this Mac included, at the moment Jellyfin says.
         if (Group.Active && groupStart is null)
         {
-            try { if (item.Type == "Series") item = await PlayerPage.EpisodeOfAsync(session, item); }
+            try { if (item.Type == "Series") item = await PlayerPage.EpisodeOfAsync(session, item); else if (!fromStart) await PlacesAgainAsync(session, [item], kept: KeptCopy(item.Id) is not null); }
             catch (Exception ex) when (Errors.Expected(ex)) { Notice(ex is IOException ? ex.Message : Errors.Friendly(ex)); return; }
             // Another title than the one the group has on: asked first, rather than changed for everyone unannounced.
             if (Group.ConfirmReplace(item, fromStart)) return;
@@ -1097,7 +1100,7 @@ public sealed partial class MainWindow : Window
     {
         if (FocusManager?.GetFocusedElement() is Visual focused && !player.IsVisualAncestorOf(focused)) FocusManager.ClearFocus();
     }
-    internal async Task CloseOverlayPlayerAsync(PlayerPage player)
+    internal async Task CloseOverlayPlayerAsync(PlayerPage player, bool refresh = true)
     {
         if (Player != player) return;
         Player = null;
@@ -1118,7 +1121,7 @@ public sealed partial class MainWindow : Window
         Profile.SaveSettings(Settings);
         if (!browsing) Focus();
         _ = FollowAnimeAfterPlaybackAsync();
-        await RefreshPagesAsync();
+        if (refresh) await RefreshPagesAsync();
     }
     // —— Pointer ——
     private IPointer? _mouse;

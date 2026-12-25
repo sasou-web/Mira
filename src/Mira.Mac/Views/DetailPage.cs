@@ -1523,7 +1523,13 @@ public sealed partial class DetailPage : Page
             _foundShown = true;
             var most = Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
             var top = Math.Clamp(at.Y - (scroll.Viewport.Height - tile.Bounds.Height) / 2, 0, most);
-            if (at.Y + tile.Bounds.Height > scroll.Offset.Y + scroll.Viewport.Height || at.Y < scroll.Offset.Y) scroll.Offset = new Vector(scroll.Offset.X, top);
+            if (at.Y + tile.Bounds.Height > scroll.Offset.Y + scroll.Viewport.Height || at.Y < scroll.Offset.Y)
+            {
+                scroll.Offset = new Vector(scroll.Offset.X, top);
+                // The page laid out there before the tile takes the keyboard: Avalonia brings what takes it into view, from
+                // the place it had before this scroll, and moved the page as far again, past the tile (A4-1).
+                scroll.UpdateLayout();
+            }
             // The keyboard on it instead of « Resume » (Enter plays the one searched for), its ring not shown: unless it went elsewhere meanwhile.
             if (Shell.Current == this && (!IsKeyboardFocusWithin || _play?.IsFocused == true)) button.Focus(Avalonia.Input.NavigationMethod.Unspecified);
         }

@@ -177,11 +177,49 @@ public partial class MainWindow
             .FirstOrDefault(x => x.Item.Id == left.Id || x.Item.Id == left.SeriesId);
         card?.Focus();
     }
+    /// <summary>
+    /// Jellyfin said something changed (a film stopped on the iPhone, an episode that arrived) under an open title page or
+    /// collection: read again and drawn where it is when what it shows did. Left as it was, « Resume » went on from the
+    /// minute of the evening before and sent it to Jellyfin over the iPhone's (B1-5). Left alone when nothing it shows
+    /// changed: Jellyfin speaks for the whole library, and a page being read must not blink for another title.
+    /// </summary>
+    private async Task RefreshOpenPageAsync()
+    {
+        if (_metadata is not { } metadata || _client is not { } client) return;
+        List<MediaItem> Placed(List<MediaItem> titles) { if (_store is { } store) TryCache(() => store.ApplyLocalProgress(titles)); return titles; }
+        try
+        {
+            if (DetailOverlay.Visibility == Visibility.Visible && _detail is { } item && !Unseen(item) && (item.Type != "Series" || _episodesRead))
+            {
+                var version = _detailVersion;
+                var full = await metadata.ItemAsync(item.Id);
+                var episodes = item.Type == "Series" ? await metadata.EpisodesAsync(item.Id) : null;
+                var read = episodes is null ? [] : _catalog.WithoutTrashed(episodes.Items); await Task.Run(() => Placed(read));
+                // The page left, or already read again for a gesture of the person.
+                if (version == _detailVersion && _detail is { } shown && !_playing
+                    && LastPlace.Marks([full, .. read]) != LastPlace.Marks(episodes is null ? [shown] : [shown, .. _episodes])) await RefreshDetailAsync(read: true);
+            }
+            // Its cards being put in order: what the person is doing first.
+            if (ShelfOverlay.Visibility == Visibility.Visible && _shelfBox is { } box && !_shelfEditing)
+            {
+                var version = _shelfVersion;
+                var titles = await client.CollectionTitlesAsync(box.Id, _connectionLifetime.Token); await Task.Run(() => Placed(titles));
+                if (version != _shelfVersion || _shelfEditing || _playing || LastPlace.Marks(titles) == LastPlace.Marks(_shelfTitles)) return;
+                // The keyboard back on its title's card, drawn again.
+                var held = ShelfCards.Children.OfType<MediaCard>().FirstOrDefault(x => x.IsKeyboardFocusWithin)?.Item.Id;
+                await RefreshShelfAsync();
+                if (held is not null && ShelfCards.Children.OfType<MediaCard>().FirstOrDefault(x => x.Item.Id == held) is { } card) card.Focus();
+            }
+        }
+        // Not asked by anyone: nothing to say, the page stays as it was.
+        catch (Exception ex) when (IsExpected(ex)) { }
+    }
     /// <summary>Reloads progress and watched marks of the open page (after playback) without moving it.</summary>
-    private async Task RefreshDetailAsync()
+    /// <param name="read">Jellyfin's answers were just asked for (<see cref="RefreshOpenPageAsync"/>): those serve.</param>
+    private async Task RefreshDetailAsync(bool read = false)
     {
         if (_detail is not { } item || DetailOverlay.Visibility != Visibility.Visible || Unseen(item)) return;
-        var version = ++_detailVersion; _metadata?.Clear();
+        var version = ++_detailVersion; if (!read) _metadata?.Clear();
         if (_metadata is null) { RenderDetailText(item); if (_episodes.Count > 0) RenderEpisodes(); return; }
         var tasks = new List<Task> { LoadDetailMetadataAsync(item, version) };
         if (item.Type == "Series") { tasks.Add(LoadDetailEpisodesAsync(item, version)); tasks.Add(LoadCalendarAsync(item, version)); }

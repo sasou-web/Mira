@@ -79,6 +79,8 @@ public sealed partial class BrowsePage : Page
     private readonly ScrollViewer _genreRow;
     private readonly Border _pickUp = new() { IsVisible = false, Height = 210, Margin = new Thickness(0, 0, 0, 34) };
     private MediaItem? _pickUpItem;
+    /// <summary>The title of the big card, for the self-check.</summary>
+    internal MediaItem? PickUpForCheck => _pickUp.IsVisible ? _pickUpItem : null;
     private readonly DispatcherTimer _typing = new() { Interval = TimeSpan.FromMilliseconds(320) };
     private readonly List<MediaItem> _items = [];
     /// <summary>
@@ -549,6 +551,12 @@ public sealed partial class BrowsePage : Page
             Avalonia.Automation.AutomationProperties.SetName(chip, on ? L($"{chip.Content}, affiché", $"{chip.Content}, shown") : chip.Content as string);
         }
     }
+    /// <summary>What the account played lately, anywhere; nothing where Jellyfin does not say: the card keeps its own order.</summary>
+    private static async Task<List<MediaItem>> PlayedLatelyAsync(Session session)
+    {
+        try { return await session.Client.HistoryAsync(); }
+        catch (Exception ex) when (Errors.Expected(ex)) { return []; }
+    }
     /// <summary>The film last started, or the episode a show is at (Catalog.PickUp): on the whole list only, as on Windows.</summary>
     private async Task LoadPickUpAsync()
     {
@@ -559,8 +567,19 @@ public sealed partial class BrowsePage : Page
             try
             {
                 var resuming = session.Client.ResumeAsync(); var next = _kind == BrowseKind.Series ? session.Client.NextUpAsync() : null;
+                var played = PlayedLatelyAsync(session);
                 var catalog = new Catalog { View = _kind == BrowseKind.Movies ? "Movie" : "Series", Resume = (await resuming).Items, NextUp = next is null ? [] : (await next).Items };
-                await Task.Run(() => Errors.TryCache(() => { session.Store.ApplyLocalProgress(catalog.Resume); session.Store.ApplyLocalProgress(catalog.NextUp); }));
+                // The same row as « Continue watching » of Home: what was played lately says which series comes first, what
+                // was removed from it stays out. Without them, an episode forgotten for months came before the series
+                // finished the evening before, whose next episode has no date of its own (A4-7).
+                var lately = await played; var store = session.Store;
+                await Task.Run(() =>
+                {
+                    var here = Errors.TryCache(store.RecentPlayback) ?? [];
+                    catalog.Resume = Errors.TryCache(() => store.MergeResume(catalog.Resume, here)) ?? catalog.Resume;
+                    catalog.RecentPlayback = ContinueWatching.History(here.Concat(lately)); catalog.HiddenResume = Errors.TryCache(store.HiddenFromResume) ?? [];
+                    Errors.TryCache(() => { store.ApplyLocalProgress(catalog.Resume); store.ApplyLocalProgress(catalog.NextUp); });
+                });
                 item = catalog.PickUp("", Query);
             }
             catch (Exception ex) when (Errors.Expected(ex)) { }

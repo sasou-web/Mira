@@ -266,6 +266,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
                 TranscodingInfo = new { IsVideoDirect = false, IsAudioDirect = true, VideoCodec = "h264", AudioCodec = "aac", Bitrate = 4_000_000, TranscodeReasons = new[] { "ContainerBitrateExceedsLimit" }, HardwareAccelerationType = "videotoolbox" }
             }
         });
+        if (PlacesAnswer(path, query) is { } places) return places;
         if (path.Contains("/Images/") || path == "Items") await Task.Delay(Slow, cancellationToken);
         if (path.Contains("/Images/")) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(await ImageAsync(path)) };
         if (path == "UserItems/Resume") { await Task.Delay(SlowResume, cancellationToken); return Items(ResumeTitles is { } many ? _underWay.Take(many) : _movies.Where(x => Id(x) == "movie-1")); }
@@ -324,7 +325,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         {
             if (Find(path.Split('/')[1]) is not { } item) return new HttpResponseMessage(HttpStatusCode.NotFound);
             if (Type(item) is not ("Movie" or "Episode")) return Json(item);
-            var node = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(item))!.AsObject();
+            var node = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(Placed(item)))!.AsObject();
             var file = Id(item).StartsWith("series") ? _short : _media;
             node["MediaSources"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["Id"] = "source-" + Id(item), ["Container"] = Path.GetExtension(file).TrimStart('.'), ["Size"] = new FileInfo(file).Length, ["Protocol"] = "File", ["Path"] = file, ["MediaStreams"] = new System.Text.Json.Nodes.JsonArray([.. SubtitlesBeside.Select((x, i) => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["Index"] = i, ["Type"] = "Subtitle", ["Codec"] = "subrip", ["Language"] = "fre", ["IsExternal"] = true, ["Path"] = x })]) });
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(node.ToJsonString(), Encoding.UTF8, "application/json") };
@@ -590,7 +591,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         response.Headers.AcceptRanges.Add("bytes");
         return response;
     }
-    private static HttpResponseMessage Items(IEnumerable<object> items) { var list = items.ToList(); return Json(new { Items = list, TotalRecordCount = list.Count }); }
+    private HttpResponseMessage Items(IEnumerable<object> items) { var list = items.Select(Placed).ToList(); return Json(new { Items = list, TotalRecordCount = list.Count }); }
     /// <summary>
     /// « Le foyer » as the extension answers it (HomeController of Mira.Jellyfin): the family's side by the home token in
     /// X-Mira-Home, its refusals by status (401 wrong password or out of the home, 403 a PIN, with what is left), then the

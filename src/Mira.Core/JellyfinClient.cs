@@ -2393,6 +2393,15 @@ public sealed partial class JellyfinClient : IDisposable
             found.AddRange((await GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&ids={string.Join(',', chunk.Select(Uri.EscapeDataString))}&enableImageTypes=Primary,Backdrop,Thumb&imageTypeLimit=1&enableUserData=false", ct)).Items);
         return found;
     }
+    /// <summary>What Jellyfin knows now of these titles for this account: where they were left, watched, favourite; those it no longer has are left out (<see cref="LastPlace"/>).</summary>
+    public async Task<Dictionary<string, UserData>> PlacesAsync(IEnumerable<string> ids, CancellationToken ct = default)
+    {
+        var places = new Dictionary<string, UserData>(StringComparer.Ordinal);
+        foreach (var chunk in ids.Distinct().Chunk(100))
+            foreach (var item in (await GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&ids={string.Join(',', chunk.Select(Uri.EscapeDataString))}&enableUserData=true&enableImages=false&enableTotalRecordCount=false", ct)).Items)
+                places[item.Id] = item.UserData;
+        return places;
+    }
     /// <summary>
     /// The episode Jellyfin would play next for one series (resumable first, then the following one); one without a number
     /// only once the numbered ones are watched (<see cref="EpisodePages.Next"/>), its episodes asked for then.

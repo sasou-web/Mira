@@ -69,11 +69,11 @@ public partial class MainWindow
                 return;
             }
             // Mira's own engine loads in the background while Jellyfin answers, once for Mira's life (MpvEngine.Preload).
-            var engineLoaded = MpvEngine.Preload(engine);
+            var engineLoaded = MpvEngine.Preload(engine); var placed = false;
             if (item.Type == "Series" && !_demo && _client is not null)
             {
                 // Jellyfin's own "next up" for the series: the episode in progress, else the one after the last watched.
-                var next = await NextEpisodeAsync(_client, item.Id);
+                var next = await NextEpisodeAsync(_client, item.Id); placed = next is not null;
                 if (next is null)
                 {
                     var episodes = _metadata is { } metadata ? await metadata.EpisodesAsync(item.Id) : await _client.EpisodesAsync(item.Id);
@@ -82,20 +82,24 @@ public partial class MainWindow
                 }
                 item = next ?? throw new IOException(L("Aucun épisode disponible.", "No episodes available."));
             }
+            // Where it was left, asked again: the page it starts from may be hours old, and the title further on since, on
+            // the iPhone (LastPlace). Waited for where the place decides something; the lights go down meanwhile.
+            var place = placed || _demo || fromStart || groupStart is not null || !_settings.RememberPosition || LiveLocation(item) is not null ? Task.CompletedTask : PlaceAgainAsync(item);
             if (InGroup && groupStart is null && LiveLocation(item) is null)
             {
+                await place;
                 if (await AskGroupAsync(item, fromStart, completePrevious, chosen)) return;
                 groupStart = _groupQueue?.StartTicks ?? 0;
             }
             // A title in several files: its parts one after the other, each under its own id; « Lecture » resumes in the
             // part left halfway (MovieParts). Not for a group, whose queue Jellyfin keeps.
             if (groupStart is not null || _demo || _client is null) _parts = null;
-            else if (MovieParts.Has(item)) { _parts = await PartsAsync(_client, item); if (_parts is not null) item = _parts.Start(fromStart); }
+            else if (MovieParts.Has(item)) { await place; _parts = await PartsAsync(_client, item); if (_parts is not null) item = _parts.Start(fromStart); }
             else if (_parts?.Holds(item.Id) != true) _parts = null;
             // The next part after the end of one: the same title goes on, not a new start for « Tu regardes toujours ? ».
             var nextPart = _parts is { } playingParts && playingParts.Holds(asked.Id) && asked.Id != playingParts.Title.Id;
             // « Bande-annonce avant le film »: its trailer kept on the server first, the film waiting behind the pill (MainWindow.Trailers.cs).
-            MediaItem? film = null;
+            MediaItem? film = null; if (_settings.TrailerFirst) await place;
             if (!trailerDone && !_demo && groupStart is null && LiveLocation(item) is null && await TrailerBeforeAsync(item, fromStart) is { } trailer) { film = item; item = trailer; }
             // The page leaves while the stream opens: the title's picture stays and its lights go down (MainWindow.HouseLights.cs),
             // or, where it cannot, the page darkens. The player comes up behind it, not in one cut.
@@ -107,6 +111,8 @@ public partial class MainWindow
                 // before, still playing unseen), and a slow stream shows the spinner instead of a black window (ShowOpeningAsync).
                 opening = _playOpening = new CancellationTokenSource(); _playOpeningCommitted = false; _ = ShowOpeningAsync(opening, left);
             }
+            // Given up with Échap meanwhile: a copy kept on this PC has no stream to cancel.
+            await place; opening?.Token.ThrowIfCancellationRequested();
             string location; string? authorization = null; MediaSource? source = null; string session = ""; OfflineCopy? kept = null; ServerStream? stream = null;
             // The series' tracks, read once: Jellyfin's conversion, mpv's audio order before the file opens, then the tracks.
             var memory = _demo ? null : await SeriesMemoryAsync(item);
@@ -760,6 +766,9 @@ public partial class MainWindow
         var waited = _mpv?.CalledWhileOpening is { Count: > 0 } calls ? ", waited for mpv while it opened: " + string.Join(", ", calls) : "";
         FrameProbe.Note(string.Create(CultureInfo.InvariantCulture, $"next title shown {_nextTitleShown.Value.Ms:0} ms after the one before stopped, engine {(kept ? "kept" : "new")}{waited}"));
     }
+    /// <summary>Where a title about to start was left, from Jellyfin, or from this PC where it does not answer (<see cref="LastPlace"/>).</summary>
+    private Task PlaceAgainAsync(MediaItem item) =>
+        LastPlace.AskAsync(_offlineSince is null ? _client : null, _store, [item], kept: KeptCopy(item.Id) is not null, ct: _connectionLifetime.Token);
     private async Task<MediaItem?> GetNextAsync(MediaItem current, bool quiet = false) => (await EpisodeContextAsync(current, quiet)).Next;
     /// <summary>
     /// The parts of a title in several files; out of reach of Jellyfin, those kept on this PC with it (« Garder sur ce PC »),
@@ -772,7 +781,7 @@ public partial class MainWindow
         {
             if (KeptCopy(title.Id) is not { Parts.Count: > 0 } kept) return null;
             var parts = kept.Parts.Select(x => x.Item with { UserData = x.Item.UserData with { } }).ToList();
-            if (_store is { } store) await Task.Run(() => TryCache(() => store.ApplyLocalProgress(parts)));
+            if (_store is { } store) await Task.Run(() => TryCache(() => store.ApplyLocalProgress(parts, kept: true)));
             return new MovieParts(title, parts);
         }
     }
