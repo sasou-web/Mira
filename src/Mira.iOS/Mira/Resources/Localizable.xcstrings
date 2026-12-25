@@ -4563,6 +4563,16 @@
         }
       }
     },
+    "Waiting for the new password": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attend le nouveau mot de passe"
+          }
+        }
+      }
+    },
     "Watch": {
       "localizations": {
         "fr": {

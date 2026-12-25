@@ -310,6 +310,8 @@ struct HomeDeviceInfo: Decodable, Sendable, Hashable, Identifiable {
     var seen: Date?
     var profile: String?
     var profileName: String?
+    /// Put out by the home's new password, still on its Tailscale network: typing it brings it back (nil: an older extension).
+    var waiting: Bool?
 }
 
 /// The home as its administrator sees it (GET Mira/home/settings).
@@ -440,6 +442,8 @@ extension JellyfinClient {
     /// A device out of the home.
     func homeRemoveDevice(_ id: String) async throws {
         let (status, data, _) = try await homeAdmin("DELETE", "Mira/home/devices/\(id)", body: nil)
+        // Gone since the list was read (back with the new password, under another id): the list read again says so.
+        if status == 404 { return }
         try Self.homeCheck(status, data)
     }
 
