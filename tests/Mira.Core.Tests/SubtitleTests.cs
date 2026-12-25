@@ -421,6 +421,9 @@ internal static class SubtitleTests
             // A track of signs and songs only is no reference (Samurai Champloo on the Dell: 14 % of the time).
             Assert(SubtitleAlign.SignsOnly("Signs & Songs") && SubtitleAlign.SignsOnly("Forced") && SubtitleAlign.SignsOnly("S&S [Commie]")
                 && !SubtitleAlign.SignsOnly("Full Subs with Signs & Songs") && !SubtitleAlign.SignsOnly("[Reza] Official Subs w/ GJM TS - Honorifics") && !SubtitleAlign.SignsOnly(null) && !SubtitleAlign.SignsOnly("Dubtitle"), "Signs only");
+            // The same named in French (2026-12-25): « Panneaux », « Forcés », « Chansons »; « Complet (panneaux inclus) » is a full one.
+            Assert(new[] { "Panneaux", "Panneaux et chansons", "Forcés", "Français (forcé)", "FR Forces", "Chansons" }.FirstOrDefault(t => !SubtitleAlign.SignsOnly(t)) is null
+                && new[] { "Complet", "Complets + panneaux", "Dialogues et chansons", "Intégrale avec chansons", "Air Force One" }.FirstOrDefault(SubtitleAlign.SignsOnly) is null, "Signs only, in French");
             return Task.CompletedTask;
         });
         await Test("Synchroniser : la piste de la vidéo, trouvée où elle est sur un son plein de musique, acceptée ; celle d'un autre épisode jamais", () =>

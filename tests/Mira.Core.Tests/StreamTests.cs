@@ -273,11 +273,14 @@ internal static class StreamTests
             var fixture = JsonNode.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "subtitle-start.json")))!;
             var cases = fixture["cases"]!.AsArray();
             Assert(cases.Count > 10, "The shared cases");
-            foreach (var row in cases)
+            // Those with titles apart: « Signs & Songs », which files do not mark as forced, is not a full track.
+            var titled = fixture["titled"]!.AsArray();
+            Assert(titled.Count > 5, "The shared cases with titles");
+            foreach (var row in cases.Concat(titled))
             {
                 var (name, order, audio) = (row!["name"]!.GetValue<string>(), row["order"]!.GetValue<string>(), row["audio"]?.GetValue<string>());
                 var subtitles = row["subtitles"]!.AsArray().Select((x, i) => new StartSubtitles.Track((10 + i).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    x!["lang"]?.GetValue<string>(), x["forced"]?.GetValue<bool>() == true, x["default"]?.GetValue<bool>() == true)).ToList();
+                    x!["lang"]?.GetValue<string>(), x["forced"]?.GetValue<bool>() == true, x["default"]?.GetValue<bool>() == true, x["title"]?.GetValue<string>())).ToList();
                 var expected = row["expected"];
                 var (decided, id) = StartSubtitles.Choose(subtitles, audio, order);
                 var player = expected?.GetValueKind() == JsonValueKind.String;
@@ -287,11 +290,11 @@ internal static class StreamTests
                 var source = new MediaSource
                 {
                     Id = "source-1",
-                    MediaStreams = [new MediaStream { Index = 1, Type = "Audio", Language = audio }, .. subtitles.Select(t => new MediaStream { Index = int.Parse(t.Id, System.Globalization.CultureInfo.InvariantCulture), Type = "Subtitle", Codec = "subrip", Language = t.Language, IsForced = t.Forced, IsDefault = t.Default, IsTextSubtitleStream = true })],
+                    MediaStreams = [new MediaStream { Index = 1, Type = "Audio", Language = audio }, .. subtitles.Select(t => new MediaStream { Index = int.Parse(t.Id, System.Globalization.CultureInfo.InvariantCulture), Type = "Subtitle", Codec = "subrip", Language = t.Language, Title = t.Title, IsForced = t.Forced, IsDefault = t.Default, IsTextSubtitleStream = true })],
                 };
                 Assert(ServerStreams.SubtitleFor(source, 1, order)?.ToString(System.Globalization.CultureInfo.InvariantCulture) == wanted, $"{name}, converted: {ServerStreams.SubtitleFor(source, 1, order)}");
                 var list = new JsonArray(new JsonObject { ["id"] = 1, ["type"] = "audio", ["lang"] = audio, ["selected"] = true });
-                foreach (var t in subtitles) list.Add(new JsonObject { ["id"] = int.Parse(t.Id, System.Globalization.CultureInfo.InvariantCulture), ["type"] = "sub", ["lang"] = t.Language, ["default"] = t.Default, ["external"] = true, ["external-filename"] = $"http://jellyfin.example/Videos/item-1/source-1/Subtitles/{t.Id}/0/Stream.srt" });
+                foreach (var t in subtitles) list.Add(new JsonObject { ["id"] = int.Parse(t.Id, System.Globalization.CultureInfo.InvariantCulture), ["type"] = "sub", ["lang"] = t.Language, ["title"] = t.Title, ["default"] = t.Default, ["external"] = true, ["external-filename"] = $"http://jellyfin.example/Videos/item-1/source-1/Subtitles/{t.Id}/0/Stream.srt" });
                 var forcedFiles = subtitles.Where(t => t.Forced).Select(t => $"http://jellyfin.example/Videos/item-1/source-1/Subtitles/{t.Id}/0/Stream.srt").ToList();
                 var sid = StartSubtitles.ForMpv(list.ToJsonString(), order, forcedFiles);
                 Assert(sid == (player ? null : wanted ?? "no"), $"{name}, mpv: {sid ?? "mpv's own choice"}");

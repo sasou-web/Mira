@@ -24,5 +24,16 @@
     { "name": "Mira en français, film en espagnol aux sous-titres espagnols : le choix du lecteur", "order": "fre,fra,fr,eng,en", "audio": "spa", "subtitles": [{ "lang": "spa" }], "expected": "player" },
     { "name": "Mira en français, film en espagnol : ses sous-titres espagnols forcés", "order": "fre,fra,fr,eng,en", "audio": "spa", "subtitles": [{ "lang": "spa" }, { "lang": "spa", "forced": true }], "expected": 1 },
     { "name": "Sans langue réglée : le choix du lecteur", "order": "", "audio": "eng", "subtitles": [{ "lang": "fre" }], "expected": "player" }
+  ],
+  "titled": [
+    { "name": "Anime en deux langues : les sous-titres complets, pas « Signs & Songs » que le fichier met par défaut", "order": "eng,en,fre,fra,fr", "audio": "jpn", "subtitles": [{ "lang": "eng", "title": "Signs & Songs", "default": true }, { "lang": "eng", "title": "Full Subtitles" }], "expected": 1 },
+    { "name": "Les complets sans nom, après « Signs/Songs [Group] »", "order": "eng,en,fre,fra,fr", "audio": "jpn", "subtitles": [{ "lang": "eng", "title": "Signs/Songs [Group]" }, { "lang": "eng" }], "expected": 1 },
+    { "name": "Mira en français : « Complet », pas « Panneaux et chansons »", "order": "fre,fra,fr,eng,en", "audio": "jpn", "subtitles": [{ "lang": "fre", "title": "Panneaux et chansons", "default": true }, { "lang": "fre", "title": "Complet" }], "expected": 1 },
+    { "name": "Des panneaux seulement en français : les sous-titres anglais complets", "order": "fre,fra,fr,eng,en", "audio": "jpn", "subtitles": [{ "lang": "fre", "title": "Forcés" }, { "lang": "eng", "title": "Full" }], "expected": 1 },
+    { "name": "« Full Subs with Signs & Songs » est complet", "order": "eng,en,fre,fra,fr", "audio": "jpn", "subtitles": [{ "lang": "eng", "title": "Full Subs with Signs & Songs" }, { "lang": "eng", "title": "Dubtitle" }], "expected": 0 },
+    { "name": "« Dialogues et panneaux » est complet", "order": "fre,fra,fr,eng,en", "audio": "jpn", "subtitles": [{ "lang": "fre", "title": "Dialogues et panneaux" }, { "lang": "eng" }], "expected": 0 },
+    { "name": "Rien que des panneaux : eux plutôt que rien", "order": "eng,en,fre,fra,fr", "audio": "jpn", "subtitles": [{ "lang": "eng", "title": "Signs & Songs" }], "expected": 0 },
+    { "name": "Rien que des panneaux, dans deux langues : la première de la liste", "order": "fre,fra,fr,eng,en", "audio": "jpn", "subtitles": [{ "lang": "eng", "title": "Signs" }, { "lang": "fre", "title": "Panneaux" }], "expected": 1 },
+    { "name": "Doublage anglais, Mira en anglais : rien, comme sans titre", "order": "eng,en,fre,fra,fr", "audio": "eng", "subtitles": [{ "lang": "eng", "title": "Signs & Songs" }, { "lang": "eng", "title": "Full Subtitles" }], "expected": null }
   ]
 }
