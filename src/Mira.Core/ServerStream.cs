@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -350,6 +351,16 @@ public sealed class StreamRecovery
     /// refusal (Jellyfin busy for a moment) still gets its retries.
     /// </summary>
     public const int RefusedLimit = 3;
+    /// <summary>
+    /// Refusals in a row once <paramref name="why"/> stopped a reopening, <paramref name="up"/> when Jellyfin answered its
+    /// ping: none while it starts (<see cref="Starting"/>), which ended the film of whoever watched while it restarted.
+    /// </summary>
+    public static int Refusals(int before, bool up, Exception why) => Starting(why) ? 0 : up ? before + 1 : before;
+    /// <summary>
+    /// Jellyfin still starting: 503 to all but its ping. Jellyfin 10.10 and 10.11 stay so 9 s, whatever the computer (a trial
+    /// of ffmpeg), 12.4 two (measured on 2026-12-25): the stream is waited for, as while it is silent.
+    /// </summary>
+    public static bool Starting(Exception why) => why is HttpRequestException { StatusCode: HttpStatusCode.ServiceUnavailable };
     private double? _reopenedAt;
     /// <summary>An end at <paramref name="position"/> before <see cref="LibraryStore.WatchedThreshold"/> of the title: a cut.</summary>
     public static bool CutShort(double position, double duration) => duration > 0 && position < duration * LibraryStore.WatchedThreshold;

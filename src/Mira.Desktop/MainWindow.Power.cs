@@ -139,6 +139,8 @@ public partial class MainWindow
             if (await ReopenStreamAsync(always: true, paused: true)) _recoveryLoad = true;
             else if (generation == _playGeneration) { _wake = WakeState.None; EndReopenLoading(); }
         }
+        // Jellyfin still starting behind its ping: waited for and opened again as after a cut, paused as it is.
+        catch (Exception ex) when (StreamRecovery.Starting(ex)) { _ = RecoverStreamAsync(generation); }
         catch (Exception ex) when (IsExpected(ex))
         {
             await StopPlaybackAsync(); ReturnToLibrary();

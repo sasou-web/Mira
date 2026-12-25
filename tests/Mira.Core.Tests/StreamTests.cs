@@ -344,6 +344,14 @@ internal static class StreamTests
             Assert(recovery.Step(true) == RecoveryStep.Reopen, "Past 30 s: the next cut is reopened again");
             recovery.Reopening(700); recovery.Reset();
             Assert(recovery.Step(true) == RecoveryStep.Reopen, "Another try starts over");
+            // Jellyfin 10.10 and 10.11 restarted: their ping answers 9 s before the rest, which says 503. Never a refusal, and
+            // the ones before it are forgotten; a title taken away (404) still gives up after three.
+            Exception starting = new HttpRequestException("starting", null, HttpStatusCode.ServiceUnavailable), gone = new HttpRequestException("gone", null, HttpStatusCode.NotFound);
+            var refused = 0;
+            for (var i = 0; i < 5; i++) refused = StreamRecovery.Refusals(refused, up: true, starting);
+            Assert(refused == 0 && StreamRecovery.Starting(starting) && !StreamRecovery.Starting(gone), $"Jellyfin starting counted as {refused} refusals");
+            refused = StreamRecovery.Refusals(StreamRecovery.Refusals(refused, true, gone), up: false, gone);
+            Assert(refused == 1 && StreamRecovery.Refusals(refused, true, starting) == 0 && StreamRecovery.Refusals(StreamRecovery.Refusals(refused, true, gone), true, gone) == StreamRecovery.RefusedLimit, "A title taken away: three refusals");
             Assert(!StreamRecovery.Stuck(TimeSpan.FromSeconds(14), moved: true) && StreamRecovery.Stuck(TimeSpan.FromSeconds(15), moved: true), "Played, then 15 s without data: stuck");
             Assert(!StreamRecovery.Stuck(TimeSpan.FromSeconds(30), moved: false) && StreamRecovery.Stuck(TimeSpan.FromSeconds(45), moved: false), "Opened or moved: 45 s");
             var session = new PlaybackSession();
