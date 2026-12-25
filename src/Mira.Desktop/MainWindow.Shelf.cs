@@ -289,7 +289,7 @@ public partial class MainWindow
             var place = ordered.IndexOf(title);
             var card = new MediaCard(title, false, i, _settings, _demo, CollectionShelf.Number(place), CollectionShelf.TitleLine(title), upNext: ReferenceEquals(title, up));
             card.Resize(width);
-            card.Click += async (_, _) => await ShowDetailsAsync(title, from: card);
+            card.Click += async (_, _) => await ShowDetailsAsync(title);
             card.HoverEntered += x => x.SetHover(true); card.FocusEntered += x => x.SetHover(true); card.HoverLeft += x => x.SetHover(false);
             var menu = CardMenu(card, false);
             // In its collection, a title can leave it.
