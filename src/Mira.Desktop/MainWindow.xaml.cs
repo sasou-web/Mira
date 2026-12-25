@@ -254,7 +254,7 @@ public partial class MainWindow : Window
         _ = opening.ContinueWith(done => ErrorLog.Append(AppFiles.ProfileDirectory, done.Exception!.GetBaseException()), CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         return false;
     }
-    private Task? _startupRevealTask;
+    private Task? _startupRevealTask, _detailRehearsed;
     private Task RevealStartupAsync() => _startupRevealTask ??= RevealStartupCoreAsync();
     private async Task RevealStartupCoreAsync()
     {
@@ -269,6 +269,7 @@ public partial class MainWindow : Window
         StartTimes.Mark(StartupTimeline.Lifting, DateTimeOffset.Now);
         await OpenAsync();
         StartTimes.Mark(StartupTimeline.Lifted, DateTimeOffset.Now);
+        _detailRehearsed = RehearseDetailAsync();
         _startupComplete = true; FrameProbe.Note($"frame probe on: render tier {System.Windows.Media.RenderCapability.Tier >> 16}, reduced motion {Motion.Reduced}, opening {_openingReport}; {StartTimes}");
     }
     // The fictional catalogue of the checks and of the gallery (--demo): the app itself offers no demo.

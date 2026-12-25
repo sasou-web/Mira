@@ -261,7 +261,6 @@ public partial class MainWindow
     private async Task ShowUnseenAsync(MediaItem item, int version)
     {
         _detailArtDone = _similarDone = true;
-        await TitleLandedAsync(); if (version != _detailVersion) return;
         _episodesRead = true; FillSeasons(); RenderEpisodes(); UpdateDetailPlayLabel();
         if (OwnClient is not { } client || item.Coming is not { } show) return;
         try
