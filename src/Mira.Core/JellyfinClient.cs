@@ -2011,13 +2011,18 @@ public sealed partial class JellyfinClient : IDisposable
         if (mira.Any(url => MiraWeb.PinnedVersion(url) is { } pinned && pinned >= version)) return true;
         if (await WebAppVersionAsync(ct) is { } installed && installed >= version) return true;
         // The latest release's repository: what it offers, only Jellyfin knows. Not said in time (another repository of its
-        // that doesn't answer), it stays: Jellyfin's own update task follows it.
+        // that doesn't answer), or nothing offered (Jellyfin without Internet for now: 404 on 12.4), it stays: Jellyfin's
+        // own update task follows it, and this version's repository would be out of its reach just as much.
         if (mira.Any(url => MiraWeb.PinnedVersion(url) is null))
-            try { if (await OfferedWebAppAsync(ct) is { } offered && offered > version) return true; }
+            try
+            {
+                if (await OfferedWebAppAsync(ct) is not { } offered) return false;
+                if (offered > version) return true;
+            }
             catch (Exception ex) when (!ct.IsCancellationRequested && ExpectedErrors.Are(ex)) { return false; }
         return await PinAsync(repositories, await verified(), ct) is null;
     }
-    /// <summary>The newest version of Mira's plugin that Jellyfin's repositories offer it, read by Jellyfin itself; null when none does.</summary>
+    /// <summary>The newest version of Mira's plugin that Jellyfin's repositories offer it, read by Jellyfin itself; null when none does, or when it can't reach them.</summary>
     private async Task<Version?> OfferedWebAppAsync(CancellationToken ct)
     {
         using var response = await _http.GetAsync($"Packages/{Uri.EscapeDataString(MiraWeb.PluginName)}?assemblyGuid={MiraWeb.PluginId}", ct);
