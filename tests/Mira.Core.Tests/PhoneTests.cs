@@ -560,6 +560,38 @@ internal static class PhoneTests
             admin = false; plugins = Plugins(("0.9.17.0", "Superseded"), ("0.9.18.0", "Restart"));
             Assert(await client.WebAppAwaitingRestartAsync() is null, "A guest told about Jellyfin’s plugins");
         });
+        await Test("Extension Mira : un dépôt « dernière version » ajouté à la main ne recule pas sous un Mira plus ancien", async () =>
+        {
+            // The repository of the wiki's manual route, Jellyfin's extension a little behind: 0.9.33 served, the latest release 0.9.35.
+            string repositories = "", offered = ""; var calls = new List<string>(); var slow = false;
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alex", "secret", "device"), new Handler(async request =>
+            {
+                var path = request.RequestUri!.AbsolutePath.TrimStart('/'); calls.Add($"{request.Method} {path}");
+                HttpResponseMessage Json(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+                if (path == "Repositories" && request.Method == HttpMethod.Post) { repositories = await request.Content!.ReadAsStringAsync(); return new(HttpStatusCode.NoContent); }
+                if (path == "Repositories") return Json(repositories);
+                if (path == "Plugins") return Json($$"""[{"Name":"Mira","Version":"0.9.33.0","Id":"{{MiraWeb.PluginId:N}}","Status":"Active"}]""");
+                // As Jellyfin 12.4 answers it, « version » in lower case beside « VersionNumber ».
+                if (path == "Packages/Mira" && slow) throw new TaskCanceledException("Jellyfin is still reading its repositories");
+                if (path == "Packages/Mira" && offered.Length > 0) return Json($$"""{"name":"Mira","guid":"{{MiraWeb.PluginId:N}}","versions":[{"version":"{{offered}}","VersionNumber":"{{offered}}","targetAbi":"10.9.0.0"}]}""");
+                return new(HttpStatusCode.NotFound);
+            }));
+            async Task<(bool Settled, string? Repository)> Open(Version mira, string latest)
+            {
+                repositories = $$"""[{"Name":"Mira","Url":"{{MiraWeb.LatestRepository}}","Enabled":true}]"""; offered = latest; calls.Clear();
+                var settled = await client.KeepWebAppCurrentAsync(mira, () => Task.FromResult(MiraWeb.RepositoryFor(mira)));
+                return (settled, JsonDocument.Parse(repositories).RootElement.EnumerateArray().Single().GetProperty("Url").GetString());
+            }
+            // A Mira not updated yet: Jellyfin would have been held at 0.9.34 when 0.9.35 was on offer.
+            Assert(await Open(new(0, 9, 34), "0.9.35.0") is (true, MiraWeb.LatestRepository) && !calls.Contains("POST Repositories"), "Taken back to an older Mira’s version: " + repositories);
+            // This Mira is the latest: its checked repository takes over, as the guide's does (docs/INSTALLATION-WEB.md).
+            Assert(await Open(new(0, 9, 35), "0.9.35.0") is (true, { } pinned) && pinned == MiraWeb.RepositoryFor(new(0, 9, 35)), "Not moved to the checked version: " + repositories);
+            // Jellyfin can't read the repository (nothing offered): the checked one replaces it, as before.
+            Assert(await Open(new(0, 9, 34), "") is (true, { } alone) && alone == MiraWeb.RepositoryFor(new(0, 9, 34)), "An unreadable repository kept: " + repositories);
+            // Jellyfin didn't say in time what it offers: left as it is, looked at again at the next opening.
+            slow = true;
+            Assert(await Open(new(0, 9, 34), "0.9.35.0") is (false, MiraWeb.LatestRepository), "Moved without knowing what the repository offers: " + repositories);
+        });
         await Test("Mira web : au démarrage, le dépôt de Mira avance jusqu’à cette version vérifiée, jamais en arrière, sans rien installer", async () =>
         {
             var version = new Version(0, 7, 5); var pinned = MiraWeb.RepositoryFor(version);
@@ -578,6 +610,8 @@ internal static class PhoneTests
                 if (path == "Repositories" && request.Method == HttpMethod.Get) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(repositories, Encoding.UTF8, "application/json") };
                 if (path == "Repositories" && request.Method == HttpMethod.Post) { repositories = await request.Content!.ReadAsStringAsync(); return new HttpResponseMessage(HttpStatusCode.NoContent); }
                 if (path == "Plugins" && request.Method == HttpMethod.Get) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(plugins, Encoding.UTF8, "application/json") };
+                // The latest release is this version.
+                if (path == "Packages/Mira") return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"name":"Mira","versions":[{"version":"0.7.5.0"}]}""", Encoding.UTF8, "application/json") };
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
             }));
             Task<string> Verified() { verified++; return Task.FromResult(pinned); }
@@ -587,7 +621,7 @@ internal static class PhoneTests
                 repositories = registered; plugins = installed; calls.Clear(); verified = 0;
                 var settled = await client.KeepWebAppCurrentAsync(version, Verified);
                 // Whatever happens at startup: nothing installed, nothing restarted, Jellyfin's update task does the rest.
-                Assert(calls.All(c => c is "GET Repositories" or "GET Plugins" or "POST Repositories"), "Startup did more than move the repository: " + string.Join(", ", calls));
+                Assert(calls.All(c => c is "GET Repositories" or "GET Plugins" or "GET Packages/Mira" or "POST Repositories"), "Startup did more than move the repository: " + string.Join(", ", calls));
                 return settled;
             }
             // Mira 0.7.4 registered the latest release's repository; Mira web is still 0.7.4: the repository moves to 0.7.5's,
