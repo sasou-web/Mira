@@ -97,7 +97,10 @@ public partial class MainWindow
     private async void OfflineRetry_Click(object sender, RoutedEventArgs e)
     {
         OfflineRetry.IsEnabled = false;
-        try { await RefreshAsync(); }
+        // As on Mac, looked for elsewhere now, without the wait Mira's own searches leave between them (ServerMove.After, up
+        // to 30 min), and to its end before « toujours pas » is said.
+        _moveSearched = DateTimeOffset.MinValue;
+        try { await RefreshAsync(); while (_moveSearching) await Task.Delay(100); }
         finally { OfflineRetry.IsEnabled = true; }
         if (_client is { } client && _sync is { } sync && SyncStatus.Offline(sync.LastSynced, _offlineSince))
             await SayUnansweredAsync(client, null, L("Jellyfin ne répond toujours pas. Mira réessaie tout seul et te le dira dès qu’il répond.", "Jellyfin still isn’t answering. Mira keeps trying on its own and will tell you as soon as it answers."));

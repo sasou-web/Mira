@@ -33,9 +33,17 @@ public static partial class SelfCheck
             await window.NetworkChangedAsync(); var network = searched - first - asked - paced;
             check(first == 1 && asked == 1 && paced == 0 && network == 1 && said.StartsWith(Lang.L("Jellyfin ne répond toujours pas", "Jellyfin still isn’t answering"), StringComparison.Ordinal),
                 "Jellyfin injoignable : « Réessayer » et un autre réseau le cherchent ailleurs, les essais de Mira à leur rythme", $"page {first}, Réessayer {asked} (« {said} »), essais {paced}, réseau {network}");
+            // « Réessayer » pressed while Mira already looks for it: the end of that search awaited, not another one.
+            var looks = window.MoveForCheck; var going = new TaskCompletionSource<Connection?>(); var under = 0;
+            window.MoveForCheck = _ => { under++; return going.Task; };
+            var own = window.NetworkChangedAsync(); await Until(() => under > 0, 5);
+            var pressed = window.RetryForCheck(); await Task.Delay(500); var early = window.NoticeText;
+            going.SetResult(null); await Task.WhenAll(own, pressed); var late = window.NoticeText ?? ""; window.HideNotice();
+            check(early is null && under == 1 && late.StartsWith(Lang.L("Jellyfin ne répond toujours pas", "Jellyfin still isn’t answering"), StringComparison.Ordinal),
+                "Jellyfin déjà cherché ailleurs : « Réessayer » attend la fin de cette recherche avant de dire qu’il ne répond toujours pas", $"{under} recherche(s), pendant « {early} », après « {late} »");
             // Back at its own address while it is looked for elsewhere (a laptop waking at home, its Wi-Fi a moment later):
             // whatever the search ends with, the account stays there and nothing says that Jellyfin does not answer.
-            var (looks, away) = (window.MoveForCheck, ServerMove.Away(home, "http://100.88.12.34:8096")); var stays = new List<string>();
+            var away = ServerMove.Away(home, "http://100.88.12.34:8096"); var stays = new List<string>();
             foreach (var end in new[] { null, away })
             {
                 var held = new TaskCompletionSource<Connection?>(); window.MoveForCheck = _ => held.Task;
