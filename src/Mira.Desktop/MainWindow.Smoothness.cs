@@ -29,6 +29,7 @@ public partial class MainWindow
     private void InitializeSmoothness()
     {
         FramePace.Start(Dispatcher);
+        WheelTrial.Start(this, text => SetNotice(text));
         // Pictures while they come and go (Motion.Page). The library's background, the window's under it until now, makes
         // its picture opaque: its text keeps ClearType in it. Réglages and Aide keep their window alone as one (RiseSheet).
         foreach (var page in new FrameworkElement[] { LibraryScroll, ShelfOverlay, DetailOverlay, TorLinkOverlay, DiscoverOverlay, LoginOverlay, PartyOverlay }) Motion.SetPage(page, true);

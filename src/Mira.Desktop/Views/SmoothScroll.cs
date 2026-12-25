@@ -43,16 +43,19 @@ public static class SmoothScroll
         {
             if (node is ComboBox || node is TextBoxBase) return;
             if (!horizontal && node is ScrollViewer row && GetAcross(row) && (e.Delta > 0 ? row.HorizontalOffset > .5 : row.HorizontalOffset < row.ScrollableWidth - .5))
-            { By(row, -e.Delta / 120d * 160, true); e.Handled = true; return; }
+            { By(row, -e.Delta / 120d * 160, true, wheel: true); e.Handled = true; return; }
             if (node is ScrollViewer nested && (horizontal ? nested.ScrollableWidth > 0 : CanMove(nested, e.Delta))) { target = nested; break; }
         }
         if (horizontal && target.ScrollableWidth <= 0) return;
-        By(target, -e.Delta / 120d * Notch(outer), horizontal);
+        WheelTrial.Turned(e);
+        By(target, -e.Delta / 120d * Notch(outer), horizontal, wheel: true);
         // Handle in the tunneling phase, before a horizontal child consumes vertical wheel input.
         e.Handled = true;
     }
     /// <summary>How far a notch of the wheel goes, as Windows is set.</summary>
-    private static double Notch(ScrollViewer outer) => SystemParameters.WheelScrollLines < 0 ? outer.ViewportHeight * .85 : Math.Max(1, SystemParameters.WheelScrollLines) * 36;
+    private static double Notch(ScrollViewer outer) => SystemParameters.WheelScrollLines < 0 ? outer.ViewportHeight * .85 : Math.Max(1, SystemParameters.WheelScrollLines) * (AsBrowsers ? WheelMotion.Line : 36);
+    /// <summary>The wheel moves a list as Chromium's pages (<see cref="WheelMotion"/>), else as Mira's own curve (<see cref="ScrollMotion"/>).</summary>
+    public static bool AsBrowsers { get; set; }
     /// <summary>
     /// Two fingers sideways on a trackpad, or a tilted wheel, over <paramref name="under"/> (120 a notch, right is positive):
     /// the innermost row that is wider than its place moves, and stays still at its end. False: no such row there.
@@ -76,7 +79,7 @@ public static class SmoothScroll
         return node;
     }
     private static DependencyObject? Parent(DependencyObject node) => node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
-    public static void By(ScrollViewer viewer, double pixels, bool horizontal = false) => Drivers.GetValue(viewer, v => new Driver(v)).Add(pixels, horizontal);
+    public static void By(ScrollViewer viewer, double pixels, bool horizontal = false, bool wheel = false) => Drivers.GetValue(viewer, v => new Driver(v)).Add(pixels, horizontal, wheel && AsBrowsers);
     public static void Cancel(ScrollViewer viewer) { if (Drivers.TryGetValue(viewer, out var driver)) driver.Stop(); }
     public static void Jump(ScrollViewer viewer, double offset = 0) { Cancel(viewer); viewer.ScrollToVerticalOffset(offset); }
     /// <summary>
@@ -97,19 +100,26 @@ public static class SmoothScroll
     private sealed class Driver
     {
         private readonly ScrollViewer _viewer;
-        private readonly ScrollMotion _motion = new();
+        private readonly ScrollMotion _own = new();
+        private readonly WheelMotion _wheel = new();
+        private IScrollMotion _motion;
         private bool _running, _horizontal;
         private long _last;
         /// <summary>The refresh of the screen the last step was drawn for (<see cref="RenderingEventArgs.RenderingTime"/>); null before the first.</summary>
         private TimeSpan? _lastFrame;
         public Driver(ScrollViewer viewer)
         {
-            _viewer = viewer;
+            _viewer = viewer; _motion = _own;
             viewer.PreviewMouseLeftButtonDown += (_, e) => { for (var node = e.OriginalSource as DependencyObject; node is not null && node != viewer; node = Parent(node)) if (node is ScrollBar) { Stop(); break; } };
         }
-        public void Add(double pixels, bool horizontal)
+        public void Add(double pixels, bool horizontal, bool asBrowsers)
         {
-            if (!_running || _horizontal != horizontal) { Stop(); _horizontal = horizontal; _motion.Reset(horizontal ? _viewer.HorizontalOffset : _viewer.VerticalOffset); }
+            IScrollMotion motion = asBrowsers ? _wheel : _own;
+            if (!_running || _horizontal != horizontal || _motion != motion)
+            {
+                Stop(); _horizontal = horizontal; _motion = motion; _wheel.Scale = VisualTreeHelper.GetDpi(_viewer).DpiScaleY;
+                _motion.Reset(horizontal ? _viewer.HorizontalOffset : _viewer.VerticalOffset);
+            }
             _motion.Add(pixels, Maximum);
             if (Motion.Reduced) { Apply(_motion.Step(10, Maximum)); return; }
             if (_running || !_motion.Moving) return;
@@ -130,7 +140,7 @@ public static class SmoothScroll
                 if (at == _lastFrame) return;
                 // The first step: the time since the wheel turned (a frame's time has nothing before it to count from).
                 delta = _lastFrame is { } previous ? (at - previous).TotalSeconds : (Stopwatch.GetTimestamp() - _last) / (double)Stopwatch.Frequency;
-                _lastFrame = at;
+                _lastFrame = at; WheelTrial.Frame(at);
             }
             else { var now = Stopwatch.GetTimestamp(); delta = (now - _last) / (double)Stopwatch.Frequency; _last = now; }
             Apply(_motion.Step(Math.Clamp(delta, 0, .1), Maximum));

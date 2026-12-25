@@ -1275,6 +1275,45 @@ internal static class PlayerTests
             }
             return Task.CompletedTask;
         });
+        await Test("Molette : la courbe des navigateurs, douce au départ et à l’arrivée", () =>
+        {
+            // One notch at 100 %: half way at half time, still after 200 ms; at 175 %, 185 ms (175 pixels to go).
+            foreach (var (scale, length) in new[] { (1d, .2), (1.75, .1847) })
+            {
+                var one = new WheelMotion { Scale = scale }; one.Add(WheelMotion.Notch, 5000);
+                one.Step(length / 2, 5000); Assert(Math.Abs(one.Position - 50) < .2, $"{scale:P0} : {one.Position} à mi-temps");
+                one.Step(length / 2 - .002, 5000); Assert(one.Moving && one.Position > 99, $"{scale:P0} : arrêté trop tôt");
+                one.Step(.004, 5000); Assert(!one.Moving && one.Position == 100, $"{scale:P0} : pas arrêté à {length} s");
+            }
+            foreach (var (fps, gap) in new[] { 60, 144, 240 }.SelectMany(fps => new[] { .016, .03, .045, .075, .11, .15 }.Select(gap => (fps, gap))))
+            {
+                // Fourteen notches: never back, never past, the speed kept from one curve to the next, still soon after the last.
+                var motion = new WheelMotion { Scale = 1.75 }; var given = 0; double before = 0, still = double.NaN;
+                for (var frame = 1; frame < fps * 5 && double.IsNaN(still); frame++)
+                {
+                    var now = (frame - 1d) / fps;
+                    while (given < 14 && given * gap <= now + 1e-9)
+                    {
+                        var speed = motion.Speed; motion.Add(WheelMotion.Notch, 5000); given++;
+                        Assert(speed == 0 || Math.Abs(motion.Speed - speed) < speed * .001 + .01, $"{fps} images/s, cran toutes les {gap * 1000} ms : la vitesse passe de {speed} à {motion.Speed}");
+                    }
+                    var at = motion.Step(1d / fps, 5000);
+                    Assert(at >= before && at <= given * WheelMotion.Notch, $"{fps} images/s, cran toutes les {gap * 1000} ms : recul ou dépassement à {at}");
+                    before = at;
+                    if (given == 14 && !motion.Moving) still = frame / (double)fps;
+                }
+                Assert(before == 1400 && still - 13 * gap <= WheelMotion.Longest + 1.5 / fps, $"{fps} images/s, cran toutes les {gap * 1000} ms : {before} après {still} s");
+            }
+            // Turned back: at once, from where the list stands; the content shrunk under it; the two ends.
+            var back = new WheelMotion(); back.Reset(300); back.Add(600, 1000); back.Step(.04, 1000);
+            var there = back.Position; back.Add(-100, 1000); back.Step(.05, 1000);
+            Assert(back.Position < there && back.Target == there - 100, "La molette tournée dans l’autre sens continue dans l’ancien");
+            back.Reset(300); back.Add(600, 1000); back.Step(.04, 1000);
+            back.Step(.1, 120); Assert(back.Position <= 120 && back.Target <= 120, "Un contenu raccourci est dépassé");
+            back.Add(-1000, 120); back.Step(10, 120); Assert(back.Position == 0 && !back.Moving, "Le haut n’est jamais atteint");
+            back.Add(1000, 120); back.Step(10, 120); Assert(back.Position == 120 && !back.Moving, "Le bas n’est jamais atteint");
+            return Task.CompletedTask;
+        });
         await Test("Défilement : une molette à crans est adoucie sur Mac, pas un trackpad", () =>
         {
             Assert(Trackpad.Notched(false, 0, -1.7) && !Trackpad.Notched(true, 0, -1), "Ce que macOS dit l’emporte");

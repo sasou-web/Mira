@@ -10,7 +10,7 @@
 /// rise again at every notch, 44 to 268 % from one frame to the next: the jolts seen as a scroll that is not smooth.
 /// An exponential approach never arrives: its last pixels crept on for a fifth of a second after the wheel stopped.)
 /// </summary>
-public sealed class ScrollMotion
+public sealed class ScrollMotion : IScrollMotion
 {
     /// <summary>From an input to the list standing still, at most (from rest, exactly).</summary>
     public const double Duration = .24;
