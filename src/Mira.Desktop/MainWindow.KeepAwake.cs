@@ -1,18 +1,22 @@
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using Mira.Core;
+using Mira.Core.TorLink;
 
 namespace Mira.Desktop;
 
 /// <summary>
-/// This PC kept awake while another device plays from the Jellyfin on it (<see cref="ServerSleep.KeepAwake"/>), as long
-/// as Mira runs, even minimized: read every minute from Jellyfin's sessions. Only idle sleep is held off: closing the
-/// lid, or sleep asked for, still sleeps.
+/// This PC kept awake while another device plays from the Jellyfin on it (<see cref="ServerSleep.KeepAwake"/>), or while
+/// it downloads, as long as Mira runs, even minimized: read every minute from Jellyfin's sessions and from qBittorrent.
+/// Only idle sleep is held off: closing the lid, or sleep asked for, still sleeps.
 /// </summary>
 public partial class MainWindow
 {
     private readonly DispatcherTimer _awakeTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private bool _keptAwake, _readingPlayback;
+    /// <summary>qBittorrent had something to do at the last look it answered.</summary>
+    private bool _qbWorking;
     /// <summary>The server last judged, and whether it runs on this PC.</summary>
     private (string Server, bool Local)? _awakeServer;
 
@@ -38,9 +42,22 @@ public partial class MainWindow
             }
         }
         catch (Exception ex) when (IsExpected(ex)) { }
+        try { await ReadQBittorrentWorkAsync(); }
         finally { _readingPlayback = false; }
-        // Downloading for another device (« Télécharger sur le PC serveur ») keeps it awake too.
-        KeepAwake(awake || HeadlessDownloading());
+        // Downloading keeps it awake too, for another device (« Télécharger sur le PC serveur ») or for this one, until the title is placed.
+        KeepAwake(awake || HeadlessDownloading() || _qbWorking || _torlink?.Importer.Entries.Any(x => x.State == TorLinkImportState.Importing) == true);
+    }
+
+    /// <summary>
+    /// What qBittorrent has to do (<see cref="QBittorrentDownloads.Working"/>): Windows only knew of TorLink's downloads and
+    /// put the PC to sleep in the middle of a pasted link, a .torrent or a title being watched. Never started for this; one
+    /// that doesn't answer in time (its drive busy) is taken as it was, one that quit has nothing to do.
+    /// </summary>
+    private async Task ReadQBittorrentWorkAsync()
+    {
+        if (_demo || _qbHost?.Client is not { } client) { _qbWorking = false; return; }
+        try { _qbWorking = QBittorrentDownloads.Working(await client.TorrentsAsync(_torlinkLifetime.Token)); }
+        catch (Exception ex) when (ex is HttpRequestException or QBittorrentException or OperationCanceledException) { }
     }
 
     /// <summary>Jellyfin on this PC (its address is this PC's), judged once per server.</summary>
