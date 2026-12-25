@@ -400,6 +400,8 @@ public sealed partial class PlayerPage : UserControl
             // An engine that does not load will not load on another try either.
             else if (ex is InvalidOperationException or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
                 await FailAsync(L("La lecture n’a pas pu démarrer : le moteur mpv de Mira.app ne s’est pas chargé. Réinstalle Mira depuis son image disque.", "Playback couldn’t start: Mira.app’s mpv engine didn’t load. Reinstall Mira from its disk image."), item, retry: false);
+            // The session over: what follows says it, not « Lecture impossible ».
+            else if (ex is UnauthorizedAccessException && !_shell.InParty && await _shell.SessionOverAsync(session)) return true;
             // Jellyfin not reached: through « Tailscale intégré », why, with what helps.
             else
             {

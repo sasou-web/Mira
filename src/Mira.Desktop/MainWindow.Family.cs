@@ -272,6 +272,11 @@ public partial class MainWindow
     private async void FamilyRetry_Click(object sender, RoutedEventArgs e) => await RefreshHallAsync();
 
     private bool _profileEnding;
+    /// <summary>
+    /// The session of the profile open refused, by whatever was asked (<see cref="JellyfinClient.ProfileRefused"/>): looked
+    /// into a moment later (<see cref="ProfileSessionEndedAsync"/>), once for the requests of one click, the page's own refresh first.
+    /// </summary>
+    private readonly System.Windows.Threading.DispatcherTimer _profileRefused = new() { Interval = TimeSpan.FromMilliseconds(300) };
     /// <summary>The session of the profile being opened (<see cref="OpenProfileAsync"/>), its token.</summary>
     private string? _familyOpened;
     /// <summary>
@@ -292,9 +297,9 @@ public partial class MainWindow
         _profileEnding = true;
         try
         {
-            try { if (await client.SessionValidAsync(_connectionLifetime.Token)) return false; }
-            catch (Exception ex) when (IsExpected(ex) || ex is ObjectDisposedException) { return !ReferenceEquals(client, _client); }
-            if (!ReferenceEquals(client, _client) || Replaced()) return true;
+            var over = await ProfileSessionOverAsync(client);
+            if (!ReferenceEquals(client, _client) || over && Replaced()) return true;
+            if (!over) return false;
             CloseSheets();
             try { _profile.ClearConnection(); } catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
             await DisconnectServicesAsync();
@@ -305,11 +310,21 @@ public partial class MainWindow
             // another profile's PIN being typed: left as it is.
             if (FamilyOverlay.Visibility == Visibility.Visible && (FamilyJoin.Visibility == Visibility.Visible || FamilyFriend.Visibility == Visibility.Visible
                 || FamilyPin.Visibility == Visibility.Visible && _pinProfile is not null)) return true;
+            // Said by what was clicked too, over the hall that says it.
+            WithdrawNotice(HomeText.ProfileEnded);
             ShowHall(HomeText.ProfileEnded);
             await RefreshHallAsync();
             return true;
         }
         finally { _profileEnding = false; }
+    }
+
+    /// <summary>Whether <paramref name="client"/> is the session of a home's profile, and Jellyfin says that it is over. Asked now; false when it does not answer.</summary>
+    private async Task<bool> ProfileSessionOverAsync(JellyfinClient client)
+    {
+        if (_home is null || !HomeStart.IsProfileSession(client.Connection)) return false;
+        try { return !await client.SessionValidAsync(_connectionLifetime.Token); }
+        catch (Exception ex) when (IsExpected(ex) || ex is ObjectDisposedException) { return false; }
     }
 
     /// <summary>The cards over the page (a question, « Watch together », « Identify… », a collection), of the account that was open: closed with it, over « Who's watching? » otherwise. « What's new » is nobody's.</summary>

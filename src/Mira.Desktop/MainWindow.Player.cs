@@ -218,6 +218,14 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex) || ex is TimeoutException)
         {
             await StopPlaybackAsync();
+            // The session of a home's profile over: « Who's watching? » says it, not « Can't play this » (Dell, 2026-12-25).
+            // Not waited for: the page's lights, or the sheet over it, must lift from it.
+            if (ex is UnauthorizedAccessException && _client is { } refusing && await ProfileSessionOverAsync(refusing))
+            {
+                _returnToDetail = null; _returnToShelf = _returnToSettings = false; HidePlayerError(); ReturnToLibrary(reveal: false);
+                _ = ProfileSessionEndedAsync(refusing);
+                return;
+            }
             var reason = ex is IOException && FromMira(ex) ? ex.Message : ex is TimeoutException ? L("Le lecteur vidéo n’a pas pu s’ouvrir à temps.", "The video player couldn’t open in time.") : Friendly(ex);
             PlaybackFailed(L("La lecture n’a pas pu démarrer. ", "Playback couldn’t start. ") + reason, asked, keepMini, RetryText, () => PlayAsync(asked, keepMini));
         }
@@ -459,8 +467,12 @@ public partial class MainWindow
     /// A title that could not play. In the player, its own screen says so, with « Retour » and another try (as Mira
     /// web); in the mini-player, the person is browsing: the library stays, with a message that waits to be closed.
     /// </summary>
-    private void PlaybackFailed(string message, MediaItem? item, bool mini, string action, Func<Task>? onAction) =>
+    private void PlaybackFailed(string message, MediaItem? item, bool mini, string action, Func<Task>? onAction)
+    {
         ShowPlayerScreen(L("Lecture impossible", "Can’t play this"), "warning", message, item, mini, action, onAction);
+        // mpv does not say that Jellyfin refused it: a home's profile, whose session may be over, is looked into.
+        if (_client is { } client) _ = ProfileSessionEndedAsync(client);
+    }
     /// <summary>
     /// The player's own screen once the video has stopped: a title that could not play, or « Tu regardes toujours ? »
     /// (<paramref name="heading"/>, <paramref name="icon"/>), with « Retour » and one action.

@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using Mira.Checks;
 using Mira.Core;
 using Mira.Core.Family;
+using Mira.Desktop.Playback;
 using Mira.Desktop.Services;
 
 namespace Mira.Desktop;
@@ -229,6 +230,24 @@ public partial class MainWindow
         jellyfin.SessionOver = false;
         Expect(await OpenAsync(), "a profile did not open again after that start: " + Shown());
 
+        // Found out by what is clicked, not a minute later by the page's own refresh: a title opened, then its « Watch » (only
+        // with mpv there: without it, Mira offers to install it before it asks Jellyfin anything).
+        var clicks = new List<string>();
+        foreach (var watch in MpvEngine.FindLibrary(_settings.MpvPath) is null ? new[] { false } : [false, true])
+        {
+            var what = watch ? "« Watch » clicked" : "a title opened";
+            if (_catalog.Items.FirstOrDefault(x => x.Type == "Movie") is not { } title) { Expect(false, "no film to click."); break; }
+            jellyfin.SessionOver = true;
+            var since = Stopwatch.StartNew();
+            _ = watch ? PlayAsync(title) : ShowDetailsAsync(title);
+            var there = await until(() => _client is null && FamilyOverlay.Visibility == Visibility.Visible && FamilyHall.Visibility == Visibility.Visible && FamilyHallStatus.Text == HomeText.ProfileEnded);
+            clicks.Add(string.Create(CultureInfo.InvariantCulture, $"{what} {(there ? $"{since.Elapsed.TotalSeconds:0.0} s" : "never")}"));
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            Expect(there && !PlayerErrorShown && PlayerShell.Visibility != Visibility.Visible && !(NoticeShown && NoticeText.Text == HomeText.ProfileEnded), $"{what}, Mira shows {Shown()}, {(PlayerErrorShown ? "« Can't play this »" : NoticeShown ? "« " + NoticeText.Text + " »" : "nothing more")}, not « Who's watching? » alone.");
+            jellyfin.SessionOver = false;
+            Expect(await OpenAsync(), $"a profile did not open again after {what}: " + Shown());
+        }
+
         // Out of the home (its password changed elsewhere), « Ask every time Mira opens » on.
         if (_home is not { } home) return;
         _home = home with { AskEveryOpening = true }; SaveHome();
@@ -283,7 +302,7 @@ public partial class MainWindow
         Expect(off && _home is null && _profile.LoadHome() is null && LoginSignedIn.Visibility == Visibility.Visible && ServerBox.Text == StandInJellyfin.Server && UsernameBox.Text == StandInJellyfin.UserName,
             $"the home turned off, Mira shows {Shown()}, « {LoginSignedIn.Text} », server « {ServerBox.Text} », name « {UsernameBox.Text} ».");
         jellyfin.HomeOff = jellyfin.SessionOver = false;
-        lines.Add(string.Create(CultureInfo.InvariantCulture, $"{name}: « Who's watching? » {(hall ? "with why" : "missing")}, out of the home its card {(card ? "asked" : "missing")}, « Offline » {(lifted ? $"gone {after.TotalSeconds:0.0} s after Jellyfin answered" : "still there")}, signed out: « {done} », the home turned off: « {LoginSignedIn.Text} »"));
+        lines.Add(string.Create(CultureInfo.InvariantCulture, $"{name}: « Who's watching? » {(hall ? "with why" : "missing")}, found out by {string.Join(", ", clicks)}, out of the home its card {(card ? "asked" : "missing")}, « Offline » {(lifted ? $"gone {after.TotalSeconds:0.0} s after Jellyfin answered" : "still there")}, signed out: « {done} », the home turned off: « {LoginSignedIn.Text} »"));
     }
 
     /// <summary>How a case of <see cref="RunStartCheckAsync"/> opens: as the others, or under the start's black (the Home kept, another account).</summary>

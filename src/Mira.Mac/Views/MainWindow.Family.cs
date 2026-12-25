@@ -231,6 +231,8 @@ public sealed partial class MainWindow
         // Its card already asks for the home's password (read at Mira's start, beside the library), a friend's page, or
         // another profile's PIN being typed: left as it is.
         if (_family is { Shown: FamilyView.Stage.Join or FamilyView.Stage.Friend, Parent: not null } || _family is { Shown: FamilyView.Stage.Pin, Parent: not null } && _pinProfile is not null) return;
+        // Said by what was clicked too, over the hall that says it.
+        WithdrawNotice(HomeText.ProfileEnded);
         ShowHall(HomeText.ProfileEnded);
         await RefreshHallAsync();
     }

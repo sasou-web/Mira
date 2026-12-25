@@ -182,11 +182,14 @@ internal static class FamilyTests
             Assert(HomeMove.Rejoined(again, home) == again with { Server = home.Server } && HomeMove.Rejoined(again, null) == again && HomeMove.Rejoined(again with { ServerId = "nas" }, home).Server == again.Server
                 && HomeMove.Rejoined(again with { Server = "http://192.168.1.57:8096/" }, home).Server == "http://192.168.1.57:8096/" && HomeMove.Rejoined(again with { ThroughTailnet = true }, home).Server == again.Server, "Joined again: " + HomeMove.Rejoined(again, home).Server);
             // A profile of the home refused: never « Sign in to your Jellyfin account again ».
-            foreach (var (status, profile, said) in new[] { (HttpStatusCode.Forbidden, true, JellyfinClient.AccountRefused), (HttpStatusCode.Unauthorized, true, HomeText.ProfileEnded), (HttpStatusCode.Forbidden, false, null) })
+            // Its session unknown to Jellyfin (401): the app told at once, whatever was asked; never for a 403 nor another account.
+            foreach (var (status, profile, said) in new[] { (HttpStatusCode.Forbidden, true, JellyfinClient.AccountRefused), (HttpStatusCode.Unauthorized, true, HomeText.ProfileEnded), (HttpStatusCode.Forbidden, false, null), (HttpStatusCode.Unauthorized, false, null) })
             {
                 using var refused = new JellyfinClient(sam with { DeviceId = profile ? "mira-home-0011" : "own-device" }, new Handler(_ => Task.FromResult(new HttpResponseMessage(status))));
+                var told = 0; refused.ProfileRefused += () => told++;
                 try { await refused.PhotoAsync(64); Assert(false, "Refused"); }
                 catch (JellyfinRefusedException ex) { Assert(ex.Status == status && (said is null ? ex.Message.Contains("Reconnecte ton compte", StringComparison.Ordinal) : ex.Message == said), status + ": " + ex.Message); }
+                Assert(told == (profile && status == HttpStatusCode.Unauthorized ? 1 : 0), $"{status}, profile {profile}: told {told} times");
             }
             // Away from home, on the person's Tailscale: for now only. Back home while the session still went through it: home first.
             var away = await Find(home, home.Server, [sam], Answers(new() { ["100.88.12.34"] = Id }), ["100.88.12.34"]);
