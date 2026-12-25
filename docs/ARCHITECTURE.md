@@ -99,6 +99,7 @@ Mira.Core (shared by Windows and Mac, no WPF)
   ├─ RandomTitle, RecentSearches: “Random” on Movies, Shows and Your library (a title of the page, never the same twice in a row); the last eight searches
   ├─ FilmFront: a film's first screen (« La une », 2026-12-10): the line over its logo, its facts, « Your copy », the veils' soft slopes, the shade's strength per picture and the grain, cases in `tests/fixtures/film-front.json`
   ├─ SeriesFront: a show's first screen (“Straight to the episodes”, 2026-12-24): where everything is for the first row of episodes to be whole, the name's size, the summary cut on two lines, its facts, “Your copy”, the bubble of Watch, its veils and shade, cases in `tests/fixtures/series-front.json`
+  ├─ SummaryCard: a title's whole summary over its page (“Read more”, 2026-12-25): the logo's and the text's sizes and places from the page's size, when the text scrolls and where it fades
   ├─ DubbedCast: a cast filled with every dub’s voices, brought back to one card a character with its original voice; iPhone `Library/DubbedCast.swift`, cases in `tests/fixtures/cast.json`
   ├─ CollectionShelf: a collection grouped into one card (“The shelf”, not under a filter, Favorites or a sort that measures a title) and a title page’s collection row in the collection’s order
   ├─ Together: Watch together’s clock and commands, and the catch-up (5 % faster or slower from 0.25 s off until within 0.05 s, a jump from 3 s), cases in `tests/fixtures/syncplay.json`

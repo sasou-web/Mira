@@ -81,6 +81,8 @@ public static class SmoothScroll
     /// (<see cref="WheelMotion"/>); a button, a key, two fingers on a trackpad go at once (<see cref="ScrollMotion"/>).
     /// </summary>
     public static void By(ScrollViewer viewer, double pixels, bool horizontal = false, bool wheel = false) => Drivers.GetValue(viewer, v => new Driver(v)).Add(pixels, horizontal, wheel);
+    /// <summary>The wheel turned beside <paramref name="viewer"/>, on a screen that holds nothing else to scroll.</summary>
+    public static void Turn(ScrollViewer viewer, int delta) => By(viewer, -delta / 120d * Notch(viewer), wheel: WheelMotion.Notches(delta));
     public static void Cancel(ScrollViewer viewer) { if (Drivers.TryGetValue(viewer, out var driver)) driver.Stop(); }
     public static void Jump(ScrollViewer viewer, double offset = 0) { Cancel(viewer); viewer.ScrollToVerticalOffset(offset); }
     /// <summary>

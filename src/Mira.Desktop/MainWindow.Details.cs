@@ -63,7 +63,7 @@ public partial class MainWindow
     {
         // From here to the page's first frame, the window's thread is held: measured from its start (MIRA_FRAME_PROBE).
         if (DetailOverlay.Visibility != Visibility.Visible) FrameProbe.Begin("title opening", 1400);
-        EndTitle();
+        EndTitle(); EndSummary();
         // A result opened from Recherche: its words kept among the recent searches.
         if (DetailOverlay.Visibility != Visibility.Visible) RememberSearch();
         var version = ++_detailVersion; var page = ++_detailPage; (_detailEpisode, _detailEpisodeShown) = (atEpisode, false);
@@ -244,7 +244,7 @@ public partial class MainWindow
         if (item.Type == "Movie" && DarkLogo(logo)) logo = LiftedLogo(logo);
         DetailLogo.Source = logo; AutomationProperties.SetName(DetailLogo, item.DisplayTitle);
         DetailLogo.Visibility = Visibility.Visible; DetailTitle.Visibility = Visibility.Collapsed;
-        Motion.Fade(DetailLogo, 1, ready ? 0 : 320, ready ? null : 0, Motion.Soft);
+        Motion.Fade(DetailLogo, 1, ready ? 0 : 320, ready ? null : 0, Motion.Soft); LaySummary();
     }
     /// <summary>How long a title with a logo keeps its place empty before its name shows instead.</summary>
     private const int DetailLogoWait = 700;
@@ -274,8 +274,8 @@ public partial class MainWindow
         BlurHash.Of(item, Artwork.Backdrop(item, ownPage: true)) is { } hash ? MediaCard.Blur(hash, 16 / 9d) : null;
     /// <summary>
     /// The picture as tall as the window but 68 px for a film, what its first row of episodes leaves for a series
-    /// (<see cref="LaySeries"/>), the whole window for an episode; never shorter than what sits on it (a summary opened, a
-    /// narrow window).
+    /// (<see cref="LaySeries"/>), the whole window for an episode; never shorter than what sits on it (a narrow
+    /// window).
     /// </summary>
     private void SizeDetailHero()
     {
@@ -292,7 +292,7 @@ public partial class MainWindow
         // right column may come or go, its shade measured again.
         if (e.WidthChanged) ShowOverviewMore();
         if (FilmPage) ShapeDetailFront();
-        ScaleBackdrop(); MeasureShade();
+        ScaleBackdrop(); MeasureShade(); LaySummary();
     }
     /// <summary>The shade under the window's buttons: none on the picture at the top, whole once the page has gone 160 px down.</summary>
     /// <remarks>Tiles of episodes may now be near the screen: their stills asked (<see cref="LoadVisibleStills"/>).</remarks>
@@ -309,7 +309,7 @@ public partial class MainWindow
     /// <summary>
     /// « Lire la suite » only when the three lines cut the summary: the whole text measured at the width it has, as the
     /// iPhone's ClampedText does (2026-12-02: a short summary in two paragraphs was cut without it, a long one that fit
-    /// got a button that changed nothing). Opened, it stays, to close it again.
+    /// got a button that changed nothing). It opens the card (<see cref="OpenSummary"/>).
     /// </summary>
     private void ShowOverviewMore()
     {
@@ -323,11 +323,11 @@ public partial class MainWindow
             FontStyle = DetailOverview.FontStyle, FontStretch = DetailOverview.FontStretch, LineHeight = DetailOverview.LineHeight, LineStackingStrategy = DetailOverview.LineStackingStrategy,
         };
         whole.Measure(new Size(Math.Max(1, width), double.PositiveInfinity));
-        DetailOverviewMore.Visibility = DetailOverview.Visibility == Visibility.Visible && (_overviewOpen || whole.DesiredSize.Height > OverviewClamp + 1) ? Visibility.Visible : Visibility.Collapsed;
+        DetailOverviewMore.Visibility = DetailOverview.Visibility == Visibility.Visible && whole.DesiredSize.Height > OverviewClamp + 1 ? Visibility.Visible : Visibility.Collapsed;
         // A film's right column: its four lines, measured the same way.
-        if (DetailAside.Visibility != Visibility.Visible) { DetailAsideMore.Visibility = Visibility.Collapsed; return; }
         whole.Measure(new Size(DetailAside.Width, double.PositiveInfinity));
-        DetailAsideMore.Visibility = _overviewOpen || whole.DesiredSize.Height > AsideClamp + 1 ? Visibility.Visible : Visibility.Collapsed;
+        DetailAsideMore.Visibility = DetailAside.Visibility == Visibility.Visible && whole.DesiredSize.Height > AsideClamp + 1 ? Visibility.Visible : Visibility.Collapsed;
+        MarkSummary();
     }
     private bool _overviewMoreWaiting;
     /// <summary>A page not laid out yet (opening): measured once it is.</summary>
@@ -337,21 +337,9 @@ public partial class MainWindow
         _overviewMoreWaiting = true;
         _ = Dispatcher.BeginInvoke(() => { _overviewMoreWaiting = false; if (DetailOverview.Parent is FrameworkElement { ActualWidth: >= 1 }) ShowOverviewMore(); }, DispatcherPriority.Loaded);
     }
-    /// <summary>« Lire la suite »: the whole summary, then three lines again (a film's: two under its facts, four in its column).</summary>
-    private void DetailOverviewMore_Click(object sender, RoutedEventArgs e)
-    {
-        _overviewOpen = !_overviewOpen;
-        DetailOverview.MaxHeight = _overviewOpen ? double.PositiveInfinity : OverviewClamp;
-        DetailAsideOverview.MaxHeight = _overviewOpen ? double.PositiveInfinity : AsideClamp;
-        DetailOverviewMore.Content = DetailAsideMore.Content = _overviewOpen ? ReadLess : ReadMore;
-        // The column grows upward over the picture: its shade follows.
-        MeasureShade();
-    }
-    /// <summary>The open page's whole summary, and whether it shows whole.</summary>
+    /// <summary>The open page's whole summary.</summary>
     private string _overview = "";
-    private bool _overviewOpen;
     private static string ReadMore => L("Lire la suite", "Read more");
-    private static string ReadLess => L("Réduire", "Show less");
     /// <summary>New artwork fades in over the previous one instead of flashing through black.</summary>
     private void SetDetailBackdrop(ImageSource? image, bool animate)
     {
@@ -775,18 +763,17 @@ public partial class MainWindow
     {
         DetailTitle.Text = item.DisplayTitle;
         RenderDetailMeta();
-        // The same summary drawn again (after a click on Vu) stays as it was, opened or not.
         var overview = OverviewText.Plain(item.Overview ?? L("Aucun résumé disponible pour ce titre.", "No summary available for this title."));
         if (_overview != overview)
         {
-            _overview = DetailAsideOverview.Text = overview; _overviewOpen = false;
+            _overview = DetailAsideOverview.Text = overview;
             if (!SeriesPage) ShowPlainSummary(overview);
-            DetailOverview.MaxHeight = OverviewClamp; DetailAsideOverview.MaxHeight = AsideClamp; DetailOverviewMore.Content = DetailAsideMore.Content = ReadMore;
+            DetailOverview.MaxHeight = OverviewClamp; DetailAsideOverview.MaxHeight = AsideClamp;
         }
         ShowOverviewMore();
         var tagline = item.Taglines?.Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0);
         DetailTagline.Text = tagline ?? ""; DetailTagline.Visibility = tagline is null ? Visibility.Collapsed : Visibility.Visible;
-        RenderFilmFront(item); ShapeDetailFront(); PlaceDetailFacts(item); FollowFilmClock();
+        RenderFilmFront(item); ShapeDetailFront(); PlaceDetailFacts(item); FollowFilmClock(); LaySummary();
         ShowGenres(item); ShowCast(item);
         ShowPeople(DetailDirectors, item.DirectorPeople, true); DetailDirectorsBlock.Visibility = item.Directors.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         var studios = item.Studios.Where(x => x.Name.Trim().Length > 0).Take(3).ToList();

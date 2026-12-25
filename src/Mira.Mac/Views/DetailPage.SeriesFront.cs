@@ -28,15 +28,14 @@ public sealed partial class DetailPage
     /// <summary>The page's size on screen, as laid out last.</summary>
     private Size _page;
     private SeriesFront.Place? _place;
-    /// <summary>The top of the facts, the bottom of the summary and what opening it added, for the shade under them.</summary>
-    private (double Top, double Bottom, double Open) _words;
+    /// <summary>The top of the facts and the bottom of the summary, for the shade under them.</summary>
+    private (double Top, double Bottom) _words;
     private TextBlock? _tagline, _factsLine;
-    /// <summary>The summary, kept from one refresh to the next (the keyboard stays on its link); what it was drawn for, how tall it is folded and as it shows.</summary>
+    /// <summary>The summary, kept from one refresh to the next (the keyboard stays on its link); what it was drawn for, how tall it is.</summary>
     private readonly TextBlock _summary = new() { FontSize = 16, LineHeight = 26, Foreground = Ui.TextSecondary, TextWrapping = TextWrapping.Wrap };
     /// <summary>The summary and, over the room its words leave for it, its link: a button among the words themselves would move their line.</summary>
     private Panel? _summaryBox;
-    private (string Text, double Width, bool Open, FontFamily Font, double Folded, double Shown)? _summaryDrawn;
-    private string _summaryText = "";
+    private (string Text, double Width, FontFamily Font, double Tall)? _summaryDrawn;
     private bool _summaryAwaited;
     private Button? _summaryMore;
     private Border? _leftVeil;
@@ -76,8 +75,7 @@ public sealed partial class DetailPage
         // « Aucun résumé » only once its details said so: a bare item has none yet (M5); two lines kept, unseen, meanwhile.
         var none = string.IsNullOrWhiteSpace(_item.Overview);
         var summary = OverviewText.Plain(none ? L("Aucun résumé disponible pour ce titre.", "No summary available for this title.") : _item.Overview);
-        if (summary != _summaryText) { _summaryText = summary; _overviewOpen = false; }
-        _summaryAwaited = none && !_detailsRead; _summary.Opacity = _summaryAwaited ? 0 : 1;
+        _summaryText = summary; _summaryAwaited = none && !_detailsRead; _summary.Opacity = _summaryAwaited ? 0 : 1;
         if (_summaryBox is null) add(_summaryBox = new Panel { Children = { _summary }, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(1, 12, 0, 0) });
     }
     /// <summary>
@@ -90,21 +88,17 @@ public sealed partial class DetailPage
         double width = PageWidth, height = PageHeight, inset = Shell.TitleBarInset, left = _top.Margin.Left, grid = Math.Max(1, width - _body.Margin.Left - _body.Margin.Right), room = Math.Max(1, width - left - _top.Margin.Right);
         DrawSummary(Math.Min(SeriesFront.TextWidth, room));
         double Tall(Control line) { line.Measure(new Size(room, double.PositiveInfinity)); return line.DesiredSize.Height; }
-        var (folded, shown) = _summaryDrawn is { } drawn && !_summaryAwaited ? (drawn.Folded, drawn.Shown) : (SeriesFront.SummaryLines * _summary.LineHeight, SeriesFront.SummaryLines * _summary.LineHeight);
-        _summaryBox!.MinHeight = shown;
-        const double buttons = 22 + ActionLine.Round; double facts = _factsLine.Margin.Top + _factsLine.LineHeight, words = facts + _summaryBox.Margin.Top + folded + buttons, tagline = 0;
+        var said = _summaryDrawn is { } drawn && !_summaryAwaited ? drawn.Tall : SeriesFront.SummaryLines * _summary.LineHeight;
+        _summaryBox!.MinHeight = said;
+        const double buttons = 22 + ActionLine.Round; double facts = _factsLine.Margin.Top + _factsLine.LineHeight, words = facts + _summaryBox.Margin.Top + said + buttons, tagline = 0;
         // The tagline only where the row stays whole with it.
         if (_tagline is { } line) { line.IsVisible = true; tagline = Tall(line); if (!SeriesFront.Fits(grid, height, words + tagline, inset)) { line.IsVisible = false; tagline = 0; } }
-        var place = SeriesFront.Lay(grid, height, words + tagline, shown - folded, inset);
+        var place = SeriesFront.Lay(grid, height, words + tagline, inset);
         _top.Margin = new Thickness(left, 0, _top.Margin.Right, place.UnderButtons); _header.Height = place.Hero;
         _body.Margin = new Thickness(_body.Margin.Left, -place.Rise, _body.Margin.Right, _body.Margin.Bottom);
         _seasonBar.Margin = new Thickness(0, 0, 0, place.UnderLine);
-        var bottom = place.Buttons - buttons; var lines = (bottom - shown - _summaryBox.Margin.Top - facts - tagline + _factsLine.Margin.Top, bottom, shown - folded);
-        if (_shade is { } shade)
-        {
-            var (top, tall) = SeriesFront.ShadeBox(place.Buttons, shown - folded);
-            shade.Height = tall; shade.Margin = new Thickness(left + SeriesFront.ShadeRight - SeriesFront.ShadeAcross, top, 0, 0);
-        }
+        var bottom = place.Buttons - buttons; var lines = (bottom - said - _summaryBox.Margin.Top - facts - tagline + _factsLine.Margin.Top, bottom);
+        if (_shade is { } shade) shade.Margin = new Thickness(left + SeriesFront.ShadeRight - SeriesFront.ShadeAcross, SeriesFront.ShadeTop(place.Buttons), 0, 0);
         // The left veil ends 200 past the text, two thirds across at least.
         var ends = SeriesFront.LeftVeilEnds(width);
         if (_leftVeil is not null && Math.Abs(ends - _leftVeilEnds) > .0005) { _leftVeilEnds = ends; _leftVeil.Background = Slope(ends, 0, x => SeriesFront.LeftVeil(x * ends, width)); }
@@ -112,34 +106,38 @@ public sealed partial class DetailPage
         SizeTitle();
         if (moved) MeasureShade();
     }
-    /// <summary>
-    /// Its logo as tall as its room lets it be; its name in its place, as large as it can be there on two lines at most, its
-    /// lines as close as on Windows: Avalonia leaves the font's own room over the first one, taken back above and given back
-    /// below, where « g » and « p » go out of it.
-    /// </summary>
+    /// <summary>Its logo as tall as its room lets it be; its name in its place, as large as it can be there.</summary>
     private void SizeTitle()
     {
         if (_place is not { } place || _titleShown?.Children.FirstOrDefault() is not { } title) return;
         if (title is Image logo) { logo.MaxHeight = place.Logo; return; }
         if (title is not TextBlock name) return;
-        var room = Math.Min(name.MaxWidth, Math.Max(1, PageWidth - _top.Margin.Left - _top.Margin.Right));
+        SizeName(name, place.Logo, Math.Min(name.MaxWidth, Math.Max(1, PageWidth - _top.Margin.Left - _top.Margin.Right)), SeriesFront.NameMost);
+    }
+    /// <summary>
+    /// The title's name in a room of <paramref name="wide"/> × <paramref name="tall"/>, on two lines at most, its lines as close as
+    /// on Windows: Avalonia leaves the font's own room over the first one, taken back above and given back below, where « g »
+    /// and « p » go out of it.
+    /// </summary>
+    private void SizeName(TextBlock name, double tall, double wide, double most)
+    {
         static Thickness Around(double size) { var over = Math.Round(size * .25); return new(0, -over, 0, over); }
-        var fits = SeriesFront.NameSize(place.Logo, size =>
+        var fits = SeriesFront.NameSize(tall, size =>
         {
             var copy = new TextBlock { Text = name.Text, FontFamily = _top.GetValue(TextElement.FontFamilyProperty), FontSize = size, LineHeight = SeriesFront.NameLine(size), FontWeight = name.FontWeight, TextWrapping = TextWrapping.Wrap };
-            copy.Measure(new Size(room, double.PositiveInfinity)); return (copy.TextLayout.TextLines.Count, copy.DesiredSize.Height);
-        });
+            copy.Measure(new Size(wide, double.PositiveInfinity)); return (copy.TextLayout.TextLines.Count, copy.DesiredSize.Height);
+        }, most);
         name.FontSize = fits; name.LineHeight = SeriesFront.NameLine(fits); name.Margin = Around(fits); name.ClipToBounds = false; name.MaxLines = 2; name.TextTrimming = TextTrimming.CharacterEllipsis;
     }
     /// <summary>
-    /// The summary on two lines, its end « … Read more » when it is longer; opened, all of it, then « Show less ». VoiceOver
-    /// reads it whole either way.
+    /// The summary on two lines, its end « … Read more » when it is longer (« Le carton », DetailPage.SummaryCard.cs).
+    /// VoiceOver reads it whole.
     /// </summary>
     private void DrawSummary(double width)
     {
         var font = _top.GetValue(TextElement.FontFamilyProperty);
-        if (_summaryDrawn is { } drawn && drawn.Text == _summaryText && drawn.Width == width && drawn.Open == _overviewOpen && Equals(drawn.Font, font)) return;
-        // Folded, its paragraphs follow each other.
+        if (_summaryDrawn is { } drawn && drawn.Text == _summaryText && drawn.Width == width && Equals(drawn.Font, font)) return;
+        // Its paragraphs follow each other.
         var flat = string.Join(' ', _summaryText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); double two = SeriesFront.SummaryLines * _summary.LineHeight + 1, across = Math.Max(1, Math.Floor(width - 1));
         TextBlock Words(string text, string? link)
         {
@@ -147,13 +145,8 @@ public sealed partial class DetailPage
             Fill(copy, text, link); copy.Measure(new Size(across, double.PositiveInfinity)); return copy;
         }
         double Tall(string text, string? link) => Words(text, link).DesiredSize.Height;
-        string more = L("Lire la suite", "Read more"), less = L("Réduire", "Show less"), text = flat; string? link = null; double folded = Tall(flat, null), shown = folded;
-        if (folded > two)
-        {
-            var cut = SeriesFront.Cut(flat, start => Tall(start + "… ", more) <= two) + "… ";
-            folded = Tall(cut, more); (text, link) = _overviewOpen ? (_summaryText.Trim() + "  ", less) : (cut, more);
-            shown = _overviewOpen ? Tall(text, link) : folded;
-        }
+        string more = L("Lire la suite", "Read more"), text = flat; string? link = null; var tall = Tall(flat, null);
+        if (tall > two) { text = SeriesFront.Cut(flat, start => Tall(start + "… ", more) <= two) + "… "; link = more; tall = Tall(text, link); }
         _summaryBox!.Width = across; _summary.Inlines!.Clear(); Fill(_summary, text, link); AutomationProperties.SetName(_summary, _summaryText);
         if (_summaryMore is { } old) { _summaryBox.Children.Remove(old); _summaryMore = null; }
         if (link is not null)
@@ -166,9 +159,9 @@ public sealed partial class DetailPage
                 Content = Whole(link), Classes = { "link" }, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(at.X, line * _summary.LineHeight + layout.TextLines[line].Baseline - own.TextLayout.Baseline, 0, 0)
             };
-            AutomationProperties.SetName(_summaryMore, link); _summaryMore.Click += (_, _) => FlipSummary(); _summaryBox.Children.Add(_summaryMore);
+            AutomationProperties.SetName(_summaryMore, link); _summaryMore.Click += (_, _) => OpenSummary(); _summaryBox.Children.Add(_summaryMore);
         }
-        _summaryDrawn = (_summaryText, width, _overviewOpen, font, folded, shown);
+        _summaryDrawn = (_summaryText, width, font, tall); MarkSummary(_summary);
         // The words, then the room of the link, kept by words of its size that do not show.
         static void Fill(TextBlock words, string text, string? link)
         {
@@ -178,24 +171,6 @@ public sealed partial class DetailPage
         // « Read more » is never cut between its words.
         static string Whole(string words) => words.Replace(' ', '\u00A0');
     }
-    /// <summary>Opened where it is: the logo stays, the episodes go down by as much; the keyboard on the new link, its ring too when it was there.</summary>
-    private void FlipSummary()
-    {
-        var by = _summaryMore?.Classes.Contains(":focus-visible") == true ? NavigationMethod.Tab : NavigationMethod.Unspecified;
-        // A long one takes the page down to its « Show less », which has the keyboard; folded, the page is back where it was.
-        if (!_overviewOpen) _summaryFrom = Scroll.Offset.Y;
-        _overviewOpen = !_overviewOpen; LaySeries();
-        if (!_overviewOpen) Up(_summaryFrom);
-        Dispatcher.UIThread.Post(() =>
-        {
-            _summaryMore?.Focus(by);
-            // Longer than the window, it shows its beginning rather than its end.
-            if (_overviewOpen && _summaryBox?.TranslatePoint(default, (Visual)Scroll.Content!) is { } start) Up(Math.Max(_summaryFrom, start.Y - 24));
-        }, DispatcherPriority.Loaded);
-        void Up(double most) { if (Scroll.Offset.Y > most) Scroll.Offset = new Vector(Scroll.Offset.X, most); }
-    }
-    /// <summary>Where the page was as the summary was opened.</summary>
-    private double _summaryFrom;
 
     /// <summary>« YOUR COPY », under its studio: its seasons, the picture of the episode to go on with, its size.</summary>
     private readonly TextBlock _copyText = new() { FontSize = 14, Foreground = Ui.TextSecondary, TextWrapping = TextWrapping.Wrap };

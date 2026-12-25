@@ -179,14 +179,14 @@ public partial class MainWindow
     private FrameworkElement[] Pages => [GuideOverlay, SettingsOverlay, DetailOverlay, DiscoverOverlay, ShelfOverlay, TorLinkOverlay];
 
     /// <summary>
-    /// Where the arrows go: the screen over everything shown (<see cref="Covers"/>), else the page on top (<see cref="Pages"/>,
-    /// else the library) and the rail beside it.
+    /// Where the arrows go: the screen over everything shown (<see cref="Covers"/>), a title's whole summary (<see cref="SummaryLayer"/>),
+    /// else the page on top (<see cref="Pages"/>, else the library) and the rail beside it.
     /// </summary>
     private List<FrameworkElement> CouchScope()
     {
         if (Covers.FirstOrDefault(Shown) is { } over) return [over];
         var scope = new List<FrameworkElement>();
-        if (Pages.FirstOrDefault(Shown) is { } page) scope.Add(page);
+        if (Pages.FirstOrDefault(Shown) is { } page) { if (page == DetailOverlay && SummaryOpen) return [SummaryLayer]; scope.Add(page); }
         else if (LibraryShell.IsVisible) scope.Add(LibraryShell);
         // Settings and Help are a window over the rail too (as on the Mac): ↓ from the list's last row went to it, behind.
         if (NavigationRail.IsVisible && !Shown(SettingsOverlay) && !Shown(GuideOverlay)) scope.Add(NavigationRail);
@@ -208,7 +208,7 @@ public partial class MainWindow
                 // A Viewbox (« Who's watching? », the sign-in, the confirmations) holds its content in a bare ContainerVisual.
                 if (visual is not FrameworkElement child) { Walk(visual); continue; }
                 if (!child.IsVisible) continue;
-                if (child.Focusable && child.IsEnabled && (KeyboardNavigation.GetIsTabStop(child) || child.IsKeyboardFocused) && child is not (ScrollViewer or ItemsControl and not ComboBox) && child.ActualWidth >= 1 && child.ActualHeight >= 1)
+                if (child.Focusable && child.IsEnabled && (KeyboardNavigation.GetIsTabStop(child) || child.IsKeyboardFocused || child == DetailOverview) && child is not (ScrollViewer or ItemsControl and not ComboBox) && child.ActualWidth >= 1 && child.ActualHeight >= 1)
                 {
                     var rect = child.TransformToAncestor(root).TransformBounds(new Rect(child.RenderSize));
                     found.Add((child, new CardGrid.Box(rect.X, rect.Y, rect.Width, rect.Height)));
@@ -226,8 +226,8 @@ public partial class MainWindow
         var across = way is CardGrid.Direction.Left or CardGrid.Direction.Right;
         var scope = CouchScope();
         var targets = CouchTargets(scope);
-        // A cover's long text first (« What's new »): it holds no control for the focus to bring into view.
-        if (scope is [var cover] && Covers.Contains(cover) && Text(cover, targets) is { } text && Couch.Read(text.VerticalOffset, text.ViewportHeight, text.ScrollableHeight, way) is { } to)
+        // A cover's long text first (« What's new », a summary): it holds no control for the focus to bring into view.
+        if (scope is [var cover] && (Covers.Contains(cover) || cover == SummaryLayer) && Text(cover, targets) is { } text && Couch.Read(text.VerticalOffset, text.ViewportHeight, text.ScrollableHeight, way) is { } to)
         { SmoothScroll.By(text, to - text.VerticalOffset); return true; }
         if (targets.Count == 0) return false;
         var focused = Keyboard.FocusedElement as DependencyObject;

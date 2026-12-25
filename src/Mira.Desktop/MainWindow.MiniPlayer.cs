@@ -208,7 +208,7 @@ public partial class MainWindow
     private bool SwallowsPress() => Environment.TickCount64 < _swallowPressesUntil;
     private void Window_PreviewMouseDownSwallowed(object sender, MouseButtonEventArgs e)
     {
-        if (SwallowsPress()) { e.Handled = true; return; }
+        if (SwallowsPress() || SummaryPressedTwice(e.ClickCount)) { e.Handled = true; return; }
         // The video on its way is not where layout has the player: a press on it, or on the edge it has just left, is the player's.
         if (e.ChangedButton != MouseButton.Left || !_miniPlayer || !_miniSliding || _morphing || _miniDragging || PlayerErrorShown || !PointerOnSlidingMini()) return;
         e.Handled = true; ExpandMiniByClick();

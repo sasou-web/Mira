@@ -837,6 +837,8 @@ public sealed partial class MainWindow : Window
         if (Player is { IsMini: false } player) { player.SetMini(true); return true; }
         // Réglages and Aide's window: what is typed in its search goes first, then the window, back to the page under it.
         if (Current is SettingsPage sheet) { if (!sheet.ClearSearch()) CloseSettingsWindow(); return true; }
+        // A title's whole summary (« Le carton »): back to its page.
+        if (Current is DetailPage { SummaryOpen: true } title) { title.CloseSummary(); return true; }
         // A film opened on Discover: back to the page, where it was.
         if (Current is DiscoverPage { SurpriseOpen: true } surprised) { surprised.CloseSurprise(); return true; }
         if (Current is DiscoverPage { ShowsFilm: true } discover) { discover.BackToPage(); return true; }

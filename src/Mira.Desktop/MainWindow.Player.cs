@@ -1045,7 +1045,7 @@ public partial class MainWindow
             if (BackToLibrary.Visibility != Visibility.Visible) return false; CloseAccount_Click(this, new()); return true;
         }
         if (SettingsOverlay.Visibility == Visibility.Visible) { _ = CloseSettingsAnimatedAsync(); return true; }
-        if (DetailOverlay.Visibility == Visibility.Visible && (!_playing || _miniPlayer)) { _ = BackFromDetailsAsync(); return true; }
+        if (DetailOverlay.Visibility == Visibility.Visible && (!_playing || _miniPlayer)) { if (SummaryOpen) CloseSummary(); else _ = BackFromDetailsAsync(); return true; }
         if (ShelfOverlay.Visibility == Visibility.Visible && ShelfOverlay.IsHitTestVisible && (!_playing || _miniPlayer)) { _ = CloseShelfAsync(); return true; }
         if (TorLinkOverlay.Visibility == Visibility.Visible && TorLinkOverlay.IsHitTestVisible && (!_playing || _miniPlayer)) { _ = CloseTorLinkAsync(); return true; }
         if (DiscoverOpen && (!_playing || _miniPlayer)) { _ = BackFromDiscoverAsync(); return true; }

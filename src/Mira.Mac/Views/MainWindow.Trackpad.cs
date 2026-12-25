@@ -103,6 +103,8 @@ public sealed partial class MainWindow
         // A page turn: the whole gesture is its own, momentum included (a row of the page that comes never scrolls with it).
         e.Handled = true;
         if (_swipe.Done) return;
+        // A title's whole summary (« Le carton »): the way back closes it, its page stays.
+        if (_swipe.Way < 0 && Current is DetailPage { SummaryOpen: true } title) { title.CloseSummary(); _swipe.Release(rested: true); return; }
         if (phase is ScrollPhase.Momentum or ScrollPhase.Ended) { LetGo(rested: false); return; }
         if (_slideTop is null && _swipe.Turn > 0) StartSlide(_swipe.Way);
         if (_slideTop is not null) Follow();

@@ -74,7 +74,8 @@ public partial class MainWindow : Window
         LoginOverlay.SizeChanged += LoginOverlay_SizeChanged;
         LoginOverlay.IsVisibleChanged += (_, _) => { if (LoginOverlay.IsVisible) Dispatcher.BeginInvoke(ComposeLoginBackdrop, DispatcherPriority.Loaded); };
         // Nothing is asked for a page under the player: back on it, even with the player shrunk, what comes is followed again.
-        DetailOverlay.IsVisibleChanged += (_, _) => { if (DetailOverlay.IsVisible) WatchMissing(); };
+        DetailOverlay.IsVisibleChanged += (_, _) => { if (DetailOverlay.IsVisible) WatchMissing(); else EndSummary(); };
+        DetailScroll.IsKeyboardFocusWithinChanged += (_, _) => HoldSummaryFocus();
         Views.PasswordReveal.Attach(PasswordBox, PasswordBoxPlain, PasswordBoxEye, PasswordBoxEyeIcon, PasswordBoxCaps);
         Views.PasswordReveal.Attach(SetupPasswordBox, SetupPasswordBoxPlain, SetupPasswordBoxEye, SetupPasswordBoxEyeIcon, SetupPasswordBoxCaps);
         // After InitializeComponent: the XAML's 1480 × 930 would otherwise replace the size chosen here.

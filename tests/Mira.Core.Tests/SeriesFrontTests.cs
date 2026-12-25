@@ -16,7 +16,7 @@ internal static class SeriesFrontTests
             foreach (var one in fixture.RootElement.GetProperty("cases").EnumerateArray())
             {
                 double At(string name) => one.GetProperty(name).GetDouble();
-                var place = SeriesFront.Lay(At("grid"), At("height"), At("words"), At("open"));
+                var place = SeriesFront.Lay(At("grid"), At("height"), At("words"));
                 var got = new SeriesFront.Place(place.Still, Math.Round(place.Logo), place.Buttons, place.Line, place.Tiles, place.Hero);
                 var wanted = new SeriesFront.Place(At("still"), At("logo"), At("buttons"), At("line"), At("tiles"), At("hero"));
                 Assert(got == wanted, $"{one.GetProperty("about").GetString()}: {got}, expected {wanted}");
@@ -35,6 +35,7 @@ internal static class SeriesFrontTests
             double Size(string name, double room) => SeriesFront.NameSize(room, size => Name(name, size));
             Assert(Size("The Last Mage", 140) == 68 && Size("The Last Mage", 72) == 68, "One line at its largest, in the smallest window too");
             Assert(Size("The Apothecary Diaries, season by season", 140) == 68 && Size("The Apothecary Diaries, season by season", 72) == 44, "Two lines where they fit, else smaller on one: " + Size("The Apothecary Diaries, season by season", 72));
+            Assert(SeriesFront.NameSize(140, size => Name("The Last Mage", size), 48) == 48, "Never larger than asked");
             Assert(Size(new string('x', 400), 140) == 34, "Too long: the least size, cut");
             const string text = "A maid of the palace solves, by herself, what nobody dares to ask. Then the court notices.";
             Assert(SeriesFront.Cut(text, x => x.Length <= 27) == "A maid of the palace solves", "Without the comma it would end on: " + SeriesFront.Cut(text, x => x.Length <= 27));
@@ -70,7 +71,7 @@ internal static class SeriesFrontTests
             double Strength(byte[] pixels, double pageWidth, double grid, double pageHeight, bool middle = false)
             {
                 var place = SeriesFront.Lay(grid, pageHeight, 167);
-                return SeriesFront.Strength(pixels, 64, 36, pageWidth, place.Hero, 112, place.Buttons - 151, place.Buttons - 68, place.Buttons, open: 0, middle);
+                return SeriesFront.Strength(pixels, 64, 36, pageWidth, place.Hero, 112, place.Buttons - 151, place.Buttons - 68, place.Buttons, middle);
             }
             Assert(Strength(Plain(0), 1347, 1191, 851) == SeriesFront.ShadeLeast, "A dark picture: the least of it");
             var (small, his) = (Strength(Plain(255), 960, 804, 600), Strength(Plain(255), 1347, 1191, 851));

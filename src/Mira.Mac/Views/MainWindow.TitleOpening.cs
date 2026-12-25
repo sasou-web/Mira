@@ -53,7 +53,7 @@ public sealed partial class MainWindow
         }, DispatcherPriority.Loaded);
     }
     /// <summary>The page at rest, wherever its words were.</summary>
-    private void EndTitle()
+    internal void EndTitle()
     {
         ++_titleTurn;
         if (_titlePages is not var (page, old)) return;
@@ -70,7 +70,7 @@ public sealed partial class MainWindow
         EndTitle(); place = default;
         _host.IsHitTestVisible = _rail.IsHitTestVisible = false;
         if (UnderPlayer || CurrentSheet is not null || Current is not DetailPage page || !page.Holds(title) || page.LitPlace(_host) is not { } at) return null;
-        place = at; _overlay.ZIndex = -1; return page;
+        page.EndSummary(); place = at; _overlay.ZIndex = -1; return page;
     }
     /// <summary>The page left, as it was: under the player, or shown again.</summary>
     internal void TakeBackPage(DetailPage? page)

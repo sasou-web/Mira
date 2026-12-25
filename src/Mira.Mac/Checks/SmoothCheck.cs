@@ -58,7 +58,7 @@ public static class SmoothCheck
             var started = Stopwatch.GetTimestamp(); action(); meter.Clicked(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             await Task.Yield();
         }
-        ScrollViewer Scroll() => window.Current?.Content as ScrollViewer
+        ScrollViewer Scroll() => (window.Current as DetailPage)?.Scroll ?? window.Current?.Content as ScrollViewer
             ?? window.Current?.GetVisualDescendants().OfType<ScrollViewer>().Where(x => x.IsEffectivelyVisible).OrderByDescending(x => x.Extent.Height - x.Viewport.Height).FirstOrDefault()
             ?? throw new InvalidOperationException($"No list to scroll on {window.Current?.GetType().Name}.");
         async Task Swipe(int flicks, bool down)

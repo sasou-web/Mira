@@ -17,8 +17,8 @@ public static partial class SelfCheck
     /// A series' first screen (« Droit aux épisodes », 2026-12-24), as Windows' <c>CheckSeriesFrontAsync</c>, at ogsas's
     /// window, at Mira's smallest and at a usual one: its first row of episodes whole, to its date, as the page opens;
     /// everything where SeriesFront puts it; nothing moves as its logo, its list and its rights come late; its summary on two
-    /// lines, opened and folded again by the keyboard; its facts and its summary readable over a white picture; a long name
-    /// without a logo; what its « ⋮ » holds.
+    /// lines, « Read more » (<see cref="SummaryCardAsync"/>); its facts and its summary readable over a white picture; a long
+    /// name without a logo; what its « ⋮ » holds.
     /// </summary>
     private static async Task SeriesFrontAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
     {
@@ -65,20 +65,13 @@ public static partial class SelfCheck
                 Placed(page, wrong, "avec un logo"); capture(window, output, "31-series-front-" + name);
                 if (page.CopyForCheck.Length == 0) wrong.Add("« tes fichiers » est vide");
 
-                // « Read more » by the keyboard: the episodes go down by what it adds, all over them stays; « Show less » puts everything back.
-                was = Places(page); var top = At(page, front.Words).Top; front.More!.Focus(Avalonia.Input.NavigationMethod.Tab); Tap(front.More); await Task.Delay(200); page.UpdateLayout();
-                double added = front.Summary.Bounds.Height - 52; var opened = Places(page);
-                if (added < 20 || !Said().StartsWith(summary, StringComparison.Ordinal)) wrong.Add($"« {more} » ajoute {added:0.#} et montre « {Said()} »");
-                if (page.FrontForCheck.More is not { IsFocused: true } link || !link.Classes.Contains(":focus-visible")) wrong.Add($"après « {more} », le clavier est sur {window.FocusManager?.GetFocusedElement()}");
-                if (Math.Abs(At(page, front.Words).Top - top) > .6 || Math.Abs(opened["les épisodes"] - was["les épisodes"] - added) > 1 || Math.Abs(opened["Lecture"] - was["Lecture"] - added) > 1) wrong.Add($"« {more} » ajoute {added:0.#} : le texte commence à {At(page, front.Words).Top:0.#} pour {top:0.#}, les épisodes descendent de {opened["les épisodes"] - was["les épisodes"]:0.#}");
-                if (name == "his") capture(window, output, "31-series-front-open");
-                if (page.FrontForCheck.More is { } less) Tap(less); await Task.Delay(200); Still(was, "une fois le résumé replié");
-                window.FocusManager?.ClearFocus();
+                await SummaryCardAsync(window, page, "avec un logo", false, wrong, name == "usual" ? null : () => capture(window, output, "31-summary-card-" + name));
 
                 // A white picture: the shade is dosed for it, and what is drawn under the facts and the summary keeps 4.5:1 with their grey.
                 page.ShowBackdropForCheck(Plain(960, 540, Colors.White)); await Task.Delay(900 + Motion.Banner); var ratio = Contrast(page);
                 if (ratio < 4.5) wrong.Add($"sur une image blanche, le texte a {ratio:0.0}:1 (ombre à {front.Shade.Opacity:0.00})");
                 if (name != "usual") capture(window, output, "31-series-front-white-" + name);
+                if (name == "his") await SummaryCardAsync(window, page, "sur une image blanche", false, wrong, () => capture(window, output, "31-summary-card-white"));
                 check(wrong.Count == 0, what + "la première rangée entière, rien ne bouge" + at, wrong.Count == 0 ? $"{ratio:0.0}:1 sur une image blanche" : string.Join(" ; ", wrong));
             }
 
@@ -95,18 +88,31 @@ public static partial class SelfCheck
             }
             check(names.Count == 0, what + "un nom long sans logo", string.Join(" ; ", names));
 
-            // A very long summary opened brings « Show less » into view, never past its own beginning; folded, the page is back where it was.
+            // A summary longer than the window, without a logo: it scrolls alone. A film's, from its right column and from under its facts.
             List<string> longs = [];
-            foreach (var (width, height) in new[] { (1347d, 851d), (960d, 600d) })
+            foreach (var (width, height, name) in new[] { (1347d, 851d, "his"), (960d, 600d, "small") })
             {
-                if (await Open(width, height, ("The Last Mage", string.Join(' ', Enumerable.Repeat(summary, 6)), null)) is not { } page) { longs.Add("la fiche ne s’ouvre pas"); continue; }
-                page.FrontForCheck.More!.Focus(Avalonia.Input.NavigationMethod.Tab); Tap(page.FrontForCheck.More!); await Task.Delay(300); page.UpdateLayout();
-                double down = page.Scroll.Offset.Y, start = At(page, page.FrontForCheck.Summary).Top - down;
-                if (down < 1 || start < 0) longs.Add($"ouvert ({width:0} × {height:0}), la fiche est à {down:0} et le résumé commence à {start:0}");
-                if (page.FrontForCheck.More is { } less) Tap(less); await Task.Delay(300); page.UpdateLayout();
-                if (page.Scroll.Offset.Y > .5) longs.Add($"replié ({width:0} × {height:0}), la fiche reste à {page.Scroll.Offset.Y:0}");
+                if (await Open(width, height, ("The Last Mage", string.Join("\n\n", Enumerable.Repeat(summary, 6)), null)) is { } page) await SummaryCardAsync(window, page, "très long", true, longs, () => capture(window, output, "31-summary-card-long-" + name));
+                else longs.Add("la fiche ne s’ouvre pas");
+                // Too long for the largest letters, not for smaller ones: it takes them rather than scroll.
+                if (await Open(width, height, ("The Last Mage", summary + "\n\n" + summary, null)) is { } twice) await SummaryCardAsync(window, twice, "deux paragraphes", false, longs, () => capture(window, output, "31-summary-card-twice-" + name));
+                window.Go("home"); await Until(() => window.Current is HomePage, 5);
+                window.Open(new MediaItem { Id = "card-film", Name = "The Lanterns of the Northern Road", Type = "Movie" });
+                if (!await Until(() => window.Current is DetailPage { Film: true, DetailsRead: true }, 15) || window.Current is not DetailPage film) { longs.Add("le film ne s’ouvre pas"); continue; }
+                await Task.Delay(1200); await SummaryCardAsync(window, film, "film", false, longs, () => capture(window, output, "31-summary-card-film-" + name));
             }
-            check(longs.Count == 0, what + "un très long résumé", string.Join(" ; ", longs));
+            check(longs.Count == 0, "résumé entier, « le carton » : un très long, un film", string.Join(" ; ", longs));
+
+            // Couch mode: Return on « Read more » opens it, ↓ reads it, Escape (the controller's B) closes it alone.
+            if (await Open(1347, 851, ("The Last Mage", string.Join("\n\n", Enumerable.Repeat(summary, 12)), null)) is { } couched)
+            {
+                window.SetCouchMode(true); await Task.Delay(1200); couched.UpdateLayout(); var link = couched.SummaryForCheck.More;
+                link?.Focus(Avalonia.Input.NavigationMethod.Tab); Press(window, Avalonia.Input.Key.Enter); await Task.Delay(500); var opened = couched.SummaryOpen && couched.SummaryForCheck.Back is { IsFocused: true };
+                Press(window, Avalonia.Input.Key.Down); await Task.Delay(300); var read = couched.SummaryForCheck.Scroll.Offset.Y; capture(window, output, "31-summary-card-couch");
+                Press(window, Avalonia.Input.Key.Escape); await Task.Delay(500); var closed = !couched.SummaryOpen && window.Current == couched && couched.SummaryForCheck.More is { IsFocused: true };
+                check(opened && read > 50 && closed, "résumé entier, « le carton » : au mode canapé", $"ouvert {opened}, ↓ de {read:0} px, refermé seul {closed}, le clavier sur {window.FocusManager?.GetFocusedElement()}");
+                window.SetCouchMode(false); await Task.Delay(800);
+            }
 
             // Its « ⋮ », in the order of the mock-ups, then opened; no button left for what it holds; what Lecture plays, in its bubble.
             if (await Open(1347, 851, ("The Last Mage", summary, null)) is { } last)
@@ -147,7 +153,6 @@ public static partial class SelfCheck
             if (page.MenuShownForCheck?.GetVisualRoot() is not Visual root) return;
             using var bitmap = new RenderTargetBitmap(new PixelSize((int)root.Bounds.Width * 2, (int)root.Bounds.Height * 2), new Vector(192, 192)); bitmap.Render(root); bitmap.Save(Path.Combine(output, name + ".png"));
         }
-        static void Tap(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         // Through a file, as the pictures of Jellyfin come: one drawn here cannot be made smaller, as the shade asks.
         static Bitmap Plain(int width, int height, Color color)
         {
