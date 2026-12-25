@@ -113,9 +113,8 @@ public sealed partial class DetailPage : Page
         _item = item; _found = atEpisode;
         _backdrop.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Banner) }];
         _pictures.Children.Add(new Border { Background = Ui.Brush("#0F0F0F") });
-        _pictures.Children.Add(_blur); _pictures.Children.Add(_backdrop); _pictures.Children.Add(_soft);
-        _art.Children.Add(_pictures); _art.Children.Add(_veils); _art.Children.Add(_cards);
-        _header.Children.Add(_art);
+        _pictures.Children.Add(_blur); _pictures.Children.Add(_backdrop);
+        _header.Children.Add(_pictures); _header.Children.Add(_veils);
         // Shaded from the left and the bottom, where the text and the buttons sit, as on Windows; a film's veils are its own (« La une »), a series' too (« Droit aux épisodes »).
         if (Film) AddFilmVeils();
         else if (Series) AddSeriesVeils();
@@ -219,7 +218,6 @@ public sealed partial class DetailPage : Page
         if (episodes is not null && await Task.WhenAny(reading, episodes) == episodes && !reading.IsCompleted)
         {
             applied = true;
-            await Shell.TitleLandedAsync(this);
             if (ApplyEpisodes(episodes.Result)) { FillSeasons(); RenderEpisodes(); }
         }
         MediaItem full;
@@ -246,8 +244,6 @@ public sealed partial class DetailPage : Page
         // Its rows (collection, studio, bonus, similar) asked now, beside a series' episodes still coming.
         _ = LoadSimilarAsync(session);
         if (episodes is not null && !applied) ApplyEpisodes(await episodes);
-        // What is heavy to lay out comes once the picture is in place (MainWindow.TitleOpening.cs).
-        await Shell.TitleLandedAsync(this);
         RenderTop(); RenderBody(session);
         _ = LoadSizeAsync(session);
         if (series) { _ = LoadFollowAsync(session); _ = LoadMissingAsync(session); }
@@ -436,12 +432,9 @@ public sealed partial class DetailPage : Page
         }
         if (await request is not { } art) return;
         var fade = _backdrop.Transitions;
-        // Nor while it is out of focus: the opening brings it in itself.
-        ready |= PictureHidden;
         if (ready) _backdrop.Transitions = null;
         _backdrop.Source = art; _backdrop.Opacity = 1;
         if (ready) _backdrop.Transitions = fade;
-        _ = SoftenBackdropAsync(art);
         MeasureShade();
     }
     private async Task LoadLogoAsync(Session session)
@@ -1562,7 +1555,6 @@ public sealed partial class DetailPage : Page
         // A series' bonus: the pill « Extras » after its seasons (DetailPage.SeriesExtras.cs), no row of cards.
         if (_item.Type == "Series") { if (extras.Count > 0 || _seriesExtras.Count > 0) ShowSeriesExtras(extras); extras = []; }
         if (saga is null && studio is null && extras.Count == 0 && similar.Count == 0) return;
-        await Shell.TitleLandedAsync(this);
         try { await Task.Run(() => { if (saga is not null) session.Store.ApplyLocalProgress(saga.Items); if (studio is { } found) session.Store.ApplyLocalProgress(found.Items); session.Store.ApplyLocalProgress(similar); }); }
         catch (Exception ex) when (Errors.Expected(ex)) { }
         // The same titles in the same state (a refresh): the rows stay as they are, cards and pictures, the scroll with them.

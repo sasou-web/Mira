@@ -45,7 +45,7 @@ public partial class MainWindow
     {
         ++_detailVersion; _returnToDetail = null; _detailTrail.Clear();
         await CloseTitleAsync();
-        // Another title opened while this one went back to its card.
+        // Another title opened meanwhile.
         if (DetailOverlay.Visibility == Visibility.Visible) return;
         UpdateHeroClock();
         // Back to the card that opened the page, so keyboard users keep their place.
@@ -59,9 +59,10 @@ public partial class MainWindow
     private int _detailFocusTaken = -1;
     /// <param name="atEpisode">The series' page opened at this episode (found by a search).</param>
     /// <param name="returnTo">Coming back to this page with « Retour » (<see cref="_detailTrail"/>): scrolled back there once it is drawn.</param>
-    /// <param name="from">The card it was opened from: the page opens from its poster (<see cref="OpenTitle"/>).</param>
-    private async Task ShowDetailsAsync(MediaItem item, MediaItem? atEpisode = null, double? returnTo = null, MediaCard? from = null)
+    private async Task ShowDetailsAsync(MediaItem item, MediaItem? atEpisode = null, double? returnTo = null)
     {
+        // From here to the page's first frame, the window's thread is held: measured from its start (MIRA_FRAME_PROBE).
+        if (DetailOverlay.Visibility != Visibility.Visible) FrameProbe.Begin("title opening", 1400);
         EndTitle();
         // A result opened from Recherche: its words kept among the recent searches.
         if (DetailOverlay.Visibility != Visibility.Visible) RememberSearch();
@@ -76,7 +77,10 @@ public partial class MainWindow
             else _detailTrail.Clear();
         }
         // Pictures of cards hovered before and not fetched yet: dropped, this page's backdrop and logo go first.
-        ClosePreview(); _images?.DropWarming(); _detail = item; _detailSettled = null; _overview = ""; _episodes = []; _detailNext = null; _detailFile = null; _favoriteOverride = null; _similar = []; _saga = null; _sagaPlaced = false; _studioTitles = null;
+        ClosePreview(); _images?.DropWarming();
+        // Its details already there (its card hovered): the page is written once, not twice before its words come.
+        var known = !Unseen(item) && _metadata?.ItemAsync(item.Id) is { IsCompletedSuccessfully: true } answer ? answer.Result : item;
+        _detail = known; _detailSettled = null; _overview = ""; _episodes = []; _detailNext = null; _detailFile = null; _favoriteOverride = null; _similar = []; _saga = null; _sagaPlaced = false; _studioTitles = null;
         _detailArtDone = _similarDone = false; _detailSize = null; _episodeSizes = null; _episodeMeta.Clear();
         SimilarCards.Children.Clear(); SimilarSection.Visibility = Visibility.Collapsed; SagaCards.Children.Clear(); SagaSection.Visibility = Visibility.Collapsed;
         SagaScroll.ScrollToHorizontalOffset(0); StudioScroll.ScrollToHorizontalOffset(0); SimilarScroll.ScrollToHorizontalOffset(0);
@@ -89,10 +93,10 @@ public partial class MainWindow
         // Never black while the backdrop comes: the banner's own picture, else Jellyfin's BlurHash of the backdrop, which
         // the backdrop then fades over (2026-11-18: the page opened black, its picture 0.5 s later).
         var heroArt = _hero?.Id == item.Id || _hero?.SeriesId == item.Id ? HeroImage.Source : null;
-        _detailSoft = DetailBlur(item) as BitmapSource;
-        SetDetailBackdrop(heroArt ?? _detailSoft ?? previewArt, animate: false);
+        SetDetailBackdrop(heroArt ?? DetailBlur(item) ?? previewArt, animate: false);
         if (_demo) SetDetailBackdrop(DemoLibrary.Artwork(Math.Max(0, _catalog.Items.FindIndex(x => x.Id == item.Id)), true), animate: false);
-        RenderDetailText(item); EpisodesPanel.Children.Clear(); _seriesVirtuals = []; _shelfOpen.Clear(); _episodesRead = false;
+        using (FrameProbe.Time("title: its words")) RenderDetailText(known);
+        EpisodesPanel.Children.Clear(); _seriesVirtuals = []; _shelfOpen.Clear(); _episodesRead = false;
         _coming = []; ShowComingLine();
         _seasonBusy = true; SeasonSelector.Items.Clear(); _seasonBusy = false; _ = ShowAnimeLineAsync();
         // The previous series' seasons go with it (its pills stayed under a film's buttons); this one's come with its episodes (FillSeasons).
@@ -104,7 +108,7 @@ public partial class MainWindow
         // From a page already there (a similar title, the saga, Retour): its content fades in over the page's black, not the
         // whole page from 0, which let the library show through it for 300 ms (audit, 2026-11-19).
         if (DetailOverlay.Visibility == Visibility.Visible && DetailOverlay.IsHitTestVisible) Motion.Reveal(DetailScroll, Motion.Slow, 14);
-        else OpenTitle(item, from);
+        else OpenTitle();
         UpdateHeroClock();
         // Focus moves into the page: Enter plays, Tab stays inside, Escape goes back.
         // Not when the episode a search found already took it (HoldFoundEpisode): « Resume » would scroll the page back to its top.
@@ -127,6 +131,38 @@ public partial class MainWindow
         await Task.WhenAll(tasks);
         // Still this page (a click on Vu meanwhile reads it again, under a new version): back to where it was scrolled.
         if (returnTo is { } offset && page == _detailPage) await Dispatcher.InvokeAsync(() => ReturnToPlace(_detailVersion, offset, left), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+    /// <summary>
+    /// A title's page written and laid out once out of sight, while nothing happens: its templates, and the shades of a
+    /// series' and a film's picture at the window's size, made then and not at the click that opens the first title, which
+    /// waited for them (ten times what the next pages take).
+    /// </summary>
+    private async Task RehearseDetailAsync()
+    {
+        // The library just came: whatever still moves there ends first.
+        await Task.Delay(1000);
+        foreach (var kind in new[] { "Series", "Movie" })
+        {
+            await Dispatcher.InvokeAsync(() => Rehearse(kind), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+        void Rehearse(string kind)
+        {
+            // A page opened meanwhile, or a window not there yet (Mira started at sign-in): nothing left, or nothing to size it by.
+            if (_detail is not null || DetailOverlay.Visibility != Visibility.Collapsed || !IsVisible || WindowState == WindowState.Minimized) return;
+            DetailOverlay.Visibility = Visibility.Hidden;
+            try
+            {
+                // Nobody's title, that Jellyfin has not (Unseen): nothing is asked for it.
+                _detail = new MediaItem
+                {
+                    Type = kind, Name = "Mira", Overview = "Mira", Genres = ["Mira"], RunTimeTicks = TimeSpan.TicksPerHour, ProductionYear = 2026,
+                    People = [new PersonInfo { Name = "Mira", Type = "Actor" }], Coming = new(null, "Mira", null, [])
+                };
+                if (kind == "Series") ShapeDetailFront(); else RenderDetailText(_detail);
+                DetailOverlay.UpdateLayout();
+            }
+            finally { DetailOverlay.Visibility = Visibility.Collapsed; _detail = null; _overview = ""; }
+        }
     }
     /// <summary>
     /// Back on a page left for another: where it was scrolled, and the keyboard on the card that was opened from it
@@ -218,7 +254,7 @@ public partial class MainWindow
         // right column may come or go, its shade measured again.
         if (e.WidthChanged) ShowOverviewMore();
         if (FilmPage) ShapeDetailFront();
-        MeasureShade();
+        ScaleBackdrop(); MeasureShade();
     }
     /// <summary>The shade under the window's buttons: none on the picture at the top, whole once the page has gone 160 px down.</summary>
     /// <remarks>Tiles of episodes may now be near the screen: their stills asked (<see cref="LoadVisibleStills"/>).</remarks>
@@ -282,9 +318,8 @@ public partial class MainWindow
     private void SetDetailBackdrop(ImageSource? image, bool animate)
     {
         if (ReferenceEquals(DetailBackdrop.Source, image)) return;
-        if (TitlePictureHidden) animate = false;
         var previous = DetailBackdrop.Source; DetailBackdrop.Source = image;
-        if (image is not null) _ = SoftenBackdropAsync(image);
+        ScaleBackdrop();
         if (!animate || previous is null && image is null) { Motion.Fade(DetailBackdrop, 1, 0); MeasureShade(); return; }
         DetailBackdropPrevious.Source = previous;
         Motion.Fade(DetailBackdrop, 1, Motion.Banner, 0, Motion.Soft);
@@ -316,7 +351,8 @@ public partial class MainWindow
             var full = await _metadata!.ItemAsync(item.Id); if (version != _detailVersion) return;
             // A favourite toggled while this request was in flight wins over the older server answer.
             if (_favoriteOverride is { } pending && pending.Id == full.Id) full.UserData.IsFavorite = pending.Favorite;
-            _detail = full; RenderDetailText(full); UpdateDetailPlayLabel();
+            if (!ReferenceEquals(_detail, full)) { _detail = full; RenderDetailText(full); }
+            UpdateDetailPlayLabel();
             _ = LoadDetailLogoAsync(full, version);
             if (full.Type != "Series") _ = LoadDetailSizeAsync(full, version);
             await Task.WhenAll(LoadExtrasAsync(full, version), LoadStudioTitlesAsync(full, version));
@@ -387,7 +423,6 @@ public partial class MainWindow
             if (_store is { } store) { var episodes = _episodes; await Task.Run(() => store.ApplyLocalProgress(episodes)); if (version != _detailVersion) return; }
             _detailNext = next is null ? null : _episodes.FirstOrDefault(x => x.Id == next.Id) ?? next;
             UpdateDetailPlayLabel();
-            await TitleLandedAsync(); if (version != _detailVersion) return;
             _episodesRead = true; FillSeasons();
             RenderEpisodes(); UpdateDetailPlayLabel(); RenderDetailMeta(); ShowOfflineButton();
             // The relay most often answered before the episodes were there to say what comes (ShowMissingDownloadsAsync): what
@@ -464,7 +499,6 @@ public partial class MainWindow
             var result = await _metadata!.SimilarAsync(item.Id); if (version != _detailVersion) return;
             var similar = result.Items.Where(x => x.Id != item.Id && saga?.Items.Any(s => s.Id == x.Id) != true).ToList();
             if (_store is { } store) { await Task.Run(() => { if (saga is not null) store.ApplyLocalProgress(saga.Items); store.ApplyLocalProgress(similar); }); if (version != _detailVersion) return; }
-            await TitleLandedAsync(); if (version != _detailVersion) return;
             _similar = similar; _saga = saga; _similarDone = true; RenderSimilar();
         }
         catch (Exception ex) when (IsExpected(ex)) { if (version == _detailVersion) { _similarDone = true; if (saga is not null) { _saga = saga; RenderSimilar(); } } }

@@ -252,7 +252,6 @@ public sealed partial class DetailPage
     private async Task ReadUnseenAsync(Session session)
     {
         _episodesRead = _detailsRead = true;
-        await Shell.TitleLandedAsync(this);
         FillSeasons(); RenderEpisodes(); RenderTop();
         _ = LoadMissingAsync(session);
         if (_artStarted || _item.Coming is not { } show) return;
@@ -261,7 +260,7 @@ public sealed partial class DetailPage
         _item = ArrivingShows.Card(show, found) with { Id = _item.Id }; RenderTop();
         if (await session.Images.TmdbAsync(found.Backdrop, 1280, first: true) is not { } art || !Unseen) return;
         _backdrop.Source = art; _backdrop.Opacity = 1;
-        _ = SoftenBackdropAsync(art); MeasureShade();
+        MeasureShade();
     }
 
     /// <summary>« Watch · S01 E01 »: its first episode still coming that can be played.</summary>
