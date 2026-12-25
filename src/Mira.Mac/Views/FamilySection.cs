@@ -330,8 +330,7 @@ public sealed partial class FamilySection
         foreach (var device in settings.Devices.OrderByDescending(x => x.Seen))
         {
             var seen = device.Seen.ToLocalTime();
-            yield return SettingOf(device.Name, (device.ProfileName is { } profile ? L($"Profil {profile} · ", $"{profile}’s profile · ") : L("Aucun profil ouvert · ", "No profile open · "))
-                + L($"vu le {Date(seen)} à {Time(seen)}", $"seen {Date(seen)} at {Time(seen)}"),
+            yield return SettingOf(device.Name, HomeText.Has(device) + " · " + L($"vu le {Date(seen)} à {Time(seen)}", $"seen {Date(seen)} at {Time(seen)}"),
                 SettingAction(L("Retirer…", "Remove…"), () => _ = RemoveAsync(device), name: L($"Retirer {device.Name}", $"Remove {device.Name}")), words: SettingTexts.Of("home-devices", mac: true).Name);
         }
 

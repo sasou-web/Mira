@@ -44,6 +44,10 @@ public static class HomeText
     /// <summary>« Who's watching? » at every start of this device, not the last profile (HomeStart): off at first.</summary>
     public static string AskEveryOpening => L("Demander à chaque ouverture de Mira", "Ask every time Mira opens");
 
+    /// <summary>What a device of the administrator's list has open, or that it still has the new password to type.</summary>
+    public static string Has(HomeDeviceInfo device) => device.Waiting ? L("Attend le nouveau mot de passe", "Waiting for the new password")
+        : device.ProfileName is { } profile ? L($"Profil {profile}", $"{profile}’s profile") : L("Aucun profil ouvert", "No profile open");
+
     /// <summary>The name of this device in the home's list of devices.</summary>
     public static string DeviceName(string app, string machine) => L($"{app} sur {machine}", $"{app} on {machine}");
 

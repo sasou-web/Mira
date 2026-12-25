@@ -86,7 +86,9 @@ public sealed class HomeFamily
 
     /// <summary>
     /// The home's password set (or changed): every device leaves the home, and their ids are returned so that their
-    /// profiles' sessions end on Jellyfin too. Null turns the home off (devices out, profiles and PINs kept).
+    /// profiles' sessions end on Jellyfin too. Changed, the devices that came through the tailnet are waited for
+    /// (<see cref="Waiting"/>): they type the new one from where they are. Null turns the home off (devices out, nobody
+    /// waited for, profiles and PINs kept).
     /// </summary>
     public IReadOnlyList<HomeDevice>? SetPassword(string? password)
     {
@@ -99,6 +101,18 @@ public sealed class HomeFamily
         lock (_gate)
         {
             var gone = _store.Devices.Select(x => x.Copy()).ToList();
+            foreach (var device in gone.Where(x => x.Tailnet is not null))
+            {
+                _store.Waiting.RemoveAll(x => SameDevice(x, device));
+                // Neither its token nor its profile: it is out of the home, only its node stays.
+                _store.Waiting.Add(new HomeDevice { Id = device.Id, Device = device.Device, Name = device.Name, Joined = device.Joined, Seen = device.Seen, Tailnet = device.Tailnet });
+            }
+
+            if (secret is null)
+            {
+                _store.Waiting.Clear();
+            }
+
             _store.Password = secret;
             _store.Devices.Clear();
             Save();
@@ -155,6 +169,7 @@ public sealed class HomeFamily
 
             var token = GuestRoutes.NewPassword().Replace('+', '-').Replace('/', '_').TrimEnd('=');
             var now = _now();
+            var waited = _store.Waiting.FirstOrDefault(x => x.Device == device);
             var entry = new HomeDevice
             {
                 Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant(),
@@ -163,10 +178,12 @@ public sealed class HomeFamily
                 Name = name,
                 Joined = now,
                 Seen = now,
-                // Joined through the tailnet (a home link's key): the node to delete from it when the device leaves.
-                Tailnet = HomeTailnet.TailnetAddress(from),
+                // Joined through the tailnet (a home link's key): the node to delete from it when the device leaves. Back
+                // through the home's network after a new password: still the node it had.
+                Tailnet = HomeTailnet.TailnetAddress(from) ?? waited?.Tailnet,
             };
             _store.Devices.Add(entry);
+            _store.Waiting.RemoveAll(x => SameDevice(x, entry));
             Save();
             return (Joining.Joined, token, entry.Copy(), replaced?.Copy());
         }
@@ -211,18 +228,55 @@ public sealed class HomeFamily
         lock (_gate) { return _store.Devices.OrderByDescending(x => x.Seen).Select(x => x.Copy()).ToList(); }
     }
 
-    /// <summary>A device out of the home: its entry, to end its profile's session; null when it was not there.</summary>
+    /// <summary>
+    /// The devices a new password put out that came through the tailnet (a home link), latest first: their nodes stay on
+    /// it, without them they could not even reach Jellyfin to type the new password. Each until it is back in the home, the
+    /// administrator removes it (<see cref="Remove"/>), its node is gone (<see cref="StopWaiting"/>) or the home is turned off.
+    /// </summary>
+    public IReadOnlyList<HomeDevice> Waiting()
+    {
+        lock (_gate) { return _store.Waiting.OrderByDescending(x => x.Seen).Select(x => x.Copy()).ToList(); }
+    }
+
+    /// <summary>
+    /// The Tailscale addresses of the devices in the home and of those waited for: the nodes that joined it, for
+    /// <see cref="HomeTailnet.ToDelete"/>. Read at once: a device going from one to the other is never missed.
+    /// </summary>
+    public IReadOnlyList<string> OnTailnet()
+    {
+        lock (_gate) { return _store.Devices.Concat(_store.Waiting).Select(x => x.Tailnet).OfType<string>().ToList(); }
+    }
+
+    /// <summary>
+    /// Waited for no more: those of <paramref name="waiting"/> (as they were before Tailscale was asked) that have no node of
+    /// Mira's among the tailnet's <paramref name="nodes"/>, deleted in Tailscale's console or the person's own Tailscale. An
+    /// empty list says nothing: Jellyfin's PC is always in it.
+    /// </summary>
+    public void StopWaiting(IEnumerable<HomeDevice> waiting, IReadOnlyList<TailnetDevice> nodes)
+    {
+        var gone = nodes.Count == 0 ? [] : waiting.Where(x => !nodes.Any(n => n.Tagged && n.Addresses.Contains(x.Tailnet!, StringComparer.OrdinalIgnoreCase))).Select(x => x.Id).ToList();
+        lock (_gate)
+        {
+            if (_store.Waiting.RemoveAll(x => gone.Contains(x.Id)) > 0)
+            {
+                Save();
+            }
+        }
+    }
+
+    /// <summary>A device out of the home, or waited for no more: its entry, to end its profile's session and delete its node; null when it was not there.</summary>
     public HomeDevice? Remove(string id)
     {
         lock (_gate)
         {
-            var device = _store.Devices.FirstOrDefault(x => x.Id == id);
+            var device = _store.Devices.Concat(_store.Waiting).FirstOrDefault(x => x.Id == id);
             if (device is null)
             {
                 return null;
             }
 
             _store.Devices.Remove(device);
+            _store.Waiting.Remove(device);
             Save();
             return device;
         }
@@ -525,6 +579,10 @@ public sealed class HomeFamily
         return true;
     }
 
+    // The app's own id, or the node: Mira installed again changes the first, a new home link the second.
+    private static bool SameDevice(HomeDevice a, HomeDevice b) =>
+        a.Device == b.Device || (a.Tailnet is not null && string.Equals(a.Tailnet, b.Tailnet, StringComparison.OrdinalIgnoreCase));
+
     private static bool Same(string a, string b) =>
         CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
 
@@ -552,6 +610,7 @@ public sealed class HomeFamily
             }
 
             _store.Devices.RemoveAll(x => string.IsNullOrEmpty(x.Id) || string.IsNullOrEmpty(x.Token));
+            _store.Waiting = (_store.Waiting ?? []).Where(x => !string.IsNullOrEmpty(x?.Id) && HomeTailnet.TailnetAddress(x.Tailnet) is not null).ToList();
             _store.Downloaders = _store.Downloaders.Select(Plain).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
             _store.SubtitleGrants = (_store.SubtitleGrants ?? []).Select(Plain).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
         }
@@ -587,6 +646,8 @@ public sealed class HomeFamily
         public Secret? Password { get; set; }
         public List<HomeProfile> Profiles { get; set; } = [];
         public List<HomeDevice> Devices { get; set; } = [];
+        /// <summary>The devices waited for (<see cref="Waiting"/>): an extension older than them reads <see cref="Devices"/> alone.</summary>
+        public List<HomeDevice> Waiting { get; set; } = [];
         public List<string> Downloaders { get; set; } = [];
         /// <summary>The accounts whose « Manage subtitles » the extension turned on with « Can download » (<see cref="SubtitlesGiven"/>).</summary>
         public List<string> SubtitleGrants { get; set; } = [];

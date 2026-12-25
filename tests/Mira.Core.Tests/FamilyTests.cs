@@ -253,6 +253,15 @@ internal static class FamilyTests
             finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
         });
 
+        await Test("Foyer : ce que la liste des appareils dit de chacun, le nouveau mot de passe attendu compris", () =>
+        {
+            HomeSettings Read(string device) => JsonSerializer.Deserialize<HomeSettings>("{\"home\":true,\"changed\":null,\"minPassword\":8,\"profiles\":[],\"devices\":[{\"id\":\"d1\",\"name\":\"Mira on MAISON-PC\",\"joined\":\"2026-12-01T20:00:00Z\",\"seen\":\"2026-12-02T20:00:00Z\"," + device + "}]}", Json.Options)!;
+            Assert(HomeText.Has(Read("\"profile\":\"u1\",\"profileName\":\"Sam\"").Devices[0]) == "Profil Sam", "An older extension: as before");
+            Assert(HomeText.Has(Read("\"profile\":null,\"profileName\":null,\"waiting\":false").Devices[0]) == "Aucun profil ouvert", "In the home, no profile open");
+            Assert(HomeText.Has(Read("\"profile\":null,\"profileName\":null,\"waiting\":true").Devices[0]) == "Attend le nouveau mot de passe", "Put out by the new password");
+            return Task.CompletedTask;
+        });
+
         await Test("Foyer : un profil ouvert pendant que le hall relit les profils reste ouvert", () =>
         {
             var home = new HomeMembership { Server = "http://192.168.1.42:8096", Name = "Maison", Token = "t1", DeviceId = "d1" };
