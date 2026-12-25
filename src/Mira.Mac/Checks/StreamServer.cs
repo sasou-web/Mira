@@ -43,6 +43,8 @@ public sealed class StreamServer : IDisposable
     }
     /// <summary>Every connection open now stops sending, and stays open.</summary>
     public void Hang() { Interlocked.Increment(ref _cut); Note("— coupure —"); }
+    /// <summary>How long each subtitle file takes to come, by its number.</summary>
+    public Func<int, TimeSpan> SubtitleDelay { get; set; } = _ => TimeSpan.Zero;
 
     private async Task AcceptAsync()
     {
@@ -63,6 +65,14 @@ public sealed class StreamServer : IDisposable
         try
         {
             var parts = asked.Url!.AbsolutePath.Trim('/').Split('/');
+            if (parts is ["Videos", _, _, "Subtitles", var subtitle, _, "Stream.srt"])
+            {
+                await Task.Delay(SubtitleDelay(int.Parse(subtitle)), _closing.Token);
+                var lines = "1\n00:00:00,000 --> 00:10:00,000\nFile " + subtitle + "\n";
+                answer.ContentType = "text/plain"; answer.ContentLength64 = lines.Length;
+                await answer.OutputStream.WriteAsync(System.Text.Encoding.ASCII.GetBytes(lines), _closing.Token);
+                return;
+            }
             if (parts.Length != 3 || parts[0] != "Videos" || parts[2] != "stream") { answer.StatusCode = 404; return; }
             number = Interlocked.Increment(ref _streams);
             asking = asked.Headers["Range"] ?? "-"; Note($"#{number} {asking} ouvert");

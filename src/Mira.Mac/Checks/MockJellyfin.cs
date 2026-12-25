@@ -294,7 +294,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
             var id = path.Split('/')[1];
             var file = Short(id) ? _short : _media;
             // Over the network (StreamServer): no file of this Mac, the address of Jellyfin's stream instead.
-            if (StreamOverHttp) return Json(new { PlaySessionId = $"session-{id}-{++_sessions}", MediaSources = new[] { new { Id = "source-" + id, Protocol = "Http", Path = "", MediaStreams = Array.Empty<object>() } } });
+            if (StreamOverHttp) return Json(new { PlaySessionId = $"session-{id}-{++_sessions}", MediaSources = new[] { new { Id = "source-" + id, Protocol = "Http", Path = "",
+                MediaStreams = StreamSubtitles.Select((x, i) => (object)new { Index = i, Type = "Subtitle", Codec = "subrip", x.Language, IsExternal = true, IsTextSubtitleStream = true, DeliveryMethod = "External", DeliveryUrl = $"/Videos/{id}/source-{id}/Subtitles/{i}/0/Stream.srt", Path = x.File }).ToArray() } } });
             return Json(new { PlaySessionId = "session-" + id, MediaSources = new[] { new { Id = "source-" + id, Protocol = "File", Path = file, MediaStreams = Array.Empty<object>() } } });
         }
         if (path.StartsWith("MediaSegments/")) return Json(new { Items = Array.Empty<object>() });
@@ -447,6 +448,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public bool RefusePlayback { get; set; }
     /// <summary>The titles come over the network while true, from <see cref="StreamServer"/>, never as files of this Mac.</summary>
     public bool StreamOverHttp { get; set; }
+    /// <summary>The subtitle files beside a film over the network: their path on the server and their language.</summary>
+    public IReadOnlyList<(string File, string Language)> StreamSubtitles { get; set; } = [];
     private int _sessions;
     /// <summary>« Get season 2 » of « Longue série » finds three packs while true, nothing of it otherwise.</summary>
     public bool MissingPacks { get; set; } = true;
