@@ -387,7 +387,7 @@ public partial class MainWindow : Window
         _images = new ImageCache(_client, _profile.DirectoryPath); FitArtwork(_images); _sync = sync;
         _metadata = new MetadataCache(_client); _sizes = new TitleSizes(_client); _heroLoads.Leave();
         _sync.Changed += SyncChanged;
-        _connectionLifetime = new(); _pageGenres.Clear(); _pageGenresAsked.Clear(); _listening = false; _lastRefresh = DateTimeOffset.MinValue; _offlineSince = null;
+        _connectionLifetime = new(); _pageGenres.Clear(); _pageGenresAsked.Clear(); _listening = false; _lastRefresh = DateTimeOffset.MinValue; _offlineSince = null; _silence.Answered();
         // --smooth-check's Jellyfin has no WebSocket, and its new episodes would only add requests to what it measures.
         if (!_args.Contains("--visual-check") && !_args.Contains("--smooth-check") && !_args.Contains("--ui-audit")) _ = ListenSafelyAsync(_client, _connectionLifetime.Token, steered: !_demo);
         if (!_args.Contains("--visual-check") && !_args.Contains("--smooth-check") && !_args.Contains("--ui-audit")) { StartEpisodeNotices(); ChoicesChanged(); }
@@ -440,6 +440,7 @@ public partial class MainWindow : Window
             if (ct.IsCancellationRequested) return;
             var reopened = open && !_listening && _lastRefresh != DateTimeOffset.MinValue; _listening = open;
             if (reopened) { Changed(); RejoinGroup(client); }
+            if (open) _silence.Answered();
             // Jellyfin answers again (its socket open): « Offline » goes now, not at the next refresh that reaches it, which
             // could be 5 min away (Dell, 2026-12-09, after Jellyfin restarted). The page follows with the refresh above.
             if (open && _offlineSince is not null) { _offlineSince = null; SyncChanged(); }
@@ -656,7 +657,7 @@ public partial class MainWindow : Window
             // Jellyfin answers: the posters a failure left blurred are asked for again as the page is drawn.
             RetryMissedArtwork();
             var saidBefore = _refreshErrorSaid;
-            _catalog.Loading = false; _lastRefresh = started; _offlineSince = null; _moveFruitless = 0; _refreshErrorSaid = null; RenderLibrary();
+            _catalog.Loading = false; _lastRefresh = started; _offlineSince = null; _silence.Answered(); _moveFruitless = 0; _refreshErrorSaid = null; RenderLibrary();
             if (homeRows) StartTimes.Mark(StartupTimeline.JellyfinHome, DateTimeOffset.Now);
             // A row Jellyfin refused (a 500): said as any answered error, once and not at each quiet try.
             if (rowRefused is not null && !Unanswered(rowRefused)) { var said = Friendly(rowRefused); if (!quiet || said != saidBefore) SetError(said); _refreshErrorSaid = said; }
@@ -672,8 +673,9 @@ public partial class MainWindow : Window
             if (grouping is not null) TellGroupedOnce();
         }
         // Only a refresh Mira cancelled: a server silent for 12 s ends the same way, and gets the offline notice below.
-        // A background refresh keeps the page on screen instead: Jellyfin is often just slow then (a library scan).
-        catch (OperationCanceledException) when (ct.IsCancellationRequested || quiet && !_catalog.Loading) { }
+        // A background refresh keeps the page on screen instead: Jellyfin is often just slow then (a library scan), unless
+        // it was silent already, or since the network changed (JellyfinSilence).
+        catch (OperationCanceledException) when (ct.IsCancellationRequested || quiet && !_catalog.Loading && !_silence.Counts(NotAnswering)) { }
         catch (Exception ex) when (IsExpected(ex))
         {
             if (version != _viewVersion) return false;

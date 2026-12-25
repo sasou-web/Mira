@@ -88,8 +88,8 @@ public partial class MainWindow
 
     /// <summary>
     /// The network changed (another Wi-Fi, a cable, back home), as the Mac does: « Tailscale intégré » looks at it afresh,
-    /// Jellyfin is asked again at once when it was silent, and an account through Tailscale goes back to its home address
-    /// when it answers. A burst of changes counts once, 2 s after the last.
+    /// Jellyfin is asked again at once, and an account through Tailscale goes back to its home address when it answers. A
+    /// burst of changes counts once, 2 s after the last.
     /// </summary>
     private readonly DispatcherTimer _networkSettled = new() { Interval = TimeSpan.FromSeconds(2) };
     private void WatchNetwork()
@@ -100,11 +100,28 @@ public partial class MainWindow
             if (_closing) return;
             _ = RebindTailnetAsync();
             _moveSearched = DateTimeOffset.MinValue; _moveFruitless = 0;
-            if (_client?.Connection.Home is not null) _ = ComeHomeAsync();
-            else if (_client is not null && _offlineSince is not null) _ = RefreshAsync(quiet: true);
+            _ = AskOnNewNetworkAsync();
         };
         try { NetworkChange.NetworkAddressChanged += (_, _) => Dispatcher.BeginInvoke(() => { _networkSettled.Stop(); _networkSettled.Start(); }); }
         catch (PlatformNotSupportedException) { }
+    }
+
+    private readonly JellyfinSilence _silence = new();
+    /// <summary>
+    /// On another network: home again when the account goes through Tailscale; else the page asked again at once when
+    /// Jellyfin was silent, or when it now leaves a ping without an answer: a laptop opened elsewhere showed its Home as if
+    /// nothing had happened, and never went through Tailscale. Answered, nothing more is asked.
+    /// </summary>
+    private async Task AskOnNewNetworkAsync()
+    {
+        if (_client is not { } client || _demo || InParty) return;
+        if (client.Connection.Home is not null) await ComeHomeAsync();
+        if (!ReferenceEquals(client, _client)) return;
+        // While something plays, the page waits for the way back to it: its time-out will count then.
+        try { if (!NotAnswering && (!await _silence.NetworkChangedAsync(client.PingAsync, _connectionLifetime.Token) || _playing)) return; }
+        // The account closed meanwhile.
+        catch (Exception ex) when (IsExpected(ex) || ex is ObjectDisposedException) { return; }
+        if (ReferenceEquals(client, _client)) await RefreshAsync(quiet: true);
     }
 
     /// <summary>The failures to reach Jellyfin so far, the one whose words are on screen, and those words.</summary>
