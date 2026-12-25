@@ -469,6 +469,8 @@ public partial class MainWindow
     {
         EndPip(show: false);
         if (mini) { ReturnToLibrary(); SetNotice(message, onAction is null ? null : action, onAction is null ? null : () => _ = onAction(), sticky: true); return; }
+        // The group plays on without this PC, as when its player closes; « Try again » brings it back (A5-O1).
+        SetGroupAway(true);
         // Its picture never came: the title's own, still waited under its dimmed lights, would cover this screen and its buttons.
         _videoWaits = false; EndLights();
         PlayerErrorHeading.Text = heading; PlayerErrorIcon.Kind = icon;

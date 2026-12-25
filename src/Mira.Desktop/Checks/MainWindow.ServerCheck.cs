@@ -202,6 +202,21 @@ public partial class MainWindow
             Require(true, $"the first film's stop reached Jellyfin: its place {place:0} s (stopped near {stoppedAt:0} s, {left:0} s before)");
             await StopPlaybackAsync(); ReturnToLibrary();
 
+            // Left further on from another device of the account while the film's page is open here (B1-5, 2026-12-25): the
+            // page follows Jellyfin, and Play goes from there, even from a page Jellyfin told nothing.
+            await Until("Jellyfin's WebSocket open before another device's place", () => _listening && _offlineSince is null, 90);
+            await ShowDetailsAsync(cut);
+            await Until("the film's page read", () => _detail?.Id == cut.Id && _detail.UserData.PlaybackPositionTicks > 0, 20);
+            var stale = _detail! with { UserData = _detail.UserData with { } }; var elsewhere = Math.Round(duration * .4);
+            SavedUserData Elsewhere(double seconds) => new(client.Connection.UserId, false, 1, TimeSpan.FromSeconds(seconds).Ticks, false, DateTimeOffset.UtcNow, null, null);
+            await client.SetUserDataAsync(cut.Id, Elsewhere(elsewhere));
+            await Until("the open page at the other device's place", () => _detail is { } open && Math.Abs(open.UserData.PlaybackPositionTicks / 1e7 - elsewhere) < 1, 20);
+            Require(true, $"the film left at {elsewhere:0} s on another device: its open page follows (it said {stale.UserData.PlaybackPositionTicks / 1e7:0} s)");
+            await PlayAsync(stale); await Until("the film plays from the other device's place", () => _loaded && _started, 40);
+            var startedAt = _mpv!.Number("time-pos"); var expected = PlaybackSession.ResumeBack(elsewhere, _settings.ResumeBack);
+            Require(startedAt >= expected - 2 && startedAt < expected + 10, $"Play from a page still at the older place goes from the other device's ({startedAt:0.0} s, {expected:0} s expected)");
+            await StopPlaybackAsync(); ReturnToLibrary();
+
             // The next title opening from the player (the next episode by itself, its file just ended), then the player
             // closed while Jellyfin answers: it stays closed. Before, the title started a moment later, the player back.
             await PlayAsync(cut); await Until("the film plays again", () => _loaded, 40);
@@ -232,6 +247,14 @@ public partial class MainWindow
             // « Regarder ensemble » with another device of the account: its requests made here, as Mira web makes them.
             await Until("Jellyfin's WebSocket open again", () => _listening, 90);
             // Jellyfin answers its ping a moment before it signs anyone in (503 « Jellyfin démarre »): asked again until it does.
+            // « Sur ce PC », made of the copies' own details: where the film was left on another device (B1-6).
+            step = "« Sur ce PC » at another device's place";
+            var further = Math.Round(dawn.RunTimeTicks!.Value / 1e7 * .5);
+            await client.SetUserDataAsync(dawn.Id, Elsewhere(further));
+            _catalog.View = "offline"; await RefreshAsync();
+            var keptAt = _catalog.Items.FirstOrDefault(x => x.Id == dawn.Id)?.UserData.PlaybackPositionTicks / 1e7;
+            Require(keptAt is { } known && Math.Abs(known - further) < 1, $"« Sur ce PC » shows where the film was left on another device ({keptAt:0} s, {further:0} s there)");
+            _catalog.View = "home"; await NavigateLibraryAsync();
             friend = await UntilServer("the second device signs in", async () => await Friend.StartAsync(client.Connection.Server, user, password), 60);
             await Until("the second device listens", () => friend.Listening, 30);
             // A title already playing here when the group is made: it becomes the group's, from where it is, so that the
@@ -270,6 +293,29 @@ public partial class MainWindow
             await Advancing("the group plays on after the stream opened again");
             await Task.Delay(TimeSpan.FromSeconds(3));
             Require(friend.Seeks == seeks, $"a stream opened again sends the group no seek ({friend.Seeks - seeks} sent)");
+            // A title that cannot play here, its screen left open: the group plays on without this PC (A5-O1, 2026-12-25).
+            async Task GoesOnWithoutUs(string what)
+            {
+                // Every jump makes Jellyfin wait for each member again: played again within 15 s, it no longer waits for this PC.
+                var plays = friend!.Plays;
+                await friend.SendAsync("Seek", new JsonObject { ["PositionTicks"] = TimeSpan.FromSeconds(12).Ticks });
+                await Until(what, () => _groupAway && friend.Plays > plays, 15);
+                Require(true, what);
+            }
+            await StopPlaybackAsync(); PlaybackFailed("Check", signs, false, RetryText, () => Task.CompletedTask);
+            await GoesOnWithoutUs("« Can’t play this » left open here: the group goes on without this PC");
+            HidePlayerError(); ReturnToLibrary();
+            // The group's next title given up with Échap while it opens here (A5-4).
+            step = "the group's title given up while it opens"; var (closed, opened) = (_playerLeft, false);
+            await friend.QueueAsync(cut.Id);
+            for (var timer = Stopwatch.StartNew(); _playerLeft == closed && !opened; await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background))
+            {
+                if (timer.Elapsed.TotalSeconds > 20) throw new TimeoutException("The group's next title did not open here within 20 s.");
+                if (_playOpening is null || _groupQueue?.ItemId != cut.Id) continue;
+                if (_playOpeningCommitted) opened = true; else GiveUpOpening();
+            }
+            if (opened) Info("the group's title opened before it could be given up");
+            else { await Until("the opening given up", () => !_playBusy, 20); await GoesOnWithoutUs("the group's title given up while it opened here: the group goes on without this PC"); }
             await LeaveGroupAsync(); await StopPlaybackAsync(); ReturnToLibrary();
             Require(GroupNav.Visibility == Visibility.Collapsed, "out of the group: its button leaves the rail");
             // The other device is still in it, with this same account: Home offers it as one's own, on the banner, no row moved.
@@ -469,6 +515,8 @@ public partial class MainWindow
         public double QueuedAt { get; private set; }
         /// <summary>Seeks the group was asked for (each one comes to every device).</summary>
         public int Seeks { get; private set; }
+        /// <summary>The times Jellyfin said to play: once every member it waits for is ready.</summary>
+        public int Plays { get; private set; }
         private Friend(JellyfinClient client)
         {
             _client = client;
@@ -511,6 +559,7 @@ public partial class MainWindow
                         await SendAsync("Ready", State(entry.StartTicks, entry.PlaylistItemId)); Readied++;
                     }
                 }
+                else if (type == "SyncPlayCommand" && data.TryGetProperty("Command", out var said) && said.GetString() == "Unpause") Plays++;
                 else if (type == "SyncPlayCommand" && data.TryGetProperty("Command", out var command) && command.GetString() == "Seek" && _playlistItem is { } item
                     && data.TryGetProperty("PositionTicks", out var ticks) && ticks.TryGetInt64(out var position))
                 { Seeks++; await SendAsync("Ready", State(position, item)); }
