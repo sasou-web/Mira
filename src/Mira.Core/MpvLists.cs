@@ -3,7 +3,11 @@ using System.Text.Json;
 namespace Mira.Core;
 
 /// <summary>An audio or subtitle track: mpv id, "audio" or "sub", its menu name and details (codec, channels…).</summary>
-public sealed record MpvTrack(string Id, string Type, string Label, string Details);
+public sealed record MpvTrack(string Id, string Type, string Label, string Details)
+{
+    /// <summary>The same line with the track's number, for one that nothing else tells from another.</summary>
+    public MpvTrack Numbered() => this with { Details = string.Join(" · ", new[] { PlayerText.Number(Id), Details }.Where(x => x.Length > 0)) };
+}
 
 /// <summary>mpv's track-list and chapter-list properties (JSON), read the same way by the Windows and Mac players.</summary>
 public static class MpvLists
@@ -11,7 +15,7 @@ public static class MpvLists
     /// <summary>
     /// Audio and subtitle tracks, named for the menu: title or language first, then codec and channels. Two that would show
     /// the same line show their whole titles (« DTS-HD MA 5.1 », « DTS 5.1 »), then the region of their languages (« BR »,
-    /// « PT »), when these tell them apart.
+    /// « PT »), when these tell them apart; otherwise their numbers (a DTS-HD MA track and its DTS core, both « English »).
     /// </summary>
     public static List<MpvTrack> Tracks(string? trackList)
     {
@@ -28,6 +32,7 @@ public static class MpvLists
             var named = tracks.Select(t => t.Named()).ToList();
             Tell(t => t.Title.Trim(), t => t.Named(whole: true));
             Tell(t => PlayerText.Region(t.Language) ?? "", t => t.Named(whole: true, PlayerText.Region(t.Language)));
+            Tell(t => t.Id, t => t.Named(whole: true, PlayerText.Region(t.Language)).Numbered());
             return named;
 
             // The lines still the same named otherwise, where that tells them apart.

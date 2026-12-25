@@ -1619,7 +1619,7 @@ internal static class PlayerTests
                 var shown = MpvLists.Tracks(list.ToJsonString()).Select(t => t.Details).ToList();
                 var expected = tracks.Select((t, i) => string.Join(" · ", new[]
                 {
-                    row["kept"]!.AsArray()[i]?.GetValue<string>(), PlayerText.Codec(t!["codec"]!.GetValue<string>()), t["channels"]?.GetValue<int>() switch { 2 => "stéréo", 6 => "5.1", _ => null }
+                    row["kept"]!.AsArray()[i]?.GetValue<string>().Replace("Track ", "Piste "), PlayerText.Codec(t!["codec"]!.GetValue<string>()), t["channels"]?.GetValue<int>() switch { 2 => "stéréo", 6 => "5.1", _ => null }
                 }.OfType<string>())).ToList();
                 if (!shown.SequenceEqual(expected)) wrong.Add($"{row["name"]}: {string.Join(" | ", shown)}, not {string.Join(" | ", expected)}");
             }

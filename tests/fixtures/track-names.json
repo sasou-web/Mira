@@ -1,5 +1,5 @@
 {
-  "about": "What a track's line in the audio and subtitles menu keeps of its title in the file, beside its language and its format: PlayerText.Track and MpvLists.Tracks of Mira.Core (Windows and Mac), TrackNames of the iPhone. A title that only says the language (in French or English), the format, the channels or the bitrate again is left out (kept: null); one that starts with them shows what follows, without its brackets; any other shows whole. lists: the tracks of one file in its order; two that would show the same line show their whole titles, and when these are the same too, the region of their codes (pt-BR, zh-Hant); kept: what each one shows. Windows, Mac and iPhone must agree.",
+  "about": "What a track's line in the audio and subtitles menu keeps of its title in the file, beside its language and its format: PlayerText.Track and MpvLists.Tracks of Mira.Core (Windows and Mac), TrackNames of the iPhone. A title that only says the language (in French or English), the format, the channels or the bitrate again is left out (kept: null); one that starts with them shows what follows, without its brackets; any other shows whole. lists: the tracks of one file in its order; two that would show the same line show their whole titles, and when these are the same too, the region of their codes (pt-BR, zh-Hant), never the language again; the same still, their numbers among the audio or subtitle tracks, « Track 2 » (« Piste 2 » in French); kept: what each one shows. Windows, Mac and iPhone must agree.",
   "titles": [
     { "title": "English", "lang": "eng", "codec": "subrip", "kept": null },
     { "title": "Anglais", "lang": "eng", "codec": "subrip", "kept": null },
@@ -49,14 +49,19 @@
       "kept": ["BR", "PT", "Hans", "Hant"]
     },
     {
+      "name": "Two regions whose titles only say the language: never said twice",
+      "tracks": [{ "type": "sub", "title": "Portuguese", "lang": "pt-BR", "codec": "subrip" }, { "type": "sub", "title": "portugais", "lang": "pt-PT", "codec": "subrip" }],
+      "kept": ["BR", "PT"]
+    },
+    {
       "name": "One region alone: nothing to tell apart",
       "tracks": [{ "type": "sub", "lang": "pt-BR", "codec": "subrip" }, { "type": "audio", "lang": "pt-PT", "codec": "aac", "channels": 2 }],
       "kept": [null, null]
     },
     {
-      "name": "The same in everything: alike, there is nothing to tell them apart",
-      "tracks": [{ "type": "sub", "lang": "eng", "codec": "subrip" }, { "type": "sub", "lang": "eng", "codec": "subrip" }],
-      "kept": [null, null]
+      "name": "The same in everything (a DTS-HD MA track and its DTS core, both « English »): their numbers",
+      "tracks": [{ "type": "audio", "title": "English", "lang": "eng", "codec": "dts", "channels": 6 }, { "type": "audio", "title": "English", "lang": "eng", "codec": "dts", "channels": 6 }, { "type": "audio", "lang": "fre", "codec": "dts", "channels": 6 }],
+      "kept": ["Track 1", "Track 2", null]
     }
   ]
 }
