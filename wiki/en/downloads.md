@@ -41,6 +41,8 @@ Close the player halfway and the download goes on into your library. **Stop and 
 
 On the iPhone, a title still downloading comes first in **Movies** or **Shows**, with how far it is. Touch it, then **Play**: it starts once its beginning is here. For a season, Mira asks which episode. {since 0.9.34}
 
+On Windows and Mac, a season still downloading is in its show, with how far it is. Choose it to see its episodes: press one that is ready to watch it, or pause and cancel the download from **⋮**. {since 0.9.35}
+
 > [!PRIVACY]
 > Jellyfin's PC joins the torrent's peers as soon as you click, before the film starts.
 
