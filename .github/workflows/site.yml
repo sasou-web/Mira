@@ -48,8 +48,11 @@ jobs:
         run: |
           tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+      # The version comes from a tag's name: it reaches the scripts through env only.
       - name: Build
-        run: node tools/site/build.mjs "${{ steps.release.outputs.version }}" dist/site
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: node tools/site/build.mjs "$VERSION" dist/site
       # The AltStore source of Mira for iPhone (altstore.json): the .ipa of each published release.
       - name: AltStore source
         env:
@@ -58,9 +61,11 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" > "$RUNNER_TEMP/releases.json"
           node tools/site/altstore.mjs "$RUNNER_TEMP/releases.json" dist/site
       - name: Wiki
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
           node --test tools/site/wiki.test.mjs
-          node tools/site/wiki.mjs "${{ steps.release.outputs.version }}" dist/wiki
+          node tools/site/wiki.mjs "$VERSION" dist/wiki
       # Nothing a page loads may come from another host (each page's policy says so too): links only.
       - name: No third-party request
         run: |
