@@ -131,7 +131,8 @@ extension JellyfinClient {
 
     /// The episode Jellyfin would play next in a series: the one started, else the first not watched. When Jellyfin has
     /// none (a series watched to its end, watched out of order, only specials left), SeriesStart: one left halfway, the
-    /// first not watched, else the first to watch it again, the numbered seasons before the specials.
+    /// first not watched, else the first to watch it again, the numbered seasons before the specials. One without a number
+    /// (an OVA, a creditless opening) only once the numbered ones are watched, the series' episodes asked for then.
     func nextUp(series: String) async throws -> Item? { try await seriesStart(series: series).item }
 
     /// nextUp, and whether it starts the series again from its first episode, every one watched (« Watch again », as
@@ -141,11 +142,16 @@ extension JellyfinClient {
             "userId": userId, "seriesId": series, "limit": "1", "enableResumable": "true", "enableRewatching": "false", "fields": "MediaSources",
             "enableTotalRecordCount": "false",
         ])
-        if let next = list.items?.first { return (next, false) }
+        let next = list.items?.first
+        if let next, !SeriesStart.unnumbered(next) { return (next, false) }
         let all: ItemList = try await get("Shows/\(series)/Episodes", [
             "userId": userId, "isMissing": "false", "enableUserData": "true", "enableImages": "false",
         ])
         let episodes = all.items ?? []
+        if let next {
+            let first = SeriesStart.next(next, episodes)
+            return (first.id == next.id ? next : try await item(first.id), false)
+        }
         guard let start = SeriesStart.start(episodes) else { return (nil, false) }
         let again = SeriesStart.unfinished(episodes) == nil && SeriesStart.again(episodes) == nil
         // With its files (the languages under Play): asked for this one alone, not for each of a long anime's episodes.

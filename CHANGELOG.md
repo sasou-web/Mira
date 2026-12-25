@@ -31,7 +31,7 @@
 - **No more two identical lines in the audio and subtitles menu (Windows, Mac, iPhone)**: two different tracks could read exactly the same, like French from France and from Canada. Each line now says what sets it apart, or the track's number when the file says nothing more.
 - **The same subtitles after sleep or a cut (Windows, Mac)**: once the computer woke up or the connection came back, the film could go on with another language. It now comes back with the subtitles you had.
 - **Jellyfin restarting no longer ends your film (Windows, Mac)**: with some versions of Jellyfin, a restart closed the player with an error. The film now waits and goes on where it was.
-- **A show starts at its first episode (Windows, Mac)**: “Watch · S01 E01” could play a bonus without a number, like an opening without credits. It now plays the first episode.
+- **A show starts at its first episode (Windows, Mac, iPhone)**: starting a show could play a bonus without a number, like an opening without credits. It now plays the first episode.
 - **Closing your player no longer pauses the others (Windows)**: watching together, the film stopped for everyone when you closed it on your PC. They now go on without you.
 - **Nobody waits for a PC that isn't playing (Windows)**: watching together, a film that wouldn't open on your PC, or that you left while it was opening, kept the others paused. They now go on without you, and “Try again” brings you back.
 - **Changing profile during a film (Mac)**: the place you had reached was written in the other profile. The film now stops, its place kept in yours.
