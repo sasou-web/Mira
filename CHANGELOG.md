@@ -13,6 +13,7 @@
 - **Every film of a collection is sorted (Windows)**: in a pack where sizes differ a lot, the smaller films were left in the downloads as “extras”, or a two-film pack became a single film. Each one now has its place in Movies, and a pasted link offers them all.
 - **Shows no longer land in Movies (Windows)**: Korean dramas whose files only say “E01”, documentaries numbered “01of11” and miniseries in “Part 1”, “Part 2” became one film in several versions. They are sorted as shows. A pack with one folder per title is sorted title by title too.
 - **The Recycle Bin only takes the title you chose (Windows)**: a film sharing its folder with others kept as .iso, .ogm, .divx or DVD took them along. They now stay. A film whose versions are in two folders goes whole, instead of coming back.
+- **The PC no longer falls asleep in the middle of a download (Windows)**: a pasted link, a .torrent file or a title watched while it arrives now keeps the PC awake until it is in the library, as other downloads did.
 
 ## 0.9.34 — 2026-12-25
 

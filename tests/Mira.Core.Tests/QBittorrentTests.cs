@@ -103,6 +103,18 @@ internal static class QBittorrentTests
             return Task.CompletedTask;
         });
 
+        await Test("qBittorrent : le PC reste éveillé tant qu’un téléchargement avance, attend son tour ou se vérifie, pas pour un fini, en pause ou sans contenu connu", () =>
+        {
+            static QBittorrentTorrent Torrent(string state, double progress = 0.4) => new("0123456789abcdef0123456789abcdef01234567", "Dune", state, progress, 0, 0, 10, 4, 0, "D:\\Mira", null, "Mira", 0, 0);
+            foreach (var state in new[] { "downloading", "forcedDL", "stalledDL", "queuedDL", "checkingDL", "checkingResumeData", "allocating", "moving" })
+                Assert(QBittorrentDownloads.Working([Torrent("stoppedUP", 1), Torrent(state)]), $"{state}: the PC would fall asleep");
+            // Everything came, its pieces still read back (« Checking… »).
+            Assert(QBittorrentDownloads.Working([Torrent("downloading", 1)]) && QBittorrentDownloads.Working([Torrent("stalledDL", 1)]), "Being checked");
+            foreach (var state in new[] { "pausedDL", "stoppedDL", "error", "missingFiles", "uploading", "stalledUP", "forcedUP", "queuedUP", "pausedUP", "stoppedUP", "metaDL", "forcedMetaDL", "unknown" })
+                Assert(!QBittorrentDownloads.Working([Torrent(state)]), $"{state}: the PC kept awake for nothing");
+            Assert(!QBittorrentDownloads.Working([]), "Nothing");
+            return Task.CompletedTask;
+        });
         await Test("qBittorrent : tout est reçu, les morceaux encore vérifiés : la part vérifiée et le temps restant, au rythme des dernières minutes", async () =>
         {
             // Two files share piece 4; the third isn't wanted: its pieces never come.

@@ -33,6 +33,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Sealed secrets (0.9.16): after the extension update, `Mira.home-tailnet.json`, `Mira.invites.json`, `Mira.subtitles.json` and `Mira.proof.key` in `plugins\configurations` no longer hold a secret in clear (`dpapi:…`), no more `"password"` in `Mira.invites.json`; the home away from the house, a party link and a guest link already given still work, automatic subtitles too
 - [ ] “Find a better version”: the old file goes to the Recycle Bin, the title keeps its progress
 - [ ] Packs sorted title by title (from the version after 0.9.34, on Jellyfin's PC): a collection of films of very different sizes (each one in Movies, none said “unmatched extra”), a pack with a folder per title, a Korean show whose files say “E01” without a season (in Shows)
+- [ ] The PC awake while qBittorrent downloads (from the version after 0.9.34): a pasted link under way, `powercfg /requests` in an administrator's terminal lists Mira under SYSTEM within a minute, and no longer once it is paused
 - [ ] Recycle Bin beside old formats (from the version after 0.9.34, on test files): two films in one subfolder of Movies, a .mkv and an .iso: the card of the first lists its file only, and the .iso stays
 - [ ] Recycle Bin on Jellyfin’s PC: an episode (right-click) with its subtitles, a season (“⋮” at the end of the line of its seasons), on a test file; the window says what goes; everything comes back from the Windows Recycle Bin; on the WD mounted in a folder
 
