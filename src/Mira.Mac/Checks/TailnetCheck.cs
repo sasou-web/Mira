@@ -279,8 +279,7 @@ public sealed class TailnetCheck
 
         public void Dispose()
         {
-            try { _listener.Stop(); _listener.Close(); }
-            catch (ObjectDisposedException) { }
+            StreamServer.End(_listener);
             _mock.Dispose();
         }
     }

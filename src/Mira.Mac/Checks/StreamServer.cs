@@ -114,8 +114,17 @@ public sealed class StreamServer : IDisposable
     public void Dispose()
     {
         _closing.Cancel();
-        try { _listener.Stop(); _listener.Close(); }
-        catch (ObjectDisposedException) { }
+        End(_listener);
         _closing.Dispose();
+    }
+    /// <summary>
+    /// Closes a check's listener, never by Stop then Close: with clients still connecting, Close then opens the port a second
+    /// time to give its prefix back, and .NET throws on the socket already gone (« Value cannot be null. », the whole
+    /// self-check stopped there on 2026-12-25). Close alone can still trip, far more rarely, on an answer being sent.
+    /// </summary>
+    internal static void End(HttpListener listener)
+    {
+        try { listener.Close(); }
+        catch (Exception ex) when (ex is ObjectDisposedException or HttpListenerException or InvalidOperationException or ArgumentNullException or NullReferenceException) { }
     }
 }
