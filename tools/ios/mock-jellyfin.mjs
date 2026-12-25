@@ -18,6 +18,7 @@
 // (join, open, leave). Without it, /Mira/home is Jellyfin's own 404, as on a server without the extension.
 // With a home on, this Jellyfin says its address is the next port (18098), where it answers too: POST /Mock/Moved cuts
 // the first port but for /Mock's, as when the box gives Jellyfin's PC another address, until /Mock/Up.
+// /Mock/Asked, the last 60 requests with their second and port: what a failed test says of them.
 // « Keep on this iPhone »: Items/{id}/Download sends the file (ranges), and Cosmos Laundromat's PlaybackInfo, asked with
 // no subtitles from its start (as the app asks to keep a title), is a conversion of an MKV: its HLS playlists cut
 // media/clip.mp4 into an init segment and segments, put end to end again by the app; its subtitles as WebVTT; where a
@@ -116,6 +117,7 @@ let lateSeasons = 0;
 const ACCOUNT_ID = 'f0e1d2c3b4a5968778695a4b3c2d1e0f', LINA_ID = 'e2d3c4b5a6978877695a4b3c2d1e0f1a';
 const homeProfiles = [{ id: ACCOUNT_ID, name: 'Sam', imageTag: null, pin: false }, { id: LINA_ID, name: 'Lina', imageTag: null, pin: true }];
 let homeOn = false, homeTries = 5, moved = false;
+const asked = [];
 const homeDevices = new Map(), homeLog = [];
 const marks = [];
 
@@ -505,6 +507,8 @@ const server = http.createServer(async (req, res) => {
   const path = guest ? url.pathname.slice('/Mira/guest'.length) : url.pathname, q = url.searchParams;
   let raw = ''; for await (const part of req) raw += part;
   console.log(req.method, req.url);
+  if (!url.pathname.startsWith('/Mock/')) { asked.push(`${new Date().toISOString().slice(17, 23)} :${req.socket.localPort} ${req.method} ${req.url.slice(0, 90)}`); if (asked.length > 60) asked.shift(); }
+  if (path === '/Mock/Asked') return send(res, 200, asked);
   if (req.method === 'POST' && ['/Mock/Slow', '/Mock/Down', '/Mock/Revoke', '/Mock/Up'].includes(path)) {
     slow = path === '/Mock/Slow' ? Math.min(60_000, Math.max(0, Number(q.get('ms') ?? 3000))) : 0;
     down = path === '/Mock/Down';

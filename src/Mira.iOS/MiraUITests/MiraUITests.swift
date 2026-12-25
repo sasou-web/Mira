@@ -1581,7 +1581,11 @@ final class MiraUITests: MiraUITestCase {
         recap.tap()
         XCTAssertTrue(hall.waitForExistence(timeout: 15), "A profile's session ended did not bring « Who's watching? » back")
         app.buttons["family.profile.Sam"].tap()
-        XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Sam's profile did not open from « Who's watching? »: \(said.exists ? said.label : "nothing said")")
+        if !app.staticTexts["Continue watching"].waitForExistence(timeout: 20) {
+            capture("84-home-again-failed")
+            XCTFail("Sam's profile did not open from « Who's watching? »: \(said.exists ? said.label : "nothing said"). \(shown(app, ["Alert", "Sheet", "NavigationBar", "StaticText", "Button"])) ### Asked: \(lastAsked())")
+            return
+        }
         openSettings(app)
 
         // Settings → Family, as an administrator.
