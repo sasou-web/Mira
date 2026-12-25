@@ -343,7 +343,7 @@ public partial class MainWindow
         static double Number(string? text, double fallback) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : fallback;
     }
     /// <summary>
-    /// The tracks a file starts with: the series' or the settings' languages; opened again, those playing before (by number
+    /// The tracks a file starts with: the series' or the settings' languages; opened again, those playing before (the same
     /// on the same file, by language and name on another stream), or those chosen in a conversion's menu, then kept.
     /// </summary>
     private void ChooseStartTracks(bool reopened)
@@ -354,7 +354,7 @@ public partial class MainWindow
         else if (reopened && _reopenTracks is { } tracks) ChooseTracks(tracks);
         else ChooseSeriesTracks();
         if (reopened && _reopenChosen) RememberTracks();
-        _reopenText = null; _reopenChosen = false; _reloadTracks = null;
+        _reopenText = null; _reopenChosen = false; _reloadTracks = null; _tracksDue = false;
     }
     private async void PlayerTick(object? sender, EventArgs e)
     {

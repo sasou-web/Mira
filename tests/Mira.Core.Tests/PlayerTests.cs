@@ -1154,6 +1154,29 @@ internal static class PlayerTests
             files.Opened("not json", [(first, streams[0])]); Assert(files.Of("3") is null, "A list mpv did not give");
             return Task.CompletedTask;
         });
+        await Test("Flux rouvert (veille, connexion revenue) : les mêmes sous-titres, que mpv numérote dans l’ordre où Jellyfin les livre", () =>
+        {
+            const string en = "http://jf/Videos/a/a/Subtitles/0/0/Stream.srt", fr = "http://jf/Videos/a/a/Subtitles/1/0/Stream.srt", es = "http://jf/Videos/a/a/Subtitles/2/0/Stream.srt";
+            MediaStream Beside(int index, string path) => new() { Index = index, Type = "Subtitle", IsExternal = true, Path = path };
+            (string, MediaStream)[] asked = [(en, Beside(0, "/media/Film.en.srt")), (fr, Beside(1, "/media/Film.fr.srt")), (es, Beside(2, "/media/Film.es.srt"))];
+            // Two tracks of the video, then the files, numbered as they came.
+            string List(params (string Address, string Language)[] files) => """[{"id":1,"type":"audio","lang":"eng","selected":true},{"id":1,"type":"sub","lang":"eng","title":"Forced","forced":true},{"id":2,"type":"sub","lang":"ger"}"""
+                + string.Concat(files.Select((x, i) => $$""",{"id":{{i + 3}},"type":"sub","lang":"{{x.Language}}","external":true,"external-filename":"{{x.Address}}"}""")) + "]";
+            string before = List((en, "eng"), (fr, "fre"), (es, "spa")), after = List((es, "spa"), (en, "eng"), (fr, "fre")), fewer = List((es, "spa"), (en, "eng"));
+            var files = new BesideSubtitles(); files.Opened(before, asked);
+            var french = files.Shown("4"); var german = files.Shown("2"); var none = files.Shown("no"); var memory = SeriesTracks.Remember(before, "1", "4");
+            Assert(french == new ShownSubtitles("4", "/media/Film.fr.srt") && german == new ShownSubtitles("2", null), $"Shown before: {french} {german}");
+            files.Opened(after, asked);
+            Assert(files.Again(after, french, memory) == "5", "The French file, third to come this time: " + files.Again(after, french, memory));
+            Assert(files.Again(after, german, null) == "2" && files.Again(after, none, memory) == "no", "A track of the video by its number, none for none");
+            Assert(files.Again(after, new(null, null), null) is null && files.Again(after, new("", null), memory) is null, "Nothing known before: the player's own choice");
+            // A file only this device had, loaded by the person, gone with the stream: its number is another file's now.
+            Assert(files.Again(after, new("4", null), memory) == "5" && files.Again(after, new("4", null), null) is null, "A number that another file has now: by language and name, never by number");
+            // The file deleted meanwhile, or not delivered: the same language, else the player's own choice.
+            files.Opened(fewer, asked);
+            Assert(files.Again(fewer, french, memory) is null && files.Again("not json", french, null) is null, "The French file gone: " + files.Again(fewer, french, memory));
+            return Task.CompletedTask;
+        });
         await Test("Progression bornée et libellés d’épisodes", () =>
         {
             var item = new MediaItem { Id = "x", Name = "Le départ", SeriesName = "Les étoiles", Type = "Episode", ParentIndexNumber = 2, IndexNumber = 3, RunTimeTicks = 100, UserData = new() { PlaybackPositionTicks = 200 } };
