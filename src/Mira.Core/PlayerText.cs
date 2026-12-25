@@ -58,9 +58,9 @@ public static class PlayerText
         // An unnamed code is still shown (« KAL »), rather than « Track 14 » which says nothing.
         var code = language?.Trim().Split('-', '_')[0];
         var shownCode = code is { Length: 2 or 3 } && code.All(char.IsAsciiLetter) && code.ToLowerInvariant() is not ("und" or "zxx" or "mis" or "mul") ? code.ToUpperInvariant() : null;
-        var label = name ?? shownTitle ?? shownCode ?? L($"Piste {id}", $"Track {id}");
+        var label = name ?? shownTitle ?? shownCode ?? Number(id);
         var details = new List<string>();
-        if (name is not null && shownTitle is not null && (whole ? shownTitle : Beside(shownTitle, language, name, format, forced)) is { } beside) details.Add(Capitalize(beside));
+        if (name is not null && shownTitle is not null && (whole && !Names(language, name).Contains(shownTitle, StringComparer.CurrentCultureIgnoreCase) ? shownTitle : Beside(shownTitle, language, name, format, forced)) is { } beside) details.Add(Capitalize(beside));
         if (region is not null) details.Add(region);
         if (format is not null) details.Add(format);
         if (channels > 0) details.Add(channels switch { 1 => "mono", 2 => L("stéréo", "stereo"), 6 => "5.1", 8 => "7.1", _ => L($"{channels} canaux", $"{channels} channels") });
@@ -77,7 +77,7 @@ public static class PlayerText
     /// </summary>
     private static string? Beside(string title, string? code, string name, string? format, bool forced)
     {
-        var both = !string.IsNullOrWhiteSpace(code) && Languages.TryGetValue(code.Trim().Split('-', '_')[0], out var names) ? new[] { names.French, names.English } : [name];
+        var both = Names(code, name);
         var formats = format is null || Regex.IsMatch(format, $"^(?:{FormatWords})$", Loosely) ? FormatWords : $"{FormatWords}|{Regex.Escape(format)}";
         var said = $@"^(?:(?:{string.Join('|', both.Select(Regex.Escape))}|{formats}|{TrackWords}{(forced ? "|forced|forcée?s?" : "")})(?!\p{{L}})|{SoundWords})";
         // Brackets that say nothing more, wherever they are: « Commentary (English AAC 2.0) ».
@@ -98,6 +98,10 @@ public static class PlayerText
             return text;
         }
     }
+    /// <summary>A language's names, French and English.</summary>
+    private static string[] Names(string? code, string name) => !string.IsNullOrWhiteSpace(code) && Languages.TryGetValue(code.Trim().Split('-', '_')[0], out var names) ? [names.French, names.English] : [name];
+    /// <summary>« Track 2 »: a track nothing else names, or tells from another one (<see cref="MpvLists.Tracks"/>).</summary>
+    public static string Number(string id) => L($"Piste {id}", $"Track {id}");
     private const RegexOptions Loosely = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
     private static readonly char[] Separators = [.. " \t\u00a0-–—:|/\\·•,._~+&@"];
     /// <summary>The formats as titles write them; « DTS:X » says more than « DTS ».</summary>
