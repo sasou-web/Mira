@@ -133,7 +133,8 @@ public static class ServerMove
     /// at its home address after a time through Tailscale; on this computer and by Jellyfin's discovery
     /// (<paramref name="home"/> replaces it in the tests); at each address of the networks this computer shares with the
     /// old one (<paramref name="own"/>: this computer's, read from its network adapters when not given); then, away from
-    /// home, on <paramref name="tailnet"/>'s devices (the Tailscale app's or « Tailscale intégré »'s, 8096). Each address
+    /// home, on <paramref name="tailnet"/>'s devices (the Tailscale app's or « Tailscale intégré »'s, 8096), never while its
+    /// own address still answers, however slowly. Each address
     /// found is asked again for this server's id, and on the home network for its proof (<see cref="ServerProof"/>),
     /// before it is taken. Through Tailscale, its proof too when the account has its key.
     /// </summary>
@@ -147,7 +148,11 @@ public static class ServerMove
         // Back home: the home address answers again (the one signed in at: its id, and its proof when the key is known).
         if (connection.Home is { } homeAddress && await AnswersAsync(http, homeAddress, connection, ct, proofNeeded: false).ConfigureAwait(false) is { } back)
             return Back(connection, back);
+        // Its own address once more, with the wait Tailscale's devices have: one request too slow (a library scan) is not a
+        // Jellyfin gone, and an account at home stays there rather than go through Tailscale.
+        var still = connection.Home is null && tailnet is { Count: > 0 } ? AnswersAsync(http, connection.Server, connection, ct, proofNeeded: false, ServerSearch.TailnetWait) : Task.FromResult<string?>(null);
         var found = await ServerSearch.FindAsync(tailnet ?? [], handler, home, ct, ServerSearch.TailnetWait).ConfigureAwait(false);
+        if (await still.ConfigureAwait(false) is not null) return null;
         if (Movable(connection))
         {
             if (Found(connection, found) is { } address && await AnswersAsync(http, address, connection, ct).ConfigureAwait(false) is { } confirmed)

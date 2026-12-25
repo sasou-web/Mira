@@ -403,6 +403,10 @@ internal static class ConnectionTests
             // On a phone's hotspot, its first answer through a relay of Tailscale comes after the 2.5 s of the home network.
             var relay = new Handler(async request => { await Task.Delay(TimeSpan.FromSeconds(4)); return await new HttpMessageInvoker(Answers(new() { ["100.88.12.34"] = id })).SendAsync(request, default); });
             Assert(ServerSearch.TailnetWait > TimeSpan.FromSeconds(4) && await ServerMove.FindAsync(connection, relay, nobody, hotel, ["100.88.12.34"]) is { Server: "http://100.88.12.34:8096/" }, "Slow relay not waited for");
+            // At home, one request took too long but Jellyfin still answers there, slowly: never through Tailscale for that (C7-2).
+            var busy = new Handler(async request => { if (request.RequestUri!.Host == "192.168.1.42") await Task.Delay(TimeSpan.FromSeconds(3)); return await new HttpMessageInvoker(Answers(new() { ["192.168.1.42"] = id, ["100.88.12.34"] = id })).SendAsync(request, default); });
+            var stayed = await ServerMove.FindAsync(connection, busy, nobody, [(IPAddress.Parse("192.168.1.10"), 24)], ["100.88.12.34"]);
+            Assert(stayed is null, "A slow Jellyfin at home left for Tailscale: " + stayed);
             // Another server of the tailnet is never taken; a tailnet that does not answer, nothing.
             Assert(await ServerMove.FindAsync(connection, Answers(new() { ["100.90.1.3"] = "autre" }), nobody, hotel, ["100.90.1.3"]) is null, "Another device taken");
             // With the key, a device of the tailnet proves it too: one that answers with the id only is not taken.
