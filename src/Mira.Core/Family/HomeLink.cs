@@ -69,6 +69,12 @@ public sealed record HomeLink(string Name, string ServerId, string Address, stri
     public bool Of(HomeMembership home) => Is(home.ServerId)
         || Uri.TryCreate(home.Server, UriKind.Absolute, out var server) && server.Host == Host && server.Port == new Uri(Address).Port;
 
+    /// <summary>
+    /// Whether it brings back a device of its home (<see cref="Of"/>) whose node cannot log in by itself (<paramref name="code"/>,
+    /// <see cref="TailnetCodes"/>): taken off the home's network, or its own key expired. The link's key logs it in again.
+    /// </summary>
+    public bool BringsBack(string code, DateTimeOffset now) => code is TailnetCodes.NeedsLogin or TailnetCodes.Expired && !Expired(now);
+
     /// <summary>One home by a link per device: its node is the other home's, a key would not move it, and Mira said this home « isn't answering ».</summary>
     public bool Blocked(HomeMembership? home) => home is { ThroughTailnet: true } && !Of(home);
 

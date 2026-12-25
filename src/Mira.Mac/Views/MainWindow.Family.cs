@@ -99,7 +99,8 @@ public sealed partial class MainWindow
                 return true;
             default:
                 ShowHall();
-                _ = RefreshHallAsync();
+                // Opened by a new link of this home, before the home was read: its card again if this Mac is no longer in it.
+                _ = RefreshHallAsync(_homeLink?.Of(home) == true ? _homeLink : null);
                 return true;
         }
     }
@@ -190,12 +191,15 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>The home's profiles as it says now; the hall says why not when it cannot (the home's node, the network, out of the home).</summary>
-    private async Task RefreshHallAsync()
+    /// <summary>
+    /// The home's profiles as it says now; the hall says why not when it cannot (the home's node, the network, out of the home).
+    /// <paramref name="opened"/>: the new link of this home just opened, which brings this Mac back when it is no longer in it.
+    /// </summary>
+    private async Task RefreshHallAsync(HomeLink? opened = null)
     {
         if (_home is not { } home) return;
         _family?.HallSays(_family.HallStatus, retry: false);
-        if (!await ReachHomeAsync(home, null)) return;
+        if (!await ReachHomeAsync(home, null, opened: opened)) return;
         using var client = HomeClient(home.Server);
         try
         {
@@ -205,7 +209,11 @@ public sealed partial class MainWindow
             await SaveHomeAsync();
             if (_family is { Shown: FamilyView.Stage.Hall, Parent: not null }) ShowHall();
         }
-        catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.OutOfHome) { AskHomePasswordAgain(home, ex.Message); }
+        catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.OutOfHome)
+        {
+            if (opened?.Expired(DateTimeOffset.UtcNow) == false) AskHomePassword(opened with { Name = home.Name });
+            else AskHomePasswordAgain(home, ex.Message);
+        }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.NoHome) { HallSays(ex.Message, retry: false); }
         catch (Exception ex) when (Errors.Expected(ex)) { HallSays(HomeText.Unreachable(home.Name), retry: true); }
     }
@@ -218,9 +226,10 @@ public sealed partial class MainWindow
     /// <summary>
     /// The home's Jellyfin reachable: through the home's node when it was joined from a link (its key on the first time,
     /// then its saved state). False, said on the page shown, when the node cannot take this Mac there; with
-    /// <paramref name="hallOnFailure"/> (the last profile opened at Mira's start), said on the hall, shown for it.
+    /// <paramref name="hallOnFailure"/> (the last profile opened at Mira's start), said on the hall, shown for it. Signed
+    /// out while <paramref name="opened"/>, a new link of this home, was opened: that link's card instead, its key to use.
     /// </summary>
-    private async Task<bool> ReachHomeAsync(HomeMembership home, HomeLink? link, bool hallOnFailure = false)
+    private async Task<bool> ReachHomeAsync(HomeMembership home, HomeLink? link, bool hallOnFailure = false, HomeLink? opened = null)
     {
         if (!home.ThroughTailnet && link is null) return true;
         if (!Uri.TryCreate(home.Server, UriKind.Absolute, out var address)) return false;
@@ -229,9 +238,11 @@ public sealed partial class MainWindow
         try { code = await FamilyNode.StartAsync(address.Host, link?.Key); }
         finally { Busy(null); }
         if (code is null) return true;
+        if (opened?.BringsBack(code, DateTimeOffset.UtcNow) == true && home.SameHome(_home) && Family is { Shown: not FamilyView.Stage.Friend }) { AskHomePassword(opened with { Name = home.Name }); return false; }
         // Without a key, signed out means the home's administrator took this device off their network.
         var said = code == TailnetCodes.NeedsLogin && link is null ? HomeText.Removed(home.Name) : HomeText.Node(code, home.Name);
-        if (_family is { Shown: FamilyView.Stage.Join, Parent: not null } view) view.JoinError(said);
+        // The card of a link opened meanwhile (Mira started by it) keeps its own words.
+        if (_family is { Shown: FamilyView.Stage.Join, Parent: not null } view) { if (ReferenceEquals(link, _homeLink)) view.JoinError(said); }
         else if (_family is { Parent: not null } || hallOnFailure) { ShowHall(said, retry: code != TailnetCodes.NeedsLogin); }
         else Notice(said, tone: NoticeTone.Error);
         return false;
@@ -367,11 +378,17 @@ public sealed partial class MainWindow
     {
         if (HomeLink.Read(text) is not { } link) { Notice(HomeText.LinkBroken, tone: NoticeTone.Error); return; }
         if (link.Friend) { OpenFriendLink(link); return; }
-        // Already in this home: its hall.
-        if (_home is { } home && link.Of(home)) { ShowHall(); _ = RefreshHallAsync(); return; }
-        var expired = link.Expired(DateTimeOffset.UtcNow);
+        // Already in this home: its hall, and this link's card once it says this Mac is no longer in it.
+        if (_home is { } home && link.Of(home)) { ShowHall(); _ = RefreshHallAsync(link); return; }
         // In another home by a link: said before a password is asked for nothing.
-        if (!expired && link.Blocked(_home)) { ShowFriend(null, HomeText.Join(link.Name), ended: true, HomeText.InHomeAlready); return; }
+        if (!link.Expired(DateTimeOffset.UtcNow) && link.Blocked(_home)) { ShowFriend(null, HomeText.Join(link.Name), ended: true, HomeText.InHomeAlready); return; }
+        AskHomePassword(link);
+    }
+
+    /// <summary>A home link's card: the home's password, then its key brings this Mac in.</summary>
+    private void AskHomePassword(HomeLink link)
+    {
+        var expired = link.Expired(DateTimeOffset.UtcNow);
         _homeLink = link; _homeFound = null;
         RevealFamily().ShowJoin(HomeText.Join(link.Name), "link", HomeText.FromLink(link.Name), HomeText.FromLinkNote, expired ? HomeText.LinkExpired(link.Name) : null, HomeText.OwnAccount, canJoin: !expired);
     }
@@ -523,8 +540,12 @@ public sealed partial class MainWindow
     internal Task OfferHomeForCheckAsync(string server, string name, string id) => OfferHomeAsync(new ServerSearch.Found(server, name, id, ServerSearch.Place.Home));
     /// <summary>« Who's watching? » as at Mira's start, the profiles read again.</summary>
     internal void HallForCheck() { ShowHall(); _ = RefreshHallAsync(); }
-    /// <summary>For the self-check: its home as one joined by a link (or not), without a node; nothing saved.</summary>
-    internal void HomeByLinkForCheck(bool on) { if (_home is { } home) _home = home with { ThroughTailnet = on }; }
+    /// <summary>For the self-check: its home as one joined by a link (or not), at this address, without a node yet; nothing saved.</summary>
+    internal void HomeByLinkForCheck(bool on, string? server = null) { if (_home is { } home) _home = home with { ThroughTailnet = on, Server = server ?? home.Server }; }
+    /// <summary>For the self-check: this Mac's home not read yet, as when Mira opens; its file stays.</summary>
+    internal void HomeUnreadForCheck() => _home = null;
+    /// <summary>The home's node, once it was needed (the self-check).</summary>
+    internal HomeNode? HomeNodeForCheck => _homeNode;
     /// <summary>A profile of the rail's menu chosen, as a click on it does.</summary>
     internal void ChooseFromMenuForCheck(string name)
     {

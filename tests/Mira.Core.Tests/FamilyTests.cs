@@ -253,6 +253,34 @@ internal static class FamilyTests
             finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
         });
 
+        await Test("Foyer : un nouveau lien ramène un appareil retiré du réseau du foyer", async () =>
+        {
+            var link = HomeLink.Read(JoinLink.App + JoinLink.Make(JoinLink.HomeKind, System.Net.IPAddress.Parse("100.64.0.2"), 8096, null, "tskey-auth-kGood-0123456789")![JoinLink.Page.Length..])!;
+            var home = new HomeMembership { Server = "http://100.64.0.2:8096/", Name = "Maison", Token = "t1", DeviceId = "d1", ServerId = "abc", ThroughTailnet = true };
+            var now = DateTimeOffset.UtcNow;
+            Assert(link.Of(home) && !link.Blocked(home), "The same home");
+            Assert(link.BringsBack(TailnetCodes.NeedsLogin, now) && link.BringsBack(TailnetCodes.Expired, now), "Signed out: the link's key logs it in again");
+            Assert(!link.BringsBack(TailnetCodes.Helper, now) && !link.BringsBack(TailnetCodes.Offline, now) && !link.BringsBack(TailnetCodes.Unreachable, now), "Its key changes nothing to the rest");
+            Assert(!(link with { Until = now }).BringsBack(TailnetCodes.NeedsLogin, now), "A link that has ended brings nobody back");
+            foreach (var state in new[] { TailnetStates.NeedsLogin, TailnetStates.Expired })
+            {
+                var folder = Path.Combine(Path.GetTempPath(), "mira-home-node-" + Guid.NewGuid().ToString("N"));
+                var (executable, arguments) = FakeTailnet.Command("--state", state);
+                await using var node = new HomeNode(new()
+                {
+                    Locate = () => (executable, null), Arguments = arguments, Directory = folder, StateKey = () => new byte[32], AppVersion = "test", Network = new TailnetNetwork(() => [], computer: null),
+                    Forget = () => { }, JoinWait = TimeSpan.FromSeconds(20),
+                });
+                try
+                {
+                    var code = await node.StartAsync(link.Host, null);
+                    Assert(code == TailnetRoute.Failure(state, null) && link.BringsBack(code!, now), $"{state}: signed out ({code})");
+                    Assert(await node.StartAsync(link.Host, link.Key) is null && node.State == TailnetStates.Running, $"{state}: back on the tailnet by the link's key ({node.State})");
+                }
+                finally { await node.StopAsync(); if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+            }
+        });
+
         await Test("Foyer : ce que la liste des appareils dit de chacun, le nouveau mot de passe attendu compris", () =>
         {
             HomeSettings Read(string device) => JsonSerializer.Deserialize<HomeSettings>("{\"home\":true,\"changed\":null,\"minPassword\":8,\"profiles\":[],\"devices\":[{\"id\":\"d1\",\"name\":\"Mira on MAISON-PC\",\"joined\":\"2026-12-01T20:00:00Z\",\"seen\":\"2026-12-02T20:00:00Z\"," + device + "}]}", Json.Options)!;

@@ -71,13 +71,16 @@ public sealed class HomeNode : IAsyncDisposable
             if (node.Helper is TailnetHelper.Failed) return node.Failure?.Code ?? TailnetCodes.Helper;
             var state = node.Helper == TailnetHelper.Running ? node.Status?.State : null;
             if (state == TailnetStates.Running && node.Proxy is not null) return null;
-            if (state is TailnetStates.Expired or TailnetStates.MachineAuth) return state == TailnetStates.Expired ? TailnetCodes.Expired : TailnetCodes.MachineAuth;
+            if (state == TailnetStates.MachineAuth) return TailnetCodes.MachineAuth;
             // Without a key, nothing will log it in; with one, Tailscale had its time to take it.
-            if (state == TailnetStates.NeedsLogin && (key is null || waited.Elapsed > TimeSpan.FromSeconds(12))) return TailnetCodes.NeedsLogin;
+            if (SignedOut(state) && (key is null || waited.Elapsed > TimeSpan.FromSeconds(12))) return state == TailnetStates.Expired ? TailnetCodes.Expired : TailnetCodes.NeedsLogin;
             await Task.Delay(200, ct);
         }
         return node.Status?.State is { } last ? TailnetRoute.Failure(last, null) : TailnetCodes.Unreachable;
     }
+
+    /// <summary>Only a key brings it back on the tailnet: never logged in, removed from it, or its own key expired (the same login).</summary>
+    private static bool SignedOut(string? state) => state is TailnetStates.NeedsLogin or TailnetStates.Expired;
 
     private readonly SemaphoreSlim _making = new(1, 1);
     /// <summary>Counts the stops: a node being made when one came (the device left the home meanwhile) is never started.</summary>
@@ -91,7 +94,7 @@ public sealed class HomeNode : IAsyncDisposable
     {
         // A new link's key for a node signed out (the device removed, then a new link): a new node, the key used.
         if (Node is { Helper: TailnetHelper.Running or TailnetHelper.Starting } running && _options.Network.HomeHost == TailnetRoute.Clean(host)
-            && !(key is not null && running.Status?.State == TailnetStates.NeedsLogin)) return (running, false);
+            && !(key is not null && SignedOut(running.Status?.State))) return (running, false);
         await StopAsync();
         var stops = Volatile.Read(ref _stops);
         var (path, _) = await Task.Run(() =>

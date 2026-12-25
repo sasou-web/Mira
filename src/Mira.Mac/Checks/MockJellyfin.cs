@@ -28,6 +28,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public const string HomePassword = "maison-du-controle", HomeToken = "home-token", AlexPin = "1234";
     /// <summary>The home's Jellyfin out of reach (its node, the network): every family request fails.</summary>
     public bool HomeDown { get; set; }
+    /// <summary>The home knows this device no more (its password changed, or removed) until it joins again.</summary>
+    public bool HomeForgot { get; set; }
     /// <summary>What the administrator's side of the home was asked: « PUT Mira/home/password »…</summary>
     public List<string> HomeAdmin { get; } = [];
     private int _pinLeft = 5;
@@ -614,10 +616,10 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         {
             if (!HomeOn) return Json(new { error = "This Jellyfin has no home." }, HttpStatusCode.NotFound);
             if (Field("password") != HomePassword) return Json(new { error = "Wrong password." }, HttpStatusCode.Unauthorized);
-            _homeCurrent = null;
+            _homeCurrent = null; HomeForgot = false;
             return Json(new { token = HomeToken, profiles = Profiles(), deviceId = "mira-home-check" });
         }
-        if (path is "Mira/home/profiles" or "Mira/home/open" or "Mira/home/close" or "Mira/home/leave" && (token != HomeToken || !HomeOn))
+        if (path is "Mira/home/profiles" or "Mira/home/open" or "Mira/home/close" or "Mira/home/leave" && (token != HomeToken || !HomeOn || HomeForgot))
             return Json(new { error = "This device is no longer in the home." }, HttpStatusCode.Unauthorized);
         if (path == "Mira/home/profiles") return Json(new { profiles = Profiles(), current = _homeCurrent, deviceId = "mira-home-check" });
         if (request.Method == HttpMethod.Post && path == "Mira/home/open")

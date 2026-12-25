@@ -167,6 +167,21 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=homelink: a new link of the home this Mac is in, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "homelink")
+            {
+                await window.SignOutAsync(); await Until(() => window.Login is not null, 5);
+                mock.HomeOn = true; window.Login!.Server = MockJellyfin.Server;
+                await window.OfferHomeForCheckAsync(MockJellyfin.Server, "Jellyfin du contrôle", "check-server");
+                await Until(() => window.Family is { Shown: FamilyView.Stage.Join }, 5);
+                window.Family!.Password = MockJellyfin.HomePassword; window.Family.PressForCheck("join");
+                await Until(() => window.Home is not null, 10);
+                await HomeLinkAsync(window, mock, output, Check, Capture);
+                await window.HomeNodeForCheck!.StopAsync();
+                exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=menus: what opens over Mira stays in its window, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "menus")
             {
@@ -2287,7 +2302,7 @@ public static partial class SelfCheck
                     await Task.Delay(500); Capture(window, output, "21f2-home-link-other");
                     window.Family?.PressForCheck("friend-close");
                     Check(await Until(() => window.Family is null && window.Session is not null, 3), "foyer : « Fermer » rend la bibliothèque");
-                    window.HomeByLinkForCheck(false);
+                    await HomeLinkAsync(window, mock, output, Check, Capture);
                     // Leaving: asked, told to the extension, the home's session closed, back to the sign-in.
                     window.HallForCheck();
                     await Until(() => window.Family is { Shown: FamilyView.Stage.Hall }, 5);
