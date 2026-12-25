@@ -34,7 +34,15 @@ public static partial class SelfCheck
             await window.ActivateAsync(Account("http://192.168.1.43:8096/"), mock);
             var told = await Until(() => mock.ExtensionWaiting == now && window.NoticeAction == MiraWeb.RestartNow, 20);
             check(told && mock.ExtensionServed == old && Count("POST System/Restart") == 0, "extension : jamais de redémarrage pendant que quelqu’un regarde", Said());
-            window.HideNotice();
+            // Another profile chosen meanwhile: « Restart now » was that account's, and leaves with it.
+            await window.ActivateAsync(Account("http://192.168.1.44:8096/"), mock);
+            check(window.NoticeAction != MiraWeb.RestartNow, "extension : « Redémarrer maintenant » part avec le compte de l’administrateur", Said());
+            // And so does « Jellyfin is restarting… », the account closed before Jellyfin is back.
+            mock.Watching = false; mock.StartExtension(old);
+            await window.ActivateAsync(Account("http://192.168.1.45:8096/"), mock);
+            var restarting = await Until(() => window.NoticeText == MiraWeb.Restarting(false), 20);
+            await window.ActivateAsync(Account("http://192.168.1.46:8096/"), mock); await Task.Delay(3000);
+            check(restarting && window.NoticeText != MiraWeb.Restarting(false) && Count("POST System/Restart") == 1, "extension : « Jellyfin redémarre » ne reste pas après un changement de compte", Said());
         }
         finally
         {
