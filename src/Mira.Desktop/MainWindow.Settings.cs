@@ -385,7 +385,7 @@ public partial class MainWindow
         if (Directory.Exists(target.Text.Trim())) dialog.InitialDirectory = target.Text.Trim();
         if (dialog.ShowDialog(this) == true) { target.Text = dialog.FolderName; ApplySettings(); }
     }
-    private void SyncNow_Click(object sender, RoutedEventArgs e) => _ = RefreshAsync(quiet: true);
+    private void SyncNow_Click(object sender, RoutedEventArgs e) { _moveSearched = DateTimeOffset.MinValue; _ = RefreshAsync(quiet: true); }
     /// <summary>
     /// « Autoriser un appareil »: shown once Jellyfin says it lets devices in by a code (Quick Connect). An
     /// administrator with other accounts on Jellyfin chooses which one the device joins (<paramref name="select"/>).

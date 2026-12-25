@@ -29,6 +29,8 @@ public sealed partial class MainWindow
     /// <param name="now">« Réessayer »: without the wait between two searches (<see cref="ServerMove.After"/>), never two at once.</param>
     private async Task<bool> FindMovedServerAsync(Session session, bool now = false)
     {
+        // Already looked for by one of Mira's own tries: the end of that search awaited, before « toujours pas » is said.
+        if (now && _moveSearching) { while (_moveSearching && ReferenceEquals(session, Session)) await Task.Delay(100); return !ReferenceEquals(session, Session); }
         if (InParty || Player is not null || MoveForCheck is null && (IsCheckRun || _handler is not null) || _moveSearching || !ServerMove.Searchable(session.Connection)
             || !now && DateTimeOffset.UtcNow - _moveSearched < ServerMove.After(_moveFruitless)) return false;
         _moveSearching = true; _moveSearched = DateTimeOffset.UtcNow;
