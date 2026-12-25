@@ -118,8 +118,12 @@ public sealed partial class JellyfinClient
         HomeAdminAsync(HttpMethod.Put, $"Mira/home/profiles/{Uri.EscapeDataString(userId)}/pin", new JsonObject { ["pin"] = pin }, ct);
 
     /// <summary>A device out of the home.</summary>
-    public Task HomeRemoveDeviceAsync(string id, CancellationToken ct = default) =>
-        HomeAdminAsync(HttpMethod.Delete, $"Mira/home/devices/{Uri.EscapeDataString(id)}", null, ct);
+    public async Task HomeRemoveDeviceAsync(string id, CancellationToken ct = default)
+    {
+        try { await HomeAdminAsync(HttpMethod.Delete, $"Mira/home/devices/{Uri.EscapeDataString(id)}", null, ct); }
+        // Gone since the list was read (back with the new password, under another id, or its node deleted): the list read again says so.
+        catch (TorLink.RelayRefusedException ex) when (ex.StatusCode == HttpStatusCode.NotFound) { }
+    }
 
     /// <summary>The home on the administrator's tailnet: the setup to write once, the OAuth client, the policy's verdict.</summary>
     public async Task<HomeTailnetState> HomeTailnetAsync(CancellationToken ct = default)

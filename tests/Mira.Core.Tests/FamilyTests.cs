@@ -141,6 +141,14 @@ internal static class FamilyTests
             answers.Enqueue(Json(HttpStatusCode.Unauthorized, new { error = "Cet appareil n’est plus dans le foyer." }));
             Assert((await Throws<HomeRefusedException>(() => client.HomeProfilesAsync("home-token"))).Kind == HomeRefusal.OutOfHome, "Out of the home: its password again");
 
+            // A device of the administrator's list gone since it was read (back with the new password under another id, its node
+            // deleted): nothing left to remove, never « update the plugin ». Anything else is still said.
+            answers.Enqueue(Json(HttpStatusCode.NotFound, new { title = "Not Found", status = 404 }));
+            await client.HomeRemoveDeviceAsync("d0c1");
+            Assert(seen[^1].Path == "/Mira/home/devices/d0c1", "Asked for");
+            answers.Enqueue(Json(HttpStatusCode.BadGateway, new { error = "Jellyfin n’a pas répondu." }));
+            Assert((await Throws<Mira.Core.TorLink.RelayRefusedException>(() => client.HomeRemoveDeviceAsync("d0c1"))).Message == "Jellyfin n’a pas répondu.", "A refusal is said");
+
             answers.Enqueue(Json(HttpStatusCode.OK, new { accessToken = "jellyfin-token", userId = "u2", userName = "Lina", serverId = Id, deviceId = "mira-home-d1" }));
             var opened = await client.HomeOpenAsync("home-token", "u2", "2468");
             Assert(opened is { Server: "http://100.88.12.34:8096/", UserId: "u2", UserName: "Lina", Token: "jellyfin-token", DeviceId: "mira-home-d1", ServerId: Id }, "The profile's own session, under the home's device id");
