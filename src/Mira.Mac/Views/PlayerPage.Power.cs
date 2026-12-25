@@ -91,6 +91,8 @@ public sealed partial class PlayerPage
             if (await ReopenStreamAsync(always: true, paused: true)) _recoveryLoad = true;
             else if (generation == _generation) { _waking = false; EndReopenLoading(); }
         }
+        // Jellyfin still starting behind its ping: waited for and opened again as after a cut, paused as it is.
+        catch (Exception ex) when (StreamRecovery.Starting(ex)) { _waking = false; _ = RecoverStreamAsync(generation); }
         catch (Exception ex) when (Errors.Expected(ex))
         {
             if (generation != _generation || _stopped) return;

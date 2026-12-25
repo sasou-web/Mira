@@ -1898,8 +1898,9 @@ public sealed partial class JellyfinClient : IDisposable
         return true;
     }
     /// <summary>
-    /// Whether Jellyfin is up and ready: while it starts, it answers System/Info/Public and 503 to the rest; System/Ping
-    /// only once ready. False when it does not answer (restarting, stopped).
+    /// Whether Jellyfin answers: false when it does not (restarting, stopped), or not yet (System/Info/Public alone at
+    /// first). Not that it is ready: the rest may still say 503 a while after its ping answers, 9 s on Jellyfin 10.10 and
+    /// 10.11 (2026-12-25; <see cref="StreamRecovery.Starting"/>).
     /// </summary>
     public async Task<bool> PingAsync(CancellationToken ct = default)
     {

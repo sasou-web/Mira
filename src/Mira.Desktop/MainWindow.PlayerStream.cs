@@ -162,8 +162,9 @@ public partial class MainWindow
                 }
                 catch (Exception ex) when (IsExpected(ex))
                 {
-                    // Jellyfin answers but will not give the stream: after a few tries, the title cannot play from here.
-                    if (up && ++refused >= StreamRecovery.RefusedLimit) { await GiveUpStreamAsync(); return; }
+                    // Jellyfin answers but will not give the stream: after a few tries, the title cannot play from here. Starting
+                    // (its ping answers first), it is waited for.
+                    if ((refused = StreamRecovery.Refusals(refused, up, ex)) >= StreamRecovery.RefusedLimit) { await GiveUpStreamAsync(); return; }
                     waited = true; _wake = WakeState.Waiting; ShowPlayerStatus(StreamRecovery.LostText); await Task.Delay(LostRetry);
                 }
             }

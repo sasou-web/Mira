@@ -235,8 +235,9 @@ public sealed partial class PlayerPage
                 }
                 catch (Exception ex) when (Errors.Expected(ex))
                 {
-                    // Jellyfin answers but will not give the stream: after a few tries, the title cannot play from here.
-                    if (up && ++refused >= StreamRecovery.RefusedLimit) { await GiveUpStreamAsync(); return; }
+                    // Jellyfin answers but will not give the stream: after a few tries, the title cannot play from here. Starting
+                    // (its ping answers first), it is waited for.
+                    if ((refused = StreamRecovery.Refusals(refused, up, ex)) >= StreamRecovery.RefusedLimit) { await GiveUpStreamAsync(); return; }
                     waited = true; ShowStatus(StreamRecovery.LostText); await Task.Delay(LostRetry);
                 }
             }
