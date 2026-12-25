@@ -60,7 +60,9 @@ public partial class MainWindow
         await At(films[1], 4); await StopPlaybackAsync(); ReturnToLibrary();
         require(ResumeCards.Children.OfType<Views.MediaCard>().First().Item.Id == films[1].Id, "returning after playback puts the last watched film first in the rendered resume row");
         ResumeScroll.ScrollToHorizontalOffset(200); UpdateLayout();
-        await At(films[0], 5); SetMiniPlayer(true);
+        // The mini-player remembers the place the player's last tick wrote: on a busy machine none had come since the start, at
+        // 0:00, a film that isn't in the row yet.
+        await At(films[0], 5); await Until(() => films[0].UserData.PlaybackPositionTicks >= TimeSpan.FromSeconds(4).Ticks); SetMiniPlayer(true);
         await Until(() => ResumeCards.Children.OfType<Views.MediaCard>().First().Item.Id == films[0].Id);
         await Task.Delay(80);
         require(ResumeScroll.HorizontalOffset < 1 && films[0].Progress > 0, "mini-player updates recency and returns the resume row to its left edge without stopping playback");
