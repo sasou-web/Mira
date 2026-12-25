@@ -138,9 +138,9 @@ struct TrackChoiceTests {
         // A track whose language the file does not say: found again by its name.
         let karaoke = AccountChoices.track(.object(["audio": .string("jpn"), "subtitles": .bool(true), "subtitleTitle": .string("karaoke")]))
         #expect(TrackChoice.choose(episode, memory: karaoke, audioOrder: "", subtitleOrder: "").subtitle == 5)
-        // No name kept: the file's order, as before.
+        // No name kept: full ones, not the « Signs & Songs » that the file lists first without marking them (as Core).
         let english = AccountChoices.track(.object(["audio": .string("jpn"), "subtitles": .bool(true), "subtitle": .string("eng")]))
-        #expect(TrackChoice.choose(episode, memory: english, audioOrder: "", subtitleOrder: "").subtitle == 3)
+        #expect(TrackChoice.choose(episode, memory: english, audioOrder: "", subtitleOrder: "").subtitle == 4)
     }
 
     private func episode(_ subtitles: MediaStream...) -> MediaSource {
@@ -199,14 +199,16 @@ struct SubtitleStartTests {
         let url = try #require(Bundle(for: Bundled.self).url(forResource: "subtitle-start", withExtension: "json"))
         let value = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
         guard case let .array(cases)? = value.object?["cases"] else { Issue.record("cases"); return }
-        #expect(cases.count > 10)
-        for row in cases {
+        // Those with titles: « Signs & Songs », which files do not mark as forced, is not a full track.
+        guard case let .array(titled)? = value.object?["titled"] else { Issue.record("titled"); return }
+        #expect(cases.count > 10 && titled.count > 5)
+        for row in cases + titled {
             let x = row.object ?? [:]
             var streams = [MediaStream(index: 0, type: "Video"), MediaStream(index: 1, type: "Audio", codec: "aac", language: x["audio"]?.string, channels: 2)]
             if case let .array(subtitles)? = x["subtitles"] {
                 for (offset, subtitle) in subtitles.enumerated() {
                     let s = subtitle.object ?? [:]
-                    streams.append(MediaStream(index: 10 + offset, type: "Subtitle", codec: "subrip", language: s["lang"]?.string,
+                    streams.append(MediaStream(index: 10 + offset, type: "Subtitle", codec: "subrip", language: s["lang"]?.string, title: s["title"]?.string,
                                                isDefault: s["default"]?.bool == true, isForced: s["forced"]?.bool == true, isTextSubtitleStream: true))
                 }
             }
@@ -216,6 +218,39 @@ struct SubtitleStartTests {
             let expected = x["expected"]?.number.map { 10 + Int($0) } ?? (x["expected"]?.string == "player" ? 99 : -1)
             #expect(chosen.audio == 1 && chosen.subtitle == expected, "\(x["name"]?.string ?? ""): \(chosen.subtitle)")
         }
+    }
+
+    /// As SeriesTracks of Core: the full ones of a series' last choice stay the full ones where the names change, the signs
+    /// stay the signs, and an episode without them shows none.
+    @Test("« Signs & Songs » que le fichier ne marque pas : la mémoire d'une série ne les prend pas pour des complets")
+    func remembered() {
+        func file(_ titles: [String], _ language: String = "eng") -> MediaSource {
+            MediaSource(defaultAudioStreamIndex: 1, mediaStreams: [MediaStream(index: 1, type: "Audio", language: "jpn")] + titles.enumerated().map {
+                MediaStream(index: 2 + $0.offset, type: "Subtitle", codec: "ass", language: language, title: $0.element, isTextSubtitleStream: true)
+            })
+        }
+        let unmarked = file(["Signs & Songs", "Full"])
+        let full = TrackChoice.memory(unmarked, audio: 1, subtitle: 3), signs = TrackChoice.memory(unmarked, audio: 1, subtitle: 2)
+        func chosen(_ source: MediaSource, _ memory: JSONValue) -> Int { TrackChoice.choose(source, memory: memory, audioOrder: "", subtitleOrder: "eng").subtitle }
+        let next = file(["S&S [Group]", "Dialogue"])
+        #expect(chosen(next, full) == 3)
+        #expect(chosen(next, signs) == 2)
+        #expect(chosen(file(["Dialogue"]), signs) == -1)
+        // Marked as forced in the first file, only named so in the next.
+        let marked = MediaSource(mediaStreams: [MediaStream(index: 1, type: "Audio", language: "jpn"),
+                                                MediaStream(index: 2, type: "Subtitle", language: "fre", isForced: true, isTextSubtitleStream: true)])
+        #expect(chosen(file(["Dialogues", "Forcés"], "fre"), TrackChoice.memory(marked, audio: 1, subtitle: 2)) == 3)
+    }
+
+    @Test("Une piste nommée pour ses panneaux et ses chansons, en anglais ou en français")
+    func signsOnly() {
+        for title in ["Signs & Songs", "Forced", "S&S [Commie]", "Panneaux", "Panneaux et chansons", "Forcés", "Français (forcé)", "FR Forces", "Chansons"] {
+            #expect(TrackChoice.signsOnly(title), "\(title)")
+        }
+        for title in ["Full Subs with Signs & Songs", "Dubtitle", "Complet", "Complets + panneaux", "Dialogues et chansons", "Intégrale avec chansons", "Air Force One"] {
+            #expect(!TrackChoice.signsOnly(title), "\(title)")
+        }
+        #expect(!TrackChoice.signsOnly(nil))
     }
 }
 

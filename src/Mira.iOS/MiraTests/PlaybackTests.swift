@@ -219,6 +219,43 @@ struct PlaybackTests {
         #expect(TrackNames.same(file.subtitles[0], in: [MediaStream(index: 9, type: "Subtitle", language: "fr")])?.index == 9)
     }
 
+    /// tests/fixtures/track-names.json, shared with Mira for Windows and Mac (PlayerText and MpvLists of Core).
+    @Test("Noms des pistes : jamais deux lignes pareilles pour deux pistes différentes")
+    func trackTitles() throws {
+        let english = Locale(identifier: "en_US")
+        let url = try #require(Bundle(for: Fixtures.self).url(forResource: "track-names", withExtension: "json"))
+        let fixture = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)).object
+        guard case let .array(titles)? = fixture?["titles"], case let .array(lists)? = fixture?["lists"] else { Issue.record("track-names"); return }
+        #expect(titles.count > 10 && lists.count > 3)
+        /// What a line shows of a track: what is kept of its title, then its format, its channels, whether it is forced.
+        func line(_ kept: JSONValue?, _ stream: MediaStream) -> String {
+            var bare = stream
+            bare.title = nil
+            let rest = TrackNames.text(bare, number: 1, locale: english).details
+            return [kept?.string, rest].compactMap { $0 }.joined(separator: " · ")
+        }
+        func stream(_ row: JSONValue, _ index: Int) -> MediaStream {
+            let x = row.object ?? [:], audio = x["type"]?.string == "audio"
+            return MediaStream(index: index, type: audio ? "Audio" : "Subtitle", codec: x["codec"]?.string, language: x["lang"]?.string, title: x["title"]?.string,
+                               isForced: x["forced"]?.bool == true, channels: x["channels"]?.number.map { Int($0) })
+        }
+        for row in titles {
+            let track = stream(row, 1)
+            let shown = TrackNames.text(track, number: 1, locale: english).details
+            #expect(shown == line(row.object?["kept"], track), "« \(track.title ?? "") »")
+        }
+        for row in lists {
+            guard case let .array(tracks)? = row.object?["tracks"], case let .array(kept)? = row.object?["kept"] else { Issue.record("list"); continue }
+            let streams = tracks.enumerated().map { stream($0.element, $0.offset) }
+            #expect(TrackNames.lines(streams, locale: english).map(\.details) == zip(kept, streams).map(line), "\(row.object?["name"]?.string ?? "")")
+        }
+        // In a menu: the language alone until two look the same.
+        let twins = [MediaStream(index: 1, type: "Subtitle", codec: "subrip", language: "eng", title: "English"),
+                     MediaStream(index: 2, type: "Subtitle", codec: "subrip", language: "eng", title: "English [SDH]"),
+                     MediaStream(index: 3, type: "Subtitle", codec: "subrip", language: "fre", title: "French")]
+        #expect(TrackNames.names(twins, locale: english) == [1: "English (SRT)", 2: "English (SDH · SRT)", 3: "French"])
+    }
+
     @Test("Le profil d'appareil : MP4 tel quel, HLS fMP4 H.264 d'abord, sous-titres texte dans le flux")
     func profile() throws {
         let profile = PlaybackProfile.make(bitrate: 20_000_000, device: .init(hevc: true, av1: false, hdr: true, hevcLevel: 156))

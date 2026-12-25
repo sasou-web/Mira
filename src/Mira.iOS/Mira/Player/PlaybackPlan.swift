@@ -219,20 +219,24 @@ enum TrackNames {
     }
 
     /// « English », « English (Commentary · AAC · Stereo) »: the label and its details, the language first as on Windows and
-    /// the Mac (`PlayerText.Track`, panel A of 2026-12-10). The title goes to the details unless it only says the language
-    /// or the format again (« FLAC 2.0 »); a track of no known language is named by its title, else « Track n ».
-    static func text(_ stream: MediaStream, number: Int, locale: Locale = .current) -> (label: String, details: String) {
+    /// the Mac (`PlayerText.Track`, panel A of 2026-12-10). What the title says beside the language and the format goes to
+    /// the details (`beside`); a track of no known language is named by its title, else « Track n ». `whole`: the title as it
+    /// is, unless it only says the language again; `region`: the region of its language's code; `numbered`: « Track n »
+    /// first: when another track would show the same line (`lines`).
+    static func text(_ stream: MediaStream, number: Int, locale: Locale = .current, whole: Bool = false, region: String? = nil, numbered: Bool = false) -> (label: String, details: String) {
         let name = language(stream.language, locale: locale)
         let title = (stream.title ?? "").trimmingCharacters(in: .whitespaces)
         let format = stream.codec.flatMap { codecs[$0.lowercased()] }
         let label = name ?? (!title.isEmpty ? title : String(localized: "Track \(number)"))
-        var details: [String] = []
+        var details = numbered ? [String(localized: "Track \(number)")] : []
         if let name, !title.isEmpty {
-            let english = language(stream.language, locale: Locale(identifier: "en"))
-            let repeats = title.localizedCaseInsensitiveContains(name) || english.map { title.localizedCaseInsensitiveContains($0) } == true
-                || format.map { title.localizedCaseInsensitiveContains($0) } == true
-            if !repeats { details.append(title.prefix(1).uppercased() + title.dropFirst()) }
+            let languages = [name] + ["fr", "en"].compactMap { language(stream.language, locale: Locale(identifier: $0)) }
+            let said = languages.contains { $0.compare(title, options: .caseInsensitive) == .orderedSame }
+            if let kept = whole && !said ? title : beside(title, languages: languages, format: format, forced: stream.isForced == true) {
+                details.append(kept.prefix(1).uppercased() + kept.dropFirst())
+            }
         }
+        if let region { details.append(region) }
         if let format { details.append(format) }
         if stream.type == "Audio", let count = stream.channels, count > 0 { details.append(channels(count)) }
         if stream.isForced == true { details.append(String(localized: "forced")) }
@@ -240,19 +244,83 @@ enum TrackNames {
         return (label.prefix(1).uppercased() + label.dropFirst(), details.joined(separator: " · "))
     }
 
-    /// A track's name in a list of its kind: with its details when another one has the same label, numbered when they
-    /// still match (« French », « French 2 »). Numbered « Track n » by their place among `all` (the list they come from).
-    static func names(_ streams: [MediaStream], among all: [MediaStream]? = nil, locale: Locale = .current) -> [Int: String] {
-        let texts = streams.enumerated().map { offset, stream in
-            (stream: stream, text: text(stream, number: ((all ?? streams).firstIndex(of: stream) ?? offset) + 1, locale: locale))
+    /// What a track's title says beside the rest of its line: nil when it only says its language (in French or English), its
+    /// format, channels or bitrate again; what follows them when it starts with them, without its brackets (« English
+    /// [SDH] »: « SDH », « Français (VFF) »: « VFF »); the whole title otherwise. As PlayerText.Beside of Core, cases shared
+    /// in tests/fixtures/track-names.json.
+    private static func beside(_ title: String, languages: [String], format: String?, forced: Bool) -> String? {
+        let escaped = { (text: String) in NSRegularExpression.escapedPattern(for: text) }
+        var formats = formatWords
+        if let format, format.range(of: "^(?:\(formatWords))$", options: loosely) == nil { formats += "|" + escaped(format) }
+        let said = "^(?:(?:\(languages.map(escaped).joined(separator: "|"))|\(formats)|\(trackWords)\(forced ? "|forced|forcée?s?" : ""))(?!\\p{L})|\(soundWords))"
+        func after(_ text: String) -> String {
+            var text = text, before = ""
+            while text != before {
+                before = text
+                text = text.trimmingCharacters(in: separators)
+                if text.range(of: #"^[(\[{][^()\[\]{}]*[)\]}]$"#, options: .regularExpression) != nil { text = String(text.dropFirst().dropLast()) }
+                text = text.replacingOccurrences(of: said, with: "", options: loosely)
+            }
+            return text
         }
-        var names: [Int: String] = [:], counts: [String: Int] = [:]
+        // Brackets that say nothing more, wherever they are: « Commentary (English AAC 2.0) ».
+        var rest = "", left = title[...]
+        while let brackets = left.range(of: #"[(\[{][^()\[\]{}]*[)\]}]"#, options: .regularExpression) {
+            let inside = left[brackets]
+            rest += left[..<brackets.lowerBound] + (after(String(inside.dropFirst().dropLast())).isEmpty ? " " : inside)
+            left = left[brackets.upperBound...]
+        }
+        rest = after(rest + left)
+        // The format at the end too (« Signs & Songs ASS »), not the language: « Commentary in English ».
+        var before = ""
+        while rest != before {
+            before = rest
+            rest = rest.replacingOccurrences(of: "\\s+(?:(?:\(formats))|\(soundWords))$", with: "", options: loosely)
+            while let last = rest.unicodeScalars.last, separators.contains(last) { rest.unicodeScalars.removeLast() }
+        }
+        return rest.isEmpty ? nil : rest
+    }
+
+    private static let loosely: String.CompareOptions = [.regularExpression, .caseInsensitive]
+    private static let separators = CharacterSet(charactersIn: " \t\u{a0}-–—:|/\\·•,._~+&@")
+    /// The formats as titles write them; « DTS:X » says more than « DTS ».
+    private static let formatWords = #"dolby(?:\s*digital)?(?:\s*plus|\+)?(?:\s*true-?hd)?|true-?hd|dts(?![\s:-]*x\b)(?:[\s-]*(?:hd|es)\b)?(?:[\s-]*(?:ma|hra|master\s+audio)\b)?|e-?ac-?3|ac-?3|ddp?\+?|(?:he-?)?aac(?:[\s-]*lc\b)?|flac|l?pcm|mp3|opus|vorbis|subrip|srt|ass|ssa|pgs|sup|vobsub|web-?vtt|hdmv"#
+    private static let trackWords = #"subtitles?|subs?|sous-titres?|audio(?![\s-]*descri)|track|piste"#
+    private static let soundWords = #"(?:st[eé]r[eé]o|mono|surround)(?!\p{L})|\d\.\d(?:\.\d)?(?!\d)(?:\s*(?:ch|channels?|canaux)\b)?|\d\s*(?:ch|channels?|canaux)\b|\d+(?:[.,]\d+)?\s*(?:kb(?:ps|/s|it/s)|k?hz|bits?)\b"#
+
+    /// The region or script of a language's code (« pt-BR »: « BR », « zh-hant »: « Hant »); nil without one.
+    private static func region(_ code: String?) -> String? {
+        let parts = (code ?? "").trimmingCharacters(in: .whitespaces).split(omittingEmptySubsequences: false) { $0 == "-" || $0 == "_" }
+        guard parts.count > 1, let last = parts.last, (2...4).contains(last.count), last.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
+        return last.count == 4 ? last.prefix(1).uppercased() + last.dropFirst().lowercased() : last.uppercased()
+    }
+
+    /// The lines of tracks of one list. Two that would show the same line show their whole titles (« DTS-HD MA 5.1 »,
+    /// « DTS 5.1 »), then the region of their languages (« BR », « PT »), when these tell them apart; otherwise their numbers
+    /// (a DTS-HD MA track and its DTS core, both « English »). MpvLists.Tracks of Core.
+    static func lines(_ streams: [MediaStream], among all: [MediaStream]? = nil, locale: Locale = .current) -> [(label: String, details: String)] {
+        let numbers = streams.enumerated().map { ((all ?? streams).firstIndex(of: $0.element) ?? $0.offset) + 1 }
+        var lines = zip(streams, numbers).map { text($0, number: $1, locale: locale) }
+        func tell(_ apart: (MediaStream) -> String, _ region: (MediaStream) -> String?, numbered: Bool = false) {
+            for twins in Dictionary(grouping: streams.indices, by: { [streams[$0].type ?? "", lines[$0].label, lines[$0].details] }).values
+            where Set(twins.map { apart(streams[$0]).lowercased() }).count > 1 {
+                for index in twins { lines[index] = text(streams[index], number: numbers[index], locale: locale, whole: true, region: region(streams[index]), numbered: numbered) }
+            }
+        }
+        tell({ ($0.title ?? "").trimmingCharacters(in: .whitespaces) }, { _ in nil })
+        tell({ region($0.language) ?? "" }, { region($0.language) })
+        tell({ String($0.index) }, { region($0.language) }, numbered: true)
+        return lines
+    }
+
+    /// A track's name in a list of its kind: its label alone, with its details when another one has the same (`lines` tells
+    /// them apart). Numbered « Track n » by their place among `all` (the list they come from).
+    static func names(_ streams: [MediaStream], among all: [MediaStream]? = nil, locale: Locale = .current) -> [Int: String] {
+        let texts = zip(streams, lines(streams, among: all, locale: locale)).map { (stream: $0, text: $1) }
+        var names: [Int: String] = [:]
         for entry in texts {
             let twin = texts.contains { $0.stream.index != entry.stream.index && $0.text.label == entry.text.label }
-            let name = twin && !entry.text.details.isEmpty ? "\(entry.text.label) (\(entry.text.details))" : entry.text.label
-            let count = counts[name, default: 0] + 1
-            counts[name] = count
-            names[entry.stream.index] = count > 1 ? "\(name) \(count)" : name
+            names[entry.stream.index] = twin && !entry.text.details.isEmpty ? "\(entry.text.label) (\(entry.text.details))" : entry.text.label
         }
         return names
     }
