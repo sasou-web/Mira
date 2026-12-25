@@ -1312,6 +1312,7 @@ internal static class PlayerTests
             back.Step(.1, 120); Assert(back.Position <= 120 && back.Target <= 120, "Un contenu raccourci est dépassé");
             back.Add(-1000, 120); back.Step(10, 120); Assert(back.Position == 0 && !back.Moving, "Le haut n’est jamais atteint");
             back.Add(1000, 120); back.Step(10, 120); Assert(back.Position == 120 && !back.Moving, "Le bas n’est jamais atteint");
+            Assert(new[] { 120, -120, 600, -240 }.All(WheelMotion.Notches) && !new[] { 6, -6, 40, -133 }.Any(WheelMotion.Notches), "Les petits pas d’un pavé tactile pris pour des crans");
             return Task.CompletedTask;
         });
         await Test("Défilement : une molette à crans est adoucie sur Mac, pas un trackpad", () =>

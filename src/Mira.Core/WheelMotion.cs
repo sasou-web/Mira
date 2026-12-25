@@ -13,7 +13,7 @@ public interface IScrollMotion
 
 /// <summary>
 /// The wheel as Chromium moves its pages (Chrome, Edge, Discord and every app built on it: what a hand is used to on
-/// Windows), from cc/animation/scroll_offset_animation_curve.cc, read on 2026-12-25: a curve that starts gently and lands
+/// Windows), from cc/animation/scroll_offset_animation_curve.cc, read on 2026-12-25, and chosen by ogsas on his own screen that day: a curve that starts gently and lands
 /// gently (cubic-bezier .42, 0, .58, 1), 200 ms for a notch down to 100 ms for the four notches of a wheel spun fast. A
 /// notch while the list moves aims it further, the new curve starting at the speed the list has. Unlike Chromium's, a wheel
 /// turned back moves the list back at once.
@@ -22,6 +22,11 @@ public sealed class WheelMotion : IScrollMotion
 {
     /// <summary>A notch, Windows set to three lines (its own default), and what one line makes of it.</summary>
     public const double Notch = 100, Line = Notch / 3;
+    /// <summary>
+    /// Whole notches of a wheel (Windows' 120 each), not the small steps of a trackpad's two fingers or of a wheel without
+    /// notches: those are a motion already, which a gentle start would only hold back.
+    /// </summary>
+    public static bool Notches(int delta) => delta % 120 == 0;
     /// <summary>A curve lasts <see cref="Longest"/> up to <see cref="Near"/> pixels of the screen to go, <see cref="Shortest"/> from <see cref="Far"/> on.</summary>
     public const double Longest = .2, Shortest = .1, Near = 120, Far = 480;
     private const double X1 = .42, X2 = .58;

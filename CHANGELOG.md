@@ -15,6 +15,9 @@
 - **A download of several episodes or seasons says so (Windows, Mac)**: “S02E01-E12” was taken for its first episode, and a complete series for season 1. And when each season has its own folder, playing season 2 while it downloads no longer opens season 1's episode.
 - **“Checking…” says how far it is (Windows, Mac, iPhone, Jellyfin extension)**: on a slow disk, a big download could stay at “100% · Checking…” for an hour as if it were stuck. Downloads now shows how much of it is checked and the time left before it joins your library, and so do the poster and the page of its show. The time left of any download now shows in a small window too.
 - **Smoother tabs and scrolling on large, fast screens (Windows)**: on a 4K screen, going from Home to Movies and back shows the posters you already saw at once, instead of filling them in again each time. And at 240 Hz, the small catches when you flick the wheel are half as long.
+- **The mouse wheel feels like in your other apps (Windows)**: every list starts and stops gently under the wheel, over the same distance as a page in your browser, instead of jumping forward at each notch.
+- **Discover no longer holds you back (Windows)**: open it and go to another tab at once, and the next page no longer catches while Discover gets ready behind it. Come back, and it is there as you left it, instead of being made again.
+- **No more error message for nothing in Discover (Windows)**: pressing Enter on a title while its name showed under the pointer could say “Something didn't go through”, though its page opened.
 
 ## 0.9.34 — 2026-12-25
 

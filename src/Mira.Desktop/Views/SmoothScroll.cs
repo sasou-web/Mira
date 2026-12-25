@@ -36,26 +36,23 @@ public static class SmoothScroll
         // The list itself scrolls smoothly too: only a scroller of the box's own window (the page) stays still.
         if (Mouse.Captured is ComboBox { IsDropDownOpen: true } box && ReferenceEquals(Root(outer), Root(box))) { e.Handled = true; return; }
         var horizontal = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-        var target = outer;
+        var target = outer; var notches = WheelMotion.Notches(e.Delta);
         // The innermost list under the pointer that can still move that way: a list of the settings or of a sheet inside
         // the page scrolls first, and the page takes over at its end.
         for (var node = e.OriginalSource as DependencyObject; node is not null && node != outer; node = Parent(node))
         {
             if (node is ComboBox || node is TextBoxBase) return;
             if (!horizontal && node is ScrollViewer row && GetAcross(row) && (e.Delta > 0 ? row.HorizontalOffset > .5 : row.HorizontalOffset < row.ScrollableWidth - .5))
-            { By(row, -e.Delta / 120d * 160, true, wheel: true); e.Handled = true; return; }
+            { By(row, -e.Delta / 120d * 160, true, notches); e.Handled = true; return; }
             if (node is ScrollViewer nested && (horizontal ? nested.ScrollableWidth > 0 : CanMove(nested, e.Delta))) { target = nested; break; }
         }
         if (horizontal && target.ScrollableWidth <= 0) return;
-        WheelTrial.Turned(e);
-        By(target, -e.Delta / 120d * Notch(outer), horizontal, wheel: true);
+        By(target, -e.Delta / 120d * Notch(outer), horizontal, notches);
         // Handle in the tunneling phase, before a horizontal child consumes vertical wheel input.
         e.Handled = true;
     }
     /// <summary>How far a notch of the wheel goes, as Windows is set.</summary>
-    private static double Notch(ScrollViewer outer) => SystemParameters.WheelScrollLines < 0 ? outer.ViewportHeight * .85 : Math.Max(1, SystemParameters.WheelScrollLines) * (AsBrowsers ? WheelMotion.Line : 36);
-    /// <summary>The wheel moves a list as Chromium's pages (<see cref="WheelMotion"/>), else as Mira's own curve (<see cref="ScrollMotion"/>).</summary>
-    public static bool AsBrowsers { get; set; }
+    private static double Notch(ScrollViewer outer) => SystemParameters.WheelScrollLines < 0 ? outer.ViewportHeight * .85 : Math.Max(1, SystemParameters.WheelScrollLines) * WheelMotion.Line;
     /// <summary>
     /// Two fingers sideways on a trackpad, or a tilted wheel, over <paramref name="under"/> (120 a notch, right is positive):
     /// the innermost row that is wider than its place moves, and stays still at its end. False: no such row there.
@@ -79,7 +76,11 @@ public static class SmoothScroll
         return node;
     }
     private static DependencyObject? Parent(DependencyObject node) => node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
-    public static void By(ScrollViewer viewer, double pixels, bool horizontal = false, bool wheel = false) => Drivers.GetValue(viewer, v => new Driver(v)).Add(pixels, horizontal, wheel && AsBrowsers);
+    /// <summary>
+    /// <paramref name="pixels"/> further. The <paramref name="wheel"/> moves a list as it does in the other apps of Windows
+    /// (<see cref="WheelMotion"/>); a button, a key, two fingers on a trackpad go at once (<see cref="ScrollMotion"/>).
+    /// </summary>
+    public static void By(ScrollViewer viewer, double pixels, bool horizontal = false, bool wheel = false) => Drivers.GetValue(viewer, v => new Driver(v)).Add(pixels, horizontal, wheel);
     public static void Cancel(ScrollViewer viewer) { if (Drivers.TryGetValue(viewer, out var driver)) driver.Stop(); }
     public static void Jump(ScrollViewer viewer, double offset = 0) { Cancel(viewer); viewer.ScrollToVerticalOffset(offset); }
     /// <summary>
@@ -100,7 +101,7 @@ public static class SmoothScroll
     private sealed class Driver
     {
         private readonly ScrollViewer _viewer;
-        private readonly ScrollMotion _own = new();
+        private readonly ScrollMotion _direct = new();
         private readonly WheelMotion _wheel = new();
         private IScrollMotion _motion;
         private bool _running, _horizontal;
@@ -109,14 +110,17 @@ public static class SmoothScroll
         private TimeSpan? _lastFrame;
         public Driver(ScrollViewer viewer)
         {
-            _viewer = viewer; _motion = _own;
+            _viewer = viewer; _motion = _direct;
             viewer.PreviewMouseLeftButtonDown += (_, e) => { for (var node = e.OriginalSource as DependencyObject; node is not null && node != viewer; node = Parent(node)) if (node is ScrollBar) { Stop(); break; } };
         }
-        public void Add(double pixels, bool horizontal, bool asBrowsers)
+        public void Add(double pixels, bool horizontal, bool wheel)
         {
-            IScrollMotion motion = asBrowsers ? _wheel : _own;
+            // Two fingers can send a whole notch among their small steps: the glide under way goes on.
+            IScrollMotion motion = wheel && !(_running && _motion == _direct) ? _wheel : _direct;
             if (!_running || _horizontal != horizontal || _motion != motion)
             {
+                // From one curve to the other the same way, what was left to go is still to go.
+                if (_running && _horizontal == horizontal && (_motion.Target - _motion.Position) * pixels > 0) pixels += _motion.Target - _motion.Position;
                 Stop(); _horizontal = horizontal; _motion = motion; _wheel.Scale = VisualTreeHelper.GetDpi(_viewer).DpiScaleY;
                 _motion.Reset(horizontal ? _viewer.HorizontalOffset : _viewer.VerticalOffset);
             }
@@ -140,7 +144,7 @@ public static class SmoothScroll
                 if (at == _lastFrame) return;
                 // The first step: the time since the wheel turned (a frame's time has nothing before it to count from).
                 delta = _lastFrame is { } previous ? (at - previous).TotalSeconds : (Stopwatch.GetTimestamp() - _last) / (double)Stopwatch.Frequency;
-                _lastFrame = at; WheelTrial.Frame(at);
+                _lastFrame = at;
             }
             else { var now = Stopwatch.GetTimestamp(); delta = (now - _last) / (double)Stopwatch.Frequency; _last = now; }
             Apply(_motion.Step(Math.Clamp(delta, 0, .1), Maximum));

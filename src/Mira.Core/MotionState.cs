@@ -1,8 +1,9 @@
 ﻿namespace Mira.Core;
 
 /// <summary>
-/// The wheel's motion: frame-rate independent, still at its end, with immediate reversal and bounded accumulated input,
-/// and never a jolt in its speed. Each input plans a curve from where the list stands, at the speed it has, to the new
+/// A list's motion for a button, a key or two fingers, and for a Mac's wheel (on Windows, a wheel's notches have their own,
+/// <see cref="WheelMotion"/>): frame-rate independent, still at its end, with immediate reversal and bounded accumulated
+/// input, and never a jolt in its speed. Each input plans a curve from where the list stands, at the speed it has, to the new
 /// target, which it reaches still (speed and acceleration nought): a quartic whose speed at its start is the list's.
 /// From rest, that is the cubic ease-out over <see cref="Duration"/>, fast at once. Moving, the curve lasts twice the
 /// time between the last inputs, from <see cref="Shortest"/> to <see cref="Duration"/>: the next notch finds the list

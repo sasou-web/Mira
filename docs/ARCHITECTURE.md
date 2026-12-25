@@ -291,7 +291,7 @@ Delivery is **at least once**: if the server accepts a send and the answer is lo
 
 ## Motion and navigation
 
-The wheel is handled in the tunneling phase by the page’s ScrollViewer. A horizontal row can thus no longer absorb vertical scrolling. Shift + wheel keeps horizontal movement. The exponential interpolation is independent of the frame rate; it accumulates impulses and reverses direction immediately when the wheel changes direction. The driver listens to CompositionTarget.Rendering only during a movement.
+The wheel is handled in the tunneling phase by the page’s ScrollViewer. A horizontal row can thus no longer absorb vertical scrolling. Shift + wheel keeps horizontal movement. A wheel's notches follow Chromium's curve (`WheelMotion`: a gentle start and end), a button, a key or two fingers Mira's own (`ScrollMotion`: at once, then slower); both are independent of the frame rate, keep the list's speed from one impulse to the next and reverse direction immediately when the wheel changes direction. The driver listens to CompositionTarget.Rendering only during a movement.
 
 A slide lasts 6.5 seconds. The carousel shares WPF’s render clock and pauses its duration during an interaction, while another screen is shown, during playback, or while the window is inactive. It prepares the next backdrop before the fade. Manual selection resets the duration. Reduced motion stops the rotation and applies scrolls directly.
 
