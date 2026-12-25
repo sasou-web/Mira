@@ -74,7 +74,7 @@ final class PlayerSession: NSObject {
     private var captured: (time: Double, image: UIImage)?
     /// Bumped by each opening: what an older one finds afterwards is dropped.
     private var opening = 0
-    /// The tracks to start with chosen once (the next episodes carry them by their languages).
+    /// The tracks to start with chosen, for the title playing.
     private var tracksChosen = false
     /// Where the stream being opened starts (seconds), until the player is ready for it.
     private var pendingStart: Double?
@@ -95,6 +95,15 @@ final class PlayerSession: NSObject {
     private var look = StallWatch()
     private var askingServer = false
     private var waitingForServer = false
+    /// The wait for the server under way: one that another title ended says nothing.
+    private var waits = 0
+    /// A title was seen in this player: a silent server is then waited for, no longer a failure.
+    private var begun = false
+    /// The openings that found no server since a title last played.
+    private var unanswered = 0
+    /// The next opening asks its quality again, under another cap of mobile data (capChanged).
+    private var recaps = false
+    private var capWatch: Task<Void, Never>?
     /// Where a stream opened again after a stall started (seconds), until it played on past it.
     private var reopenedAt: Double?
     // « Watch together »: what the player did itself, not to be told to the group as the person's (until this time);
@@ -187,8 +196,9 @@ final class PlayerSession: NSObject {
     /// What plays as the library knows it: the title of a part.
     private var playingTitle: Item { playingParts?.title ?? item }
 
-    /// Opens the player over the app, then the stream: where the title was left unless asked from the start.
-    func start(fromStart: Bool, groupStart: Int64? = nil) {
+    /// Opens the player over the app, then the stream: where the title was left unless asked from the start, or from
+    /// exactly `at` (« Try again »).
+    func start(fromStart: Bool, at asked: Int64? = nil, groupStart: Int64? = nil) {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
         lowerLights(over: false)
@@ -209,7 +219,7 @@ final class PlayerSession: NSObject {
             MainActor.assumeIsolated { self?.refresh() }
         }
         let preferences = app?.preferences
-        var ticks = PlaybackPlan.startTicks(item, fromStart: fromStart, resume: preferences?.resume ?? true, back: preferences?.resumeBack ?? 0)
+        var ticks = PlaybackPlan.startTicks(item, fromStart: fromStart, resume: preferences?.resume ?? true, back: preferences?.resumeBack ?? 0, at: asked)
         if let together, together.group != nil {
             together.bind(self)
             if let groupStart {
@@ -225,17 +235,26 @@ final class PlayerSession: NSObject {
         let chosen = groupStart == nil, first = ticks
         Task {
             var ticks = first
+            // Kept here: it goes on from where the account left it, on another device maybe, not from this iPhone's last
+            // place (KeptRules.known).
+            if chosen, !fromStart, asked == nil, live == nil, let keeper = app?.keeper, keeper.playable(item.id) != nil {
+                reopening = startedAt
+                let place = await keeper.place(item.id)
+                guard !closed else { return }
+                if let place {
+                    item.userData = place
+                    ticks = resumes(item)
+                }
+            }
             // A title in several files: its parts one after the other, « Play » resuming in the part left halfway
             // (MovieParts). Not in a group, whose queue Jellyfin keeps. With no way to Jellyfin, those kept here with its
             // copy (a copy kept before its other files were: its first part, as before).
             if !inGroup, MovieParts.has(item), let parts = await partsOf(item), !closed {
                 self.parts = parts
-                let part = parts.start(fromStart: fromStart)
+                let part = asked == nil ? parts.start(fromStart: fromStart) : item
                 if part.id != item.id {
                     item = part
-                    ticks = PlaybackPlan.startTicks(part, fromStart: false, resume: app?.preferences.resume ?? true, back: app?.preferences.resumeBack ?? 0)
-                    startedAt = Double(ticks) / Double(ItemText.ticksPerSecond)
-                    model.time = startedAt
+                    ticks = resumes(part)
                 }
                 describe()
             }
@@ -245,6 +264,14 @@ final class PlayerSession: NSObject {
                 await together.start(item.id, startTicks: ticks)
             }
         }
+    }
+
+    /// Where this title was left, which the player starts from.
+    private func resumes(_ title: Item) -> Int64 {
+        let ticks = PlaybackPlan.startTicks(title, fromStart: false, resume: app?.preferences.resume ?? true, back: app?.preferences.resumeBack ?? 0)
+        startedAt = Double(ticks) / Double(ItemText.ticksPerSecond)
+        model.time = startedAt
+        return ticks
     }
 
     /// The parts of a title in several files: Jellyfin's list; with no way to Jellyfin (or no answer), those kept here
@@ -267,11 +294,19 @@ final class PlayerSession: NSObject {
     private func open(at ticks: Int64) async {
         opening += 1
         let attempt = opening
+        // Where it opens, until its stream is there: what is told and kept if it does not open.
+        let seconds = Double(ticks) / Double(ItemText.ticksPerSecond)
+        reopening = seconds
+        if recaps {
+            recaps = false
+            bitrate = nil
+            stage = 0
+        }
         // Opened again (another audio track, quality, connection): Jellyfin hears where it was, without the new stream
         // waiting for its answer (up to 10 s of black screen before, GPT-I05).
         if started { Task { await report(.progress) } }
         if let live {
-            await openLive(live, at: Double(ticks) / Double(ItemText.ticksPerSecond))
+            await openLive(live, at: seconds)
             return
         }
         // Kept on this iPhone: played from there, whatever the connection.
@@ -303,10 +338,7 @@ final class PlayerSession: NSObject {
             miraHls = await hls
             let serverVersion = await version
             if readsVersion { device.dolbyVision8 = PlaybackProfile.dolbyVision8(server: serverVersion) }
-            if !tracksChosen {
-                tracksChosen = true
-                chooseTracks()
-            }
+            if !tracksChosen { chooseTracks() }
             if passagesFor != item.id { loadPassages(full) }
             guard attempt == opening, !closed else { return }
             func ask(_ limit: Int) async throws -> PlaybackInfo {
@@ -342,7 +374,7 @@ final class PlayerSession: NSObject {
             let how = ["DirectPlay": "file as it is", "DirectStream": "repackaged"][stream.playMethod] ?? "converted (stage \(stage)) at \(limit / 1_000_000) Mb/s"
             Diagnostics.record(item, source: next, server: client.server, how: how + (WayPlan.isLoopback(address) ? " through the built-in Tailscale relay" : ""))
             describeTracks()
-            attach(address, startSeconds: Double(ticks) / Double(ItemText.ticksPerSecond))
+            attach(address, startSeconds: seconds)
         } catch is CancellationError {
         } catch JellyfinError.unauthorized {
             // The session ended meanwhile (signed out from Jellyfin's dashboard, password changed, a party's link taken
@@ -352,6 +384,17 @@ final class PlayerSession: NSObject {
             close()
         } catch {
             guard attempt == opening, !closed else { return }
+            // Jellyfin out of reach for a moment while a title plays here (Wi-Fi left, Jellyfin restarting), or as the next
+            // one opens: waited for, as when a stream stops. What was read of it meanwhile is asked again then.
+            if begun, Hiccup.isSilence(error), waitingForServer || unanswered < 3 {
+                if !waitingForServer { unanswered += 1 }
+                bitrate = nil
+                miraHls = nil
+                serverRead = false
+                passagesFor = nil
+                waitForServer(seconds)
+                return
+            }
             Diagnostics.record(item, source: source ?? item.ownSource, server: client.server, how: "not opened", error: error is PlayerError ? String(describing: error) : String(describing: type(of: error)))
             fail(PlayerError.text(error))
         }
@@ -394,6 +437,7 @@ final class PlayerSession: NSObject {
     private func openLive(_ live: LiveWatch, at seconds: Double) async {
         let attempt = opening
         // Never past what has arrived; and told to the extension, which starts converting there.
+        let asked = seconds
         let seconds = LivePlay.jump(seconds, live.state, duration: duration).to
         liveOpening = true
         defer { if attempt == opening { liveOpening = false } }
@@ -402,7 +446,7 @@ final class PlayerSession: NSObject {
                 askedUnder = app?.mobileCap
                 bitrate = await app?.bitrate(for: client, fileBitrate: source?.bitrate ?? LivePlay.bitrate(live.size, live.play)) ?? PlaybackPlan.fullBitrate
             }
-            guard var opened = try await liveSource(live, attempt, at: seconds) else { return }
+            guard var opened = try await liveSource(live, attempt, at: seconds) else { return await openLanded(live, attempt, at: asked) }
             if !tracksChosen {
                 tracksChosen = true
                 if let preferences = app?.preferences {
@@ -412,7 +456,7 @@ final class PlayerSession: NSObject {
                 }
                 let drawn = opened.source.subtitles.contains { $0.index == subtitleIndex && $0.isTextSubtitleStream != true }
                 if drawn || audioIndex.map({ $0 != opened.source.defaultAudioStreamIndex }) == true {
-                    guard let again = try await liveSource(live, attempt, at: seconds) else { return }
+                    guard let again = try await liveSource(live, attempt, at: seconds) else { return await openLanded(live, attempt, at: asked) }
                     opened = again
                 }
             }
@@ -450,11 +494,22 @@ final class PlayerSession: NSObject {
         }
     }
 
+    /// Its download ended while this iPhone slept: the title goes on from the library, at the same second; not shown there
+    /// yet, that is said.
+    private func openLanded(_ live: LiveWatch, _ attempt: Int, at seconds: Double) async {
+        guard live.landed, attempt == opening, !closed else { return }
+        let title = await app?.arriving.title(live)
+        guard attempt == opening, !closed else { return }
+        guard let title else { return fail(LivePlay.said(LivePlay.downloaded())) }
+        app?.start(title, at: Int64(seconds * Double(ItemText.ticksPerSecond)))
+    }
+
     /// One stream asked of the extension; waited for while the start of the film isn't there, or while the server PC is asked
-    /// for it again (LiveWatch). The one before is let go. Nil when this opening is no longer the one wanted.
+    /// for it again (LiveWatch). The one before is let go. Nil when this opening is no longer the one wanted, or when its
+    /// download has ended (openLanded).
     private func liveSource(_ live: LiveWatch, _ attempt: Int, at seconds: Double) async throws -> LiveSource? {
         while true {
-            guard attempt == opening, !closed else { return nil }
+            guard attempt == opening, !closed, !live.landed else { return nil }
             if let failure = live.failure {
                 fail(LivePlay.said(failure))
                 return nil
@@ -508,7 +563,11 @@ final class PlayerSession: NSObject {
             arrivedSince = nil
             let since = edgeSince ?? now
             edgeSince = since
-            if let failure = live.failure {
+            if live.landed {
+                atEdge = false
+                player.replaceCurrentItem(with: nil)
+                reopen(at)
+            } else if let failure = live.failure {
                 fail(LivePlay.said(failure))
             } else if now.timeIntervalSince(since) > 1.5 {
                 model.set(\.note, LivePlay.holding(live.state, LivePlay.wait(until: at + LivePlay.again, live.state, duration: duration)))
@@ -574,11 +633,27 @@ final class PlayerSession: NSObject {
     /// Nothing chosen on the title's page: the series' last tracks, else the languages of Settings (TrackChoice, as
     /// Mira web), from the file's tracks.
     private func chooseTracks() {
-        guard audioIndex == nil, subtitleIndex == nil, let preferences = app?.preferences,
-              let file = item.ownSource, file.mediaStreams?.isEmpty == false else { return }
+        guard audioIndex == nil, subtitleIndex == nil else {
+            tracksChosen = true
+            return
+        }
+        guard let preferences = app?.preferences, let file = item.ownSource, file.mediaStreams?.isEmpty == false else { return }
+        tracksChosen = true
         let chosen = TrackChoice.choose(file, memory: preferences.tracks(for: item.seriesId), audioOrder: preferences.audioOrder, subtitleOrder: preferences.subtitleOrder)
         audioIndex = chosen.audio
         subtitleIndex = chosen.subtitle
+    }
+
+    /// The tracks of the title that follows in this player (TrackChoice.following); chosen when it opens while its file is
+    /// not known.
+    private func chooseTracks(_ next: Item, _ file: MediaSource?, goesOn: Bool) {
+        let preferences = app?.preferences
+        let chosen = TrackChoice.following(file, goesOn: goesOn, playing: source, audio: audioIndex, subtitle: subtitleIndex,
+                                           memory: preferences?.tracks(for: next.seriesId), audioOrder: preferences?.audioOrder ?? "",
+                                           subtitleOrder: preferences?.subtitleOrder ?? "")
+        audioIndex = chosen.audio
+        subtitleIndex = chosen.subtitle
+        tracksChosen = goesOn || chosen.subtitle != nil
     }
 
     private func attach(_ url: URL, startSeconds: Double) {
@@ -670,6 +745,8 @@ final class PlayerSession: NSObject {
             if pendingPaused { player.pause() } else { player.play() }
         }
         pendingPaused = false
+        begun = true
+        unanswered = 0
         if kept != nil { Task { await showKept() } } else if inband { Task { await chooseSubtitles() } }
         if !started {
             started = true
@@ -688,7 +765,7 @@ final class PlayerSession: NSObject {
             model.set(\.buffered, end.isFinite ? end : 0)
         }
         let status = player.timeControlStatus
-        let playing = pendingStart != nil ? !pendingPaused : status != .paused
+        let playing = pendingStart != nil || waitingForServer ? !pendingPaused : status != .paused
         if playing != model.playing {
             model.playing = playing
             if playing { model.scheduleHide() } else { model.touched() }
@@ -912,8 +989,8 @@ final class PlayerSession: NSObject {
         let refused = error.map { String(localized: "The player refused this video, even fully converted by Jellyfin. (\($0.localizedDescription))") }
             ?? String(localized: "The player refused this video, even fully converted by Jellyfin.")
         let at = resumeSeconds
-        pendingStart = nil
-        player.replaceCurrentItem(with: nil)
+        // The place kept while the server is asked: closed meanwhile, Jellyfin would be told 0:00.
+        letGo(at)
         if let live, let stream = liveStream, stream.live != live.id {
             // The server PC has it under another number since: its stream is of the one before.
             reopen(at)
@@ -958,6 +1035,11 @@ final class PlayerSession: NSObject {
     private var resumeSeconds: Double {
         let now = playhead
         return pendingStart ?? reopening ?? max(0, now.isFinite ? now : 0)
+    }
+
+    /// Paused by whoever watches: its stream opening, or the server waited for, whether it stays so then.
+    private var isPaused: Bool {
+        pendingStart != nil || reopening != nil || waitingForServer ? pendingPaused : player.timeControlStatus == .paused
     }
 
     private func reopen(_ at: Double, paused: Bool = false) {
@@ -1020,19 +1102,33 @@ final class PlayerSession: NSObject {
         guard !waitingForServer else { return }
         waitingForServer = true
         model.waitingForServer = true
+        model.scheduleHide()
+        reopening = at
+        waits += 1
+        let mine = waits
         UIAccessibility.post(notification: .announcement, argument: String(localized: "Connection to the server lost. Playback resumes as soon as it answers."))
         Task { [weak self] in
             while true {
                 try? await Task.sleep(for: .seconds(3))
-                guard let self, !self.closed else { return }
+                guard let self, self.waitsStill(mine) else { return }
                 if await self.client.ping() { break }
             }
-            guard let self, !self.closed else { return }
-            self.waitingForServer = false
-            self.model.waitingForServer = false
+            guard let self, self.waitsStill(mine) else { return }
+            let at = self.resumeSeconds
+            self.endWait()
             self.player.replaceCurrentItem(with: nil)
-            self.reopen(at)
+            self.reopen(at, paused: self.pendingPaused)
         }
+    }
+
+    private func waitsStill(_ wait: Int) -> Bool { !closed && !stopped && waitingForServer && waits == wait }
+
+    /// The server answers, or another title opens in this player.
+    private func endWait() {
+        guard waitingForServer else { return }
+        waitingForServer = false
+        model.waitingForServer = false
+        model.scheduleHide()
     }
 
     /// Closes the player, then says why over the page it was started from.
@@ -1043,7 +1139,7 @@ final class PlayerSession: NSObject {
 
     // MARK: The end of a title
 
-    /// Played to the end: watched; an episode goes on to the next one, with the same languages.
+    /// Played to the end: watched; an episode goes on to the next one.
     private func ended() {
         guard !closed, !stopped, !askingServer, !waitingForServer else { return }
         let total = item.runTimeTicks ?? source?.runTimeTicks ?? position
@@ -1120,22 +1216,19 @@ final class PlayerSession: NSObject {
         await switchTo(next, startedByItself: byItself)
     }
 
-    /// Another title in the same player, from its start, with the same languages: the next episode, or the next part of
+    /// Another title in the same player, from its start: the next episode, with its own tracks, or the next part of
     /// a title in several files (`startedByItself` nil: the same title goes on for « Are you still watching? »).
     private func switchTo(_ next: Item, startedByItself byItself: Bool?) async {
         let keptNext = app?.keeper.playable(next.id)
-        let streams: [MediaStream]
+        let file: MediaSource?
         if let keptNext {
-            streams = keptNext.source?.mediaStreams ?? keptNext.item.ownSource?.mediaStreams ?? []
+            file = keptNext.source ?? keptNext.item.ownSource
         } else {
             let fetched = try? await client.item(next.id)
-            streams = fetched?.ownSource?.mediaStreams ?? next.ownSource?.mediaStreams ?? []
+            file = fetched?.ownSource ?? next.ownSource
         }
         guard !closed else { return }
-        let audio = source?.audio.first { $0.index == audioIndex }
-        let subtitle = source?.subtitles.first { $0.index == subtitleIndex }
-        audioIndex = TrackNames.same(audio, in: streams.filter { $0.type == "Audio" })?.index
-        subtitleIndex = subtitleIndex == -1 ? -1 : TrackNames.same(subtitle, in: streams.filter { $0.type == "Subtitle" })?.index ?? -1
+        chooseTracks(next, file, goesOn: byItself == nil)
         item = keptNext?.item ?? next
         // A speed « Sync automatically » found was that title's subtitles' only.
         subtitleSpeed = 1
@@ -1215,6 +1308,8 @@ final class PlayerSession: NSObject {
     /// Another title in the same player: its own timeline.
     private func newTitle(at seconds: Double) {
         keptRefused = false
+        endWait()
+        pendingPaused = false
         reopening = nil
         landing = nil
         passages = []
@@ -1376,6 +1471,7 @@ final class PlayerSession: NSObject {
         loop?.cancel()
         if let clock { player.removeTimeObserver(clock) }
         clock = nil
+        capWatch?.cancel()
         model.waitingForServer = false
         showPassage(nil)
         groupPlay?.cancel()
@@ -1391,7 +1487,7 @@ final class PlayerSession: NSObject {
         if pip?.isPictureInPictureActive == true { pip?.stopPictureInPicture() }
         controller.giveBrightnessBack()
         let failure = failure
-        if failure != nil, live == nil { app?.retryItem = item }
+        if failure != nil, live == nil { app?.retry = PlaybackRetry(item: item, at: last.positionTicks) }
         endLiveStream()
         // The picture stays on the player while it fades away; emptied once it is gone (no black frame going).
         if controller.presentingViewController != nil && !controller.isBeingDismissed {
@@ -1713,11 +1809,11 @@ final class PlayerSession: NSObject {
         session.automaticallyPublishesNowPlayingInfo = true
         let commands = session.remoteCommandCenter
         commands.playCommand.addTarget { @Sendable [weak self] _ in
-            Task { @MainActor in TouchWatch.touched(); self?.player.play() }
+            Task { @MainActor in TouchWatch.touched(); self?.hold(false) }
             return .success
         }
         commands.pauseCommand.addTarget { @Sendable [weak self] _ in
-            Task { @MainActor in TouchWatch.touched(); self?.player.pause() }
+            Task { @MainActor in TouchWatch.touched(); self?.hold(true) }
             return .success
         }
         commands.togglePlayPauseCommand.addTarget { @Sendable [weak self] _ in
@@ -1758,15 +1854,26 @@ final class PlayerSession: NSObject {
 extension PlayerSession: PlayerActions {
     func togglePlay() {
         guard !closed else { return }
-        if player.timeControlStatus == .paused && pendingStart == nil {
-            player.play()
-        } else if pendingStart != nil {
+        if waitingForServer || pendingStart != nil {
             pendingPaused.toggle()
+        } else if player.timeControlStatus == .paused {
+            player.play()
         } else {
             player.pause()
         }
         model.touched()
         refresh()
+    }
+
+    /// Pause and play of the Lock Screen and the headphones. The server waited for: whether it plays once it answers.
+    private func hold(_ paused: Bool) {
+        if waitingForServer {
+            pendingPaused = paused
+        } else if paused {
+            player.pause()
+        } else {
+            player.play()
+        }
     }
 
     func skip(_ seconds: Double) {
@@ -1807,7 +1914,7 @@ extension PlayerSession: PlayerActions {
             return
         }
         // Another audio track: Jellyfin sends the file again with it (copied into HLS when it is not the first).
-        let paused = player.timeControlStatus == .paused
+        let paused = isPaused
         let at = resumeSeconds
         player.replaceCurrentItem(with: nil)
         reopen(at, paused: paused)
@@ -1836,7 +1943,7 @@ extension PlayerSession: PlayerActions {
         if index < 0 && !burned {
             return
         }
-        let paused = player.timeControlStatus == .paused
+        let paused = isPaused
         let at = resumeSeconds
         player.replaceCurrentItem(with: nil)
         reopen(at, paused: paused)
@@ -1991,26 +2098,46 @@ extension PlayerSession: PlayerActions {
         // Asked again from scratch: the file as it is when the new quality allows it.
         bitrate = nil
         stage = 0
-        let paused = player.timeControlStatus == .paused
+        let paused = isPaused
         let at = resumeSeconds
         player.replaceCurrentItem(with: nil)
         reopen(at, paused: paused)
     }
 
     /// Another connection, or Mobile data chosen in Settings: the stream opens again at the same place under the new
-    /// cap when it must (PlaybackPlan.reopens), from scratch, as for another quality.
+    /// cap when it must (PlaybackPlan.reopens), from scratch, as for another quality. Only once Jellyfin answers by that
+    /// connection: until then what already came plays on (a home left for a moment, out of Jellyfin's reach on 4G).
     func capChanged(_ cap: Int?) {
+        capWatch?.cancel()
+        recaps = false
         guard !closed, let bitrate else { askedUnder = cap; return }
-        let reopens = PlaybackPlan.reopens(bitrate: bitrate, askedUnder: askedUnder, now: cap, directPlay: playMethod == "DirectPlay", inGroup: inGroup)
-        askedUnder = cap
-        guard reopens else { return }
-        self.bitrate = nil
-        stage = 0
-        let paused = player.timeControlStatus == .paused
-        let at = resumeSeconds
-        player.replaceCurrentItem(with: nil)
-        reopen(at, paused: paused)
+        guard kept == nil else {
+            // The copy on this iPhone asks nothing of the connection: what follows it does.
+            self.bitrate = nil
+            return
+        }
+        guard PlaybackPlan.reopens(bitrate: bitrate, askedUnder: askedUnder, now: cap, directPlay: playMethod == "DirectPlay", inGroup: inGroup) else {
+            askedUnder = cap
+            return
+        }
+        recaps = true
+        capWatch = Task { [weak self] in
+            while let self, self.recapsStill {
+                if await self.client.ping() {
+                    guard self.recapsStill else { return }
+                    let paused = self.isPaused
+                    let at = self.resumeSeconds
+                    self.player.replaceCurrentItem(with: nil)
+                    self.reopen(at, paused: paused)
+                    return
+                }
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
     }
+
+    /// The stream still opens again for the new cap: nothing else opened it since, nor is about to (each opening asks).
+    private var recapsStill: Bool { recaps && !Task.isCancelled && !closed && !stopped && !waitingForServer && !askingServer }
 
     func setSleep(_ minutes: Int?) {
         app?.sleep.choose(minutes, now: .now)
@@ -2163,12 +2290,9 @@ extension PlayerSession: GroupPlayer {
     /// Nil for a title still coming: never the group's.
     var groupItemId: String? { closed || live != nil ? nil : item.id }
 
-    var groupPosition: Double {
-        let seconds = pendingStart ?? playhead
-        return seconds.isFinite ? max(0, seconds) : 0
-    }
+    var groupPosition: Double { resumeSeconds }
 
-    var groupPaused: Bool { pendingStart != nil ? pendingPaused : player.timeControlStatus == .paused }
+    var groupPaused: Bool { isPaused }
 
     func groupPrepare(_ startTicks: Int64) {
         guard !closed else { return }
@@ -2210,12 +2334,8 @@ extension PlayerSession: GroupPlayer {
             }
             // Two titles put on quickly (B, then C): B's late answer never opens it over C (GPT-I05).
             guard !closed, together?.queue?.itemId == itemId else { return }
-            let streams = next.ownSource?.mediaStreams ?? []
-            let audio = source?.audio.first { $0.index == audioIndex }
-            let subtitle = source?.subtitles.first { $0.index == subtitleIndex }
             if started && !stopped { await report(.stop) }
-            audioIndex = TrackNames.same(audio, in: streams.filter { $0.type == "Audio" })?.index
-            subtitleIndex = subtitleIndex == -1 ? -1 : TrackNames.same(subtitle, in: streams.filter { $0.type == "Subtitle" })?.index ?? -1
+            chooseTracks(next, next.ownSource, goesOn: false)
             item = next
             parts = nil
             newTitle(at: Double(startTicks) / Double(ItemText.ticksPerSecond))

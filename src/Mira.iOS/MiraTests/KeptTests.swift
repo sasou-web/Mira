@@ -125,6 +125,41 @@ struct KeptTests {
         #expect(KeptRules.progressStep(KeptWatch(ticks: 0, finished: true, at: at), serverLastPlayed: nil) == .played)
     }
 
+    @Test("Un sous-titre lent ou coupé se redemande ; seul un non de Jellyfin le laisse de côté (C5-O1)")
+    func subtitleLeftOut() {
+        // Jellyfin's own answer: this track can't be given, the copy goes without it.
+        for answer in [JellyfinError.http(404), .http(500), .http(400), .forbidden, .notJellyfin] {
+            #expect(KeptRules.leavesOut(answer, tries: 1), "\(answer)")
+        }
+        // The connection, Jellyfin restarting, iOS's time over, the session ended: the copy isn't finished.
+        for silence in [JellyfinError.unreachable, .http(503), .tailscale("offline"), .unauthorized] {
+            #expect(!KeptRules.leavesOut(silence, tries: 9), "\(silence)")
+        }
+        #expect(!KeptRules.leavesOut(CancellationError(), tries: 9))
+        // Still reading the file: asked again, not for ever.
+        #expect(!KeptRules.leavesOut(JellyfinError.timeout, tries: 1))
+        #expect(!KeptRules.leavesOut(JellyfinError.timeout, tries: 2))
+        #expect(KeptRules.leavesOut(JellyfinError.timeout, tries: 3))
+    }
+
+    @Test("Une copie regardée plus loin sur un autre appareil repart de là-bas, pas de sa vieille place (B1-6)")
+    func placeElsewhere() {
+        let at = Date(timeIntervalSinceReferenceDate: 1000)
+        func place(_ ticks: Int64, _ date: Date) -> UserData { UserData(playbackPositionTicks: ticks, lastPlayedDate: date.formatted(.iso8601)) }
+        var copy = KeptCopy(item: Item(id: "film", name: "Film", type: "Movie"), added: at)
+        copy.item.userData = place(20, at)
+        // Jellyfin knows better: further, watched to its end, or marked as not watched.
+        #expect(KeptRules.known(copy, server: place(60, at.addingTimeInterval(3600)))?.playbackPositionTicks == 60)
+        #expect(KeptRules.known(copy, server: UserData(playbackPositionTicks: 0, played: true))?.played == true)
+        #expect(KeptRules.known(copy, server: UserData(playbackPositionTicks: 0, played: false))?.playbackPositionTicks == 0)
+        // It said nothing: the copy's own place.
+        #expect(KeptRules.known(copy, server: nil)?.playbackPositionTicks == 20)
+        // Watched here since without Jellyfin hearing it: this iPhone's place, unless another device played it later.
+        copy.watched = KeptWatch(ticks: 20, finished: false, at: at)
+        #expect(KeptRules.known(copy, server: place(10, at.addingTimeInterval(-60)))?.playbackPositionTicks == 20)
+        #expect(KeptRules.known(copy, server: place(60, at.addingTimeInterval(60)))?.playbackPositionTicks == 60)
+    }
+
     @Test("Revu à moitié ici, un titre déjà vu le reste : la position seule part à Jellyfin")
     func positionKeepsWatched() {
         let body = KeptRules.positionBody(ticks: 42, at: Date(timeIntervalSinceReferenceDate: 1000))

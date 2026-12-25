@@ -342,8 +342,16 @@ final class MiraUITests: MiraUITestCase {
             let keep = app.buttons["title.keep"]
             XCTAssertTrue(keep.waitForExistence(timeout: 10), "\(name): no Keep on this iPhone")
             XCTAssertEqual(keep.label, "Keep on this iPhone")
+            // Jellyfin away just as the film's subtitles are asked: they are asked again (the copy said it was kept
+            // without them before 2026-12-25).
+            let hiccup = name.hasPrefix("Cosmos")
+            if hiccup { mock("/Mock/SubtitleHiccup") }
             keep.tap()
             XCTAssertTrue(waitForLabel(keep, "On this iPhone", timeout: 90), "\(name) was never kept: \(keep.label)")
+            if hiccup {
+                let given = (try? String(contentsOf: URL(string: "http://\(Self.server)/Mock/SubtitleHiccup")!, encoding: .utf8)) ?? "nothing"
+                XCTAssertEqual(given, #"{"given":1}"#, "\(name) is kept without its subtitles")
+            }
             settle()
             capture(shot)
         }
@@ -501,7 +509,7 @@ final class MiraUITests: MiraUITestCase {
         XCTAssertTrue(stop.waitForExistence(timeout: 5), "Closed on the way, nothing says it still comes")
         capture("78-arriving-closed")
         stop.tap()
-        XCTAssertTrue(waitFor({ log().contains("live/live1/stop") }, timeout: 5), "« Stop and delete » asked nothing of the server PC: \(log())")
+        XCTAssertTrue(waitFor({ log().contains("live/live1/delete") }, timeout: 5), "« Stop and delete » asked nothing of the server PC: \(log())")
     }
 
     /// « Discover » at the top of Movies, once the server's extension has it (/Mock/Discover): the film at its top named
@@ -787,6 +795,29 @@ final class MiraUITests: MiraUITestCase {
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "Reducing the player showed no bar over the tabs")
         settle()
         capture("39-player-reduced")
+        // A group made here while Sintel plays under its page takes it; left, then another made: that one too (it stayed
+        // empty before 2026-12-25, the player still tied to the first).
+        for turn in ["first", "second"] {
+            let put = syncs("SetNewQueue").count
+            app.buttons["title.more"].tap()
+            let together = app.buttons.matching(NSPredicate(format: "identifier == 'title.together' OR label == 'Watch together'")).firstMatch
+            XCTAssertTrue(together.waitForExistence(timeout: 5), "« … » has no Watch together")
+            settle()
+            together.tap()
+            let create = app.buttons["together.create"]
+            XCTAssertTrue(create.waitForExistence(timeout: 5), "Watch together has no Create a group")
+            settle()
+            create.tap()
+            let group = app.descendants(matching: .any)["together.group"]
+            XCTAssertTrue(group.waitForExistence(timeout: 15), "Making the \(turn) group did not show it on the title page")
+            XCTAssertTrue(waitFor({ syncs("SetNewQueue").count > put }, timeout: 15), "The \(turn) group made while Sintel plays stays empty")
+            XCTAssertEqual(syncs("SetNewQueue").last?["PlayingQueue"] as? [String], [Self.sintel])
+            let leave = app.buttons["together.leave"]
+            for _ in 0..<4 where !(leave.exists && leave.isHittable) { app.swipeUp() }
+            leave.tap()
+            XCTAssertTrue(group.waitForNonExistence(timeout: 15), "Leaving the \(turn) group did not take it off the title page")
+            for _ in 0..<4 where !(start.exists && start.isHittable) { app.swipeDown() }
+        }
         // Home scrolled down: the tab bar folds to its open tab, the reduced player beside it; back at the top, over it.
         app.buttons["tab.home"].tap()
         app.swipeUp()
@@ -797,6 +828,22 @@ final class MiraUITests: MiraUITestCase {
         for _ in 0..<3 where !close.waitForExistence(timeout: 3) { app.swipeDown() }
         close.tap()
         XCTAssertTrue(waitForReport("/Stopped", item: Self.sintel, timeout: 20), "Closing the bar did not stop Sintel")
+    }
+
+    /// Another tab opened while Home reads its first page, just after signing in, then Home again: read again. Its reading
+    /// stops with the page, and it stayed grey for good before 2026-12-25.
+    @MainActor
+    func testHomeLeftWhileLoading() throws {
+        let app = launch(language: "en", locale: "en_US")
+        mock("/Mock/Slow?ms=15000")
+        signIn(app, password: "mira")
+        XCTAssertTrue(app.buttons["tab.movies"].waitForExistence(timeout: 40), "Signing in never led to the tabs")
+        dismissSavePassword(app, timeout: 8)
+        XCTAssertFalse(app.staticTexts["Continue watching"].exists, "Home was read before its tab was left: nothing to see here")
+        openTab(app, "tab.movies")
+        mock("/Mock/Up")
+        openTab(app, "tab.home")
+        XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Home stays grey once left while it loaded")
     }
 
     /// Home's banner plays what it shows with the tracks Mira chose, as a title's page does. Home's lists come without the
@@ -1448,6 +1495,8 @@ final class MiraUITests: MiraUITestCase {
     /// « Le foyer » (the stand-in's /Mira/home): an expired home link says so and lets nothing be typed; then, at home,
     /// the address typed finds a server with a home, which asks only its password (a wrong one said), then « Who's
     /// watching? »; Lina's PIN, wrong then right, opens her profile and Home; Settings switches to Sam without a PIN;
+    /// The box gives Jellyfin's PC another address on the way: the switch goes on, and so does « Who's watching? » once
+    /// the profile's session has ended (the home was still asked at its first address, no profile opened any more).
     /// Mira opened again goes straight to Sam's profile; Settings → Family for an administrator; « Leave this home » tells the home and comes back to the sign-in.
     @MainActor
     func testHome() throws {
@@ -1507,6 +1556,7 @@ final class MiraUITests: MiraUITestCase {
         let switching = app.buttons["settings.switch"]
         for _ in 0..<6 where !(switching.exists && switching.isHittable) { app.swipeUp() }
         XCTAssertTrue(switching.waitForExistence(timeout: 5), "Settings offer no Switch profile in a home")
+        mock("/Mock/Moved")
         switching.tap()
         let sam = app.buttons["switch.Sam"]
         XCTAssertTrue(sam.waitForExistence(timeout: 10), "The switch sheet does not list Sam")
@@ -1522,6 +1572,16 @@ final class MiraUITests: MiraUITestCase {
         app.launch()
         XCTAssertTrue(app.buttons["tab.settings"].waitForExistence(timeout: 20), "Mira opened again did not reach the library")
         XCTAssertFalse(app.staticTexts["family.hall"].exists, "Mira opened again on « Who's watching? », not on the last profile")
+        openSettings(app)
+
+        // His session ended, Jellyfin still at its other address: « Who's watching? » opens him again.
+        mock("/Mock/Revoke")
+        let recap = app.buttons["settings.report"].firstMatch
+        XCTAssertTrue(recap.waitForExistence(timeout: 5), "No Your recap in Settings")
+        recap.tap()
+        XCTAssertTrue(hall.waitForExistence(timeout: 15), "A profile's session ended did not bring « Who's watching? » back")
+        app.buttons["family.profile.Sam"].tap()
+        XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Sam's profile did not open from « Who's watching? »: \(said.exists ? said.label : "nothing said")")
         openSettings(app)
 
         // Settings → Family, as an administrator.

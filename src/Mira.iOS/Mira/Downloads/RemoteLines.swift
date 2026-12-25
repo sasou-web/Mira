@@ -83,6 +83,8 @@ enum RemoteLines {
         var controls: [Control]?
         var downloads: [Download]?
         var placed: [Placed]?
+        /// The downloads that ended and are being put in their place (their ids; after 0.9.34).
+        var sorting: [String]?
         /// What series' pages asked (MissingDownloads), until its episodes are placed.
         var missing: [Missing]?
         /// This extension makes a stream of a title still arriving that Apple's player reads (after 0.9.33).

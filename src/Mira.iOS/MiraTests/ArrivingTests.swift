@@ -159,4 +159,31 @@ struct ArrivingTests {
         #expect(try !state(agent.merging(["handover": false]) { _, new in new }, streams: true).plays)
         #expect(try !state(agent.merging(["online": false]) { _, new in new }, streams: true).plays)
     }
+
+    @Test("Fini pendant une longue pause : reconnu à sa place dans la bibliothèque, ou en route pour y être (A6-9)")
+    func landed() throws {
+        func state(_ fields: [String: Any]) throws -> RemoteLines.State {
+            try JSON.decoder.decode(RemoteLines.State.self, from: JSONSerialization.data(withJSONObject: fields))
+        }
+        func placed(_ id: String, _ ok: Bool) -> [String: Any] { ["id": id, "title": "Sintel (2010)", "status": "available in Jellyfin", "itemId": "f1", "ok": ok] }
+        let underWay: [String: Any] = ["id": "a1", "name": "Sintel.2010.mkv", "status": "downloading"]
+        #expect(try LivePlay.landed("a1", in: state(["placed": [placed("b2", true), placed("a1", true)]])))
+        #expect(try LivePlay.landed("a1", in: state(["downloads": [], "sorting": ["a1"]])))
+        // Not put in its place, unknown (cancelled, or an older extension that doesn't say), or still coming.
+        #expect(try !LivePlay.landed("a1", in: state(["placed": [placed("a1", false)]])))
+        #expect(try !LivePlay.landed("a1", in: state(["placed": [placed("b2", true)]])))
+        #expect(try !LivePlay.landed("a1", in: state(["downloads": [underWay], "placed": [placed("a1", true)]])))
+    }
+
+    @Test("L'épisode d'un téléchargement fini, retrouvé dans sa série")
+    func landedEpisode() {
+        let episodes = [(1, 1), (1, 2), (2, 1), (2, 2), (2, 3)].map { Item(id: "s\($0.0)e\($0.1)", type: "Episode", parentIndexNumber: $0.0, indexNumber: $0.1) }
+        func play(_ season: Int?) -> DownloadPlay { DownloadPlay(title: "Pioneer One", series: true, season: season) }
+        #expect(LivePlay.episode(play(2), 2, in: episodes)?.id == "s2e2")
+        #expect(LivePlay.episode(play(2), 9, in: episodes) == nil)
+        // No season in its name: only when a single episode has that number.
+        #expect(LivePlay.episode(play(nil), 3, in: episodes)?.id == "s2e3")
+        #expect(LivePlay.episode(play(nil), 1, in: episodes) == nil)
+        #expect(LivePlay.episode(play(1), nil, in: episodes) == nil)
+    }
 }

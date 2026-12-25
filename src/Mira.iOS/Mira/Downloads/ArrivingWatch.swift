@@ -20,6 +20,10 @@ final class LiveWatch {
     fileprivate(set) var playing = false
     /// Closed on the way: it goes on into the library.
     fileprivate(set) var ended = false
+    /// Played once: waited for again then closed, it goes on too, never cancelled (which may delete it).
+    @ObservationIgnored fileprivate var played = false
+    /// Its download ended while nobody followed it (this iPhone slept paused for long): in the library, or about to be.
+    @ObservationIgnored fileprivate(set) var landed = false
     /// Cancelled before the PC of Jellyfin answered « Play ».
     @ObservationIgnored fileprivate var cancelled = false
     /// Where its player was closed, in seconds: asked again within the minute, it starts from there.
@@ -113,6 +117,9 @@ final class ArrivingDownloads {
         return downloads.compactMap { download in DownloadPlays.of(download).flatMap { $0.series == series ? (download, $0) : nil } }
     }
 
+    /// Those of Movies or Shows still coming, whether or not they can play from here.
+    func ids(series: Bool) -> Set<String> { Set(downloads.filter { DownloadPlays.of($0)?.series == series }.map(\.id)) }
+
     /// Its sheet can be opened from Downloads.
     func opens(_ download: RemoteLines.Download) -> Bool { plays && downloads.contains { $0.id == download.id } }
 
@@ -190,7 +197,10 @@ final class ArrivingDownloads {
                 if state.phase == .failed {
                     // The server PC lost it while it plays: this iPhone slept paused for more than ten minutes and nobody
                     // read it any more (WatchNow.Forgotten), or Mira restarted there. The download went on: asked again.
-                    if state.failure == .agent, live.playing, await renew(live) { continue }
+                    if state.failure == .agent, live.playing {
+                        if await renew(live) { continue }
+                        if live.landed { return }
+                    }
                     live.state = state
                     if state.failure == .cancelled, watch === live, !live.playing {
                         shown = nil
@@ -208,7 +218,10 @@ final class ArrivingDownloads {
                 return
             } catch JellyfinError.http(404) {
                 // Jellyfin restarted: it keeps these in memory.
-                if live.playing, await renew(live) { continue }
+                if live.playing {
+                    if await renew(live) { continue }
+                    if live.landed { return }
+                }
                 live.failure = LivePlay.lost()
                 return
             } catch {
@@ -229,17 +242,33 @@ final class ArrivingDownloads {
     }
 
     /// Asked again while its player plays on with what it has: true once the server PC has it again (another number: the
-    /// player opens its stream again when it needs it). Given up after half a minute.
+    /// player opens its stream again when it needs it). Given up after half a minute, or once its download is found to have
+    /// ended meanwhile: the player goes on from the library when it needs more (`landed`, PlayerSession.openLanded).
     private func renew(_ live: LiveWatch) async -> Bool {
         for _ in 0..<10 {
             guard live.playing, !Task.isCancelled else { return false }
-            if let id = try? await ask(live) {
-                live.id = id
+            do {
+                live.id = try await ask(live)
                 return true
-            }
+            } catch JellyfinError.refused {
+                if let state = try? await live.client.torLink(), LivePlay.landed(live.download, in: state) {
+                    live.landed = true
+                    live.failure = LivePlay.downloaded()
+                    return false
+                }
+            } catch {}
             try? await Task.sleep(for: .seconds(3))
         }
         return false
+    }
+
+    /// The title of a download that ended, in the library: the film, or its episode; nil until Jellyfin shows it.
+    func title(_ live: LiveWatch) async -> Item? {
+        let client = live.client
+        guard let id = (try? await client.torLink())?.placed?.first(where: { $0.id == live.download })?.itemId else { return nil }
+        guard live.play.series else { return try? await client.item(id) }
+        guard let episodes = try? await client.episodeNumbers(id), let episode = LivePlay.episode(live.play, live.episode, in: episodes) else { return nil }
+        return try? await client.item(episode.id)
     }
 
     /// Its start is there: the sheet goes, then its player comes.
@@ -256,16 +285,18 @@ final class ArrivingDownloads {
     private func begin(_ live: LiveWatch) {
         live.picture = picture(live.play)
         live.playing = true
+        live.played = true
         app?.play(live)
     }
 
-    /// The sheet is gone: its player opens, or what it waited for is given up.
+    /// The sheet is gone: its player opens, or what it waited for is given up; played before, it downloads on, as when its
+    /// player closes (« Cancel » would delete what was watched).
     func sheetGone() {
         if let live = opening {
             opening = nil
             begin(live)
         } else if let watch, !watch.playing, !watch.ended {
-            cancel(watch)
+            if watch.played || watch.state?.phase == .stalled { closed(watch, at: watch.left, finished: false, failed: false) } else { cancel(watch) }
         }
     }
 
@@ -293,7 +324,7 @@ final class ArrivingDownloads {
         let text = LivePlay.keepsDownloading(live.play.title)
         said = text
         app?.together.say(text, label: LivePlay.stopAndDelete()) { [weak self] in
-            Task { _ = try? await live.client.liveOrder(id, "stop") }
+            Task { try? await live.client.liveDelete(id) }
             self?.forget(live)
         }
         Task { [weak self] in

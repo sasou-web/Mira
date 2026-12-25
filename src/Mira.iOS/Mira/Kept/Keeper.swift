@@ -227,7 +227,10 @@ final class Keeper {
     func resume() {
         endGrace()
         run()
-        Task { await sendProgress() }
+        Task {
+            await sendProgress()
+            await readPlaces()
+        }
     }
 
     /// Mira leaves the screen: without iOS's progress in the background, the few seconds it grants end the piece
@@ -388,7 +391,7 @@ final class Keeper {
             // again (removing the film to move a part that is no longer there left the copy waiting for ever).
             if KeptRules.videoInPlace(copy, videoSize: Self.size(folder.appending(path: copy.videoName))), let source = copy.source {
                 copy.size = copy.bytes
-                copy.subtitles = await subtitles(copy, source, client, folder: folder)
+                copy.subtitles = try await subtitles(copy, source, client, folder: folder)
                 copy.complete = true
                 copy.failure = nil
                 save(copy)
@@ -447,7 +450,7 @@ final class Keeper {
         try? FileManager.default.removeItem(at: video)
         try FileManager.default.moveItem(at: part, to: video)
         copy.size = copy.bytes
-        copy.subtitles = await subtitles(copy, source, client, folder: folder)
+        copy.subtitles = try await subtitles(copy, source, client, folder: folder)
         copy.complete = true
         copy.failure = nil
         save(copy)
@@ -545,17 +548,31 @@ final class Keeper {
     }
 
     /// Every text subtitle of the title, as WebVTT (Jellyfin reads those inside the file too); one Jellyfin can't give
-    /// is only missing from the list.
-    private func subtitles(_ copy: KeptCopy, _ source: MediaSource, _ client: JellyfinClient, folder: URL) async -> [KeptSubtitle] {
+    /// is only missing from the list (KeptRules.leavesOut).
+    private func subtitles(_ copy: KeptCopy, _ source: MediaSource, _ client: JellyfinClient, folder: URL) async throws -> [KeptSubtitle] {
         var kept: [KeptSubtitle] = []
         let sourceId = source.id ?? copy.id
         for stream in source.subtitles where stream.isTextSubtitleStream == true {
             let name = "subtitle-\(stream.index).vtt"
-            guard let data = try? await client.send("GET", "Videos/\(copy.id)/\(sourceId)/Subtitles/\(stream.index)/0/Stream.vtt", timeout: 60),
-                  !data.isEmpty, (try? data.write(to: folder.appending(path: name), options: .atomic)) != nil else { continue }
+            guard let data = try await subtitle("Videos/\(copy.id)/\(sourceId)/Subtitles/\(stream.index)/0/Stream.vtt", client), !data.isEmpty,
+                  (try? data.write(to: folder.appending(path: name), options: .atomic)) != nil else { continue }
             kept.append(KeptSubtitle(file: name, index: stream.index))
         }
+        try Task.checkCancellation()
         return kept
+    }
+
+    /// One text subtitle; nil when Jellyfin can't give it.
+    private func subtitle(_ path: String, _ client: JellyfinClient) async throws -> Data? {
+        var tries = 0
+        while true {
+            tries += 1
+            do { return try await client.send("GET", path, timeout: 180) } catch {
+                if KeptRules.leavesOut(error, tries: tries) { return nil }
+                // Too long, with Jellyfin there: it goes on reading the file, and answers once that is done.
+                guard error as? JellyfinError == .timeout, await client.ping() else { throw error }
+            }
+        }
     }
 
     /// The title's wide picture, for the list and the Lock Screen without Jellyfin.
@@ -751,6 +768,48 @@ final class Keeper {
             clearWatched(id, watch)
         }
         if told { app?.playbackChanged() }
+    }
+
+    /// Where the account left this title kept here, asked of Jellyfin as it opens (KeptRules.known); nil when Jellyfin
+    /// can't say within 3 s: the copy plays without it.
+    func place(_ id: String) async -> UserData? {
+        guard app?.way != nil, app?.party.guest == nil, KeptRules.locate(id, in: copies) != nil else { return nil }
+        let (answers, answer) = AsyncStream.makeStream(of: Bool.self)
+        Task {
+            answer.yield(await readPlaces(of: id))
+            answer.finish()
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            answer.finish()
+        }
+        for await read in answers where read { return KeptRules.locate(id, in: copies)?.copy.item.userData }
+        return nil
+    }
+
+    /// Every copy's place as Jellyfin has it (or this title's, its other files with it), kept with the copy: to go on from
+    /// there without Jellyfin too. Whether it answered.
+    @discardableResult
+    private func readPlaces(of id: String? = nil) async -> Bool {
+        guard app?.way != nil, app?.party.guest == nil, let client = app?.client, let account else { return false }
+        let titles = id.flatMap { KeptRules.locate($0, in: copies) }.map { [$0.title] } ?? kept
+        let files = titles.flatMap(\.files), ids = files.map(\.id)
+        // Told to Jellyfin while it is asked: its answer may be from before.
+        let telling = Dictionary(files.compactMap { file in file.watched.map { (file.id, $0) } }) { first, _ in first }
+        for start in stride(from: 0, to: ids.count, by: 100) {
+            guard let read = try? await client.places(Array(ids[start..<min(ids.count, start + 100)])), self.account == account else { return false }
+            for (id, server) in read {
+                change(id) { copy in
+                    var own = copy
+                    own.watched = copy.watched ?? telling[id]
+                    let known = KeptRules.known(own, server: server)
+                    guard known != copy.item.userData else { return false }
+                    copy.item.userData = known
+                    return true
+                }
+            }
+        }
+        return true
     }
 
     private func clearWatched(_ id: String, _ watch: KeptWatch) {

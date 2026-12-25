@@ -208,6 +208,15 @@ struct TogetherTests {
         }
     }
 
+    @Test("Un groupe fait ici reçoit le film en cours, le second comme le premier ; celui d'un ami garde le sien (C5-7)")
+    func putsOn() {
+        let on = SyncQueue(itemId: "autre", playlistItemId: "p1", startTicks: 0)
+        #expect(SyncRules.putsOn(made: true, queue: nil, playing: "film") == "film")
+        #expect(SyncRules.putsOn(made: true, queue: on, playing: "film") == nil)
+        #expect(SyncRules.putsOn(made: false, queue: nil, playing: "film") == nil)
+        #expect(SyncRules.putsOn(made: true, queue: nil, playing: nil) == nil)
+    }
+
     @Test("Invité d'une party : l'extension est là sans la chercher, sa passerelle répond 404 à Mira/")
     func partyGuestExtension() async throws {
         let home = try #require(URL(string: "https://jellyfin-pc.tail1234.ts.net"))

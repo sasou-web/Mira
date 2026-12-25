@@ -218,14 +218,15 @@ final class PlayerModel {
     }
 
     /// The controls go by themselves 4 s after the last touch while the title plays; never with VoiceOver, never while
-    /// a menu is open or the finger is on the timeline, never under the UI tests (`-mira-controls-stay`), which read
-    /// them at their own pace: a button found, then gone before the tap, and the tap lands on the picture.
+    /// the server is waited for, a menu is open or the finger is on the timeline, never under the UI tests
+    /// (`-mira-controls-stay`), which read them at their own pace: a button found, then gone before the tap, and the tap
+    /// lands on the picture.
     func scheduleHide() {
         hideTask?.cancel()
-        guard playing, !scrubbing, !held, !UIAccessibility.isVoiceOverRunning, !Self.controlsStay else { return }
+        guard playing, !waitingForServer, !scrubbing, !held, !UIAccessibility.isVoiceOverRunning, !Self.controlsStay else { return }
         hideTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(4))
-            guard let self, !Task.isCancelled, self.playing, !self.scrubbing, !self.held else { return }
+            guard let self, !Task.isCancelled, self.playing, !self.waitingForServer, !self.scrubbing, !self.held else { return }
             self.hideControls()
         }
     }

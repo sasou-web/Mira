@@ -178,6 +178,19 @@ struct PlaybackTests {
         #expect(PlaybackPlan.startTicks(film, fromStart: false) == 0)
     }
 
+    @Test("« Réessayer » après une panne : là où le titre s'est arrêté, quoi que disent les réglages et son ancienne place (C5-3)")
+    func retry() {
+        let second = ItemText.ticksPerSecond
+        var film = Item(id: "f")
+        film.runTimeTicks = 1000 * second
+        film.userData = UserData(playbackPositionTicks: 300 * second)
+        for at in [0, 12 * second, 700 * second, 980 * second] {
+            #expect(PlaybackPlan.startTicks(film, fromStart: false, back: 10, at: at) == at)
+            #expect(PlaybackPlan.startTicks(film, fromStart: false, resume: false, at: at) == at)
+        }
+        #expect(PlaybackPlan.startTicks(film, fromStart: false, at: nil) == 300 * second)
+    }
+
     @Test("Noms des pistes : langue, détails quand deux se ressemblent, forcés")
     func trackNames() {
         let english = Locale(identifier: "en_US")

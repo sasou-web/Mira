@@ -29,7 +29,8 @@ struct LibraryView: View {
     @State private var width: CGFloat = 402
     /// On screen: a change of progress or of a mark is read again at once; otherwise once the grid shows again.
     @State private var shown = false
-    @State private var stale = false
+    /// When the titles already there are read again in place.
+    @State private var watch = GridWatch()
     /// « L'étagère » (CollectionShelf): the collections grouped for this account, the titles Jellyfin sent (where the
     /// next page starts: a collection's card stands for several), those a card took the place of, the cards shown.
     @State private var grouping = CollectionShelf.Index.none
@@ -123,8 +124,8 @@ struct LibraryView: View {
         }
         .refreshable { await reload() }
         // SwiftUI runs it again at each appearance (back from a title, the tab shown again): a grid that already holds
-        // this query's titles stays as far as it was scrolled, read in place only after a playback (onAppear), never cut
-        // back to its first page (audit I1-1); a new query (filter, sort, library) reads its first page.
+        // this query's titles stays as far as it was scrolled, read again in place at times (keepUp), never cut back to its
+        // first page (audit I1-1); a new query (filter, sort, library) reads its first page.
         .task(id: query) {
             if query != shownQuery || items.isEmpty { await reload() }
         }
@@ -146,16 +147,13 @@ struct LibraryView: View {
         .onChange(of: app.playback) {
             // The collections' cards say how far their titles are: read again.
             ShelfGrouping.shared.forget()
-            if shown { Task { await refresh() } } else { stale = true }
+            watch.changed(at: .now)
+            if shown { Task { await refresh() } }
         }
-        .onAppear {
-            shown = true
-            if stale { stale = false; Task { await refresh() } }
-        }
+        .onAppear { shown = true }
         .onDisappear { shown = false }
-        // What downloads to the server PC, while the page shows and Mira is in front. One that is gone is in the library, or
-        // about to be: the page read again.
-        .task(id: inFront) { await followArrivals() }
+        // While the page shows and Mira is in front: what was added or changed meanwhile, and what downloads to the server PC.
+        .task(id: inFront) { await keepUp() }
         .navigationDestination(for: TitleRoute.self) { route in
             TitleView(route: route).navigationTransition(.zoom(sourceID: route.source, in: zoom))
         }
@@ -290,12 +288,13 @@ struct LibraryView: View {
 
     private var inFront: Bool { shown && phase == .active }
 
-    private func followArrivals() async {
+    private func keepUp() async {
         guard inFront else { return }
+        if watch.old(.now) || watch.due(.now) { await refresh() }
         while !Task.isCancelled {
-            let before = Set(app.arriving.cards(series: kind == .shows).map(\.download.id))
             await app.arriving.look()
-            if !before.isSubset(of: app.arriving.cards(series: kind == .shows).map(\.download.id)) { await refresh() }
+            watch.saw(app.arriving.ids(series: kind == .shows), at: .now)
+            if watch.due(.now) { await refresh() }
             try? await Task.sleep(for: ArrivingDownloads.every)
         }
     }
@@ -470,7 +469,7 @@ struct LibraryView: View {
     private func reload() async {
         guard let client = app.client else { return }
         // A filter changed meanwhile: this answer is the page of the one before, never shown (audit I9).
-        let wanted = query
+        let wanted = query, asking = Date()
         loading = true
         moreFailed = false
         defer { if wanted == query { loading = false } }
@@ -482,6 +481,7 @@ struct LibraryView: View {
             items = receive(page.items ?? [], more: false)
             total = page.totalRecordCount ?? fetched
             shownQuery = wanted
+            watch.read(asked: asking)
             failure = nil
         } catch JellyfinError.unauthorized {
         } catch is CancellationError {
@@ -503,7 +503,7 @@ struct LibraryView: View {
     private func refresh() async {
         guard let client = app.client, !loading else { return }
         guard !items.isEmpty, shownQuery == query else { return await reload() }
-        let asked = query
+        let asked = query, now = Date()
         let asking = askGrouping(client)
         guard let page = try? await client.browse(asked, start: 0, limit: max(60, fetched)), asked == query else { return }
         await apply(asking, client)
@@ -511,6 +511,7 @@ struct LibraryView: View {
         guard asked == query else { return }
         items = receive(page.items ?? [], more: false)
         total = page.totalRecordCount ?? fetched
+        watch.read(asked: now)
     }
 
     private func more() async {

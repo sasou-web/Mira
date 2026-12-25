@@ -119,6 +119,22 @@ enum TrackChoice {
         return (audio?.index, subtitle ?? source?.defaultSubtitleStreamIndex ?? -1)
     }
 
+    /// The tracks of a title that follows another in the same player: chosen as from its page (the choice made by hand for
+    /// the series, then the languages of Settings), never those that played: an episode without one's subtitles showed
+    /// none, and turned them off for every episode after it. Nil while its file is not known: chosen once it is read.
+    /// `goesOn`: the next part of the same title (« cd2 ») keeps the tracks playing.
+    static func following(_ file: MediaSource?, goesOn: Bool, playing: MediaSource?, audio: Int?, subtitle: Int?,
+                          memory: JSONValue?, audioOrder: String, subtitleOrder: String) -> (audio: Int?, subtitle: Int?) {
+        guard goesOn else {
+            guard let file, file.mediaStreams?.isEmpty == false else { return (nil, nil) }
+            let chosen = choose(file, memory: memory, audioOrder: audioOrder, subtitleOrder: subtitleOrder)
+            return (chosen.audio, chosen.subtitle)
+        }
+        let heard = playing?.audio.first { $0.index == audio }, read = playing?.subtitles.first { $0.index == subtitle }
+        return (TrackNames.same(heard, in: file?.audio ?? [])?.index,
+                subtitle == -1 ? -1 : TrackNames.same(read, in: file?.subtitles ?? [])?.index ?? -1)
+    }
+
     /// What a choice of tracks leaves for the next episodes of the series: languages and names, not indexes.
     static func memory(_ source: MediaSource?, audio: Int?, subtitle: Int?) -> JSONValue {
         let streams = source?.mediaStreams ?? []

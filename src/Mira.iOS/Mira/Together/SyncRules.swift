@@ -132,6 +132,13 @@ enum SyncRules {
         return entry.playlistItemId
     }
 
+    /// The title this iPhone puts on for the group it just came into: the one playing here, in a group made here where
+    /// nothing is on yet, whether the player follows its first group or another before it. Nil in a friend's group,
+    /// whose own title comes.
+    static func putsOn(made: Bool, queue: SyncQueue?, playing: String?) -> String? {
+        made && queue == nil ? playing : nil
+    }
+
     /// The title a PlayQueue update puts on; nil when it plays nothing.
     static func queueItem(_ data: [String: Any]) -> SyncQueue? {
         guard let list = data["Playlist"] as? [[String: Any]], let index = data["PlayingItemIndex"] as? Int, list.indices.contains(index),

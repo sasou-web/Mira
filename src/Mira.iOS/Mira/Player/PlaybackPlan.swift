@@ -168,7 +168,9 @@ enum PlaybackPlan {
 
     /// Where a title starts (ticks): where it was left, `back` seconds before, unless asked from the start, resuming
     /// is off, or it is not worth resuming (ItemText.resumable: its first minute, its last 10 %; StartAt of Core).
-    static func startTicks(_ item: Item, fromStart: Bool, resume: Bool = true, back: Int = 0) -> Int64 {
+    /// `asked`: exactly there, whatever the title and Settings say (« Try again », from where it failed).
+    static func startTicks(_ item: Item, fromStart: Bool, resume: Bool = true, back: Int = 0, at asked: Int64? = nil) -> Int64 {
+        if let asked { return max(0, asked) }
         guard !fromStart, resume, ItemText.resumable(item), let position = item.userData?.playbackPositionTicks else { return 0 }
         let seconds = Double(position) / Double(ItemText.ticksPerSecond)
         let at = resumeBack(seconds, back: Double(back))

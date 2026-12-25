@@ -355,7 +355,7 @@ struct TitleView: View {
     private func playTrailer() async {
         guard let client = app.client else { return }
         do {
-            if let trailer = try await client.localTrailers(item.id).first { app.play(trailer, fromStart: true) }
+            if let trailer = try await client.localTrailers(item.id).first { app.start(trailer, fromStart: true) }
         } catch JellyfinError.unauthorized {} catch {
             app.actionMessage = Messages.text(error)
         }

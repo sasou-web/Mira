@@ -177,13 +177,13 @@ struct MainView: View {
             await app.lookForNewEpisodes()
         }
         .alert("Can’t play this title", isPresented: Binding(get: { app.playerMessage != nil }, set: { if !$0 { app.playerMessage = nil } })) {
-            if let retry = app.retryItem {
+            if let retry = app.retry {
                 Button("Try again") {
-                    app.retryItem = nil
-                    app.play(retry)
+                    app.retry = nil
+                    app.start(retry.item, at: retry.at)
                 }
             }
-            Button("OK", role: .cancel) { app.retryItem = nil }
+            Button("OK", role: .cancel) { app.retry = nil }
         } message: {
             Text(verbatim: app.playerMessage ?? "")
         }
@@ -191,7 +191,7 @@ struct MainView: View {
         .confirmationDialog(Text("Watch together"), isPresented: Binding(get: { app.replacing != nil }, set: { if !$0 { app.replacing = nil } }),
                             titleVisibility: .visible, presenting: app.replacing) { asked in
             Button("Replace for the group") {
-                app.play(asked.item, fromStart: asked.fromStart, audioIndex: asked.audioIndex, subtitleIndex: asked.subtitleIndex)
+                app.play(asked.item, fromStart: asked.fromStart, at: asked.at, audioIndex: asked.audioIndex, subtitleIndex: asked.subtitleIndex)
             }
             Button("Watch with the group") { app.joinGroupTitle() }
             Button("Cancel", role: .cancel) {}

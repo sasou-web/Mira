@@ -16,10 +16,14 @@
 // « Le foyer » (/Mira/home of the extension): /Mock/Home turns a home on, password « family-home », two profiles: Sam
 // (the account's own id, no PIN) and Lina (PIN 2580, 5 tries); /Mock/HomeLog lists what the family's side was asked
 // (join, open, leave). Without it, /Mira/home is Jellyfin's own 404, as on a server without the extension.
+// With a home on, this Jellyfin says its address is the next port (18098), where it answers too: POST /Mock/Moved cuts
+// the first port but for /Mock's, as when the box gives Jellyfin's PC another address, until /Mock/Up.
 // « Keep on this iPhone »: Items/{id}/Download sends the file (ranges), and Cosmos Laundromat's PlaybackInfo, asked with
 // no subtitles from its start (as the app asks to keep a title), is a conversion of an MKV: its HLS playlists cut
 // media/clip.mp4 into an init segment and segments, put end to end again by the app; its subtitles as WebVTT; where a
 // title kept was watched without the mock, told by UserItems/{id}/UserData (listed with the reports, « /UserData »).
+// POST /Mock/SubtitleHiccup answers 503 to the next subtitles asked, once (Jellyfin restarting as a copy ends); GET, how
+// many were given since.
 // As Jellyfin: Home's lists (Resume, NextUp, the latest, the favourites, what was watched) carry a title's files
 // (MediaSources) only when `fields` asks for them, and PlaybackInfo reads the tracks asked only for the file named
 // (MediaSourceId, 12.1); each ask is listed at /Mock/PlaybackInfo.
@@ -98,6 +102,7 @@ const listsLog = [];
 // POST /Mock/Pages?size=2: a library's grid in pages of that size, the next page after the first answering 503 once
 // (the grid's « Try again »); size=0 or /Mock/Up go back to Jellyfin's pages.
 let pageSize = 0, pageFails = 0;
+let subtitleMisses = 0, subtitlesGiven = 0;
 // The downloads under way on the server PC after /Mock/Arriving; the one playing: how much of it has arrived, in seconds.
 let arriving = null, live = null;
 const arrivingLog = [];
@@ -110,7 +115,7 @@ let lateSeasons = 0;
 // « Le foyer »: off until /Mock/Home; its devices by home token.
 const ACCOUNT_ID = 'f0e1d2c3b4a5968778695a4b3c2d1e0f', LINA_ID = 'e2d3c4b5a6978877695a4b3c2d1e0f1a';
 const homeProfiles = [{ id: ACCOUNT_ID, name: 'Sam', imageTag: null, pin: false }, { id: LINA_ID, name: 'Lina', imageTag: null, pin: true }];
-let homeOn = false, homeTries = 5;
+let homeOn = false, homeTries = 5, moved = false;
 const homeDevices = new Map(), homeLog = [];
 const marks = [];
 
@@ -375,7 +380,7 @@ async function answerArriving(method, path, q, body, res) {
     return send(res, 200, { id, phase: here ? all ? 6 : 4 : 2, percent: here ? 100 : Math.round((Date.now() - live.asked) / 40), eta: here ? null : 5, speed: 6_500_000, peers: 14,
       size: 4_800_000_000, source: 1, sources: 1, edge: Math.round(4_800_000_000 * Math.min(1, live.seconds / length)), seconds: here ? Math.min(live.seconds, length) : null });
   }
-  if (method === 'POST' && ['next', 'stop', 'keep'].includes(rest)) { if (rest !== 'next') live = null; return send(res, 204, undefined); }
+  if (method === 'POST' && ['next', 'stop', 'keep', 'delete'].includes(rest)) { if (rest !== 'next') live = null; return send(res, 204, undefined); }
   if (rest === 'stream' && method === 'POST') {
     if (!here) return send(res, 409, undefined);
     if (!liveFilm) return send(res, 422, { error: 'No media/live.mp4' });
@@ -507,13 +512,17 @@ const server = http.createServer(async (req, res) => {
     if (revoked) for (const socket of sockets) socket.destroy();
     if (down) for (const socket of sockets) socket.destroy();
     if (path === '/Mock/Up') {
-      administrator = extension = homeOn = discoverOn = seasonSync = false; homeTries = 5; arriving = live = null; arrivingLog.length = 0; lists = null; listsLog.length = 0;
-      if (shortEpisodes) { shortEpisodes = false; for (const [n, x] of episodes.entries()) Object.assign(x, episodesAsMade[n]); } homeDevices.clear(); pageSize = pageFails = lateSeasons = 0;
+      administrator = extension = homeOn = discoverOn = seasonSync = false; homeTries = 5; arriving = live = null; arrivingLog.length = 0; lists = null; listsLog.length = 0; moved = false;
+      if (shortEpisodes) { shortEpisodes = false; for (const [n, x] of episodes.entries()) Object.assign(x, episodesAsMade[n]); } homeDevices.clear(); pageSize = pageFails = lateSeasons = subtitleMisses = 0;
       boxSets.splice(0, boxSets.length, ...firstBoxSets());
     }
     return send(res, 204, undefined);
   }
   if (req.method === 'POST' && path === '/Mock/Pages') { pageSize = Math.max(0, Number(q.get('size') ?? 2)); pageFails = pageSize ? 1 : 0; return send(res, 204, undefined); }
+  if (path === '/Mock/SubtitleHiccup') {
+    if (req.method === 'POST') { subtitleMisses = 1; subtitlesGiven = 0; return send(res, 204, undefined); }
+    return send(res, 200, { given: subtitlesGiven });
+  }
   if (path === '/Mock/Grid') { if (req.method === 'POST') gridLog.length = 0; return send(res, req.method === 'POST' ? 204 : 200, req.method === 'POST' ? undefined : gridLog); }
   if (req.method === 'POST' && path === '/Mock/LateSeasons') { lateSeasons = Math.min(30_000, Math.max(0, Number(q.get('ms') ?? 3000))); return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/ShortEpisodes') {
@@ -532,10 +541,11 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && path === '/Mock/Arrived') { if (live) live.seconds = Number(q.get('seconds') ?? 1e6); return send(res, 204, undefined); }
   if (path === '/Mock/ArrivingLog') return send(res, 200, arrivingLog);
   if (req.method === 'POST' && path === '/Mock/Home') { homeOn = true; homeTries = 5; return send(res, 204, undefined); }
+  if (req.method === 'POST' && path === '/Mock/Moved') { moved = true; for (const socket of sockets) if (socket.localPort === port) socket.destroy(); return send(res, 204, undefined); }
   if (path === '/Mock/HomeLog') return send(res, 200, homeLog);
   if (path === '/Mock/Mark' && req.method === 'POST') { marks.push({ name: q.get('name') ?? '', at: Date.now() }); return send(res, 204, undefined); }
   if (path === '/Mock/Marks') return send(res, 200, marks);
-  if (down && !path.startsWith('/Mock/')) { req.socket.destroy(); return; }
+  if ((down || moved && req.socket.localPort === port) && !path.startsWith('/Mock/')) { req.socket.destroy(); return; }
   // The page of Mira's extension, served to anyone; without the extension, as on most servers, Jellyfin has none (404).
   if (url.pathname === '/Mira/') {
     if (!extension) return send(res, 404, undefined);
@@ -656,7 +666,7 @@ const server = http.createServer(async (req, res) => {
     queue = null;
     return send(res, 204, undefined);
   }
-  if (path === '/System/Info/Public') return send(res, 200, { LocalAddress: `http://127.0.0.1:${port}`, ServerName: 'Maison', Version: '12.1.0', ProductName: 'Jellyfin Server', Id: SERVER_ID, StartupWizardCompleted: true });
+  if (path === '/System/Info/Public') return send(res, 200, { LocalAddress: `http://127.0.0.1:${homeOn ? port + 1 : port}`, ServerName: 'Maison', Version: '12.1.0', ProductName: 'Jellyfin Server', Id: SERVER_ID, StartupWizardCompleted: true });
   if (path === '/Mock/Reports') return send(res, 200, reports);
   if (path === '/Mock/PlaybackInfo') return send(res, 200, asks);
   if (path === '/Mock/SyncPlay') return send(res, 200, { group, queue, requests: syncLog });
@@ -839,6 +849,8 @@ const server = http.createServer(async (req, res) => {
     return res.end(piece);
   }
   if (/^\/Videos\/[0-9a-f]+\/[0-9a-f]+\/Subtitles\/3\/0\/Stream\.vtt$/.test(path)) {
+    if (subtitleMisses > 0) { subtitleMisses--; return send(res, 503, undefined); }
+    subtitlesGiven++;
     res.writeHead(200, { 'Content-Type': 'text/vtt' });
     return res.end('WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nBonjour, tout le monde.\n\n00:00:05.000 --> 00:00:08.000\nOn regarde sans connexion.\n');
   }
@@ -968,7 +980,7 @@ const server = http.createServer(async (req, res) => {
   return send(res, 404, undefined);
 });
 server.on('upgrade', (req, socket) => {
-  if (down) { socket.destroy(); return; }
+  if (down || moved && socket.localPort === port) { socket.destroy(); return; }
   const url = new URL(req.url, 'http://localhost');
   const key = req.headers['sec-websocket-key'];
   const guest = url.pathname === '/Mira/guest/socket';
@@ -999,4 +1011,7 @@ server.on('upgrade', (req, socket) => {
   socket.on('close', drop);
   socket.on('error', drop);
 });
+// Its other address (/Mock/Moved); taken by something else on this computer, only that switch is missing.
+http.createServer((req, res) => server.emit('request', req, res)).on('upgrade', (...given) => server.emit('upgrade', ...given))
+  .on('error', (error) => console.log(`No second address: ${error.message}`)).listen(port + 1, '127.0.0.1');
 server.listen(port, '127.0.0.1', () => console.log(`Mock Jellyfin ready on 127.0.0.1:${port}`));

@@ -59,6 +59,15 @@ final class Family {
 
     var shown: Bool { stage != .none }
 
+    /// The home waiting for a profile, none open here: the way leads to its Jellyfin meanwhile (AppModel.followServer). Not
+    /// one joined from a link, which its own node reaches.
+    var waiting: HomeMembership? {
+        switch stage {
+        case .hall, .pin: membership.flatMap { $0.throughTailnet ? nil : $0 }
+        case .none, .join: nil
+        }
+    }
+
     /// Whether the session of this iPhone is one of the home's profiles (its device id is the home's).
     func isHomeSession(_ session: Session?) -> Bool {
         guard let session, let membership, let device = session.deviceId else { return false }
@@ -358,9 +367,12 @@ final class Family {
     func ownAccount() {
         // The home found at the address typed, set aside: not offered again this time (a link's card may come back).
         if case let .join(card) = stage, !card.fromLink { declined = true }
+        // From the hall: the sign-in looks for its own server. From the card of a server found, its way stays.
+        let fromHall = waiting != nil
         said = nil
         stage = .none
         node.route(nil)
+        if fromHall { app?.followServer() }
     }
 
     // MARK: Leaving
@@ -385,6 +397,7 @@ final class Family {
             app.notice = text
         } else {
             app.together.notice = text
+            app.followServer()
         }
     }
 

@@ -177,7 +177,7 @@ struct KeptView: View {
                 Section {
                     ForEach(copies) { copy in
                         Button {
-                            if copy.complete { app.play(copy.item) } else { asking = copy }
+                            if copy.complete { app.start(copy.item) } else { asking = copy }
                         } label: {
                             KeptRow(copy: copy, state: keeper.state(copy.id), waiting: keeper.waiting, waitingForWiFi: keeper.waitingForWiFi)
                         }
@@ -297,7 +297,7 @@ struct KeptShelf: View {
                     LazyHStack(alignment: .top, spacing: 12) {
                         ForEach(kept) { copy in
                             Button {
-                                app.play(copy.item)
+                                app.start(copy.item)
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     KeptPicture(copy: copy, width: 220)
