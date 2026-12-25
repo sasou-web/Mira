@@ -99,7 +99,8 @@ public partial class MainWindow
                 return true;
             default:
                 ShowHall();
-                _ = RefreshHallAsync();
+                // Opened by a new link of this home, before the home was read: its card again if this PC is no longer in it.
+                _ = RefreshHallAsync(_homeLink?.Of(home) == true ? _homeLink : null);
                 return true;
         }
     }
@@ -231,12 +232,15 @@ public partial class MainWindow
         return face;
     }
 
-    /// <summary>The home's profiles as it says now; the hall says why not when it cannot (the home's node, the network, out of the home).</summary>
-    private async Task RefreshHallAsync()
+    /// <summary>
+    /// The home's profiles as it says now; the hall says why not when it cannot (the home's node, the network, out of the home).
+    /// <paramref name="opened"/>: the new link of this home just opened, which brings this PC back when it is no longer in it.
+    /// </summary>
+    private async Task RefreshHallAsync(HomeLink? opened = null)
     {
         if (_home is not { } home) return;
         FamilyRetry.Visibility = Visibility.Collapsed;
-        if (!await ReachHomeAsync(home, null)) return;
+        if (!await ReachHomeAsync(home, null, opened: opened)) return;
         using var client = HomeClient(home.Server);
         try
         {
@@ -246,7 +250,11 @@ public partial class MainWindow
             SaveHome();
             if (FamilyHall.Visibility == Visibility.Visible && FamilyOverlay.Visibility == Visibility.Visible) { RenderTiles(_home); FamilyHallStatus.Text = _home.Profiles.Count == 0 ? HomeText.NoProfiles : ""; }
         }
-        catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.OutOfHome) { AskHomePasswordAgain(home, ex.Message); }
+        catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.OutOfHome)
+        {
+            if (opened?.Expired(DateTimeOffset.UtcNow) == false) AskHomePassword(opened with { Name = home.Name });
+            else AskHomePasswordAgain(home, ex.Message);
+        }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.NoHome) { HallSays(ex.Message, retry: false); }
         catch (Exception ex) when (IsExpected(ex)) { HallSays(HomeText.Unreachable(home.Name), retry: true); }
     }
@@ -278,9 +286,10 @@ public partial class MainWindow
     /// <summary>
     /// The home's Jellyfin reachable: through the home's node when it was joined from a link (its key on the first time,
     /// then its saved state). False, said on the page shown, when the node cannot take this PC there; with
-    /// <paramref name="hallOnFailure"/> (the last profile opened at Mira's start), said on the hall, shown for it.
+    /// <paramref name="hallOnFailure"/> (the last profile opened at Mira's start), said on the hall, shown for it. Signed
+    /// out while <paramref name="opened"/>, a new link of this home, was opened: that link's card instead, its key to use.
     /// </summary>
-    private async Task<bool> ReachHomeAsync(HomeMembership home, HomeLink? link, bool hallOnFailure = false)
+    private async Task<bool> ReachHomeAsync(HomeMembership home, HomeLink? link, bool hallOnFailure = false, HomeLink? opened = null)
     {
         if (!home.ThroughTailnet && link is null) return true;
         if (!Uri.TryCreate(home.Server, UriKind.Absolute, out var address)) return false;
@@ -289,9 +298,11 @@ public partial class MainWindow
         try { code = await FamilyNode.StartAsync(address.Host, link?.Key); }
         finally { Busy(null); }
         if (code is null) return true;
+        if (opened?.BringsBack(code, DateTimeOffset.UtcNow) == true && home.SameHome(_home) && FamilyOverlay.Visibility == Visibility.Visible && FamilyFriend.Visibility != Visibility.Visible) { AskHomePassword(opened with { Name = home.Name }); return false; }
         // Without a key, signed out means the home's administrator took this device off their network.
         var said = code == TailnetCodes.NeedsLogin && link is null ? HomeText.Removed(home.Name) : HomeText.Node(code, home.Name);
-        if (FamilyJoin.Visibility == Visibility.Visible) FamilyJoinError.Text = said;
+        // The card of a link opened meanwhile (Mira started by it) keeps its own words.
+        if (FamilyJoin.Visibility == Visibility.Visible) { if (ReferenceEquals(link, _homeLink)) FamilyJoinError.Text = said; }
         else
         {
             if (hallOnFailure && (FamilyOverlay.Visibility != Visibility.Visible || FamilyHall.Visibility != Visibility.Visible)) ShowHall(said);
@@ -466,11 +477,17 @@ public partial class MainWindow
         RestoreFromWindows();
         // A link opened on a new install: the home's card, never the welcome over it.
         WelcomeOverlay.Visibility = Visibility.Collapsed;
-        // Already in this home: its hall.
-        if (_home is { } home && link.Of(home)) { ShowHall(); _ = RefreshHallAsync(); return; }
-        var expired = link.Expired(DateTimeOffset.UtcNow);
+        // Already in this home: its hall, and this link's card once it says this PC is no longer in it.
+        if (_home is { } home && link.Of(home)) { ShowHall(); _ = RefreshHallAsync(link); return; }
         // In another home by a link: said before a password is asked for nothing.
-        if (!expired && link.Blocked(_home)) { ShowFriend(null, HomeText.Join(link.Name), ended: true, HomeText.InHomeAlready); return; }
+        if (!link.Expired(DateTimeOffset.UtcNow) && link.Blocked(_home)) { ShowFriend(null, HomeText.Join(link.Name), ended: true, HomeText.InHomeAlready); return; }
+        AskHomePassword(link);
+    }
+
+    /// <summary>A home link's card: the home's password, then its key brings this PC in.</summary>
+    private void AskHomePassword(HomeLink link)
+    {
+        var expired = link.Expired(DateTimeOffset.UtcNow);
         _homeLink = link; _homeFound = null;
         ShowJoin(HomeText.Join(link.Name), "link", HomeText.FromLink(link.Name), HomeText.FromLinkNote, expired ? HomeText.LinkExpired(link.Name) : null);
     }
