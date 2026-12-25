@@ -34,4 +34,30 @@ struct SeriesStartTests {
             #expect(SeriesStart.start(episodes)?.id == x[3].string, "\(name): start")
         }
     }
+
+    @Test("Un OVA ou un générique sans numéro, que Jellyfin range avant S01E01, attend les épisodes numérotés")
+    func unnumbered() throws {
+        let url = try #require(Bundle(for: Bundled.self).url(forResource: "series-start", withExtension: "json"))
+        let fixture = try #require(try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)).object)
+        guard case let .array(cases)? = fixture["unnumbered"] else { Issue.record("unnumbered"); return }
+        #expect(cases.count > 5)
+        for entry in cases {
+            guard case let .array(x) = entry, x.count == 4, case let .array(rows) = x[1] else { Issue.record("case \(entry)"); continue }
+            let episodes: [Item] = rows.compactMap { row in
+                guard case let .array(e) = row, e.count == 5, let id = e[0].string else { return nil }
+                var item = Item(id: id, type: "Episode")
+                item.parentIndexNumber = e[1].number.map(Int.init)
+                item.indexNumber = e[2].number.map(Int.init)
+                item.runTimeTicks = 100
+                item.userData = UserData(playbackPositionTicks: Int64(e[4].number ?? 0), played: e[3].bool ?? false)
+                return item
+            }
+            #expect(episodes.count == rows.count, "\(x[0].string ?? "")")
+            // What Jellyfin's next up says, or nothing.
+            let said = episodes.first { $0.id == x[2].string }
+            #expect((said.map { SeriesStart.next($0, episodes) } ?? SeriesStart.start(episodes))?.id == x[3].string, "\(x[0].string ?? "")")
+            // The episodes are asked for only when they may change the answer.
+            if let said, !SeriesStart.unnumbered(said) { #expect(said.id == x[3].string, "\(x[0].string ?? "")") }
+        }
+    }
 }

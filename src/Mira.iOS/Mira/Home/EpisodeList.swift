@@ -702,10 +702,22 @@ struct SeasonMark: Equatable {
 /// The episode Play opens on a series when Jellyfin's next up says none (a series watched to its end, or watched out of
 /// order; Shows/NextUp also leaves the specials out): one left halfway, else the first not watched, else the one after
 /// the episode watched last (a series watched again), else the first, to watch it again. The numbered seasons come
-/// before the specials, which Jellyfin lists first (season 0): « Watch again » starts at S01E01, not at a making-of
-/// (checked on 12.1). EpisodePages.Start of Core, cases of tests/fixtures/series-start.json.
+/// before the specials, which Jellyfin lists first (season 0), and their episodes before those without a number:
+/// « Watch again » starts at S01E01, not at a making-of (checked on 12.1). EpisodePages.Start of Core, cases of
+/// tests/fixtures/series-start.json.
 enum SeriesStart {
     static func start(_ episodes: [Item]) -> Item? { unfinished(episodes) ?? again(episodes) ?? numbered(episodes).first }
+
+    /// The episode Play opens from the one Jellyfin's next up says: an OVA or a creditless opening in the season's folder
+    /// has no number and Jellyfin lists it first, so Play on a series never begun opened it. Unless it was left halfway, it
+    /// waits for the numbered episodes. EpisodePages.Next of Core, cases « unnumbered » of the same file.
+    static func next(_ next: Item, _ episodes: [Item]) -> Item {
+        let left = episodes.contains { ($0.parentIndexNumber ?? 1) != 0 && $0.indexNumber != nil && $0.userData?.played != true }
+        return unnumbered(next) && left ? unfinished(episodes) ?? next : next
+    }
+
+    /// Whether `next` needs the series' episodes to say: the one Jellyfin gives has no number and was not begun.
+    static func unnumbered(_ next: Item) -> Bool { next.indexNumber == nil && !ItemText.resumable(next) }
 
     /// A series watched again: the episode after the one watched last, so that S01E03 follows S01E02 watched again
     /// yesterday (Shows/NextUp, without enableRewatching, answers none once every episode is watched, checked on 12.1).
@@ -728,8 +740,10 @@ enum SeriesStart {
             ?? ordered.first { $0.userData?.played != true }
     }
 
-    /// The numbered seasons' episodes, then the specials, each in Jellyfin's order (an episode without a season is in the first).
+    /// The numbered seasons' episodes, those without a number after the others, then the specials, each in Jellyfin's order
+    /// (an episode without a season is in the first).
     private static func numbered(_ episodes: [Item]) -> [Item] {
-        episodes.filter { ($0.parentIndexNumber ?? 1) != 0 } + episodes.filter { ($0.parentIndexNumber ?? 1) == 0 }
+        let seasons = episodes.filter { ($0.parentIndexNumber ?? 1) != 0 }
+        return seasons.filter { $0.indexNumber != nil } + seasons.filter { $0.indexNumber == nil } + episodes.filter { ($0.parentIndexNumber ?? 1) == 0 }
     }
 }
