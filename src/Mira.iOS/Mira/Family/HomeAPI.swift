@@ -27,6 +27,17 @@ struct HomeMembership: Codable, Sendable, Hashable {
     var askEveryOpening: Bool? = nil
 
     var asksEveryOpening: Bool { askEveryOpening == true }
+
+    /// This home joined again (new password, new link) keeps this iPhone's choices: the same Jellyfin by its id, by its
+    /// address when one of the two has no id. Another home starts afresh (HomeMembership.WithChoicesOf of Core).
+    func withChoices(of before: HomeMembership?) -> HomeMembership {
+        guard let before else { return self }
+        let sameHome = if let id = serverId, let known = before.serverId { HomeLink.plain(id) == HomeLink.plain(known) } else { WayPlan.same(server, before.server) }
+        guard sameHome else { return self }
+        var home = self
+        home.askEveryOpening = before.askEveryOpening
+        return home
+    }
 }
 
 /// Why the home said no (HomeRefusal of Core).

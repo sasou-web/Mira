@@ -43,6 +43,22 @@ struct HomeLinkBackTests {
         }
     }
 
+    // MARK: This iPhone's choices
+
+    @Test("De retour dans le même foyer, « Ask every time Mira opens » reste ; un autre foyer part de zéro")
+    func choicesKept() {
+        func home(_ server: String, _ id: String?, asks: Bool? = nil) -> HomeMembership {
+            HomeMembership(server: URL(string: server)!, serverId: id, name: "Maison", token: "t", deviceId: "d", throughTailnet: false, askEveryOpening: asks)
+        }
+        let before = home(Self.address, Self.home, asks: true)
+        let dashed = "01234567-89AB-CDEF-0123-456789ABCDEF", other = "ffffffffffffffffffffffffffffffff"
+        #expect(home("http://192.168.1.42:8096", dashed).withChoices(of: before).asksEveryOpening, "The same Jellyfin by its id, at another address")
+        #expect(!home(Self.address, other).withChoices(of: before).asksEveryOpening, "Another Jellyfin at the same address")
+        #expect(home(Self.address + "/", nil).withChoices(of: before).asksEveryOpening, "No id on one side: the same address")
+        #expect(!home("http://192.168.1.42:8096", nil).withChoices(of: before).asksEveryOpening)
+        #expect(!home(Self.address, Self.home).withChoices(of: nil).asksEveryOpening && !home(Self.address, Self.home).withChoices(of: home(Self.address, Self.home)).asksEveryOpening)
+    }
+
     // MARK: The node
 
     @Test("Un lien déjà utilisé, sur un iPhone retiré du foyer : l’état gardé dit qu’il faut un autre lien")

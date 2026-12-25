@@ -8125,12 +8125,12 @@
         }
       }
     },
-    "Every device in the home will need to type the new one.": {
+    "The home’s other devices will need to type the new one.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque appareil du foyer devra taper le nouveau."
+            "value": "Les autres appareils du foyer devront taper le nouveau."
           }
         }
       }
