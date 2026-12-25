@@ -60,6 +60,10 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
   unless it says otherwise (a sheet's card 16, a title's page 14).
 - **Two curves.** `Enter` (exponential out: answers at once, settles softly), `Exit` (cubic in: leaves quickly).
   Pointer feedback uses `Soft`/`EaseOut`.
+- **One bounce.** What slides from one place to another by itself may go a little past it and come back once: the pill of
+  a switch (`JellyPill`) and the mini player against the edge (`MiniSlide`, 2.8 Hz, damping 0.72, 14 units past at most,
+  still in 0.45 s). Always a spring of Core's `Spring`, moved and never sized, turned round at its speed. Nothing else
+  bounces: a page, a menu, a sheet and a button do not.
 - **A page of the rail replaced by another** (Windows and Mac; `PageCrossing` in Core holds every value). The new
   page replaces the old one at once, opaque, never through black; its rows below the top leave together from 15, 22
   and 29 units lower and land in 290, 340 and 390 ms (`EaseOut`; past the third, as the third), from the first frame

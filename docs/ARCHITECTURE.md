@@ -36,7 +36,7 @@ Mira.Desktop (WPF)
   │   ├─ Recency: recent activity, removed resume, resume moved to the top after playback
   │   ├─ Player: opening a title, local file or Jellyfin stream, end of playback
   │   ├─ PlayerControls: playback bar, hiding, shortcuts, volume and menus anchored to their button
-  │   ├─ MiniPlayer: dragging, snapping to corners, tucking behind the tab
+  │   ├─ MiniPlayer: dragging, tucked away against the right edge (Core’s `MiniDock`) and sliding there on a spring (`MiniSlide`)
   │   ├─ PlayerSegments: chapters, skippable segments and next episode (also in the mini player and picture in picture)
   │   ├─ PlayerQuality: automatic quality lowered during a title when the connection weakens (Core’s `StreamQuality`)
   │   ├─ Together, GroupCatchup: Watch together’s commands, “Invite” from the player, and keeping up with the group while it plays (Core’s `Together.CatchupPlan`)

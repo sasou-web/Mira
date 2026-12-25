@@ -825,8 +825,6 @@ internal static class PlayerTests
             Assert(!dock.Update(At(70.1), over: true, held: false) && !dock.Update(At(80), over: true, held: false) && dock.Out, "Shrunk under the pointer: out until it leaves");
             // Quick under the pointer: out within a frame or so of resting on it, and gone soon after it has left.
             Assert(MiniDock.Dwell <= TimeSpan.FromMilliseconds(50) && MiniDock.Poll <= TimeSpan.FromMilliseconds(17) && MiniDock.Linger <= TimeSpan.FromMilliseconds(400), "Reactive");
-            Assert(MiniDock.Ease(MiniDock.OutCurve, .2) >= .45 && MiniDock.Ease(MiniDock.OutCurve, .1) < .25, "Half the way out in its first fifth, without a jump on the first frame");
-            Assert(MiniDock.Ease(MiniDock.BackCurve, 0) == 0 && MiniDock.Ease(MiniDock.BackCurve, 1) == 1 && MiniDock.Ease(MiniDock.OutCurve, -1) == 0 && MiniDock.Ease(MiniDock.OutCurve, double.NaN) == 0, "The curves start and land where they should");
             // Places: against the right edge, a sliver tucked away; down the window in proportion.
             Assert(MiniDock.Left(true, 1600) == 1600 - 20 - 384 && MiniDock.Left(false, 1600) == 1600 - 28, "Out, 20 from the edge; tucked, 28 showing");
             Assert(MiniDock.Catches(1590, 300, tucked: true, 200, 1600) && MiniDock.Catches(1562, 300, tucked: true, 200, 1600) && MiniDock.Catches(1565, 190, tucked: true, 200, 1600)
@@ -839,6 +837,39 @@ internal static class PlayerTests
             Assert(MiniDock.Top(1, 42, 200) == 42 && MiniDock.Top(double.NaN, 42, 900) == 664 && MiniDock.Top(3, 42, 900) == 664, "No room, or nothing known: under the title bar or at the bottom");
             Assert(MiniDock.Share(664, 42, 900) == 1 && MiniDock.Share(42, 42, 900) == 0 && MiniDock.Share(-50, 42, 900) == 0 && MiniDock.Share(353, 42, 900) == .5, "Let go: its share of the way down");
             Assert(MiniDock.Share(100, 42, 250) == 1 && MiniDock.Top(MiniDock.Share(353, 42, 900), 42, 1200) == 42 + (964 - 42) / 2d, "Kept in proportion when the window grows");
+            return Task.CompletedTask;
+        });
+        await Test("Mini-lecteur : il dépasse un tout petit peu sa place et revient, en sortant comme en rentrant, demi-tour sans à-coup (Windows et Mac)", () =>
+        {
+            const double tucked = 1572, shown = 1196, frame = 1 / 240d;
+            // One slide: where it is at each frame of a 240 Hz screen, until it is still.
+            static List<double> Run(MiniSlide slide, double from, double until = 1)
+            {
+                var places = new List<double>();
+                for (var t = from; t <= from + until; t += frame) { places.Add(slide.At(t).X); if (slide.Settled(t)) break; }
+                return places;
+            }
+            foreach (var (start, end) in new[] { (shown, tucked), (tucked, shown) })
+            {
+                var slide = new MiniSlide(start, 300); slide.Go(end, 300, 5); var way = Math.Sign(end - start); var places = Run(slide, 5);
+                Assert(places[0] == start && places[^1] == end && slide.At(5.2).Y == 300, "From where it was to its place, at its height");
+                var past = places.Max(x => (x - end) * way);
+                Assert(past is > 13 and < 15, $"A little past its place: {past:0.0}");
+                var peak = places.FindIndex(x => (x - end) * way == past);
+                Assert(places.Take(peak + 1).Zip(places.Skip(1).Take(peak), (a, c) => (c - a) * way).All(step => step >= 0) && places.Skip(peak).All(x => (x - end) * way > -1), "There, past it, back once, and still");
+                // Tucked away, some of it always shows; nothing dry: no step as long as today's 0.9.34 (28 units a frame).
+                Assert(MiniDock.Peek - past > 12 && places.Zip(places.Skip(1), (a, c) => Math.Abs(c - a)).Max() < 14, "Never a jump");
+                Assert(places.FindIndex(x => Math.Abs(x - start) >= 188) * frame < .1 && places.Count * frame is > .35 and < .5, $"Half way at once, still soon: {places.Count * frame:0.00} s");
+            }
+            // Turned round on the way: no jump, and it goes on for a moment before it comes back.
+            var turned = new MiniSlide(tucked, 300); turned.Go(shown, 300, 0); var before = Run(turned, 0, .1); turned.Go(tucked, 300, .1); var after = Run(turned, .1);
+            Assert(Math.Abs(after[0] - turned.At(.1).X) < 1e-9 && Math.Abs(after[1] - after[0] - (before[^1] - before[^2])) < 1.5 && after[3] < after[0] && after[^1] == tucked, "As fast as it moved, then round");
+            // Let go across the window after a drag: no further past its place, still by the time given.
+            foreach (var from in new[] { 88d, 700, 1190, 1196, -4000 })
+            {
+                var dropped = new MiniSlide(from, 40); dropped.Go(shown, 60, 0); var most = Run(dropped, 0).Max();
+                Assert(most < shown + MiniSlide.Past + .5 && dropped.Settled(MiniSlide.LongestMs / 1000d) && dropped.At(MiniSlide.LongestMs / 1000d) == (shown, 60), $"From {from}: {most - shown:0.0} past");
+            }
             return Task.CompletedTask;
         });
         await Test("Lecture et pause au milieu de l’image : l’icône seule, là tout de suite, nette, puis partie vite en s’ouvrant, sans voile qui traîne (Windows et Mac)", () =>
