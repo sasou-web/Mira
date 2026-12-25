@@ -99,6 +99,9 @@ public partial class MainWindow
                 if (asked) Notice(Errors.Friendly(ex), tone: NoticeTone.Error); else if (said) WithdrawNotice(MiraWeb.Restarting(asked));
                 return;
             }
+            if (!ReferenceEquals(session, Session)) return;
+            // « Offline », from a page asked while Jellyfin restarted: gone before what it restarted for is said.
+            if (_offlineShown) await RetryJellyfinAsync(saysStill: false);
             if (ReferenceEquals(session, Session)) Notice(MiraWeb.Restarted(serving));
         }
         finally { _extensionRestarting = false; }

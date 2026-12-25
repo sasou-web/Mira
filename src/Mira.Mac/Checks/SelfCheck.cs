@@ -182,6 +182,22 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=home-out: the session of a home's profile over, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "home-out")
+            {
+                await window.SignOutAsync(); await Until(() => window.Login is not null, 5);
+                mock.HomeOn = true; window.Login!.Server = MockJellyfin.Server;
+                await window.OfferHomeForCheckAsync(MockJellyfin.Server, "Jellyfin du contrôle", "check-server");
+                await Until(() => window.Family is { Shown: FamilyView.Stage.Join }, 5);
+                window.Family!.Password = MockJellyfin.HomePassword; window.Family.PressForCheck("join");
+                await Until(() => window.Family is { Shown: FamilyView.Stage.Hall, Tiles.Count: 2 }, 10);
+                window.Family!.ClickTile("Sam");
+                await Until(() => window.Session is not null && window.Family is null && window.Current is HomePage, 15);
+                await HomeOutAsync(window, mock, output, Check, Capture);
+                exit = results.Count > 0 && results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=home-moved: a home whose Jellyfin the router moved, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "home-moved")
             {
@@ -2324,6 +2340,7 @@ public static partial class SelfCheck
                     Check(await Until(() => !family.RetryShown && family.Tiles.Count == 2, 10), "foyer : « Réessayer » retrouve les profils", family.HallStatus ?? "");
                     family.PressForCheck("escape");
                     Check(await Until(() => window.Family is null, 3), "foyer : Échap revient à la bibliothèque");
+                    await HomeOutAsync(window, mock, output, Check, Capture);
                     // A home link that has ended: said on its card, nothing to join.
                     var data = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { v = 1, name = "Maison de Sam", id = "other-server", url = "http://100.88.12.34:8096", key = "tskey-auth-ended", until = DateTimeOffset.UtcNow.AddHours(-1).ToUnixTimeSeconds() });
                     window.OpenLink(Mira.Core.Family.HomeLink.App + Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_'));

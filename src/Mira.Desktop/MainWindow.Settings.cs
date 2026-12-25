@@ -16,6 +16,12 @@ namespace Mira.Desktop;
 
 public partial class MainWindow
 {
+    /// <summary>Settings and Help closed at once, their account gone (another one opens, or a page comes over them).</summary>
+    private void CloseSheets()
+    {
+        if (SettingsOverlay.Visibility == Visibility.Visible) AutoSaveSettings();
+        SettingsOverlay.Visibility = GuideOverlay.Visibility = Visibility.Collapsed; ForgetBackdrop(); UpdateNavigation();
+    }
     private async Task CloseSettingsAnimatedAsync() { AutoSaveSettings(); await HideSheetAsync(SettingsOverlay, SettingsSheet); ForgetBackdrop(); UpdateNavigation(); UpdateHeroClock(); GiveFocusBack(ref _settingsOrigin); }
     /// <summary>What had the keyboard focus when a page opened (settings, guide, collections, « What's new », an invitation, « Identify… », « Watch now »): it gets it back on closing.</summary>
     private IInputElement? _settingsOrigin, _guideOrigin, _collectionOrigin, _whatsNewOrigin, _inviteOrigin, _identifyOrigin, _watchNowOrigin;

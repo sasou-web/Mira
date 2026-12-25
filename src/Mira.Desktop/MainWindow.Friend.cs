@@ -183,7 +183,7 @@ public partial class MainWindow
         // Opened over « Who's watching? »: back to it.
         if (_client is null && _home is not null && LoginOverlay.Visibility != Visibility.Visible) { ShowHall(); _ = RefreshHallAsync(); return; }
         await HideFamilyAsync();
-        if (_client is null && LoginOverlay.Visibility != Visibility.Visible) { Motion.Reveal(LoginOverlay); ShowSignInForm(); FocusLogin(); }
+        if (_client is null && LoginOverlay.Visibility != Visibility.Visible) { Motion.Reveal(LoginOverlay); ShowSignedOutForm(); FocusLogin(); }
     }
 
     /// <summary>« I have an address instead »: the usual sign-in.</summary>

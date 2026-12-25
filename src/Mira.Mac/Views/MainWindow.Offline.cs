@@ -158,8 +158,8 @@ public sealed partial class MainWindow
                     await Task.Run(() => { foreach (var gone in refused) OfflineCopies.Delete(gone); });
                     return;
                 }
-                // Jellyfin out of reach, or the connection cut: it goes on once Jellyfin answers again (Reached).
-                catch (Exception ex) when (ex is HttpIOException or OperationCanceledException or HttpRequestException { StatusCode: null }) { return; }
+                // Jellyfin out of reach, the connection cut, or Jellyfin still starting: it goes on once Jellyfin answers again (Reached).
+                catch (Exception ex) when (ex is HttpIOException or OperationCanceledException or HttpRequestException { StatusCode: null or System.Net.HttpStatusCode.ServiceUnavailable }) { return; }
                 // An answer that will not change by itself (an error of Jellyfin, a full disk): said, and this copy waits for a click.
                 catch (Exception ex) when (Errors.Expected(ex))
                 {

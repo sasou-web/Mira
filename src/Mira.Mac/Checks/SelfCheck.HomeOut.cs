@@ -1,0 +1,83 @@
+using Avalonia.Controls;
+using Mira.Core.Family;
+using Mira.Mac.Views;
+
+namespace Mira.Mac.Checks;
+
+public static partial class SelfCheck
+{
+    /// <summary>
+    /// The session of a home's profile over on Jellyfin (tried on Windows, 2026-12-25): « Who's watching? » says so, still in
+    /// the home; out of it (the home's password changed), its card asks for the new one. Never the Jellyfin sign-in form,
+    /// whose password the family does not have. Back in the home, « Ask every time Mira opens » is as it was. Turned off by
+    /// its administrator, the home is forgotten and the sign-in form says so. « Offline » lasts until Jellyfin, back from a
+    /// restart, serves its pages. Called with a profile open, over its library; Sam's is open afterwards (<c>21h-home-session-over</c>).
+    /// </summary>
+    private static async Task HomeOutAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        const string what = "foyer, séance du profil finie : ";
+        string State() => $"{window.Family?.Shown.ToString() ?? (window.Login is null ? "bibliothèque" : "formulaire de Jellyfin")}, « {window.Family?.HallStatus ?? window.Family?.JoinErrorText ?? window.Login?.Error} », « Ask every time » {window.Home?.AskEveryOpening}";
+        async Task<bool> Sam() { window.Family?.ClickTile("Sam"); return await Until(() => window.Session?.Connection.UserName == "Sam" && window.Family is null && window.Current is HomePage, 15); }
+
+        // Jellyfin restarted: it answers its ping before its pages (503). « Offline » stays until they come, then goes by itself.
+        mock.Unreachable = true;
+        await window.RefreshPagesAsync(fromServer: true);
+        var offline = await Until(() => window.OfflineBadgeText is not null, 5);
+        mock.Unreachable = false; mock.Starting = true;
+        await window.OwnTryForCheck();
+        var held = window.OfflineBadgeText is not null;
+        await Task.Delay(4000); held &= window.OfflineBadgeText is not null;
+        mock.Starting = false;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var lifted = await Until(() => window.OfflineBadgeText is null, 8);
+        check(offline && held && lifted && !window.Unanswered, "Jellyfin qui redémarre : « Offline » reste tant qu’il répond 503, puis part tout seul en quelques secondes", $"hors connexion {offline}, gardé pendant 4 s {held}, parti {(lifted ? $"{clock.Elapsed.TotalSeconds:0.0} s après" : "jamais")}");
+
+        // Still in the home (signed out from Jellyfin's dashboard), seen by Mira's own refresh: the hall, with why, and a
+        // profile opens again; the same found out as Mira opens.
+        mock.Expired = true;
+        await window.RefreshPagesAsync(fromServer: true);
+        var hall = await Until(() => window.Family is { Shown: FamilyView.Stage.Hall, Tiles.Count: 2 } family && family.HallStatus == HomeText.ProfileEnded && window.Session is null, 10);
+        await Task.Delay(700); capture(window, output, "21h-home-session-over");
+        check(hall && window.Family?.HallStatus == HomeText.ProfileEnded && window.Login is null && window.Current is null && window.Profile.LoadConnection() is null, what + "« Qui regarde ? » le dit, jamais le formulaire de Jellyfin", State());
+        mock.Expired = false;
+        check(await Sam(), what + "un profil se rouvre d’un clic", State());
+        mock.Expired = true;
+        await window.OpenAccountAtStartForCheckAsync();
+        var atStart = await Until(() => window.Session is null && window.Family is { Shown: FamilyView.Stage.Hall } family && family.HallStatus == HomeText.ProfileEnded, 10);
+        await Task.Delay(1200);
+        check(atStart && window.Login is null && window.Family?.HallStatus == HomeText.ProfileEnded, what + "vue à l’ouverture de Mira, dite aussi et encore là après", State());
+        mock.Expired = false;
+        await Sam();
+
+        // The home's password changed elsewhere: the card of the home, then in again as before.
+        window.HallForCheck(); await Until(() => window.Family is { Shown: FamilyView.Stage.Hall }, 5);
+        window.Family!.Ask = true; await Until(() => window.Profile.LoadHome()?.AskEveryOpening == true, 5);
+        window.Family.PressForCheck("escape"); await Until(() => window.Family is null, 3);
+        mock.Expired = mock.HomeForgot = true;
+        await window.RefreshPagesAsync();
+        var card = await Until(() => window.Family is { Shown: FamilyView.Stage.Join, CanJoin: true, JoinErrorText.Length: > 0 }, 10);
+        check(card && window.Login is null && window.Session is null, what + "hors du foyer, le mot de passe du foyer demandé, pas celui de Jellyfin", State());
+        mock.Expired = false;
+        if (!card) { mock.HomeForgot = false; return; }
+        window.Family!.Password = MockJellyfin.HomePassword; window.Family.PressForCheck("join");
+        var back = await Until(() => window.Family is { Shown: FamilyView.Stage.Hall, Tiles.Count: 2 }, 10);
+        check(back && window.Family!.Ask && await Until(() => window.Profile.LoadHome()?.AskEveryOpening == true, 5), what + "revenu dans le foyer, « Ask every time Mira opens » resté allumé", State());
+        window.Family!.Ask = false; await Until(() => window.Profile.LoadHome()?.AskEveryOpening == false, 5);
+        check(await Sam(), what + "revenu dans le foyer, son profil s’ouvre", State());
+
+        // Turned off by its administrator: no card for the password of a home that no longer exists, forgotten on this Mac.
+        mock.HomeOn = false; mock.Expired = true;
+        await window.RefreshPagesAsync(fromServer: true);
+        var off = await Until(() => window.Login is not null && window.Family is null, 10);
+        await Task.Delay(500); capture(window, output, "21i-home-turned-off");
+        check(off && window.Home is null && window.Profile.LoadHome() is null && window.Login?.Error == HomeText.TurnedOffSignIn("Jellyfin du contrôle") && window.Login.Server == MockJellyfin.Server && window.Login.User == "Sam",
+            "foyer désactivé : la connexion le dit, son serveur et son nom écrits, le foyer oublié sur ce Mac", $"{State()}, serveur « {window.Login?.Server} », nom « {window.Login?.User} »");
+        mock.HomeOn = true; mock.Expired = false;
+        if (window.Login is null) return;
+        await window.OfferHomeForCheckAsync(MockJellyfin.Server, "Jellyfin du contrôle", "check-server");
+        await Until(() => window.Family is { Shown: FamilyView.Stage.Join }, 5);
+        window.Family!.Password = MockJellyfin.HomePassword; window.Family.PressForCheck("join");
+        await Until(() => window.Family is { Shown: FamilyView.Stage.Hall, Tiles.Count: 2 }, 10);
+        check(await Sam(), "foyer réactivé : rejoint de nouveau, son profil s’ouvre", State());
+    }
+}

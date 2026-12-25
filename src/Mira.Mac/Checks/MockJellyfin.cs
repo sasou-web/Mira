@@ -54,6 +54,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public (string User, Task Until)? SlowPreferences { get; set; }
     /// <summary>The account's session ended on Jellyfin: every request of it answered 401.</summary>
     public bool Expired { get; set; }
+    /// <summary>Jellyfin back from a restart: its ping and its public page answer, 503 to the rest until it has started.</summary>
+    public bool Starting { get; set; }
     /// <summary>Genres besides the library's own three, for their row to be longer than the window.</summary>
     public int MoreGenres { get; set; }
     /// <summary>Where the « Watch now » under way stands (the PC of Jellyfin's Mira says it); null: the relay forgot it.</summary>
@@ -222,9 +224,11 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         // Reached over a network (TailnetBench: through Mira's Tailscale node): the sign-in, and the file as it is streamed.
         if (path == "System/Info/Public") return Json(new { Id = "check-server", ServerName = "Jellyfin du contrôle", Version = "10.10.7", ProductName = "Jellyfin Server" });
         if (path == "System/Ping") return Json("Jellyfin Server");
+        if (Starting) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
         if (request.Method == HttpMethod.Post && path == "Users/AuthenticateByName") return Json(new { AccessToken = "check-token", ServerId = "check-server", User = new { Id = UserId, Name = "Contrôle" } });
         // Jellyfin forgot this session's token (signed out from its dashboard): every request of the account refused.
-        if (Expired && path != "Sessions/Logout") return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        // The home's own answers take no session: the home token alone.
+        if (Expired && path is not ("Sessions/Logout" or "Mira/home" or "Mira/home/join" or "Mira/home/profiles" or "Mira/home/open" or "Mira/home/close" or "Mira/home/leave")) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
         if (await SeasonLineAsync(request, path, query, cancellationToken) is { } line) return line;
         if (await ArrivingAsync(request, path, query, cancellationToken) is { } arriving) return arriving;
         if (path == "Playback/BitrateTest") return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[Math.Clamp(int.TryParse(query["size"], out var size) ? size : 0, 0, 10_000_000)]) };

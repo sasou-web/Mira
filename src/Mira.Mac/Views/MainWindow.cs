@@ -375,10 +375,12 @@ public sealed partial class MainWindow : Window
         var family = Family;
         _overlay.Children.Clear(); _overlay.Children.Add(login);
         if (family is not null) { _overlay.Children.Add(family); _rail.IsVisible = false; }
-        _history.Clear(); _forward.Clear(); _kept.Clear(); Host(null);
+        DropPages();
         // A party link opened while Mira was starting, before any account: its first name is asked now.
         if (_invite is { Party: not null }) _ = OfferInviteAsync();
     }
+    /// <summary>No account open any more: none of its pages under what shows instead.</summary>
+    private void DropPages() { _history.Clear(); _forward.Clear(); _kept.Clear(); Host(null); }
     /// <summary>Opens the library of a signed-in account.</summary>
     public async Task ActivateAsync(Connection connection, HttpMessageHandler? handler = null)
     {
@@ -420,6 +422,8 @@ public sealed partial class MainWindow : Window
             {
                 if (!ReferenceEquals(session, Session)) return;
                 if (open && opened) Changed();
+                // Jellyfin answers again (restarted, back on the network): « Offline » goes as soon as it serves its pages, as on Windows, not at the next try.
+                if (open && _offlineSince is not null) _ = RetryJellyfinAsync(saysStill: false);
                 opened |= open; _listening = open; Group.Listening(session, open);
             });
             session.Listen(() => Dispatcher.UIThread.Post(Changed), Listening, (type, data) => Dispatcher.UIThread.Post(() => Group.Message(session, type, data)),
@@ -1019,9 +1023,9 @@ public sealed partial class MainWindow : Window
         if (Current is { } page)
         {
             var asked = Session;
-            try { await page.RefreshAsync(); _unanswered = false; }
+            try { await page.RefreshAsync(); _unanswered = false; _startingTries = 0; }
             catch (Exception ex) when (LeftBehind(asked, ex)) { }
-            catch (Exception ex) when (Errors.Expected(ex)) { if (!Unreached(ex) && !fromServer) Say(ex); }
+            catch (Exception ex) when (Errors.Expected(ex)) { if (!Unreached(ex)) { if (fromServer) RefusedQuietly(asked, ex); else Say(ex); } }
         }
     }
     /// <summary>
@@ -1051,30 +1055,50 @@ public sealed partial class MainWindow : Window
         if (Tailnet.Says(Session?.Connection.Server, error) is { } said) Notice(said.Text, said.Action, said.Act, sticky: said.Action is not null);
         else Notice(Errors.Friendly(error), tone: NoticeTone.Error);
     }
-    private async Task SayRefusedAsync(Session session, Exception error)
+    /// <summary>
+    /// Mira's own refresh refused, about which nothing is said: Jellyfin still starting is asked again soon
+    /// (<see cref="AskAgainSoon"/>), and a session that is over leads where it does after a click (<see cref="SessionEndedAsync"/>),
+    /// as on Windows; the page stayed on screen, and « Play » asked for a Jellyfin password (2026-12-25).
+    /// </summary>
+    private void RefusedQuietly(Session? asked, Exception error)
+    {
+        if (asked is null || InParty) return;
+        if (error is HttpRequestException { StatusCode: System.Net.HttpStatusCode.ServiceUnavailable }) AskAgainSoon();
+        else if (error is UnauthorizedAccessException && Player is null) _ = SessionOverAsync(asked);
+    }
+    private async Task SayRefusedAsync(Session session, Exception error) { if (!await SessionOverAsync(session)) SayNow(error); }
+    /// <summary>Jellyfin refused something of <paramref name="session"/>: true once it says that the session itself is over, what follows then shown (<see cref="SessionEndedAsync"/>), or when another account is open since.</summary>
+    internal async Task<bool> SessionOverAsync(Session session)
     {
         bool valid;
         try { valid = await session.Client.SessionValidAsync(session.Lifetime); }
-        catch (Exception ex) when (Errors.Expected(ex)) { valid = true; }
-        if (!ReferenceEquals(session, Session)) return;
-        if (valid) SayNow(error);
-        else await SessionEndedAsync(session);
+        catch (Exception ex) when (Errors.Expected(ex) || ex is ObjectDisposedException) { valid = true; }
+        if (!ReferenceEquals(session, Session)) return true;
+        if (valid) return false;
+        await SessionEndedAsync(session);
+        return true;
     }
     private bool _endingSession;
     /// <summary>
     /// Jellyfin no longer knows this account's token (signed out from its dashboard, password changed, device removed):
-    /// the sign-in form, server and name filled in, as on Windows, rather than a notice on every page. The reports not
-    /// sent wait in SQLite; the account's cache and copies stay on this Mac for the same account.
+    /// the sign-in form, server and name filled in, as on Windows, rather than a notice on every page. The session of a
+    /// home's profile (the home's password changed, this Mac or the profile taken out of it): « Who's watching? », which
+    /// asks the home; never a Jellyfin password the family does not have. The reports not sent wait in SQLite; the
+    /// account's cache and copies stay on this Mac for the same account.
     /// </summary>
     internal async Task SessionEndedAsync(Session session)
     {
         if (_endingSession || !ReferenceEquals(session, Session)) return;
+        var profile = _home is not null && Mira.Core.Family.HomeStart.IsProfileSession(session.Connection);
+        // Another profile opening on this Mac ends the session of the one before: nothing to say of it.
+        if (profile && _familyBusy) return;
         _endingSession = true;
         try
         {
             await StopPlaybackAsync();
             await Task.Run(Profile.ClearConnection);
             await CloseSessionAsync(); SetPhoto(null);
+            if (profile) { await ProfileEndedAsync(); return; }
             ShowLogin(L("Jellyfin a mis fin à la session de ce compte (déconnecté depuis son tableau de bord, ou mot de passe changé). Reconnecte-toi.",
                 "Jellyfin ended this account’s session (signed out from its dashboard, or the password changed). Sign in again."));
             if (Login is { } login) { login.Server = session.Connection.Server; login.User = session.Connection.UserName; login.FocusPassword(); }
