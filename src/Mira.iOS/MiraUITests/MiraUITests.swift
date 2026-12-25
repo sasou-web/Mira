@@ -1469,9 +1469,8 @@ final class MiraUITests: MiraUITestCase {
         // At home: the address typed, the home found there.
         let address = app.textFields["login.address"]
         XCTAssertTrue(address.waitForExistence(timeout: 10), "« I have my own account » did not bring the sign-in back")
-        focus(address)
-        address.typeText(Self.server)
-        app.buttons["login.continue"].tap()
+        enter(Self.server, into: address)
+        tapWhenEnabled(app.buttons["login.continue"], else: signInShows(app))
         XCTAssertTrue(app.descendants(matching: .any)["family.join"].waitForExistence(timeout: 15), "The server's home was not offered")
         let password = app.secureTextFields["family.password"]
         XCTAssertTrue(password.waitForExistence(timeout: 5), "No home password field")

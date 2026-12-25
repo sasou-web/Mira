@@ -91,9 +91,8 @@ class MiraUITestCase: XCTestCase {
     func signIn(_ app: XCUIApplication, password: String) {
         let address = app.textFields["login.address"]
         XCTAssertTrue(address.waitForExistence(timeout: 10))
-        focus(address)
-        address.typeText(Self.server)
-        app.buttons["login.continue"].tap()
+        enter(Self.server, into: address)
+        tapWhenEnabled(app.buttons["login.continue"], else: signInShows(app))
         signInAccount(app, password: password)
     }
 
@@ -101,14 +100,23 @@ class MiraUITestCase: XCTestCase {
     @MainActor
     func signInAccount(_ app: XCUIApplication, user: String = "ogsas", password: String) {
         let username = app.textFields["login.username"]
-        XCTAssertTrue(username.waitForExistence(timeout: 15), "The server was not found")
+        XCTAssertTrue(username.waitForExistence(timeout: 15), "The server was not found: \(signInShows(app))")
         focus(username)
         // Return goes on to the password, as a person would.
         username.typeText(user + "\n")
         let field = app.secureTextFields["login.password"]
         focus(field)
         field.typeText(password)
-        app.buttons["login.signin"].tap()
+        tapWhenEnabled(app.buttons["login.signin"])
+    }
+
+    /// What the sign-in shows, for the message of a test it stopped: the address as typed, Continue, every text.
+    @MainActor
+    func signInShows(_ app: XCUIApplication) -> String {
+        let address = app.textFields["login.address"], next = app.buttons["login.continue"]
+        let texts = app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label).joined(separator: " | ")
+        return "address « \(address.exists ? address.value as? String ?? "" : "no field") », "
+            + "Continue \(next.exists ? (next.isEnabled ? "enabled" : "disabled") : "gone"), texts: \(texts)"
     }
 
     /// Gives a field the keyboard: a tap can land while the form still scrolls clear of the keyboard and miss.
@@ -123,13 +131,27 @@ class MiraUITestCase: XCTestCase {
         XCTFail("\(field.identifier) never got the keyboard")
     }
 
+    /// Types a text in an empty field, again if none of it arrived: the first keys of a new simulator can be lost, its
+    /// keyboard still coming up (docs/PIEGES.md, « iPhone »). A text cut short is left as it is, for the test to fail on.
+    @MainActor
+    func enter(_ text: String, into field: XCUIElement) {
+        for _ in 0..<3 {
+            focus(field)
+            field.typeText(text)
+            // An empty field gives its placeholder as its value.
+            if waitFor({ ![nil, "", field.placeholderValue].contains(field.value as? String) }, timeout: 3) { return }
+            print("MIRA-RECETTE typed again: nothing reached \(field.identifier)")
+        }
+    }
+
     /// A button that SwiftUI enables from what was just typed: on a slow runner, the typed text reaches the view's state
     /// after XCTest's next tap, which then lands on a button still disabled and does nothing (« Create » of a collection).
     @MainActor
-    func tapWhenEnabled(_ button: XCUIElement, timeout: TimeInterval = 10) {
+    func tapWhenEnabled(_ button: XCUIElement, timeout: TimeInterval = 10, else shown: @autoclosure () -> String = "") {
+        if button.exists, button.isEnabled { return button.tap() }
         let enabled = NSPredicate(format: "exists == true AND isEnabled == true")
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: button)], timeout: timeout), .completed,
-                       "\(button.identifier) never became enabled")
+                       "\(button.identifier) never became enabled \(shown())")
         button.tap()
     }
 
