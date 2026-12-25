@@ -1,5 +1,5 @@
 {
-  "about": "« Mettre à la Corbeille » (TitleFiles, Windows on the PC of Jellyfin): what goes with a film, an episode or a season. « files » are made under a fresh folder (the libraries: « Films » and « Séries »), « item » is the title as Jellyfin gives it (Path, ParentIndexNumber), « others » its other parts and versions, « series » its series' folder, « season » a season (with « seasonFolder » as Jellyfin gives it, « episodes » the paths of its episodes' files). « goes » is what goes, in order; null: nothing (outside the libraries, no longer there). Never a series' folder for less than the series, never a library folder.",
+  "about": "« Mettre à la Corbeille » (TitleFiles, Windows on the PC of Jellyfin): what goes with a film, an episode or a season. « files » are made under a fresh folder (« libraries »: « Films » and « Séries » unless given), « item » is the title as Jellyfin gives it (Path, ParentIndexNumber), « others » its other parts and versions, « series » its series' folder, « season » a season (with « seasonFolder » as Jellyfin gives it, « episodes » the paths of its episodes' files). « goes » is what goes, in order; null: nothing (outside the libraries, no longer there). Never a series' folder for less than the series, never a library folder.",
   "cases": [
     {
       "name": "An episode: its video, its subtitles, its .nfo and its picture; never the episode beside it nor its files",
@@ -89,6 +89,87 @@
       "item": { "Type": "Episode", "Path": "Séries/Show/Season 09/Show S09E01.mkv", "ParentIndexNumber": 9 },
       "series": "Séries/Show",
       "goes": null
+    },
+    {
+      "name": "Films sharing a folder in formats Mira doesn't sort (.ogm, .iso, a DVD): the film's own files, never theirs",
+      "files": ["Films/Old/Alien.mkv", "Films/Old/Alien.nfo", "Films/Old/Heat.ogm", "Films/Old/Ronin.iso", "Films/Old/Brazil/VIDEO_TS/VTS_01_1.VOB"],
+      "item": { "Type": "Movie", "Path": "Films/Old/Alien.mkv" },
+      "goes": ["Films/Old/Alien.mkv", "Films/Old/Alien.nfo"]
+    },
+    {
+      "name": "The same with a DVD alone beside it",
+      "files": ["Films/Discs/Alien.mkv", "Films/Discs/Brazil/VIDEO_TS/VIDEO_TS.IFO", "Films/Discs/Brazil/VIDEO_TS/VTS_01_1.VOB"],
+      "item": { "Type": "Movie", "Path": "Films/Discs/Alien.mkv" },
+      "goes": ["Films/Discs/Alien.mkv"]
+    },
+    {
+      "name": "« Alien.Directors.Cut.nfo » is the .ogm's, not Alien's",
+      "files": ["Films/Old2/Alien.mkv", "Films/Old2/Alien.nfo", "Films/Old2/Alien.Cut.divx", "Films/Old2/Alien.Cut.nfo", "Films/Old2/Alien.Cut.jpg"],
+      "item": { "Type": "Movie", "Path": "Films/Old2/Alien.mkv" },
+      "goes": ["Films/Old2/Alien.mkv", "Films/Old2/Alien.nfo"]
+    },
+    {
+      "name": "An episode whose season is in old formats: its files, never the season",
+      "files": ["Séries/Old/Season 01/Old S01E01.mkv", "Séries/Old/Season 01/Old S01E02.ogm", "Séries/Old/Season 01/Old S01E03.rmvb", "Séries/Old/season01-poster.jpg"],
+      "item": { "Type": "Episode", "Path": "Séries/Old/Season 01/Old S01E01.mkv", "ParentIndexNumber": 1 },
+      "series": "Séries/Old",
+      "goes": ["Séries/Old/Season 01/Old S01E01.mkv"]
+    },
+    {
+      "name": "A film alone with its theme music and its bonus in an old format: the folder, as before",
+      "files": ["Films/Solo/Solo.mkv", "Films/Solo/theme.ogg", "Films/Solo/Extras/Making of.divx"],
+      "item": { "Type": "Movie", "Path": "Films/Solo/Solo.mkv" },
+      "goes": ["Films/Solo"]
+    },
+    {
+      "name": "A film's versions in two folders, grouped in Jellyfin: both folders, or it comes back",
+      "files": ["Films/Dune 1080/Dune (2021).mkv", "Films/Dune 1080/Dune (2021).nfo", "Films/Dune 4K/Dune (2021) 4K.mkv"],
+      "item": { "Type": "Movie", "Path": "Films/Dune 1080/Dune (2021).mkv" },
+      "others": ["Films/Dune 4K/Dune (2021) 4K.mkv"],
+      "goes": ["Films/Dune 1080", "Films/Dune 4K"]
+    },
+    {
+      "name": "The same, one version beside another film: that folder stays",
+      "files": ["Films/Dune/Dune (2021).mkv", "Films/Mix4K/Dune (2021) 4K.mkv", "Films/Mix4K/Dune (2021) 4K.nfo", "Films/Mix4K/Heat (1995).mkv"],
+      "item": { "Type": "Movie", "Path": "Films/Dune/Dune (2021).mkv" },
+      "others": ["Films/Mix4K/Dune (2021) 4K.mkv"],
+      "goes": ["Films/Dune", "Films/Mix4K/Dune (2021) 4K.mkv", "Films/Mix4K/Dune (2021) 4K.nfo"]
+    },
+    {
+      "name": "An episode's versions in two seasons' folders: its files, never one folder without the other",
+      "files": ["Séries/Two/Season 01/Two S01E01.mkv", "Séries/Two/Season 01 4K/Two S01E01 4K.mkv", "Séries/Two/season01-poster.jpg"],
+      "item": { "Type": "Episode", "Path": "Séries/Two/Season 01/Two S01E01.mkv", "ParentIndexNumber": 1 },
+      "others": ["Séries/Two/Season 01 4K/Two S01E01 4K.mkv"],
+      "series": "Séries/Two",
+      "goes": ["Séries/Two/Season 01/Two S01E01.mkv", "Séries/Two/Season 01 4K/Two S01E01 4K.mkv"]
+    },
+    {
+      "name": "An episode in a folder of its own: that folder, never the season's picture",
+      "files": ["Séries/Own/Season 01/Own.S01E01-GRP/Own.S01E01-GRP.mkv", "Séries/Own/Season 01/Own.S01E02-GRP/Own.S01E02-GRP.mkv", "Séries/Own/season01-poster.jpg"],
+      "item": { "Type": "Episode", "Path": "Séries/Own/Season 01/Own.S01E01-GRP/Own.S01E01-GRP.mkv", "ParentIndexNumber": 1 },
+      "series": "Séries/Own",
+      "goes": ["Séries/Own/Season 01/Own.S01E01-GRP"]
+    },
+    {
+      "name": "The same right in the series' folder",
+      "files": ["Séries/Own2/Own2.S01E01-GRP/Own2.S01E01-GRP.mkv", "Séries/Own2/Own2.S01E02-GRP/Own2.S01E02-GRP.mkv", "Séries/Own2/season01-poster.jpg"],
+      "item": { "Type": "Episode", "Path": "Séries/Own2/Own2.S01E01-GRP/Own2.S01E01-GRP.mkv", "ParentIndexNumber": 1 },
+      "series": "Séries/Own2",
+      "goes": ["Séries/Own2/Own2.S01E01-GRP"]
+    },
+    {
+      "name": "A library inside another, taken for a series: nothing",
+      "libraries": ["Séries", "Séries/Anime"],
+      "files": ["Séries/Anime/Show/Season 01/Show S01E01.mkv"],
+      "item": { "Type": "Series", "Path": "Séries/Anime" },
+      "goes": null
+    },
+    {
+      "name": "The only film right in a library inside another: its files, never the library",
+      "libraries": ["Films", "Films/Kids"],
+      "files": ["Films/Kids/Up.mkv", "Films/Kids/Up.nfo", "Films/Kids/collection.xml"],
+      "item": { "Type": "Movie", "Path": "Films/Kids/Up.mkv" },
+      "goes": ["Films/Kids/Up.mkv", "Films/Kids/Up.nfo"]
     }
   ]
 }

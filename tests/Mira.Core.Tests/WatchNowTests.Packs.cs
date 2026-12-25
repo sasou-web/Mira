@@ -307,6 +307,104 @@ internal static partial class WatchNowTests
             Assert(held.State == "stoppedDL" && Skipped(held) == "" && pc.Qb.Deleted.Count == 0, $"As it was: {held.State}, skipped {Skipped(held)}");
         });
 
+        await Test("Lire un téléchargement en cours : « Arrêter et supprimer » supprime toujours, déjà dans qBittorrent ou lu une deuxième fois", async () =>
+        {
+            // TorLink's: played, closed, a minute passes; played again later, then « Stop and delete ».
+            using var pc = new Pc();
+            await pc.AskAsync(Episode(First, pack, 2));
+            var show = pc.Qb.Torrents[pack] = Season();
+            await pc.StepAsync();
+            pc.Qb.Arrive(pack, 16, 6); pc.Qb.Arrive(pack, 30, 2);
+            await pc.StepAsync();
+            await pc.OrderAsync(First, "keep");
+            pc.Read.Clear();
+            await pc.StepAsync(60);
+            await pc.AskAsync(Episode(Second, pack, 2));
+            await pc.StepAsync();
+            Assert(pc.State(Second).Phase == LivePhase.Ready && pc.Qb.Deleted.Count == 0, "Played again: " + pc.State(Second));
+            await pc.OrderAsync(Second, "delete");
+            Assert(pc.Qb.Deleted.SequenceEqual([pack]) && pc.State(Second) is { Phase: LivePhase.Failed, Failure: LiveFailure.Cancelled }, "The second time too: " + pc.State(Second));
+            await pc.StepAsync();
+            Assert(!pc.Agent.Unfinished(pack) && !pc.Agent.Busy, "Nothing left of it");
+
+            // In qBittorrent before « Play » (a pasted link, a private site's).
+            var there = new string('b', 40); const string third = "00000000000000000000000000000003";
+            pc.Qb.Torrents[there] = Season();
+            await pc.AskAsync(Episode(third, there, 2));
+            pc.Qb.Arrive(there, 16, 6); pc.Qb.Arrive(there, 30, 2);
+            await pc.StepAsync();
+            await pc.OrderAsync(third, "delete");
+            Assert(pc.Qb.Deleted.SequenceEqual([pack, there]), "There before: deleted too, " + string.Join(", ", pc.Qb.Deleted));
+
+            // Someone else watches it: theirs stays, and the last one decides.
+            var both = new string('c', 40); const string fourth = "00000000000000000000000000000004", fifth = "00000000000000000000000000000005";
+            pc.Qb.Torrents[both] = Season();
+            await pc.AskAsync(Episode(fourth, both, 1));
+            await pc.AskAsync(Episode(fifth, both, 2));
+            await pc.OrderAsync(fourth, "delete");
+            Assert(pc.Qb.Deleted.Count == 2 && pc.State(fifth).Phase != LivePhase.Failed, "Watched by someone else: left");
+            await pc.OrderAsync(fifth, "delete");
+            Assert(pc.Qb.Deleted.SequenceEqual([pack, there, both]), "The last one deletes it");
+
+            // Finished without this episode (left out of it): only the episode goes, the rest is in the library and shared.
+            var done = new string('d', 40); const string sixth = "00000000000000000000000000000006";
+            var partial = pc.Qb.Torrents[done] = Season();
+            partial.Skipped.Add(1); pc.Qb.Arrive(done, 0, 16); pc.Qb.Arrive(done, 32, 17);
+            partial.State = "stalledUP";
+            await pc.AskAsync(Episode(sixth, done, 2));
+            Assert(Skipped(partial) == "", "Wanted now: " + Skipped(partial));
+            await pc.OrderAsync(sixth, "delete");
+            Assert(pc.Qb.Deleted.Count == 3 && Skipped(partial) == "1", $"Only the episode: {pc.Qb.Deleted.Count} deleted, skipped {Skipped(partial)}");
+
+            // TorLink didn't answer yet that its copy goes: it goes too, never taken up again.
+            using var late = new Pc();
+            await late.AskAsync(Episode(First, pack, 2));
+            late.Qb.Torrents[pack] = Season();
+            await late.StepAsync();
+            await late.OrderAsync(First, "delete");
+            Assert(late.Qb.Deleted.SequenceEqual([pack]) && late.TorLink.SequenceEqual(["pause a", "delete a"]), "TorLink's copy too: " + string.Join(", ", late.TorLink));
+        });
+
+        await Test("Lire un téléchargement en cours : « Annuler » sur un titre déjà lu le laisse se télécharger ; l'ordre « delete » passe par le relais", async () =>
+        {
+            var now = DateTimeOffset.Parse("2026-12-25T12:00:00Z");
+            LiveState At(LivePhase phase) => new(First, phase, 0, null, 0, 0, 0, 0, null, null, 1, 1, null);
+            Assert(!WatchNow.HasPlayed(0, null) && !WatchNow.HasPlayed(0, At(LivePhase.Loading)) && !WatchNow.HasPlayed(0, At(LivePhase.Slow)), "Never played: given up");
+            Assert(WatchNow.HasPlayed(1, At(LivePhase.Loading)) && WatchNow.HasPlayed(0, At(LivePhase.Stalled)), "Closed once, or its source silent since: it downloads on");
+
+            var relay = new TorLinkRelay(() => now);
+            const string me = "0123456789abcdef0123456789abcdef";
+            LiveRelease Film(char hash) => new($"magnet:?xt=urn:btih:{new string(hash, 40)}&dn=Film", "Film.2024.1080p", 1, 9, "yts");
+            relay.LiveExchange("pc-1", new LiveAgentReport([]));
+            var (id, _) = relay.LiveStartReleases(me, true, [Film('a')], null, null, null, null);
+            relay.LiveExchange("pc-1", new LiveAgentReport([]));
+            relay.LiveExchange("pc-1", new LiveAgentReport([new(At(LivePhase.Ready) with { Id = id! }, null, 0, 0, null)]));
+            Assert(relay.LiveOrder(id!, me, false, "delete") == true, "Taken");
+            Assert(relay.LiveExchange("pc-1", new LiveAgentReport([])).Controls is [{ Action: "stop" }], "A Mira older than the order: told to stop, as before");
+            var (other, _) = relay.LiveStartReleases(me, true, [Film('b')], null, null, null, null);
+            relay.LiveExchange("pc-1", new LiveAgentReport([], Deletes: true));
+            relay.LiveExchange("pc-1", new LiveAgentReport([new(At(LivePhase.Ready) with { Id = other! }, null, 0, 0, null)], Deletes: true));
+            Assert(relay.LiveOrder(other!, me, false, "delete") == true, "Taken");
+            // Cancelled, then « Play » at once: a new one, not the one that is stopping (it closed by itself a second later).
+            var (again, _) = relay.LiveStartReleases(me, true, [Film('b')], null, null, null, null);
+            Assert(again is not null && again != other, "Asked again: a new one");
+            var told = relay.LiveExchange("pc-1", new LiveAgentReport([], Deletes: true));
+            Assert(told.Controls is [{ Action: "delete" }] && told.Starts.Count == 1 && told.Next == 1, "Handed: " + string.Join(", ", told.Controls));
+            Assert(relay.LiveStartReleases(me, true, [Film('b')], null, null, null, null).Id == again, "Its order taken by the agent, still the new one");
+
+            // An extension older than the order doesn't know its address: « stop », as before.
+            foreach (var older in new[] { true, false })
+            {
+                var asked = new List<string>();
+                using var client = new JellyfinClient(new Connection("http://nas:8096/", "u", "Alex", "t", "d"), new Handler(request =>
+                {
+                    asked.Add(request.RequestUri!.Segments[^1]);
+                    return Task.FromResult(new HttpResponseMessage(older && asked[^1] == "delete" ? System.Net.HttpStatusCode.NotFound : System.Net.HttpStatusCode.NoContent));
+                }));
+                Assert(await client.LiveDeleteAsync(First) && asked.SequenceEqual(older ? ["delete", "stop"] : ["delete"]), "Asked: " + string.Join(", ", asked));
+            }
+        });
+
         await Test("Lire un téléchargement en cours : à deux sur le même téléchargement, l'un annule, l'autre garde le sien", async () =>
         {
             using var pc = new Pc();

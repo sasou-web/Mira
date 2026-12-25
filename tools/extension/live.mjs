@@ -82,6 +82,9 @@ export async function checkLive({ call, check, base, host, friend, media, seen }
     for (const stream of [root, other, path]) closed.push((await call('DELETE', stream, { token: host })).status);
     const after = (await get(`${root}/0.m4s`)).status;
     check('live: closed, nothing more is given', closed.every((s) => s === 204) && after === 404, `${closed.join(' ')}, then ${after}`);
+
+    const stopped = await arriving.stop();
+    check('live: “Stop and delete” reaches the PC that downloads it', stopped.status === 204 && stopped.orders.join() === 'delete', `${stopped.status}, told ${stopped.orders.join(', ') || 'nothing'}`);
   } finally {
     await arriving.stop();
   }
