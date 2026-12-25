@@ -1,5 +1,30 @@
 [
   {
+    "version": "0.9.35", "date": "2026-12-26",
+    "summary": "Regarde une saison pendant qu’elle arrive, et reprends chaque film là où tu l’as laissé.",
+    "en": { "summary": "Watch a season as it arrives, and pick up every film where you left it." },
+    "changes": [
+      { "kind": "new", "category": "Séries", "text": "Une saison qui se télécharge est déjà dans sa série, avec les épisodes prêts à lire (Windows, Mac).", "en": { "category": "Shows", "text": "A season on its way is in its show, episode by episode (Windows, Mac)." } },
+      { "kind": "new", "category": "Résumés", "text": "« Lire la suite » montre tout le texte en grand, sans bouger la fiche (Windows, Mac).", "en": { "category": "Summaries", "text": "“Read more” shows the whole text in large, over the page (Windows, Mac)." } },
+      { "kind": "improved", "category": "Téléchargements", "text": "« Vérification… » dit enfin où ça en est, et combien de temps il reste.", "en": { "category": "Downloads", "text": "“Checking…” says how far it is and how long is left." } },
+      { "kind": "improved", "category": "Messages", "text": "Ils s’affichent en haut, sans rien cacher, et attendent ton retour (Windows, Mac).", "en": { "category": "Messages", "text": "They show at the top, hide nothing and wait until you’re back (Windows, Mac)." } },
+      { "kind": "improved", "category": "Fiches", "text": "Clique sur une affiche : la fiche est là tout de suite (Windows, Mac).", "en": { "category": "Title pages", "text": "Click a poster: its page is there at once (Windows, Mac)." } },
+      { "kind": "improved", "category": "Défilement", "text": "La molette est aussi douce que dans ton navigateur, et les onglets n’accrochent plus (Windows).", "en": { "category": "Scrolling", "text": "The wheel is as gentle as in your browser, and tabs no longer catch (Windows)." } },
+      { "kind": "improved", "category": "Mini-lecteur", "text": "Il se range au bord et revient avec un petit rebond (Windows, Mac).", "en": { "category": "Mini player", "text": "It tucks away and returns with a soft bounce (Windows, Mac)." } },
+      { "kind": "fixed", "category": "Reprise", "text": "Un film repart là où tu t’es arrêté, même si c’était sur un autre appareil.", "en": { "category": "Resuming", "text": "A film starts where you stopped, even on another device." } },
+      { "kind": "fixed", "category": "Sous-titres", "text": "Un anime ne démarre plus avec seulement ses panneaux et ses chansons traduits.", "en": { "category": "Subtitles", "text": "An anime no longer starts with only its signs and songs translated." } },
+      { "kind": "fixed", "category": "Coupures", "text": "Une petite coupure, ou Jellyfin qui redémarre, ne ferme plus ton film.", "en": { "category": "Connection", "text": "A brief cut, or Jellyfin restarting, no longer closes your film." } },
+      { "kind": "fixed", "category": "Famille", "text": "« Qui regarde ? » ne dit plus que ton foyer ne répond pas après un redémarrage de ta box.", "en": { "category": "Family", "text": "“Who’s watching?” no longer says your home isn’t answering after your router restarts." } }
+    ],
+    "items": [
+      { "icon": "series", "title": "Tes saisons arrivent dans leur série", "text": "Une seule affiche par série, même avec plusieurs saisons en route. Choisis la saison : ce qui est prêt se lit, le reste dit combien de temps il manque (Windows, Mac).", "en": { "title": "Seasons arrive right in their show", "text": "One poster per show, even with several seasons on their way. Pick the season: what’s ready plays, the rest says how long is left (Windows, Mac)." } },
+      { "icon": "film", "title": "Toute l’histoire, en grand", "text": "Clique sur le résumé d’un titre : l’image s’assombrit et tout le texte s’affiche en grand. Un clic, et la fiche est comme tu l’avais laissée (Windows, Mac).", "en": { "title": "The whole story, in large", "text": "Click a title’s summary: the picture goes dark and the whole text shows in large. One click, and the page is as you left it (Windows, Mac)." } },
+      { "icon": "play", "title": "Tes films repartent au bon endroit", "text": "Commencé sur ton téléphone, fini sur ton ordinateur : le film s’ouvre là où tu t’es arrêté. Et si Jellyfin s’absente un instant, il attend et repart tout seul.", "en": { "title": "Films pick up where you left them", "text": "Started on your phone, finished on your computer: the film opens where you stopped. And if Jellyfin drops out for a moment, it waits and goes on by itself." } },
+      { "icon": "status", "title": "Des messages qui ne cachent plus rien", "text": "Fini la grosse carte dans le coin : une petite capsule descend en haut de la fenêtre. Tu es parti ? Le message attend ton retour (Windows, Mac).", "en": { "title": "Messages that stay out of your way", "text": "No more big card in the corner: a small capsule comes down at the top of the window. Away? The message waits until you’re back (Windows, Mac)." } },
+      { "icon": "sparkle", "title": "Tout est plus fluide", "text": "Les fiches s’ouvrent tout de suite et le mini-lecteur se range avec un petit rebond (Windows, Mac). La molette glisse comme dans ton navigateur (Windows).", "en": { "title": "Smoother all around", "text": "Pages open at once and the mini player tucks away with a soft bounce (Windows, Mac). The mouse wheel glides as in your browser (Windows)." } }
+    ]
+  },
+  {
     "version": "0.9.34", "date": "2026-12-25",
     "summary": "Choisis le look de tes sous-titres, et retrouve tes séries ouvertes droit sur leurs épisodes.",
     "en": { "summary": "Give your subtitles the look you like, and open your shows right on their episodes." },
