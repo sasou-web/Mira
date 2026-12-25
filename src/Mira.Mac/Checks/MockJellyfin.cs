@@ -542,14 +542,18 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public string DownloadsState { get; set; } = "";
     private object ServerAtRest()
     {
-        var now = DateTimeOffset.UtcNow; var closed = DownloadsState == "closed";
+        var now = DateTimeOffset.UtcNow; var closed = DownloadsState == "closed"; var going = DownloadsState is "coming" or "checking";
         if (DownloadsState == "never") return new { agent = (object?)null, requests = Array.Empty<object>(), controls = Array.Empty<object>(), downloads = Array.Empty<object>(), placed = Array.Empty<object>(), follows = Array.Empty<object>() };
         return new
         {
-            agent = new { name = "SALON-PC", online = !closed, seen = closed ? now.AddHours(-3) : now, accepting = !closed, problem = (string?)null, seasons = true, free = 54 * (1L << 40) / 10, looks = true },
+            agent = new { name = "SALON-PC", online = !closed, seen = closed ? now.AddHours(-3) : now, accepting = !closed, problem = (string?)null, seasons = true, free = 54 * (1L << 40) / 10, looks = true, live = going, handover = going },
             requests = Array.Empty<object>(), controls = Array.Empty<object>(),
-            // « checking »: two seasons that came whole, the server PC reading their pieces back; the second from an agent that doesn't say how far.
-            downloads = DownloadsState != "checking" ? Array.Empty<object>() :
+            // « coming »: two seasons about to be whole. « checking »: whole, the server PC reading their pieces back; the second from an agent that doesn't say how far.
+            downloads = !going ? Array.Empty<object>() : DownloadsState == "coming" ?
+            [
+                new { id = "download-1", name = "Longue.Serie.S03.1080p.BluRay.MULTI.x265-GRP", status = "downloading", progress = 99, speed = 60L << 20, peers = 14, size = 53L << 30, downloaded = 52L << 30, eta = 17L },
+                new { id = "download-2", name = "Longue.Serie.S02.1080p.BluRay.MULTI.x265-GRP", status = "downloading", progress = 99, speed = 60L << 20, peers = 9, size = 83L << 30, downloaded = 82L << 30, eta = 17L }
+            ] :
             [
                 new { id = "download-1", name = "Longue.Serie.S03.1080p.BluRay.MULTI.x265-GRP", status = "downloading", progress = 100, speed = 0L, peers = 14, size = 53L << 30, downloaded = 53L << 30, eta = 3900L, @checked = 30 },
                 new { id = "download-2", name = "Longue.Serie.S02.1080p.BluRay.MULTI.x265-GRP", status = "downloading", progress = 100, speed = 0L, peers = 9, size = 83L << 30, downloaded = 83L << 30 }

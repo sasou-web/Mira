@@ -750,7 +750,8 @@ public sealed partial class DownloadsPage : Page
             await ControlAsync(download, "delete");
     }
 
-    private static string LineShape(BoardLine line, RelayStatus? status) => line.Download is { } d ? $"d{d.Status}{status?.Controls.Any(x => x.Target == d.Id)}" : line.Request is { } r ? $"r{r.State}" : $"p{line.Pick?.State}";
+    /// <summary>What makes a line another one, buttons included: whole, it is being checked and « Play » goes (<see cref="DownloadPlays.Playable"/>).</summary>
+    private static string LineShape(BoardLine line, RelayStatus? status) => line.Download is { } d ? $"d{d.Status}{d.Progress >= 100}{status?.Controls.Any(x => x.Target == d.Id)}" : line.Request is { } r ? $"r{r.State}" : $"p{line.Pick?.State}";
 
     /// <summary>The wide row at rest: picture, name and quality, then the bar and the columns (or what it waits for), then its buttons.</summary>
     private RowData WideLine(BoardLine line, DateTimeOffset now)
