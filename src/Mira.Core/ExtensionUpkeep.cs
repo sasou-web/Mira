@@ -47,7 +47,7 @@ public sealed class ExtensionUpkeep(PlayerSettings settings, Action save, Func<T
                     if (!await client.KeepWebAppCurrentAsync(version, verified, ct)) return;
                     settings.MiraWebUpdated = key; save();
                 }
-                if (settings.MiraWebServed != key) await BringAsync(client, version, key, restart, ct);
+                if (settings.MiraWebServed != key && !await BringAsync(client, version, key, restart, ct)) return;
                 _seen.Add(key);
                 return;
             }
@@ -64,17 +64,21 @@ public sealed class ExtensionUpkeep(PlayerSettings settings, Action save, Func<T
     /// The same day rather than after Jellyfin's next restart: where Jellyfin serves an older extension, its « Update
     /// Plugins » task is run now (it installs the new version beside the served one, which then waits for a restart), then
     /// <paramref name="restart"/>. Jellyfin's rules stand: a plugin uninstalled, disabled or kept from updating gets nothing.
+    /// False when this account may not read the plugins: the repository already moved by the administrator, whose account
+    /// closed before the end, a child's profile opened next says nothing of the server.
     /// </summary>
-    private async Task BringAsync(JellyfinClient client, Version version, string key, Func<Task> restart, CancellationToken ct)
+    private async Task<bool> BringAsync(JellyfinClient client, Version version, string key, Func<Task> restart, CancellationToken ct)
     {
-        if (await client.WebAppVersionsAsync(ct) is not { Serving: { } serving } versions) return;
-        if (serving >= version) { settings.MiraWebServed = key; save(); return; }
+        if (await client.WebAppVersionsAsync(ct) is not { } versions) return false;
+        if (versions.Serving is not { } serving) return true;
+        if (serving >= version) { settings.MiraWebServed = key; save(); return true; }
         if (versions.Waiting is not { } waiting || waiting < version)
         {
-            if (!await client.UpdatePluginsNowAsync(ct: ct)) return;
-            if ((await client.WebAppVersionsAsync(ct))?.Waiting is not { } installed || installed < version) return;
+            if (!await client.UpdatePluginsNowAsync(ct: ct)) return true;
+            if ((await client.WebAppVersionsAsync(ct))?.Waiting is not { } installed || installed < version) return true;
         }
         ct.ThrowIfCancellationRequested();
         await restart();
+        return true;
     }
 }

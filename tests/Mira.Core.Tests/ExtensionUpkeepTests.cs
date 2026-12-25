@@ -93,6 +93,17 @@ internal static class ExtensionUpkeepTests
             await mira.FollowAsync(other.Open("alex", address: "http://192.168.1.43:8096/"), now, other.Restart, CancellationToken.None);
             Assert(other.Served == now && other.Restarts == 1, "A second server left behind");
         });
+        await Test("Extension Mira : dépôt avancé puis compte fermé avant l’installation, le profil d’enfant ouvert ensuite ne passe pas pour le dernier mot", async () =>
+        {
+            // Alex left while Jellyfin's update task was about to run: the repository moved, nothing installed yet.
+            var home = new Server(before) { Repository = MiraWeb.RepositoryFor(now) };
+            var settings = new PlayerSettings { MiraWebUpdated = "0.9.35 http://192.168.1.42:8096/" }; var mira = Mira(settings, now);
+            // Sam may not read the plugins: that answer is his, not the server's.
+            await mira.FollowAsync(home.Open("sam", admin: false), now, home.Restart, CancellationToken.None);
+            Assert(home.Take() == "GET Plugins" && home.Restarts == 0, "A simple account asked more than the plugins");
+            await mira.FollowAsync(home.Open("alex"), now, home.Restart, CancellationToken.None);
+            Assert(home.Served == now && home is { Tasks: 1, Restarts: 1 }, $"Left behind once the administrator opens: serves {home.Served}, {home.Tasks} tasks, {home.Restarts} restarts");
+        });
         await Test("Extension Mira : un Mira ancien et un nouveau sur le même Jellyfin ne se la disputent pas", async () =>
         {
             var home = new Server(new(0, 9, 33));
