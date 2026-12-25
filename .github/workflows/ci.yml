@@ -162,8 +162,8 @@ jobs:
         run: dotnet run --project tests/Mira.Core.Tests/Mira.Core.Tests.csproj -c Release --no-restore -- --filter "vrai mpv" --at-least 6
   build:
     runs-on: windows-latest
-    # About 8 minutes, a few more when Go's cache is cold (a new go.sum).
-    timeout-minutes: 20
+    # 15 to 20 minutes since the captures and the player's checks grew (2026-12-25: stopped at 20, all green, while packaging).
+    timeout-minutes: 30
     # actions: read for main's numbers at rest (tools/perf/main-reports.sh).
     permissions:
       contents: read
