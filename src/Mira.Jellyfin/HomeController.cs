@@ -28,8 +28,8 @@ public sealed class HomeController : ControllerBase
 {
     /// <summary>The header that carries a device's home token.</summary>
     public const string TokenHeader = "X-Mira-Home";
-    // Jellyfin's own claim for the account of a request (its InternalClaimTypes.UserId).
-    private const string UserClaim = "Jellyfin-UserId";
+    // Jellyfin's own claims for the account and the device of a request (its InternalClaimTypes).
+    private const string UserClaim = "Jellyfin-UserId", DeviceClaim = "Jellyfin-DeviceId";
 
     private readonly IHttpClientFactory _clients;
     private readonly IServerApplicationHost _host;
@@ -332,10 +332,13 @@ public sealed class HomeController : ControllerBase
             waiting = x.Waiting,
         });
         Response.Headers.CacheControl = "no-store";
-        return Ok(new { home = Home.On, changed = Home.Changed, minPassword = HomeFamily.MinPassword, profiles = accounts, devices });
+        return Ok(new { home = Home.On, changed = Home.Changed, minPassword = HomeFamily.MinPassword, profiles = accounts, devices, stays = Home.Devices().Any(Asks) });
     }
 
-    /// <summary>The home's password set or changed (every device out), or null to turn the home off.</summary>
+    /// <summary>
+    /// The home's password set or changed (every device out but the one that asks, a profile's: its administrator was put
+    /// out with the others and asked for a Jellyfin password, 2026-12-25), or null to turn the home off.
+    /// </summary>
     [HttpPut("password")]
     [Authorize(Policy = "RequiresElevation")]
     [RequestSizeLimit(1_024)]
@@ -350,8 +353,10 @@ public sealed class HomeController : ControllerBase
 
         using var client = _clients.CreateClient();
         await GuestAccounts.KeepKeyAsync(client, Roots(), Admin(), cancellationToken).ConfigureAwait(false);
-        var gone = Home.SetPassword(password) ?? [];
-        foreach (var device in gone)
+        var asks = Home.Devices().FirstOrDefault(Asks);
+        var gone = Home.SetPassword(password, asks?.Id) ?? [];
+        // The device that asks last (the home turned off): its session, once ended, could no longer end the others.
+        foreach (var device in gone.OrderBy(x => x.Id == asks?.Id))
         {
             await EndSessionsAsync(client, device, CancellationToken.None, Admin()).ConfigureAwait(false);
         }
@@ -365,6 +370,11 @@ public sealed class HomeController : ControllerBase
 
         return NoContent();
     }
+
+    /// <summary>Whether this request comes from the profile this device of the home has open: its account, under the device the request names.</summary>
+    private bool Asks(HomeDevice device) =>
+        device.Profile is { } profile && profile == HomeFamily.Plain(User.FindFirst(UserClaim)?.Value)
+            && string.Equals(User.FindFirst(DeviceClaim)?.Value, HomeFamily.JellyfinDevice(device), StringComparison.Ordinal);
 
     /// <summary>
     /// An account offered as a profile, or no longer (the devices that had it open lose it). An administrator's only with

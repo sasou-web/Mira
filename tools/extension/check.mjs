@@ -120,7 +120,8 @@ await part('preuve', async () => {
 // The password and the accounts offered by an administrator only; a device joins with the password, never at a wrong
 // one; an administrator's profile only with a PIN, which it always keeps; a profile opened is a real session of that account under the home's
 // device id, a PIN checked by the extension (5 tries, then a wait), one profile at a time on a device; a device
-// removed and a new password put every device out; nothing through Funnel.
+// removed is out, a new password puts out every device but the one it is changed from, the home turned off all of
+// them; nothing through Funnel.
 await part('foyer', async () => {
   const HOME = 'X-Mira-Home';
   const homeCall = (method, path, token, body) => call(method, `Mira/home/${path}`, { device: 'check-home', body, headers: token ? { [HOME]: token } : {} });
@@ -215,6 +216,39 @@ await part('foyer', async () => {
     tv?.profile === noa && openedAgain.status === 200 && removed.status === 204 && homeAfter.status === 401 && profileAfter.status === 401
       && secondBefore.status === 200 && secondAfter.status === 401 && oldPassword.status === 401,
     `appareil ${tv?.profile === noa ? 'sur Noa' : tv?.profile} ; retiré ${removed.status} ; jeton ${homeAfter.status}, profil ${profileAfter.status} ; autre appareil ${secondBefore.status} puis ${secondAfter.status} ; ancien mot de passe ${oldPassword.status}`);
+
+  // Changed from a device of the home, by the administrator's profile open there: that device stays, its session with it.
+  await call('PUT', `Mira/home/profiles/${admin}`, { token: host, body: { offered: true, pin: '8642' } });
+  const [desk, sofa] = [(await homeCall('POST', 'join', null, { password: 'famille-check-2', device: 'check-home-desk-03', name: 'PC du bureau' })).json?.token,
+    (await homeCall('POST', 'join', null, { password: 'famille-check-2', device: 'check-home-sofa-04', name: 'Canapé' })).json?.token];
+  const [deskAdmin, sofaLina] = [await homeCall('POST', 'open', desk, { profile: admin, pin: '8642' }), await homeCall('POST', 'open', sofa, { profile: lina })];
+  const fromDesk = { token: deskAdmin.json?.accessToken, device: deskAdmin.json?.deviceId };
+  const [staysDesk, staysHost] = [(await call('GET', 'Mira/home/settings', fromDesk)).json?.stays, (await call('GET', 'Mira/home/settings', { token: host })).json?.stays];
+  const changed = await call('PUT', 'Mira/home/password', { ...fromDesk, body: { password: 'famille-check-3' } });
+  const [deskHome, deskSession, sofaHome, sofaSession] = [await homeCall('GET', 'profiles', desk), await call('GET', 'Users/Me', fromDesk),
+    await homeCall('GET', 'profiles', sofa), await call('GET', 'Users/Me', { token: sofaLina.json?.accessToken, device: sofaLina.json?.deviceId })];
+  check('foyer : le mot de passe changé depuis un appareil du foyer : celui-là y reste avec son profil, les autres sortent',
+    deskAdmin.status === 200 && sofaLina.status === 200 && staysDesk === true && staysHost === false && changed.status === 204 && deskHome.status === 200 && deskHome.json?.current === admin && deskSession.status === 200
+      && sofaHome.status === 401 && sofaSession.status === 401,
+    `ouverts ${deskAdmin.status}/${sofaLina.status} ; restera, dit ${staysDesk} à lui, ${staysHost} à une autre séance ; changé ${changed.status} ; celui qui demande ${deskHome.status} (${deskHome.json?.current === admin ? 'son profil' : deskHome.json?.current}), séance ${deskSession.status} ; l’autre ${sofaHome.status}, séance ${sofaSession.status}`);
+  // The same administrator, from another session (an account of their own): that device goes out with the others.
+  const elsewhere = await call('PUT', 'Mira/home/password', { token: host, body: { password: 'famille-check-3b' } });
+  const [deskOut, deskOutSession] = [await homeCall('GET', 'profiles', desk), await call('GET', 'Users/Me', fromDesk)];
+  check('foyer : le mot de passe changé par le même administrateur depuis une autre séance : aucun appareil du foyer ne reste',
+    elsewhere.status === 204 && deskOut.status === 401 && deskOutSession.status === 401, `changé ${elsewhere.status} ; appareil ${deskOut.status}, séance ${deskOutSession.status}`);
+  // The home turned off from there: every session ends, that device's too, after the others'.
+  const deskAgain = (await homeCall('POST', 'join', null, { password: 'famille-check-3b', device: 'check-home-desk-03', name: 'PC du bureau' })).json?.token;
+  const adminAgain = await homeCall('POST', 'open', deskAgain, { profile: admin, pin: '8642' });
+  const desk2 = { token: adminAgain.json?.accessToken, device: adminAgain.json?.deviceId };
+  const sofaAgain = (await homeCall('POST', 'join', null, { password: 'famille-check-3b', device: 'check-home-sofa-04', name: 'Canapé' })).json?.token;
+  const linaAgain = await homeCall('POST', 'open', sofaAgain, { profile: lina });
+  const turnedOff = await call('PUT', 'Mira/home/password', { ...desk2, body: { password: null } });
+  const [deskOver, linaOver] = [await call('GET', 'Users/Me', desk2), await call('GET', 'Users/Me', { token: linaAgain.json?.accessToken, device: linaAgain.json?.deviceId })];
+  check('foyer : désactivé depuis un appareil du foyer, toutes ses séances se ferment, la sienne aussi',
+    adminAgain.status === 200 && linaAgain.status === 200 && turnedOff.status === 204 && (await call('GET', 'Mira/home')).json?.home === false && deskOver.status === 401 && linaOver.status === 401,
+    `ouvert ${linaAgain.status} ; désactivé ${turnedOff.status} ; la sienne ${deskOver.status}, l’autre ${linaOver.status}`);
+  await call('PUT', 'Mira/home/password', { token: host, body: { password: 'famille-check-4' } });
+  await call('PUT', `Mira/home/profiles/${admin}`, { token: host, body: { offered: false } });
 
   // Away from home (Tailscale): never connected here (nothing is sent to Tailscale by this check), so what it says before.
   const [tailnet, tailnetFriend, badClient, linkBefore, tailnetFunnel] = [await call('GET', 'Mira/home/tailnet', { token: host }),

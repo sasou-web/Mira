@@ -13,8 +13,16 @@ public static class Cadence
     private static readonly TimeSpan Slack = TimeSpan.FromSeconds(5);
     /// <param name="listening">Jellyfin's WebSocket is open.</param>
     /// <param name="lastRefresh">When the last refresh that reached Jellyfin started.</param>
-    public static bool RefreshDue(bool listening, DateTimeOffset lastRefresh, DateTimeOffset now) =>
-        now - lastRefresh >= (listening ? RefreshListening : RefreshUnheard) - Slack;
+    /// <param name="offline">Mira says « Offline »: the short pace, WebSocket open or not. Jellyfin, back from a restart, opens it
+    /// before it answers the pages: « Offline » stayed up to 5 min 27 s on a page Jellyfin could serve (Dell, 2026-12-25).</param>
+    public static bool RefreshDue(bool listening, DateTimeOffset lastRefresh, DateTimeOffset now, bool offline = false) =>
+        now - lastRefresh >= (listening && !offline ? RefreshListening : RefreshUnheard) - Slack;
+    /// <summary>
+    /// Jellyfin answered that it is still starting (its 503): asked again this soon, <see cref="StartingTries"/> times at
+    /// most (a minute), then at the pace of <see cref="RefreshDue"/>, for a Jellyfin that says it to this device for good.
+    /// </summary>
+    public static readonly TimeSpan StartingRetry = TimeSpan.FromSeconds(3);
+    public const int StartingTries = 20;
     /// <summary>Progress told to Jellyfin while a video plays (as jellyfin-web does).</summary>
     public static readonly TimeSpan ProgressInterval = TimeSpan.FromSeconds(10);
     /// <summary>

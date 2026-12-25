@@ -472,6 +472,18 @@ internal static class FamilyTests
             return Task.CompletedTask;
         });
 
+        await Test("Foyer : ce qui est choisi sur un appareil reste quand il revient dans le même foyer", () =>
+        {
+            var before = new HomeMembership { Server = "http://192.168.1.42:8096", ServerId = "a1b2", Name = "Maison", Token = "t1", DeviceId = "d1", AskEveryOpening = true };
+            var back = new HomeMembership { Server = "http://192.168.1.42:8096/", ServerId = "A1-B2", Name = "Maison", Token = "t2", DeviceId = "d2" };
+            Assert(back.WithChoicesOf(before) is { AskEveryOpening: true, Token: "t2", DeviceId: "d2" }, "Its new password typed: « Ask every time Mira opens » stays on");
+            Assert(back.WithChoicesOf(before with { Server = "http://100.88.12.34:8096" }).AskEveryOpening, "By a link, at another address");
+            Assert((back with { ServerId = null }).WithChoicesOf(before).AskEveryOpening && back.WithChoicesOf(before with { ServerId = null }).AskEveryOpening, "Its id not known: the same address");
+            Assert(!back.WithChoicesOf(before with { AskEveryOpening = false }).AskEveryOpening && !back.WithChoicesOf(null).AskEveryOpening, "Off, or a first time: off");
+            Assert(!(back with { ServerId = "c3" }).WithChoicesOf(before).AskEveryOpening && !(back with { ServerId = null, Server = "http://192.168.1.57:8096" }).WithChoicesOf(before).AskEveryOpening, "Another home: its own");
+            return Task.CompletedTask;
+        });
+
         await Test("Foyer : quitter le foyer pendant que son nœud démarre, il ne repart pas", async () =>
         {
             var folder = Path.Combine(Path.GetTempPath(), "mira-home-node-" + Guid.NewGuid().ToString("N"));

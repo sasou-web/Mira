@@ -86,11 +86,12 @@ public sealed class HomeFamily
 
     /// <summary>
     /// The home's password set (or changed): every device leaves the home, and their ids are returned so that their
-    /// profiles' sessions end on Jellyfin too. Changed, the devices that came through the tailnet are waited for
-    /// (<see cref="Waiting"/>): they type the new one from where they are. Null turns the home off (devices out, nobody
-    /// waited for, profiles and PINs kept).
+    /// profiles' sessions end on Jellyfin too; all but <paramref name="asks"/>, the one of the administrator changing it,
+    /// who just typed the new one there. Changed, the devices that came through the tailnet are waited for
+    /// (<see cref="Waiting"/>): they type the new one from where they are. Null turns the home off (every device out,
+    /// nobody waited for, profiles and PINs kept).
     /// </summary>
-    public IReadOnlyList<HomeDevice>? SetPassword(string? password)
+    public IReadOnlyList<HomeDevice>? SetPassword(string? password, string? asks = null)
     {
         if (password is not null && !GoodPassword(password))
         {
@@ -100,7 +101,8 @@ public sealed class HomeFamily
         var secret = password is null ? null : Secret.Make(password, _iterations, _now());
         lock (_gate)
         {
-            var gone = _store.Devices.Select(x => x.Copy()).ToList();
+            var stays = secret is null ? null : _store.Devices.FirstOrDefault(x => x.Id == asks);
+            var gone = _store.Devices.Where(x => x != stays).Select(x => x.Copy()).ToList();
             foreach (var device in gone.Where(x => x.Tailnet is not null))
             {
                 _store.Waiting.RemoveAll(x => SameDevice(x, device));
@@ -114,7 +116,7 @@ public sealed class HomeFamily
             }
 
             _store.Password = secret;
-            _store.Devices.Clear();
+            _store.Devices.RemoveAll(x => x != stays);
             Save();
             return gone;
         }

@@ -37,6 +37,14 @@ public static class HomeText
     public static string Reaching(string name) => L($"Connexion au réseau du foyer {name}…", $"Connecting to {name}’s home network…");
     public static string NoHelper => L("Mira ne peut pas joindre ce foyer depuis ce PC : son Tailscale intégré manque ou est bloqué.", "Mira can’t reach this home from this PC: its built-in Tailscale is missing or blocked.");
     public static string Removed(string name) => L($"Cet appareil n’est plus dans le foyer {name}. Pour revenir, demande un nouveau lien du foyer.", $"This device is no longer in {name}’s home. To come back, ask for a new home link.");
+    /// <summary>On « Who's watching? », once Jellyfin ended the session of the profile open on this device (the home's password changed, the profile taken out of it).</summary>
+    public static string ProfileEnded => L("La session de ce profil a pris fin. Choisis de nouveau un profil.", "This profile’s session has ended. Pick a profile again.");
+    /// <summary>Before the home's password changes: who types the new one (<see cref="HomeSettings.Stays"/>).</summary>
+    public static string TypeAgain(bool stays) => stays ? L("Les autres appareils du foyer devront taper le nouveau.", "The home’s other devices will need to type the new one.")
+        : L("Chaque appareil du foyer devra taper le nouveau.", "Every device in the home will need to type the new one.");
+    /// <summary>The home this device was in, turned off by its administrator: as a notice, then over the sign-in form.</summary>
+    public static string TurnedOff(string name) => L($"Le foyer {name} a été désactivé.", $"{name}’s home has been turned off.");
+    public static string TurnedOffSignIn(string name) => TurnedOff(name) + " " + L("Connecte-toi avec ton propre compte Jellyfin.", "Sign in with your own Jellyfin account.");
     public static string Left(string name) => L($"Cet appareil a quitté le foyer {name}.", $"This device left {name}’s home.");
     public static string LeftHere(string name) => L($"Cet appareil a quitté le foyer {name} ici ; le serveur ne l’a pas su : son administrateur peut le retirer dans Réglages → Famille & amis → Famille.", $"This device left {name}’s home here; the server didn’t hear it: its administrator can remove it in Settings → Family & friends → Family.");
     public static string Owner => L("Propriétaire", "Owner");

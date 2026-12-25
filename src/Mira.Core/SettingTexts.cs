@@ -123,7 +123,7 @@ public static class SettingTexts
         // Family
         new("home-devices", "Appareils du foyer", "Devices in the home", "", "", "remove retirer phone tv téléphone"),
         new("home-link", "Lien du foyer", "Home link", "Pour un appareil loin de chez toi", "For a device away from home", "send envoyer qr family famille tailscale"),
-        new("home-password", "Mot de passe du foyer", "Home password", "Le changer déconnecte chaque appareil", "Changing it signs every device out", "change changer family famille pin home link lien du foyer qr send envoyer"),
+        new("home-password", "Mot de passe du foyer", "Home password", "Le changer déconnecte les autres appareils", "Changing it signs the other devices out", "change changer family famille pin home link lien du foyer qr send envoyer"),
         // Discord
         new("discord", "Montrer ce que je regarde sur Discord", "Show what I watch on Discord", "", "", "rich presence status statut activity activité"),
         new("discord-card", "Ce que tes amis voient", "What friends see", "", "", "discord style card carte buttons boutons poster"),
