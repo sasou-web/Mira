@@ -241,11 +241,20 @@ await part('foyer', async () => {
   const adminAgain = await homeCall('POST', 'open', deskAgain, { profile: admin, pin: '8642' });
   const desk2 = { token: adminAgain.json?.accessToken, device: adminAgain.json?.deviceId };
   const sofaAgain = (await homeCall('POST', 'join', null, { password: 'famille-check-3b', device: 'check-home-sofa-04', name: 'Canapé' })).json?.token;
+  // Their own profile taken out of the home from there, open on another device that joined later: closed on both.
+  const sofaAdmin = await homeCall('POST', 'open', sofaAgain, { profile: admin, pin: '8642' });
+  const ownOut = await call('PUT', `Mira/home/profiles/${admin}`, { ...desk2, body: { offered: false } });
+  const [askedOver, sofaOver] = [await call('GET', 'Users/Me', desk2), await call('GET', 'Users/Me', { token: sofaAdmin.json?.accessToken, device: sofaAdmin.json?.deviceId })];
+  check('foyer : un administrateur retire son propre profil, ouvert sur deux appareils : il se ferme sur les deux',
+    sofaAdmin.status === 200 && ownOut.status === 204 && askedOver.status === 401 && sofaOver.status === 401, `ouvert ${sofaAdmin.status} ; retiré ${ownOut.status} ; celui qui demande ${askedOver.status}, l’autre ${sofaOver.status}`);
+  await call('PUT', `Mira/home/profiles/${admin}`, { token: host, body: { offered: true, pin: '8642' } });
+  const adminBack = await homeCall('POST', 'open', deskAgain, { profile: admin, pin: '8642' });
+  const desk3 = { token: adminBack.json?.accessToken, device: adminBack.json?.deviceId };
   const linaAgain = await homeCall('POST', 'open', sofaAgain, { profile: lina });
-  const turnedOff = await call('PUT', 'Mira/home/password', { ...desk2, body: { password: null } });
-  const [deskOver, linaOver] = [await call('GET', 'Users/Me', desk2), await call('GET', 'Users/Me', { token: linaAgain.json?.accessToken, device: linaAgain.json?.deviceId })];
+  const turnedOff = await call('PUT', 'Mira/home/password', { ...desk3, body: { password: null } });
+  const [deskOver, linaOver] = [await call('GET', 'Users/Me', desk3), await call('GET', 'Users/Me', { token: linaAgain.json?.accessToken, device: linaAgain.json?.deviceId })];
   check('foyer : désactivé depuis un appareil du foyer, toutes ses séances se ferment, la sienne aussi',
-    adminAgain.status === 200 && linaAgain.status === 200 && turnedOff.status === 204 && (await call('GET', 'Mira/home')).json?.home === false && deskOver.status === 401 && linaOver.status === 401,
+    adminBack.status === 200 && linaAgain.status === 200 && turnedOff.status === 204 && (await call('GET', 'Mira/home')).json?.home === false && deskOver.status === 401 && linaOver.status === 401,
     `ouvert ${linaAgain.status} ; désactivé ${turnedOff.status} ; la sienne ${deskOver.status}, l’autre ${linaOver.status}`);
   await call('PUT', 'Mira/home/password', { token: host, body: { password: 'famille-check-4' } });
   await call('PUT', `Mira/home/profiles/${admin}`, { token: host, body: { offered: false } });

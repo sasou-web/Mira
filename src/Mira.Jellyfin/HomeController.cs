@@ -412,6 +412,8 @@ public sealed class HomeController : ControllerBase
             }
         }
 
+        // Read before the profile is taken off the devices that have it open.
+        var asks = Home.Devices().FirstOrDefault(Asks);
         var (done, closed) = Home.Offer(userId, offered);
         if (!done)
         {
@@ -423,7 +425,8 @@ public sealed class HomeController : ControllerBase
             Home.SetPin(userId, pin);
         }
 
-        foreach (var device in closed)
+        // The device that asks last, as in Password: an administrator taking their own profile out, open on two devices.
+        foreach (var device in closed.OrderBy(x => x.Id == asks?.Id))
         {
             await EndSessionsAsync(client, device, CancellationToken.None, Admin()).ConfigureAwait(false);
         }
