@@ -40,6 +40,11 @@ enum HomeText {
     static func leftHere(_ name: String) -> String {
         String(localized: "This iPhone left \(name)’s home here; the server didn’t hear it: its administrator can remove it in Settings → Family.")
     }
+    /// What a device of the administrator's list has open, or that it still has the new password to type.
+    static func has(_ device: HomeDeviceInfo) -> String {
+        if device.waiting == true { return String(localized: "Waiting for the new password") }
+        return device.profileName.map { String(localized: "\($0)’s profile") } ?? String(localized: "No profile open")
+    }
     static var thisDevice: String { String(localized: "On this iPhone") }
     static var offline: String { String(localized: "No Internet connection right now.") }
 

@@ -130,6 +130,12 @@ struct FamilyTests {
         #expect(home.stays == true)
         let older = try HomeAPI.decoder.decode(HomeSettings.self, from: Data(settings.replacingOccurrences(of: #""stays":true,"#, with: "").utf8))
         #expect(older.stays == nil, "An extension that signs every device out")
+        let sam = try #require(home.devices.first)
+        var out = try HomeAPI.decoder.decode(HomeDeviceInfo.self, from: Data(#"{"id":"d2","name":"iPhone","joined":"2026-11-19T13:26:08Z","seen":"2026-11-19T14:00:00Z","profile":null,"profileName":null,"waiting":true}"#.utf8))
+        #expect(HomeText.has(out) != HomeText.has(sam) && HomeText.has(sam).contains("Sam"), "Put out by a new password, not only without a profile")
+        let waiting = HomeText.has(out)
+        out.waiting = nil
+        #expect(HomeText.has(out) != waiting, "An older extension never says it")
     }
 
     // The short links (JoinLink of Core), as the extension makes them: kind, 100.88.12.34, port, the key without

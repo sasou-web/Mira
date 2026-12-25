@@ -252,7 +252,7 @@ struct HomeSettingsView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: device.name).font(MiraFont.body).foregroundStyle(Palette.ink)
-                        Text(verbatim: device.profileName.map { String(localized: "\($0)’s profile") } ?? String(localized: "No profile open"))
+                        Text(verbatim: HomeText.has(device))
                             .font(MiraFont.footnote).foregroundStyle(Palette.muted)
                     }
                     Spacer(minLength: 8)

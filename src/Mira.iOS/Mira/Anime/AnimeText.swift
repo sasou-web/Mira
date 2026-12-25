@@ -133,8 +133,8 @@ enum AnimeText {
     }
     static var notOfficial: String { words("Mira n’est pas une app officielle d’AniList ni de MyAnimeList.", "Mira is not an official AniList or MyAnimeList app.") }
     static var oldExtension: String {
-        words("L’extension Mira de ton Jellyfin est trop ancienne pour les listes d’anime. Elle se met à jour toute seule ; un administrateur peut aussi redémarrer Jellyfin.",
-              "Your Jellyfin’s Mira extension is too old for anime lists. It updates by itself; an administrator can also restart Jellyfin.")
+        words("L’extension Mira de ton Jellyfin est trop ancienne pour les listes d’anime. Elle se met à jour quand un administrateur ouvre la dernière version de Mira sur un PC ou un Mac, dès que personne ne regarde.",
+              "Your Jellyfin’s Mira extension is too old for anime lists. It updates when an administrator opens the latest Mira on a PC or a Mac, as soon as nobody is watching.")
     }
     static var whileYouWatch: String { words("Pendant que tu regardes", "While you watch") }
     static var tickTitle: String { words("Cocher les épisodes que je termine", "Tick episodes when I finish them") }
