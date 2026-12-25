@@ -646,7 +646,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
                     new { id = "user-sam", name = "Sam", imageTag = (string?)null, admin = false, disabled = false, offered = true, pin = false, allLibraries = true, maxRating = (string?)null },
                     new { id = "user-alex", name = "Alex", imageTag = (string?)null, admin = false, disabled = false, offered = true, pin = true, allLibraries = false, maxRating = "FR-12" },
                 },
-                devices = HomeOn ? new object[] { new { id = "device-1", name = "Mira on MAISON-PC", joined = DateTimeOffset.UtcNow.AddDays(-2), seen = DateTimeOffset.UtcNow.AddHours(-1), profile = "user-sam", profileName = "Sam" } } : [],
+                devices = HomeOn ? new object[] { new { id = "device-1", name = "Mira on MAISON-PC", joined = DateTimeOffset.UtcNow.AddDays(-2), seen = DateTimeOffset.UtcNow.AddHours(-1), profile = "user-sam", profileName = "Sam", waiting = false }, new { id = "device-2", name = "Mira on iPhone de Sam", joined = DateTimeOffset.UtcNow.AddDays(-9), seen = DateTimeOffset.UtcNow.AddDays(-4), profile = (string?)null, profileName = (string?)null, waiting = true } } : [],
             });
         if (path == "Mira/home/tailnet" && request.Method == HttpMethod.Get)
             return PolicyFixed

@@ -1314,6 +1314,11 @@ public static partial class SelfCheck
                 Check(on && linked && withHome.Family.Said.Contains(Mira.Core.Family.HomeText.AdminNeedsPin),
                     "réglages : foyer (lien et QR code, profils, appareils)", withHome.Family.Said);
                 await Task.Delay(500); Capture(window, output, "07c4-settings-family");
+                // The iPhone a new password put out, still on the home's Tailscale network: said so, and removed like another.
+                var waits = withHome.Family.Said.Contains(Mira.Core.Family.HomeText.Has(new("", "", default, default, null, null, Waiting: true)));
+                withHome.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => Avalonia.Automation.AutomationProperties.GetName(x) == Lang.L("Retirer Mira on iPhone de Sam", "Remove Mira on iPhone de Sam"))?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                var taken = await Until(() => window.Asking, 3) && window.AnswerConfirm(true) && await Until(() => { lock (mock.HomeAdmin) return mock.HomeAdmin.Contains("DELETE Mira/home/devices/device-2"); }, 5);
+                Check(waits && taken, "réglages : foyer, un appareil qui attend le nouveau mot de passe, à retirer", withHome.Family.Said);
                 // Away from home: the default « * » of the tailnet said as a trouble, then « Make these changes » and « Ready ».
                 var told = withHome.Family.Said.Contains(Mira.Core.Family.HomeGuide.Trouble("too-open", changes: 1)!.Title);
                 await withHome.Family.FixPolicyForCheck();

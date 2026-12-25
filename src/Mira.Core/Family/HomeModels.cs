@@ -80,8 +80,12 @@ public sealed record HomeMembership
 /// <summary>An account of the server as the home's settings show it; <see cref="Download"/>: it may use TorLink (an administrator always).</summary>
 public sealed record HomeAccount(string Id, string Name, string? ImageTag, bool Admin, bool Disabled, bool Offered, bool Pin, bool AllLibraries, string? MaxRating, bool Download = false);
 
-/// <summary>A device in the home: its name, when it joined and was last seen, the profile it has open.</summary>
-public sealed record HomeDeviceInfo(string Id, string Name, DateTimeOffset Joined, DateTimeOffset Seen, string? Profile, string? ProfileName);
+/// <summary>
+/// A device in the home: its name, when it joined and was last seen, the profile it has open. <see cref="Waiting"/>: put
+/// out by the home's new password and still on its Tailscale network, where typing it is enough to come back; removed
+/// like another device. An older extension never says it.
+/// </summary>
+public sealed record HomeDeviceInfo(string Id, string Name, DateTimeOffset Joined, DateTimeOffset Seen, string? Profile, string? ProfileName, bool Waiting = false);
 
 /// <summary>The home as its administrator sees it (GET Mira/home/settings).</summary>
 public sealed record HomeSettings(bool Home, DateTimeOffset? Changed, int MinPassword, IReadOnlyList<HomeAccount> Profiles, IReadOnlyList<HomeDeviceInfo> Devices);

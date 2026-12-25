@@ -308,8 +308,7 @@ public partial class MainWindow
             var remove = SettingAction(L("Retirer…", "Remove…"), () => _ = RemoveAsync(device));
             AutomationProperties.SetName(remove, L($"Retirer {device.Name}", $"Remove {device.Name}"));
             var seen = device.Seen.ToLocalTime();
-            yield return SettingOf(device.Name, (device.ProfileName is { } profile ? L($"Profil {profile} · ", $"{profile}’s profile · ") : L("Aucun profil ouvert · ", "No profile open · "))
-                + L($"vu le {Date(seen)} à {Time(seen)}", $"seen {Date(seen)} at {Time(seen)}"), remove, words: SettingTexts.Of("home-devices").Name);
+            yield return SettingOf(device.Name, HomeText.Has(device) + " · " + L($"vu le {Date(seen)} à {Time(seen)}", $"seen {Date(seen)} at {Time(seen)}"), remove, words: SettingTexts.Of("home-devices").Name);
         }
 
         async Task RemoveAsync(HomeDeviceInfo device)

@@ -319,14 +319,17 @@ public sealed class HomeController : ControllerBase
                 maxRating = x.MaxRating,
             }).ToList();
         var names = accounts.ToDictionary(x => x.id!, x => x.name, StringComparer.Ordinal);
-        var devices = Home.Devices().Select(x => new
+        // With them, those a new password put out and whose node is still on the tailnet: the administrator can remove them too.
+        var waiting = Plugin.HomeTailnet.Client is null ? [] : Home.Waiting();
+        var devices = Home.Devices().Select(x => (Device: x, Waiting: false)).Concat(waiting.Select(x => (Device: x, Waiting: true))).Select(x => new
         {
-            id = x.Id,
-            name = x.Name,
-            joined = x.Joined,
-            seen = x.Seen,
-            profile = x.Profile,
-            profileName = x.Profile is { } user && names.TryGetValue(user, out var name) ? name : null,
+            id = x.Device.Id,
+            name = x.Device.Name,
+            joined = x.Device.Joined,
+            seen = x.Device.Seen,
+            profile = x.Device.Profile,
+            profileName = x.Device.Profile is { } user && names.TryGetValue(user, out var name) ? name : null,
+            waiting = x.Waiting,
         });
         Response.Headers.CacheControl = "no-store";
         return Ok(new { home = Home.On, changed = Home.Changed, minPassword = HomeFamily.MinPassword, profiles = accounts, devices });
@@ -353,7 +356,7 @@ public sealed class HomeController : ControllerBase
             await EndSessionsAsync(client, device, CancellationToken.None, Admin()).ConfigureAwait(false);
         }
 
-        // The home turned off: its devices leave the tailnet too. A new password keeps them on it (they type it again).
+        // The home turned off: its devices leave the tailnet too. A new password keeps them on it (they type it again: HomeFamily.Waiting).
         if (password is null)
         {
             Plugin.HomeTailnet.RemoveAll();
@@ -544,7 +547,8 @@ public sealed class HomeController : ControllerBase
             policy = Failure(error);
         }
 
-        var home = Home.Devices().Where(x => x.Tailnet is not null).ToDictionary(x => x.Tailnet!, StringComparer.OrdinalIgnoreCase);
+        var home = Home.Devices().Concat(Home.Waiting()).Where(x => x.Tailnet is not null).GroupBy(x => x.Tailnet!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(x => x.Key, x => x.First(), StringComparer.OrdinalIgnoreCase);
         // Friends' devices are listed with each friend (FriendController), not as the home's.
         var friends = Plugin.Friends.Devices().Select(x => x.Tailnet).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var devices = nodes.Where(x => x.Tagged && !x.Friend && !x.Addresses.Any(friends.Contains)).Select(x =>
@@ -827,11 +831,12 @@ public sealed class HomeController : ControllerBase
     internal static async Task<IReadOnlyList<TailnetDevice>> SweepAsync(TailscaleApi api, CancellationToken cancellationToken)
     {
         var tailnet = Plugin.HomeTailnet;
+        var waiting = Home.Waiting();
         var nodes = await api.DevicesAsync(cancellationToken).ConfigureAwait(false);
         var gone = new List<TailnetDevice>();
         // Friends' devices (FriendInvites) joined too: their nodes stay, even when the home is turned off.
         var friends = Plugin.Friends.Devices().Select(x => x.Tailnet).OfType<string>().ToList();
-        var joined = Home.Devices().Select(x => x.Tailnet).OfType<string>().Concat(friends);
+        var joined = Home.OnTailnet().Concat(friends);
         foreach (var node in tailnet.ToDelete(nodes, joined, friends))
         {
             if (await api.DeleteAsync(node, cancellationToken).ConfigureAwait(false))
@@ -841,6 +846,7 @@ public sealed class HomeController : ControllerBase
         }
 
         var left = nodes.Except(gone).ToList();
+        Home.StopWaiting(waiting, left);
         var (leaving, all) = tailnet.Leaving();
         // An address no node of the tag has any more is done with; all of them when none is left.
         tailnet.Left(leaving.Where(a => !left.Any(n => n.Tagged && n.Addresses.Contains(a, StringComparer.OrdinalIgnoreCase))), all && HomeTailnet.AllLeft(left, friends));

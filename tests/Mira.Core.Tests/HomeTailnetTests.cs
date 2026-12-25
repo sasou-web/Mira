@@ -264,6 +264,91 @@ internal static class HomeTailnetTests
             return Task.CompletedTask;
         });
 
+        await Test("Foyer loin de chez soi : un nouveau mot de passe laisse les appareils sur le réseau Tailscale, jusqu'à ce qu'on les retire", () =>
+        {
+            var now = DateTimeOffset.Parse("2026-11-19T20:00:00Z");
+            var file = Path.Combine(run.Root, "home-waiting", "Mira.home.json");
+            var home = new HomeFamily(file, () => now, iterations: 1000);
+            var tailnet = new HomeTailnet(null, () => now);
+            // Two devices came by a home link, one by the home's network; a key used by someone who never typed the password.
+            List<TailnetDevice> nodes = [Node("pc", Server, tagged: false), Node("iphone", "100.101.1.2"), Node("salon", "100.101.1.3"), Node("inconnu", "100.101.9.9")];
+            TailnetDevice Node(string id, string address, bool tagged = true) => new(id, id, [address, "fd7a:115c:a1e0::" + id.Length], tagged, now, now);
+            string Gone(HomeFamily from) => string.Join(",", tailnet.ToDelete(nodes, from.OnTailnet(), []).Select(x => x.Id));
+            home.SetPassword("famille-ok");
+            var (_, oldToken, iphone, _) = home.Join("famille-ok", "device-iphone", "iPhone de Sam", "100.101.1.2");
+            home.Join("famille-ok", "device-salon", "Salon", "100.101.1.3");
+            home.Join("famille-ok", "device-tele", "Télé", "192.168.1.42");
+            home.Offer("5a05b95f81fb47f1981e0123456789ab", true);
+            home.Opened(iphone!.Id, "5a05b95f81fb47f1981e0123456789ab");
+            now += TimeSpan.FromDays(8);
+            Assert(Gone(home) == "inconnu", "Before: only the node that never joined, " + Gone(home));
+
+            // The new password: everyone types it again, nobody leaves the tailnet, today nor weeks later.
+            Assert(home.SetPassword("famille-neuve") is { Count: 3 } && home.Devices().Count == 0 && home.ByToken(oldToken) is null, "Every device out of the home");
+            Assert(Gone(home) == "inconnu", "A new password deletes no node of the home's devices: " + Gone(home));
+            Assert(home.Waiting().Select(x => x.Name).Order(StringComparer.Ordinal).SequenceEqual(["Salon", "iPhone de Sam"]) && home.Waiting().All(x => x.Token.Length == 0 && x.Profile is null), "Listed to the administrator, their token and profile gone");
+            now += TimeSpan.FromDays(30);
+            var read = new HomeFamily(file, () => now, iterations: 1000);
+            Assert(Gone(read) == "inconnu" && read.Waiting().Count == 2 && read.ByToken(oldToken) is null, "The same after a restart of Jellyfin, a month later");
+            Assert(read.SetPassword("famille-encore") is { Count: 0 } && Gone(read) == "inconnu", "Changed once more before anyone came back");
+
+            // Back with the new password: in the home, waited for no more; removed one by one, it leaves the tailnet as ever.
+            var back = read.Join("famille-encore", "device-iphone", "iPhone de Sam", "100.101.1.2").Device!;
+            Assert(back.Tailnet == "100.101.1.2" && read.Waiting() is [{ Name: "Salon" }] && Gone(read) == "inconnu", "Back in the home");
+            Assert(read.Remove(back.Id) is { Tailnet: "100.101.1.2" } && read.Waiting().Count == 1, "Removed by the administrator");
+            Assert(Gone(read) == "iphone,inconnu", "Its node goes, as before: " + Gone(read));
+
+            // The password was changed to put someone out: the administrator removes their device from the list, its node goes.
+            var salon = read.Waiting()[0];
+            Assert(read.Remove(salon.Id) is { Tailnet: "100.101.1.3" } && read.Waiting().Count == 0 && read.Remove(salon.Id) is null, "Removed while it was waited for");
+            Assert(Gone(read) == "iphone,salon,inconnu", "Its node goes too: " + Gone(read));
+
+            // Back through the home's network, its node is still its own; back by a new link, only the new node is.
+            read.Join("famille-encore", "device-iphone", "iPhone de Sam", "100.101.1.2"); read.Join("famille-encore", "device-salon", "Salon", "100.101.1.3");
+            read.SetPassword("famille-de-plus");
+            Assert(read.Join("famille-de-plus", "device-iphone", "iPhone de Sam", "192.168.1.30").Device is { Tailnet: "100.101.1.2" } && read.Join("famille-de-plus", "device-salon", "Salon", "100.101.2.3").Device is { Tailnet: "100.101.2.3" }
+                && read.Waiting().Count == 0 && Gone(read) == "salon,inconnu", "Its node known again, or the new one: " + Gone(read));
+
+            // Deleted in Tailscale's console, or never one of Mira's nodes: waited for no more. Tailscale saying nothing proves nothing.
+            read.SetPassword("famille-enfin");
+            var waiting = read.Waiting();
+            read.StopWaiting(waiting, []);
+            Assert(waiting.Count == 2 && read.Waiting().Count == 2, "An empty list of devices");
+            read.StopWaiting(waiting, nodes);
+            Assert(read.Waiting() is [{ Name: "iPhone de Sam" }], "The one whose node is still there");
+            read.StopWaiting(read.Waiting(), nodes.Select(x => x with { Tagged = false }).ToList());
+            Assert(read.Waiting().Count == 0, "A node Mira would never delete");
+
+            // The home turned off: every node goes, nobody is waited for.
+            read.Join("famille-enfin", "device-iphone", "iPhone de Sam", "100.101.1.2");
+            read.SetPassword("famille-derniere");
+            Assert(read.Waiting().Count == 1 && read.SetPassword(null) is { Count: 0 } && read.Waiting().Count == 0 && new HomeFamily(file, () => now, iterations: 1000).Waiting().Count == 0, "The home turned off");
+            return Task.CompletedTask;
+        });
+
+        await Test("Foyer loin de chez soi : les appareils attendus, dans le fichier d'une autre version de l'extension", () =>
+        {
+            var now = DateTimeOffset.Parse("2026-11-19T20:00:00Z");
+            var file = Path.Combine(run.Root, "home-versions", "Mira.home.json");
+            var home = new HomeFamily(file, () => now, iterations: 1000);
+            home.SetPassword("famille-ok");
+            home.Join("famille-ok", "device-iphone", "iPhone de Sam", "100.101.1.2");
+            home.SetPassword("famille-neuve");
+            // An older extension reads « devices » alone: whoever is waited for must not be among them, nor their old token anywhere.
+            var kept = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+            Assert(kept["devices"]!.AsArray().Count == 0 && kept["waiting"]!.AsArray().Count == 1 && kept["password"] is not null, "Kept apart: " + kept.ToJsonString());
+            // And its file, without « waiting » (the password changed before the update), or with a damaged one, is read as ever.
+            foreach (var other in new[] { null, "null", "[]", "[{\"id\": \"\", \"tailnet\": \"100.101.1.2\"}, {\"id\": \"a\"}, {\"id\": \"b\", \"tailnet\": \"192.168.1.42\"}]" })
+            {
+                kept.Remove("waiting");
+                if (other is not null) kept["waiting"] = JsonNode.Parse(other);
+                File.WriteAllText(file, kept.ToJsonString());
+                var read = new HomeFamily(file, () => now, iterations: 1000);
+                Assert(read.On && read.Waiting().Count == 0 && read.OnTailnet().Count == 0 && read.Join("famille-neuve", "device-iphone", "iPhone de Sam", "100.101.1.2").Result == HomeFamily.Joining.Joined, "Read: " + other);
+            }
+            return Task.CompletedTask;
+        });
+
         await Test("Foyer loin de chez soi : le lien du foyer et les appareils retirés du réseau Tailscale", async () =>
         {
             var data = new HomeTailnet.LinkData(1, "Maison", "f0a1b2c3d4e5f60718293a4b5c6d7e8f", "http://100.88.12.34:8096", "tskey-auth-kAbC123-xyz", 1_800_000_000);
