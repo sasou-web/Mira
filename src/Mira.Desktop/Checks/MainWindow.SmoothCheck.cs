@@ -13,6 +13,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Mira.Checks;
 using Mira.Core;
+using Mira.Desktop.Services;
 using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
@@ -27,6 +28,7 @@ public partial class MainWindow
     /// (<see cref="FrameMeter"/>) in report.txt, report.json and summary.md, captures beside them. The window stays out of
     /// sight: off screen (default), or with --smooth-placement edge its first pixel on the screen's last one, under
     /// everything (Windows draws a window wholly off screen? that is what the edge measures against), never activated.
+    /// --smooth-navigation: the rail and the wheel in a hurry instead (<see cref="MeasureNavigationAsync"/>).
     /// </summary>
     private async Task RunSmoothCheckAsync()
     {
@@ -57,7 +59,7 @@ public partial class MainWindow
             afterward?.Invoke();
             lines.Add(string.Create(CultureInfo.InvariantCulture, $"{name}: {phase.Frames} images en {phase.Seconds:0.00} s ({phase.Shown:P0} des rafraîchissements), {phase.MissedRefreshes} manqués, écart max {phase.GapMax:0.0} ms, travail max {phase.WorkMax:0.0} ms, présentations : {(phase.Results.Length > 0 ? phase.Results : "?")}{note}"));
             if (viewer is not null)
-                lines.Add(string.Create(CultureInfo.InvariantCulture, $"  mouvement : {phase.Moved:0} px d’écran, {phase.Repeated} rafraîchissements répétés (présentations restées {(phase.PresentGaps.Length > 0 ? phase.PresentGaps : "?")}), {phase.Jerks} à-coups de vitesse (le plus fort {phase.JerkMax:P0}), dernier pixel en {phase.TailMs:0} ms ; images en retard avec : {(phase.LateCauses.Length > 0 ? phase.LateCauses : "aucune")}"));
+                lines.Add(string.Create(CultureInfo.InvariantCulture, $"  mouvement : {phase.Moved:0} px d’écran, une place nouvelle à {phase.Fresh:P0} des rafraîchissements, arrêt le plus long {phase.Still:0.0} ms, {phase.Repeated} rafraîchissements répétés (présentations restées {(phase.PresentGaps.Length > 0 ? phase.PresentGaps : "?")}), {phase.Jerks} à-coups de vitesse (le plus fort {phase.JerkMax:P0}), dernier pixel en {phase.TailMs:0} ms ; images en retard avec : {(phase.LateCauses.Length > 0 ? phase.LateCauses : "aucune")}"));
         }
         // The wheel, and how far the list moved: a list that did not move measured nothing.
         async Task Wheel(ScrollViewer viewer, int notches, int spacing, bool down)
@@ -88,6 +90,9 @@ public partial class MainWindow
             await ActivateConnectionAsync(new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, _profile.DeviceId));
             await Until("Accueil loaded", () => !_catalog.Loading && PosterCards.Children.Count > 0 && ResumeCards.Children.Count > 0, 40);
             await ArtworkAsync(); await Shot("accueil");
+            // Frames that wait for WPF's own timer again (another .NET): nothing else says it, it only shows on a fast screen.
+            if (Environment.GetEnvironmentVariable("MIRA_FRAME_PACE") != "off" && FramePace.Current is not { Running: true }) throw new InvalidOperationException("WPF's wait for a vsync not found (Services/FramePace.cs).");
+            if (_args.Contains("--smooth-navigation")) { await MeasureNavigationAsync(Measure, text => note += text); return; }
 
             await Measure("Accueil : au repos", () => Task.Delay(1500));
             await Measure("Accueil : molette vers le bas", () => Wheel(LibraryScroll, 10, 75, down: true), LibraryScroll);
@@ -274,7 +279,7 @@ public partial class MainWindow
                 note = $" ; {PosterCards.Children.Count} cartes, mémoire {MemoryText(back)} (à l’ouverture de Films : {MemoryText(opened)})";
             });
             // 5,000 titles take some memory of their own (their names, summaries, casts): not the cards that showed them.
-            if (BigMemoryGrowth(opened, back) is { } growth) throw new InvalidOperationException($"Back at Films' top, {growth / 1e6:0} MB more private memory than as it opened, its images kept aside (a cache {Services.ImageCache.MemoryBudget >> 20} MB at most): {MemoryText(back)}, then {MemoryText(opened)}.");
+            if (BigMemoryGrowth(opened, back) is { } growth) throw new InvalidOperationException($"Back at Films' top, {growth / 1e6:0} MB more private memory than as it opened, its images kept aside (a cache {(_images?.Memory.Limit ?? 0) >> 20} MB at most): {MemoryText(back)}, then {MemoryText(opened)}.");
         }
         catch (Exception ex)
         {
@@ -290,7 +295,7 @@ public partial class MainWindow
             {
                 $"Mira {JellyfinClient.AppVersion}, {Environment.OSVersion.VersionString}, {Environment.ProcessorCount} processeurs logiques, rendu de niveau {RenderCapability.Tier >> 16}",
                 where,
-                string.Create(c, $"Taux de l’écran lu par WPF : {(meter.Phases.Count > 0 ? meter.Phases.Max(x => x.RefreshHz) : meter.RefreshRate):0} Hz ; {meter.Sources}"),
+                string.Create(c, $"Taux de l’écran lu par WPF : {(meter.Phases.Count > 0 ? meter.Phases.Max(x => x.RefreshHz) : meter.RefreshRate):0} Hz ; {meter.Sources} ; attentes vsync de WPF : {(FramePace.Current is { } pace ? pace.Running ? "finies à l’heure" : "laissées à WPF" : "introuvables")}"),
                 string.Create(c, $"Processeur de tout le PC pendant la mesure : {(busy < 0 ? "?" : busy.ToString("P0", c))} ; Mira : {processor:0.00} cœur"),
                 $"Jellyfin de mesure : {standIn.Requests} requêtes (Users/Me ×{standIn.Me}, UserViews ×{standIn.Views}), {standIn.Pictures} images" + (standIn.Unknown.IsEmpty ? "" : " ; inconnues : " + string.Join(", ", standIn.Unknown.Select(x => $"{x.Key} ×{x.Value}")))
             };

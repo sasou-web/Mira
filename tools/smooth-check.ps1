@@ -2,7 +2,9 @@ param(
     [string]$Executable = 'src/Mira.Desktop/bin/Release/net10.0-windows10.0.19041.0/Mira.exe',
     [string]$Output = '.artifacts/smooth',
     [ValidateSet('edge', 'offscreen')][string]$Placement = 'edge',
-    [int]$TimeoutSeconds = 300
+    [int]$TimeoutSeconds = 300,
+    # The rail's pages chosen one after the other and the wheel flicked, instead of the usual phases (no budget).
+    [switch]$Navigation
 )
 # How smooth Mira for Windows' pages are (--smooth-check, src/Mira.Desktop/Checks/MainWindow.SmoothCheck.cs): Mira
 # signed in to a Jellyfin answered inside it, the wheel down and up the pages, the rail's pages, a title's page and
@@ -18,6 +20,7 @@ New-Item -ItemType Directory -Force -Path $data | Out-Null
 foreach ($name in @('report.txt', 'report.json', 'summary.md')) { Remove-Item -LiteralPath (Join-Path $Output $name) -ErrorAction SilentlyContinue }
 
 $arguments = @('--data', "`"$data`"", '--smooth-check', "`"$Output`"", '--smooth-placement', $Placement)
+if ($Navigation) { $arguments += '--smooth-navigation' }
 $run = Start-Process -FilePath ([IO.Path]::GetFullPath($Executable)) -ArgumentList $arguments -PassThru
 # Windows PowerShell gives the exit code only to a process whose handle was read while it ran.
 $null = $run.Handle

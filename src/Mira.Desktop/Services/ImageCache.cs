@@ -10,11 +10,6 @@ public sealed class ImageCache
 {
     /// <summary>Artwork of every account on this PC, on disk: trimmed back to <see cref="DiskKeep"/> past this size.</summary>
     public const long DiskBudget = 1L << 30, DiskKeep = 768L << 20;
-    /// <summary>
-    /// Decoded bitmaps kept for reuse, emptied when the window is minimized (a 1920 px backdrop weighs ~8 MB, a poster
-    /// shown at 150 % ~0.6 MB). Cards on screen keep their own.
-    /// </summary>
-    public const long MemoryBudget = ImageMemory<BitmapSource>.DefaultLimit, MemoryKeep = ImageMemory<BitmapSource>.DefaultTarget;
     /// <summary>The widest a poster card gets, in device-independent units (see MainWindow.PosterLayout).</summary>
     public const double PosterWidth = 230;
     /// <summary>The episode thumbnails of a title page, and the banner's logo at most.</summary>
@@ -40,9 +35,11 @@ public sealed class ImageCache
     public void DropWarming() => Interlocked.Increment(ref _warmGeneration);
     /// <summary>Backdrops already put on disk by <see cref="WarmPageAsync"/>, asked once per run.</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _warmed = new();
-    private ImageMemory<BitmapSource>? _memory;
-    /// <summary>Made on first use, once the init-only budget is known.</summary>
-    private ImageMemory<BitmapSource> Memory => LazyInitializer.EnsureInitialized(ref _memory, () => new(MemoryLimit, MemoryTarget, Size));
+    /// <summary>
+    /// Decoded bitmaps kept for reuse, emptied when the window is minimized (a 1920 px backdrop weighs ~8 MB, a poster
+    /// shown at 150 % ~0.6 MB). Cards on screen keep their own.
+    /// </summary>
+    internal ImageMemory<BitmapSource> Memory { get; } = new(ImageMemory<BitmapSource>.DefaultLimit, ImageMemory<BitmapSource>.DefaultTarget, Size);
     public ImageCache(JellyfinClient client, string directory)
     {
         _client = client;
@@ -55,8 +52,6 @@ public sealed class ImageCache
     internal long MemoryBytes => Memory.Bytes;
     /// <summary>Requests finished and accounted for.</summary>
     internal int Settled => Memory.Settled;
-    internal long MemoryLimit { get; init; } = MemoryBudget;
-    internal long MemoryTarget { get; init; } = MemoryKeep;
     /// <summary>
     /// The highest scale of the screens connected (1.5 at 150 %), so that a card moved to another screen stays sharp, and
     /// the widest of them in pixels, which a backdrop covers at most.

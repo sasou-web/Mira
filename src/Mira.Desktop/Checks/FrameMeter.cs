@@ -24,7 +24,8 @@ internal sealed class FrameMeter : IDisposable
         double GapP50, double GapP95, double GapP99, double GapMax, double WorkP50, double WorkP95, double WorkMax, double Busy,
         double LongestOther, string? LongestOtherName, int Presented, double PresentP95, double PresentMax, string Results,
         double FirstFrame, int Gen0, int Gen1, int Gen2, double GcPause, string[] Slow,
-        int Repeated, string PresentGaps, int Jerks, double JerkMax, double TailMs, double Moved, string LateCauses, string[] Collections);
+        int Repeated, string PresentGaps, int Jerks, double JerkMax, double TailMs, double Moved, string LateCauses, string[] Collections,
+        int VsyncWaits, double VsyncLate, double Fresh, double Still);
 
     private static readonly Type? MediaContextType = typeof(Visual).Assembly.GetType("System.Windows.Media.MediaContext");
     private static readonly MethodInfo? From = MediaContextType?.GetMethod("From", BindingFlags.Static | BindingFlags.NonPublic, [typeof(Dispatcher)]);
@@ -76,7 +77,7 @@ internal sealed class FrameMeter : IDisposable
     public void Begin(string name, ScrollViewer? viewer = null)
     {
         _phase = new Recording(name) { Viewer = viewer, Scale = viewer is null ? 1 : VisualTreeHelper.GetDpi(viewer).DpiScaleY };
-        FrameEvents.Take();
+        FrameEvents.Take(); Services.FramePace.Current?.Take();
     }
     public Phase End()
     {
@@ -90,6 +91,8 @@ internal sealed class FrameMeter : IDisposable
         if (p.Viewer is { } watched && p.Frames.Count > 0) p.Frames[^1].Offset = watched.VerticalOffset;
         var motion = Motion(p.Frames, period, p.Scale);
         LookAtCollections(p, p.Frames.Count > 0 ? p.Frames[^1].At : 0);
+        // WPF's waits for a vsync, and how late each ended (Services.FramePace).
+        var waits = p.Frames.Sum(x => x.Waits);
         var phase = new Phase(p.Name, Math.Round(seconds, 3), hz, p.Gaps.Count, Math.Round(p.Gaps.Count / Math.Max(1e-9, seconds * hz), 3), missed, Math.Round(onTime, 4),
             Percentile(p.Gaps, .5), Percentile(p.Gaps, .95), Percentile(p.Gaps, .99), Percentile(p.Gaps, 1),
             Percentile(p.Work, .5), Percentile(p.Work, .95), Percentile(p.Work, 1), Math.Round(p.Busy / Math.Max(1e-9, seconds * 1000), 4),
@@ -98,7 +101,8 @@ internal sealed class FrameMeter : IDisposable
             p.FirstFrameAt == 0 ? -1 : Math.Round((p.FirstFrameAt - p.Started) * 1000d / Stopwatch.Frequency, 2),
             GC.CollectionCount(0) - p.Gen0, GC.CollectionCount(1) - p.Gen1, GC.CollectionCount(2) - p.Gen2, Math.Round((GC.GetTotalPauseDuration() - p.Pause).TotalMilliseconds, 2),
             [.. p.Slow.OrderByDescending(x => x.Ms).Take(6).Select(x => string.Create(CultureInfo.InvariantCulture, $"{x.Name} {x.Ms:0.0} ms at {x.At:0} ms"))],
-            motion.Repeated, motion.PresentGaps, motion.Jerks, motion.JerkMax, motion.TailMs, motion.Moved, motion.LateCauses, [.. p.Collections]);
+            motion.Repeated, motion.PresentGaps, motion.Jerks, motion.JerkMax, motion.TailMs, motion.Moved, motion.LateCauses, [.. p.Collections],
+            waits, waits == 0 ? 0 : Math.Round(p.Frames.Sum(x => x.WaitLate) / waits, 2), motion.Fresh, motion.Still);
         Phases.Add(phase); _traces.Add((p.Name, p.Frames));
         return phase;
     }
@@ -110,19 +114,21 @@ internal sealed class FrameMeter : IDisposable
         var c = CultureInfo.InvariantCulture;
         for (var i = 0; i < _traces.Count; i++)
         {
-            var text = new StringBuilder("# ").Append(_traces[i].Name).Append('\n').Append("ms,gap_ms,work_ms,offset,present_gap_ms,hover,images,pictures,gc\n");
+            var text = new StringBuilder("# ").Append(_traces[i].Name).Append('\n').Append("ms,gap_ms,work_ms,offset,present_gap_ms,hover,images,pictures,gc,vsync_waits,vsync_late_ms\n");
             foreach (var f in _traces[i].Frames)
-                text.Append(string.Create(c, $"{f.At:0.00},{f.Gap:0.00},{f.Work:0.00},{f.Offset:0.###},{f.Present:0.00},{f.Hover},{f.Images},{f.Pictures},{f.Gc}\n"));
+                text.Append(string.Create(c, $"{f.At:0.00},{f.Gap:0.00},{f.Work:0.00},{f.Offset:0.###},{f.Present:0.00},{f.Hover},{f.Images},{f.Pictures},{f.Gc},{f.Waits},{f.WaitLate:0.00}\n"));
             File.WriteAllText(Path.Combine(folder, string.Create(c, $"frames-{i + 1:00}.csv")), text.ToString());
         }
     }
 
-    private sealed record Moving(int Repeated, string PresentGaps, int Jerks, double JerkMax, double TailMs, double Moved, string LateCauses);
+    private sealed record Moving(int Repeated, string PresentGaps, int Jerks, double JerkMax, double TailMs, double Moved, string LateCauses, double Fresh, double Still);
     /// <summary>
     /// What the eye sees of the frames: refreshes that showed a frame again (by the presentations, else by the frames'
     /// own gaps), and the list's motion — a jerk is a change of speed from one frame to the next of more than a quarter
     /// of it and more than a pixel of the screen (a curve that starts again at each notch makes one at each), the
-    /// time its last pixel took to cover — and what came with the frames that came late.
+    /// time its last pixel took to cover — and what came with the frames that came late. Fresh and Still judge a scroll:
+    /// the share of refreshes that showed the list at a new place while it moved, and the longest (ms) it stood in between.
+    /// (« montrées » counts every frame WPF made, those that change nothing included: at rest, the meter alone asks for them.)
     /// </summary>
     private static Moving Motion(List<Frame> frames, double period, double scale)
     {
@@ -134,6 +140,9 @@ internal sealed class FrameMeter : IDisposable
         var presents = span.Where(f => !double.IsNaN(f.Present)).Select(f => Math.Max(1, (int)Math.Round(f.Present / period))).ToList();
         var repeated = presents.Count > 0 ? presents.Sum(n => n - 1) : span.Skip(1).Sum(f => Math.Max(0, (int)Math.Round(f.Gap / period) - 1));
         var histogram = presents.Count == 0 ? "" : string.Join(" ", presents.GroupBy(n => Math.Min(n, 4)).OrderBy(g => g.Key).Select(g => $"{(g.Key == 4 ? "4+" : g.Key.ToString(c))}×{g.Count()}"));
+        // From one place to the next, the rests between two gestures (60 ms and more) left out.
+        var steps = moves.Zip(moves.Skip(1), (a, b) => frames[b].At - frames[a].At).Where(ms => ms < 60).ToList();
+        var (fresh, still) = steps.Count == 0 ? (0, 0) : (Math.Round(Math.Min(1, steps.Count * period / steps.Sum()), 3), Math.Round(steps.Max(), 1));
         // Speed in screen pixels per refresh, each frame's move spread over the refreshes it stood for.
         var speeds = new List<(int Index, double Speed)>();
         double? last = null; var moved = 0d;
@@ -179,10 +188,11 @@ internal sealed class FrameMeter : IDisposable
             Note(f.Pictures + before.Pictures > 0, "images figées");
             Note(before.Work > period, "fil de l’interface");
             Note(f.Gc > 0, "GC");
+            Note(f.Waits > 0, "attente vsync de WPF");
             if (!found) causes["?"] = causes.GetValueOrDefault("?") + 1;
         }
         var why = string.Join(", ", causes.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}"));
-        return new Moving(repeated, histogram, jerks, Math.Round(jerkMax, 2), Math.Round(tail, 1), Math.Round(moved), why);
+        return new Moving(repeated, histogram, jerks, Math.Round(jerkMax, 2), Math.Round(tail, 1), Math.Round(moved), why, fresh, still);
     }
     private static double Percentile(List<double> values, double rank)
     {
@@ -211,6 +221,7 @@ internal sealed class FrameMeter : IDisposable
             if (p.Viewer is { } viewer && p.Frames.Count > 0) p.Frames[^1].Offset = viewer.VerticalOffset;
             var (hover, images, pictures) = FrameEvents.Take();
             var frame = new Frame { At = (args.RenderingTime - p.FirstRendering).TotalMilliseconds, Hover = hover, Images = images, Pictures = pictures, Gc = collected };
+            (frame.Waits, frame.WaitLate) = Services.FramePace.Current?.Take() ?? default;
             p.Frames.Add(frame);
             if (collected > 0) LookAtCollections(p, frame.At);
             if (previous != TimeSpan.MinValue) { frame.Gap = (args.RenderingTime - previous).TotalMilliseconds; p.Gaps.Add(frame.Gap); }
@@ -278,10 +289,10 @@ internal sealed class FrameMeter : IDisposable
     public static string Table(IEnumerable<Phase> phases)
     {
         var c = CultureInfo.InvariantCulture; var text = new StringBuilder();
-        text.AppendLine("| Phase | s | Hz | images | montrées | rafraîchissements manqués | à l'heure | écart p95 / max (ms) | travail p95 / max (ms) | fil occupé | plus longue autre (ms) | présentées | répétées à l'écran | à-coups (max) | dernier pixel (ms) | 1re image (ms) | GC 0/1/2 | pauses GC (ms) |");
-        text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+        text.AppendLine("| Phase | s | Hz | images | montrées | rafraîchissements manqués | à l'heure | écart p95 / max (ms) | travail p95 / max (ms) | fil occupé | plus longue autre (ms) | présentées | répétées à l'écran | à-coups (max) | dernier pixel (ms) | 1re image (ms) | GC 0/1/2 | pauses GC (ms) | attentes vsync de WPF (retard, ms) | en mouvement : places nouvelles (plus long arrêt, ms) |");
+        text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
         foreach (var p in phases)
-            text.AppendLine(string.Create(c, $"| {p.Name} | {p.Seconds:0.0} | {p.RefreshHz:0} | {p.Frames} | {p.Shown:P0} | {p.MissedRefreshes} | {p.OnTime:P1} | {p.GapP95:0.0} / {p.GapMax:0.0} | {p.WorkP95:0.0} / {p.WorkMax:0.0} | {p.Busy:P0} | {p.LongestOther:0.0} | {p.Presented} | {p.Repeated} | {p.Jerks} ({p.JerkMax:P0}) | {p.TailMs:0} | {p.FirstFrame:0} | {p.Gen0}/{p.Gen1}/{p.Gen2} | {p.GcPause:0.0} |"));
+            text.AppendLine(string.Create(c, $"| {p.Name} | {p.Seconds:0.0} | {p.RefreshHz:0} | {p.Frames} | {p.Shown:P0} | {p.MissedRefreshes} | {p.OnTime:P1} | {p.GapP95:0.0} / {p.GapMax:0.0} | {p.WorkP95:0.0} / {p.WorkMax:0.0} | {p.Busy:P0} | {p.LongestOther:0.0} | {p.Presented} | {p.Repeated} | {p.Jerks} ({p.JerkMax:P0}) | {p.TailMs:0} | {p.FirstFrame:0} | {p.Gen0}/{p.Gen1}/{p.Gen2} | {p.GcPause:0.0} | {p.VsyncWaits} ({p.VsyncLate:0.0}) | {(p.Fresh > 0 ? string.Create(c, $"{p.Fresh:P0} ({p.Still:0.0})") : "")} |"));
         return text.ToString();
     }
 
@@ -289,7 +300,8 @@ internal sealed class FrameMeter : IDisposable
     private sealed class Frame
     {
         public double At, Gap = double.NaN, Work = double.NaN, Offset = double.NaN, Present = double.NaN;
-        public int Hover, Images, Pictures, Gc;
+        public double WaitLate;
+        public int Hover, Images, Pictures, Gc, Waits;
     }
 
     private sealed class Recording(string name)

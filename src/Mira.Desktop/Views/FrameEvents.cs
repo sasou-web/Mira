@@ -8,6 +8,8 @@ namespace Mira.Desktop.Views;
 internal static class FrameEvents
 {
     public static int Hover, Images, Pictures;
+    /// <summary>The library drawn, since Mira started (--smooth-navigation: which frame shows the page chosen).</summary>
+    public static int Pages;
     public static (int Hover, int Images, int Pictures) Take()
     {
         var taken = (Hover, Images, Pictures);

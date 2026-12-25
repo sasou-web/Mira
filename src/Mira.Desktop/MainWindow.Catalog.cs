@@ -533,7 +533,7 @@ public partial class MainWindow
     /// <param name="recall">A page found again, scrolled to this place: the grid's cards for the rows near it (<see cref="ShowGridItems"/>).</param>
     private void RenderLibrary(double? recall = null)
     {
-        using var timed = FrameProbe.Time("RenderLibrary");
+        using var timed = FrameProbe.Time("RenderLibrary"); FrameEvents.Pages++;
         var search = SearchBox.Text.Trim(); var home = _catalog.IsHome(search);
         UpdateNavigation();
         PageTitle.Text = _catalog.PageTitle;
