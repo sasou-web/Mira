@@ -311,6 +311,22 @@ internal static class ConnectionTests
             finally { Lang.Use(was); }
             return Task.CompletedTask;
         });
+        await Test("Tailscale sur Mac : le programme de son app répond en ligne de commande, même Mira ouverte depuis le Dock", () =>
+        {
+            // A stand-in for Tailscale.app's program, which opens the app unless its environment says a terminal runs it: the
+            // Dock gives none of it (macOS and Linux; Windows has no such program).
+            if (OperatingSystem.IsWindows()) return Task.CompletedTask;
+            var program = Path.Combine(testRoot, "Tailscale");
+            File.WriteAllText(program, """
+                #!/bin/sh
+                [ "$TAILSCALE_BE_CLI" = 1 ] || { echo "The Tailscale app opens."; exit 0; }
+                [ "$1 $2" = "status --json" ] && echo '{"Peer":{"a":{"Online":true,"OS":"windows","TailscaleIPs":["100.88.12.34"]}}}'
+                """.ReplaceLineEndings("\n"));
+            File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var said = Mira.Mac.Services.TailscaleCli.Status(program);
+            Assert(ServerSearch.TailnetDevices(said).SequenceEqual(["100.88.12.34"]), "Tailscale's app said: " + said);
+            return Task.CompletedTask;
+        });
         await Test("Serveur qui change d’adresse : retrouvé par Jellyfin sur le réseau, sinon adresse par adresse, jamais un autre", async () =>
         {
             const string id = "0d07f480c3c54c588da1d5ba7c7a1662";
