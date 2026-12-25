@@ -97,7 +97,7 @@ public partial class MainWindow
     /// has nothing to draw meanwhile, and mpv goes on playing.
     /// </summary>
     /// <param name="step">Puts the window where it is so many seconds after the start; true once it is there.</param>
-    /// <param name="longestMs">Whatever the screen does, a last step at that time, where it must be there.</param>
+    /// <param name="longestMs">Whatever the screen does, a step at that time: the last, unless the slide was held up on its way.</param>
     /// <param name="live">While true, the movement goes on.</param>
     private Task StepVideoAsync(Func<double, bool> step, int longestMs, Func<bool> live)
     {
@@ -118,7 +118,7 @@ public partial class MainWindow
             }
         });
         pace.IsBackground = true; pace.Priority = ThreadPriority.AboveNormal; pace.Name = "Mira video movement"; pace.Start();
-        // Whatever the screen does, the movement ends on time.
+        // Whatever the screen does, a step on time.
         _ = Task.Delay(longestMs).ContinueWith(_ => Dispatcher.BeginInvoke(() => Step(longestMs / 1000d)), TaskScheduler.Default);
         return done.Task;
     }

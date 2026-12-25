@@ -872,6 +872,27 @@ internal static class PlayerTests
             }
             return Task.CompletedTask;
         });
+        await Test("Mini-lecteur : l’interface retenue pendant qu’il glisse, il repart d’où il était, sans sauter (Windows et Mac)", () =>
+        {
+            const double tucked = 1572, shown = 1196;
+            // Frames of so many ms, one after the other: where it is at each, until it is still, and how long that took.
+            static (List<double> Places, double Seconds) Run(Func<int, double> ms)
+            {
+                var slide = new MiniSlide(tucked, 300); slide.Go(shown, 300, 2); var places = new List<double> { slide.At(2).X }; var now = 2d;
+                for (var i = 0; i < 400 && !slide.Settled(now); i++) { now += ms(i) / 1000; places.Add(slide.At(now).X); }
+                return (places, now - 2);
+            }
+            static double Longest(List<double> places) => places.Zip(places.Skip(1), (a, b) => Math.Abs(b - a)).Max();
+            var smooth = Run(_ => 1000 / 60d);
+            foreach (var at in new[] { 0, 1, 3, 6 })
+            {
+                var held = Run(i => i == at ? 100 : 1000 / 60d);
+                Assert(Longest(held.Places) <= Longest(smooth.Places) + 1e-6 && held.Places[^1] == shown && held.Seconds < smooth.Seconds + .1, $"Held up 0.1 s at frame {at}: {Longest(held.Places):0} units at most in a step, {held.Seconds:0.00} s");
+            }
+            // A frame or two missed is made up for, and a slow screen has the same slide in the same time.
+            Assert(Math.Abs(Run(i => i == 4 ? 2000 / 60d : 1000 / 60d).Seconds - smooth.Seconds) < .02 && Run(_ => 1000 / 24d).Seconds < .55 && Run(_ => 100).Seconds < .9, "By the clock otherwise");
+            return Task.CompletedTask;
+        });
         await Test("Lecture et pause au milieu de l’image : l’icône seule, là tout de suite, nette, puis partie vite en s’ouvrant, sans voile qui traîne (Windows et Mac)", () =>
         {
             Assert(PlayStateBadge.At(0) == (0, PlayStateBadge.FromScale), $"At the press: {PlayStateBadge.At(0)}");

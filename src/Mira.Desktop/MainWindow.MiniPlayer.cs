@@ -25,7 +25,7 @@ public partial class MainWindow
     private double _miniShare = 1;
     /// <summary>Laid out against the edge, tucked away (or on its way there).</summary>
     private bool _miniTucked;
-    private bool _miniDragging, _miniSliding;
+    private bool _miniDragging, _miniDragByMouse, _miniSliding;
     private int _miniSlide;
     /// <summary>The slide under way (window units, the seconds of <see cref="_dockClock"/>), taken on when the pointer changes its mind.</summary>
     private MiniSlide? _slide;
@@ -106,6 +106,8 @@ public partial class MainWindow
     {
         if (!_miniPlayer || !_playing || _pip is not null) { _dockTimer?.Stop(); return; }
         if (_morphing || WindowState == WindowState.Minimized || PlayerShell.Visibility != Visibility.Visible) return;
+        // The release went elsewhere (let go out of the window): let go where it is, never following a pointer with no button down.
+        if (_miniDragging && _miniDragByMouse && !ButtonHeld()) { EndMiniDrag(); PlayerShell.ReleaseMouseCapture(); return; }
         var held = _miniDragging || _miniPress is not null || PlayerOptionsPopup.IsOpen || PlayerErrorShown
             || _keyboardNavigation && (PlayerSurface.IsKeyboardFocusWithin || PlayerTransport.IsKeyboardFocusWithin);
         if (_dock.Update(_dockClock.Elapsed, PointerOnMini(), held)) SlideMini(_dock.Out);
@@ -204,7 +206,14 @@ public partial class MainWindow
     }
     /// <summary>The second press of a double click lands on the player growing over the page: it goes nowhere.</summary>
     private bool SwallowsPress() => Environment.TickCount64 < _swallowPressesUntil;
-    private void Window_PreviewMouseDownSwallowed(object sender, MouseButtonEventArgs e) { if (SwallowsPress()) e.Handled = true; }
+    private void Window_PreviewMouseDownSwallowed(object sender, MouseButtonEventArgs e)
+    {
+        if (SwallowsPress()) { e.Handled = true; return; }
+        // The video on its way is not where layout has the player: a press on it, or on the edge it has just left, is the player's.
+        if (e.ChangedButton != MouseButton.Left || !_miniPlayer || !_miniSliding || _morphing || _miniDragging || PlayerErrorShown || !PointerOnSlidingMini()) return;
+        e.Handled = true; ExpandMiniByClick();
+    }
+    private bool PointerOnSlidingMini() => PointerOnMini() || _miniPointerForCheck is null && Screens.Pointer() is var (x, y) && _videoHost?.Covers(x, y) == true;
     /// <summary>Anything but the buttons and the timeline can be used as a grip.</summary>
     private bool IsMiniBackground(DependencyObject? node)
     {
@@ -212,14 +221,15 @@ public partial class MainWindow
             if (node is System.Windows.Controls.Primitives.ButtonBase or Timeline or System.Windows.Controls.Slider) return false;
         return node is not null;
     }
-    private void BeginMiniDrag()
+    /// <param name="byMouse">Not a finger or a pen, whose release Windows says itself and whose touch holds no button.</param>
+    private void BeginMiniDrag(bool byMouse)
     {
         if (_miniPress is not { } press) return;
         if (_miniSliding) { CancelMiniSlide(); FinishMiniSlide(); }
         _miniGrab = new Point(press.X - _miniTopLeft.X, press.Y - _miniTopLeft.Y);
         // The main window follows the pointer: the overlay window can then close without ending the drag.
         if (!PlayerShell.CaptureMouse()) { _miniPress = null; return; }
-        _miniDragging = true; _miniTucked = false;
+        _miniDragging = true; _miniDragByMouse = byMouse; _miniTucked = false;
         ClosePlayerPopups(); MiniFrame.Visibility = Visibility.Visible;
     }
     private void MiniDrag_MouseMove(object sender, MouseEventArgs e)
@@ -244,8 +254,12 @@ public partial class MainWindow
         SlideMini(true);
     }
 
+    /// <summary>A button of the mouse is down now, the main one or the other (they may be swapped), whichever window was told of it.</summary>
+    private static bool ButtonHeld() => GetAsyncKeyState(0x01) < 0 || GetAsyncKeyState(0x02) < 0;
+
     private const uint RootWindow = 2;
     [StructLayout(LayoutKind.Sequential)] private struct CursorPoint { public int X, Y; }
     [DllImport("user32.dll", EntryPoint = "WindowFromPoint")] private static extern IntPtr WindowAt(CursorPoint point);
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
 }

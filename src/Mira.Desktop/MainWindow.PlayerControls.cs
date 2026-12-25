@@ -267,7 +267,7 @@ public partial class MainWindow
         // The surface opened under the pointer (Lights_MouseMove): only its next move counts.
         if (_lights is not null && _lastSurfacePoint is null) { _lastSurfacePoint = point; return; }
         _lastSurfacePoint = point; ++_surfaceMotionCount; if (_lights is not null) _lightsPointer = true;
-        if (_miniPlayer && _miniPress is { } press && e.LeftButton == MouseButtonState.Pressed && !_miniDragging && (Mouse.GetPosition(Root) - press).Length > 5) { BeginMiniDrag(); return; }
+        if (_miniPlayer && _miniPress is { } press && e.LeftButton == MouseButtonState.Pressed && !_miniDragging && (Mouse.GetPosition(Root) - press).Length > 5) { BeginMiniDrag(byMouse: e.StylusDevice is null); return; }
         ShowPlayerControls();
     }
     private void PlayerSurface_MouseLeave(object sender, MouseEventArgs e) => _lastSurfacePoint = null;

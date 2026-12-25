@@ -188,6 +188,8 @@ public sealed class VideoHost : HwndHost
     /// <summary>The size and corners the movement gave the window last (<see cref="Move"/>).</summary>
     private Size _movedSize;
     private int _movedDiameter = -1;
+    /// <summary>The window is under this point of the screen (pixels), wherever a movement has brought it.</summary>
+    public bool Covers(double x, double y) => Handle != IntPtr.Zero && GetWindowRect(Handle, out var box) && x >= box.Left && x < box.Right && y >= box.Top && y < box.Bottom;
     /// <summary>Its window is moved by Mira rather than placed by layout (<see cref="BeginMove"/>).</summary>
     public bool Moving => _moving;
     private Rect? _laidOut;
