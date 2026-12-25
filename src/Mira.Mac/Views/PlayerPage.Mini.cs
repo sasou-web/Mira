@@ -1,13 +1,10 @@
 using System.Diagnostics;
 using Avalonia;
-using Avalonia.Animation;
-using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using Mira.Core;
 using Mira.Mac.Services;
@@ -41,9 +38,12 @@ public sealed partial class PlayerPage
     private Point? _pointer;
     /// <summary>A click on the mini-player brought the whole player back: the presses of the same double click go nowhere.</summary>
     private long _swallowPressesUntil;
-    private static readonly Easing OutEasing = Spline(MiniDock.OutCurve), BackEasing = Spline(MiniDock.BackCurve);
-    private static SplineEasing Spline((double X1, double Y1, double X2, double Y2) c) => new(c.X1, c.Y1, c.X2, c.Y2);
-    private static readonly ITransform Rest = TransformOperations.Parse("translateX(0px)");
+    /// <summary>How far it is from where layout puts it (out, at rest): dragged, tucked away or on its way.</summary>
+    private readonly TranslateTransform _miniShift = new();
+    /// <summary>The slide under way (the seconds of <see cref="_dockClock"/>), taken on when the pointer changes its mind; null, still.</summary>
+    private MiniSlide? _slide;
+    /// <summary>A frame of the slide is asked for.</summary>
+    private bool _slideFramed;
     /// <summary>Tucked away against the edge, a sliver of it showing (or on its way there).</summary>
     public bool IsMiniTucked => _mini && _miniTucked;
     /// <summary>The pointer as the self-check puts it; null, the real one.</summary>
@@ -84,7 +84,7 @@ public sealed partial class PlayerPage
         if (mini && LeavesFullScreen) ToggleFullscreen();
         foreach (var button in new[] { _tracks, _more, _episodesButton }) (button.Flyout as Avalonia.Controls.Flyout)?.Hide();
         if (mini && _keysHelp is not null) _keysHelp.IsVisible = false;
-        _mini = mini; _miniDragging = _miniTucked = false; _miniPress = null; Transitions = null; RenderTransform = null;
+        _mini = mini; _miniDragging = _miniTucked = false; _miniPress = null; _slide = null; RenderTransform = null;
         EndLights(); ++_darkTurn; _dark.Opacity = 0;
         _chrome.IsVisible = _skipHost.IsVisible = !mini;
         _miniChrome.IsVisible = _miniProgress.IsVisible = mini;
@@ -94,7 +94,7 @@ public sealed partial class PlayerPage
         _frame.CornerRadius = new CornerRadius(mini ? MiniRadius : 0);
         _frame.BoxShadow = mini ? Ui.ShadowPopover : default;
         _frame.BorderThickness = new Thickness(mini ? 1 : 0); _frame.BorderBrush = Ui.Brush("#30FFFFFF");
-        if (mini) { PlaceMini(); RenderTransform = Rest; _dock.Arrive(_dockClock.Elapsed); StartDock(); }
+        if (mini) { PlaceMini(); ShiftMini(0, 0); RenderTransform = _miniShift; _dock.Arrive(_dockClock.Elapsed); StartDock(); }
         else { _dockTimer.Stop(); Width = Height = double.NaN; Margin = default; HorizontalAlignment = HorizontalAlignment.Stretch; VerticalAlignment = VerticalAlignment.Stretch; }
         _miniTitle.Text = _session.Item is { } item ? item.Type == "Episode" ? $"{item.DisplayTitle} · {_subtitle.Text}" : item.DisplayTitle : "";
         Cursor = Cursor.Default;
@@ -156,14 +156,30 @@ public sealed partial class PlayerPage
         _shell.PointerExited += ShellPointerExited; _shell.SizeChanged += ShellResized;
     }
     private void ShellResized(object? sender, SizeChangedEventArgs e) { if (_mini && !_miniDragging) Dispatcher.UIThread.Post(PlaceMini, DispatcherPriority.Loaded); }
-    /// <summary>Slides out, or back against the edge, on Avalonia's compositor: retaken from where it is when the pointer changes its mind.</summary>
+    private void ShiftMini(double x, double y) { _miniShift.X = x; _miniShift.Y = y; }
+    /// <summary>Slides out, or back against the edge, on a spring: turned round where it is, at its speed, when the pointer changes its mind.</summary>
     private void SlideMini(bool shown)
     {
         _miniTucked = !shown;
         if (!shown) ShowMiniControls(false);
-        Transitions = MacMotion.Reduced ? null : [new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(shown ? MiniDock.OutMs : MiniDock.BackMs), Easing = shown ? OutEasing : BackEasing }];
-        RenderTransform = shown ? Rest : TransformOperations.Parse(FormattableString.Invariant($"translateX({TuckShift}px)"));
+        var to = shown ? 0 : TuckShift;
+        if (MacMotion.Reduced || TopLevel.GetTopLevel(this) is not { } top) { _slide = null; ShiftMini(to, 0); }
+        else
+        {
+            (_slide ??= new MiniSlide(_miniShift.X, _miniShift.Y)).Go(to, 0, _dockClock.Elapsed.TotalSeconds);
+            if (!_slideFramed) { _slideFramed = true; top.RequestAnimationFrame(SlideFrame); }
+        }
         if (shown && PointerOnMini()) ShowControls();
+    }
+    /// <summary>A step of the slide at each frame of the screen, by the clock: a late frame shows it further on.</summary>
+    private void SlideFrame(TimeSpan _)
+    {
+        _slideFramed = false;
+        if (_slide is not { } slide) return;
+        var now = _dockClock.Elapsed.TotalSeconds; var (x, y) = slide.At(now);
+        ShiftMini(x, y);
+        if (slide.Settled(now) || TopLevel.GetTopLevel(this) is not { } top) { _slide = null; return; }
+        _slideFramed = true; top.RequestAnimationFrame(SlideFrame);
     }
     private void ShowMiniControls(bool shown) => _miniChrome.Opacity = shown && !_miniTucked ? 1 : 0;
     private void MiniProgress()
@@ -187,12 +203,12 @@ public sealed partial class PlayerPage
         var point = e.GetPosition(_shell);
         _miniLast = point;
         if (!_miniDragging && Math.Abs(point.X - press.X) + Math.Abs(point.Y - press.Y) < 6) return;
-        if (!_miniDragging) { _miniDragging = true; _click.Stop(); _miniTucked = false; Transitions = null; ShowMiniControls(false); }
+        if (!_miniDragging) { _miniDragging = true; _click.Stop(); _miniTucked = false; _slide = null; ShowMiniControls(false); }
         // Up and down freely; across, only towards the edge it rests against, and not past it.
         var x = Math.Clamp(point.X - press.X, -(ShellWidth - MainWindow.RailWidth - 2 * MiniGap - MiniWidth), TuckShift);
         var top = MiniDock.Top(_miniShare, MiniTop, ShellHeight);
         var y = Math.Clamp(point.Y - press.Y, MiniTop - top, Math.Max(MiniTop, ShellHeight - MiniGap - MiniHeight) - top);
-        RenderTransform = TransformOperations.Parse(FormattableString.Invariant($"translate({x}px, {y}px)"));
+        ShiftMini(x, y);
     }
     private void MiniReleased(PointerReleasedEventArgs e)
     {
@@ -222,7 +238,7 @@ public sealed partial class PlayerPage
         _miniShare = MiniDock.Share(landed, MiniTop, ShellHeight);
         var settled = MiniDock.Top(_miniShare, MiniTop, ShellHeight);
         PlaceMini();
-        RenderTransform = TransformOperations.Parse(FormattableString.Invariant($"translate({x}px, {landed - settled}px)"));
+        ShiftMini(x, landed - settled);
         _dock.Show(_dockClock.Elapsed);
         Dispatcher.UIThread.Post(() => { if (_mini && !_miniDragging) SlideMini(true); }, DispatcherPriority.Render);
     }

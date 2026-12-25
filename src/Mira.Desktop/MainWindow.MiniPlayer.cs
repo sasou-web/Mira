@@ -14,8 +14,9 @@ namespace Mira.Desktop;
 /// <summary>
 /// The mini-player, against the window's right edge. Tucked away by itself, a sliver of the video showing, it slides out
 /// while the pointer rests on it and back once the pointer has left (<see cref="MiniDock"/>); a click on the picture brings
-/// the whole player back. Dragged up or down, it rests at that height. The video's own window slides, a step at each frame
-/// of the screen, as when the player shrinks (<c>MainWindow.PlayerMorph.cs</c>): the window clips what is past its edge.
+/// the whole player back. Dragged up or down, it rests at that height. The video's own window slides on a spring
+/// (<see cref="MiniSlide"/>), a step at each frame of the screen, as when the player shrinks
+/// (<c>MainWindow.PlayerMorph.cs</c>): the window clips what is past its edge.
 /// </summary>
 public partial class MainWindow
 {
@@ -26,6 +27,8 @@ public partial class MainWindow
     private bool _miniTucked;
     private bool _miniDragging, _miniSliding;
     private int _miniSlide;
+    /// <summary>The slide under way (window units, the seconds of <see cref="_dockClock"/>), taken on when the pointer changes its mind.</summary>
+    private MiniSlide? _slide;
     private Point? _miniPress;
     private Point _miniGrab, _miniTopLeft;
     private readonly MiniDock _dock = new();
@@ -119,7 +122,7 @@ public partial class MainWindow
         catch (InvalidOperationException) { return false; }
         return MiniDock.Catches(point.X, point.Y, _miniTucked, MiniPoint(true).Y, Root.ActualWidth);
     }
-    /// <summary>Slides out, or back against the edge. Retaken from where it is when the pointer changes its mind on the way.</summary>
+    /// <summary>Slides out, or back against the edge. Turned round where it is, at its speed, when the pointer changes its mind on the way.</summary>
     private async void SlideMini(bool shown)
     {
         if (!_miniPlayer || _morphing) return;
@@ -130,15 +133,20 @@ public partial class MainWindow
             CancelMiniSlide(); FinishMiniSlide(); PlaceMini(target); AfterMiniSlide(shown); return;
         }
         var slide = ++_miniSlide; _miniSliding = true;
-        var radius = MiniRadius * VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX; var radius = MiniRadius * scale;
         var from = host.BeginMove();
         // The black under the video and its shadow wait where it goes: they come back once it is there.
         PlayerShell.BeginAnimation(OpacityProperty, null); PlayerShell.Opacity = 0;
         MiniFrame.BeginAnimation(OpacityProperty, null); MiniFrame.Opacity = 0;
         PlaceMini(target); UpdateLayout();
         var to = host.LaidOut ?? from;
-        var curve = shown ? MiniDock.OutCurve : MiniDock.BackCurve;
-        await MoveVideoAsync(host, from, to, radius, radius, shown ? MiniDock.OutMs : MiniDock.BackMs, live: () => slide == _miniSlide, ease: t => MiniDock.Ease(curve, t));
+        var spring = _slide ??= new MiniSlide(from.X / scale, from.Y / scale); var start = _dockClock.Elapsed.TotalSeconds;
+        spring.Go(to.X / scale, to.Y / scale, start);
+        await StepVideoAsync(at =>
+        {
+            var (x, y) = spring.At(start + at); host.Move(new Rect(x * scale, y * scale, to.Width, to.Height), radius);
+            return spring.Settled(start + at);
+        }, MiniSlide.LongestMs, () => slide == _miniSlide);
         if (slide != _miniSlide) return;
         FinishMiniSlide(); AfterMiniSlide(shown);
     }
@@ -153,14 +161,14 @@ public partial class MainWindow
     private void TakeOverMiniSlide()
     {
         if (!_miniSliding) return;
-        CancelMiniSlide(); _miniSliding = false;
+        CancelMiniSlide(); _miniSliding = false; _slide = null;
         PlayerShell.Opacity = 1; MiniFrame.BeginAnimation(OpacityProperty, null); MiniFrame.Opacity = 1;
     }
     /// <summary>The video placed by layout again, the black under it and its shadow back.</summary>
     private void FinishMiniSlide()
     {
         if (!_miniSliding) return;
-        _miniSliding = false;
+        _miniSliding = false; _slide = null;
         if (!_morphing) _videoHost?.EndMove();
         PlayerShell.Opacity = 1;
         if (_miniPlayer) Motion.Fade(MiniFrame, 1, 120, MiniFrame.Opacity); else MiniFrame.Opacity = 1;

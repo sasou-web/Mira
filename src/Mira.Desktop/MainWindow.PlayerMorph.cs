@@ -71,33 +71,39 @@ public partial class MainWindow
         // The controls' windows come back with the next tick, the video settled; their panels with the pointer.
         if (_playing && _miniPlayer) Motion.Fade(MiniFrame, 1, 140, 0);
     }
-    /// <summary>
-    /// Moves the video's own window from one place to the other, a step at each frame of the screen (WPF's own frames come
-    /// at 60 to 100 a second, unevenly, when it has nothing to draw), timed by the clock rather than counted in frames: a
-    /// late frame shows it further on, never a slower movement. WPF has nothing to draw meanwhile, and mpv goes on playing.
-    /// </summary>
+    /// <summary>Moves the video's own window from one place to the other, sized and rounded on the way.</summary>
     /// <param name="leaving">Gathers speed instead of landing.</param>
-    /// <param name="live">While true, the movement goes on: by default, until another reduction or expansion.</param>
-    private Task MoveVideoAsync(VideoHost host, Rect from, Rect to, double fromRadius, double toRadius, int ms, bool leaving = false, Func<bool>? live = null, Func<double, double>? ease = null)
+    private Task MoveVideoAsync(VideoHost host, Rect from, Rect to, double fromRadius, double toRadius, int ms, bool leaving = false)
     {
-        var done = new TaskCompletionSource();
-        var version = _morphVersion; live ??= () => version == _morphVersion; var clock = Stopwatch.StartNew(); var queued = 0; var steps = 0;
+        var version = _morphVersion; var steps = 0;
         var tell = !leaving && to.Width < from.Width;
-        void Step()
+        return StepVideoAsync(at =>
         {
-            Interlocked.Exchange(ref queued, 0);
-            if (done.Task.IsCompleted) return;
-            if (!live()) { done.TrySetResult(); return; }
-            var t = Math.Min(1, clock.Elapsed.TotalMilliseconds / ms);
-            var k = ease?.Invoke(t) ?? (leaving ? t * t : Glide(t));
+            var t = Math.Min(1, at * 1000 / ms);
+            var k = leaving ? t * t : Glide(t);
             static double Mix(double a, double b, double k) => a + (b - a) * k;
             host.Move(new Rect(Mix(from.X, to.X, k), Mix(from.Y, to.Y, k), Mix(from.Width, to.Width, k), Mix(from.Height, to.Height, k)), Mix(fromRadius, toRadius, k));
             // Nearly there: mpv takes the small size now, in the movement, rather than as it lands.
             if (tell && k > .85) { tell = false; host.DrawAt(to.Size); }
             ++steps;
-            if (t >= 1) { FrameProbe.Mark($"landed after {steps} steps"); done.TrySetResult(); }
-        }
-        Step();
+            if (t < 1) return false;
+            FrameProbe.Mark($"landed after {steps} steps"); return true;
+        }, ms + 120, () => version == _morphVersion);
+    }
+    /// <summary>
+    /// Moves the video's own window, a step at each frame of the screen (WPF's own frames come at 60 to 100 a second,
+    /// unevenly, when it has nothing to draw), told the time the frame was composed rather than counted in frames: a late
+    /// step shows it further on, never a slower movement, and the steps are even although the window's thread is not. WPF
+    /// has nothing to draw meanwhile, and mpv goes on playing.
+    /// </summary>
+    /// <param name="step">Puts the window where it is so many seconds after the start; true once it is there.</param>
+    /// <param name="longestMs">Whatever the screen does, a last step at that time, where it must be there.</param>
+    /// <param name="live">While true, the movement goes on.</param>
+    private Task StepVideoAsync(Func<double, bool> step, int longestMs, Func<bool> live)
+    {
+        var done = new TaskCompletionSource(); var clock = Stopwatch.StartNew(); long composed = 0; var queued = 0;
+        void Step(double at) { if (!done.Task.IsCompleted && (!live() || step(at))) done.TrySetResult(); }
+        Step(0);
         var pace = new Thread(() =>
         {
             while (!done.Task.IsCompleted)
@@ -106,12 +112,14 @@ public partial class MainWindow
                 VideoHost.AwaitScreen();
                 // No composition to wait for (the screen off, a remote session): the clock alone.
                 if (Stopwatch.GetElapsedTime(before).TotalMilliseconds < 1) Thread.Sleep(4);
-                if (Interlocked.Exchange(ref queued, 1) == 0) Dispatcher.BeginInvoke(Step, System.Windows.Threading.DispatcherPriority.Send);
+                Interlocked.Exchange(ref composed, clock.Elapsed.Ticks);
+                if (Interlocked.Exchange(ref queued, 1) == 0)
+                    Dispatcher.BeginInvoke(() => { Interlocked.Exchange(ref queued, 0); Step(TimeSpan.FromTicks(Interlocked.Read(ref composed)).TotalSeconds); }, System.Windows.Threading.DispatcherPriority.Send);
             }
         });
         pace.IsBackground = true; pace.Priority = ThreadPriority.AboveNormal; pace.Name = "Mira video movement"; pace.Start();
         // Whatever the screen does, the movement ends on time.
-        _ = Task.Delay(ms + 120).ContinueWith(_ => Dispatcher.BeginInvoke(Step), TaskScheduler.Default);
+        _ = Task.Delay(longestMs).ContinueWith(_ => Dispatcher.BeginInvoke(() => Step(longestMs / 1000d)), TaskScheduler.Default);
         return done.Task;
     }
     /// <summary>

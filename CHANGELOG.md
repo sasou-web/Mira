@@ -13,6 +13,7 @@
 - **“Which episode?” offers the episodes there really are (Windows, Mac)**: a season still downloading always showed 24, even when it has 12.
 - **A download of several episodes or seasons says so (Windows, Mac)**: “S02E01-E12” was taken for its first episode, and a complete series for season 1. And when each season has its own folder, playing season 2 while it downloads no longer opens season 1's episode.
 - **“Checking…” says how far it is (Windows, Mac, iPhone, Jellyfin extension)**: on a slow disk, a big download could stay at “100% · Checking…” for an hour as if it were stuck. Downloads now shows how much of it is checked and the time left before it joins your library, and so do the poster and the page of its show. The time left of any download now shows in a small window too.
+- **A bouncier mini player (Windows, Mac)**: it used to dart to the edge of the window and stop dead. It now slides out and back with a small, soft bounce, and turns round smoothly when you change your mind halfway.
 - **Smoother tabs and scrolling on large, fast screens (Windows)**: on a 4K screen, going from Home to Movies and back shows the posters you already saw at once, instead of filling them in again each time. And at 240 Hz, the small catches when you flick the wheel are half as long.
 
 ## 0.9.34 — 2026-12-25
