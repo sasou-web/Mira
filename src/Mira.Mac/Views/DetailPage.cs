@@ -648,9 +648,10 @@ public sealed partial class DetailPage : Page
         {
             // « Reprendre · S01 E07 · 12 min restantes »: the button says which episode it opens.
             var target = SeriesTarget;
-            var code = target is null ? "" : $"S{target.ParentIndexNumber ?? 1:00} E{target.IndexNumber ?? 1:00}";
-            var resume = target is not null && Resumes(target);
-            var label = Unseen ? UnseenPlayLabel : target is null ? L("Regarder", "Watch") : GroupPlayLabel(target, code) ?? L($"{(resume ? "Reprendre" : "Regarder")} · {code}", $"{(resume ? "Resume" : "Watch")} · {code}");
+            // An episode without a number (an OVA): « Regarder » alone, its name in the bubble.
+            var code = target?.EpisodeCode ?? "";
+            var resume = target is not null && Resumes(target); var verb = resume ? L("Reprendre", "Resume") : L("Regarder", "Watch");
+            var label = Unseen ? UnseenPlayLabel : target is null ? verb : GroupPlayLabel(target, code) ?? (code.Length > 0 ? $"{verb} · {code}" : verb);
             var detail = resume && !inGroup ? MediaQuality.Left(target) : null;
             var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
             if (detail is not null) text.Inlines!.Add(new Avalonia.Controls.Documents.Run("  ·  " + detail) { FontWeight = FontWeight.Normal, FontSize = 12 });

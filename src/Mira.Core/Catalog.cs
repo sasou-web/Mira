@@ -220,7 +220,7 @@ public sealed class Catalog
     /// <summary>« 2023 · 2 h 20 · 1 h 27 restantes », « S02 E04 · L’épisode · 12 min restantes ».</summary>
     public static string PickUpLine(MediaItem item) => string.Join("  ·  ", new[]
     {
-        item.Type == "Episode" ? $"S{item.ParentIndexNumber ?? 1:00} E{item.IndexNumber ?? 1:00}" : item.ProductionYear?.ToString() ?? "",
+        item.Type == "Episode" ? item.EpisodeCode : item.ProductionYear?.ToString() ?? "",
         item.Type == "Episode" ? item.Name : item.DurationLabel, MediaQuality.Left(item) ?? ""
     }.Where(x => x.Length > 0));
     public List<MediaItem> ContinueRow() => WithoutTrashed(ContinueWatching.WithoutHidden(ContinueWatching.Order(Resume, NextUp, RecentPlayback), HiddenResume, RecentPlayback));

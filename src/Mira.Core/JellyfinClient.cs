@@ -2393,9 +2393,15 @@ public sealed partial class JellyfinClient : IDisposable
             found.AddRange((await GetAsync<ItemsResult>($"Items?userId={Connection.UserId}&ids={string.Join(',', chunk.Select(Uri.EscapeDataString))}&enableImageTypes=Primary,Backdrop,Thumb&imageTypeLimit=1&enableUserData=false", ct)).Items);
         return found;
     }
-    /// <summary>The episode Jellyfin would play next for one series (resumable first, then the following one).</summary>
-    public async Task<MediaItem?> NextEpisodeAsync(string seriesId, CancellationToken ct = default) =>
-        (await GetAsync<ItemsResult>($"Shows/NextUp?userId={Connection.UserId}&seriesId={Uri.EscapeDataString(seriesId)}&limit=1&enableResumable=true&fields=Overview", ct)).Items.FirstOrDefault();
+    /// <summary>
+    /// The episode Jellyfin would play next for one series (resumable first, then the following one); one without a number
+    /// only once the numbered ones are watched (<see cref="EpisodePages.Next"/>), its episodes asked for then.
+    /// </summary>
+    public async Task<MediaItem?> NextEpisodeAsync(string seriesId, CancellationToken ct = default)
+    {
+        var next = (await GetAsync<ItemsResult>($"Shows/NextUp?userId={Connection.UserId}&seriesId={Uri.EscapeDataString(seriesId)}&limit=1&enableResumable=true&fields=Overview", ct)).Items.FirstOrDefault();
+        return next is not null && EpisodePages.Unnumbered(next) ? EpisodePages.Next(next, (await EpisodesAsync(seriesId, ct)).Items) : next;
+    }
     /// <summary>The thumbnail tag of each of these seasons, null when it has none: one request for all of them.</summary>
     public async Task<Dictionary<string, string?>> SeasonThumbsAsync(IReadOnlyCollection<string> seasonIds, CancellationToken ct = default)
     {
