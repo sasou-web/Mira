@@ -59,6 +59,25 @@ public static partial class SelfCheck
         mock.Expired = false;
         await Sam();
 
+        // Found out by a copy still to come while a film plays: the film goes on, what follows shows once it is closed.
+        var client = window.Session!.Client;
+        var film = await client.ItemAsync("movie-1"); var copy = await client.ItemAsync("movie-2");
+        await window.PlayAsync(film, fromStart: true);
+        var plays = await Until(() => window.Player is { IsFileLoaded: true }, 30);
+        mock.Expired = true;
+        await window.KeepOfflineAsync([copy]);
+        await Task.Delay(1500);
+        var still = window.Player is { IsFileLoaded: true } && window.Session is not null && window.CopyOf(copy.Id) is { Complete: false };
+        var during = $"lecteur {window.Player is not null}, séance {window.Session is not null}, copie gardée en attente {window.CopyOf(copy.Id) is not null}, « {window.NoticeText} »";
+        await window.StopPlaybackAsync();
+        var closed = await Until(() => window.Session is null && window.Family is { Shown: FamilyView.Stage.Hall } family && family.HallStatus == HomeText.ProfileEnded, 10);
+        check(plays && still && closed, what + "un film en cours continue quand une copie en attente la découvre, puis « Qui regarde ? » le dit", $"lecture {plays}, pendant : {during} ; après : {State()}");
+        mock.Expired = false;
+        await Sam();
+        var arrived = await Until(() => window.CopyOf(copy.Id) is { Complete: true }, 20);
+        check(arrived, what + "la copie en attente arrive une fois le profil rouvert", window.CopyOf(copy.Id) is null ? "copie perdue" : $"complète {arrived}");
+        await window.ForgetOfflineAsync([.. window.OfflineCopiesKept.Where(x => x.Item.Id == copy.Id)]);
+
         // The home's password changed elsewhere: the card of the home, then in again as before.
         window.HallForCheck(); await Until(() => window.Family is { Shown: FamilyView.Stage.Hall }, 5);
         window.Family!.Ask = true; await Until(() => window.Profile.LoadHome()?.AskEveryOpening == true, 5);

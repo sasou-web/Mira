@@ -105,7 +105,11 @@ public sealed class SyncService : IAsyncDisposable
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or UnauthorizedAccessException)
             {
-                Error = ex is UnauthorizedAccessException ? L("Reconnecte ton compte", "Sign in to your account again") : L("En attente de Jellyfin", "Waiting for Jellyfin");
+                Error = ex is not UnauthorizedAccessException ? L("En attente de Jellyfin", "Waiting for Jellyfin")
+                    // A profile of the home has no Jellyfin account to sign in to: refused for now (its hours), or its session over.
+                    : !Family.HomeStart.IsProfileSession(_client.Connection) ? L("Reconnecte ton compte", "Sign in to your account again")
+                    : ex is JellyfinRefusedException { Status: HttpStatusCode.Forbidden } ? L("Jellyfin refuse ce profil pour l’instant", "Jellyfin won’t let this profile in right now")
+                    : L("La session de ce profil a pris fin", "This profile’s session has ended");
                 break;
             }
         }
