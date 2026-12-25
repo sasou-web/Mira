@@ -1997,11 +1997,11 @@ public sealed partial class JellyfinClient : IDisposable
     /// <paramref name="version"/>, the repository <paramref name="verified"/> gives once it has checked that release.
     /// Nothing is installed or restarted here: Jellyfin's own update task then installs the new version as it does any
     /// update, so a plugin the administrator uninstalled, disabled or keeps from updating stays so. Never backwards:
-    /// nothing changes while Mira's repository already offers this version or a newer one, or while Jellyfin has this
-    /// version or a newer one (another PC's Mira, more recent, is in charge). Only where Mira's repository is registered
-    /// and enabled (by the guide, a Mac or by hand), and for an administrator. True once Jellyfin is where it should be;
-    /// false when Mira has nothing to do on this server for now (no such repository, or not allowed), to look again at
-    /// the next opening.
+    /// nothing changes while Mira's repository already offers this version or a newer one (the latest release's, added by
+    /// hand, while this Mira is not updated yet), or while Jellyfin has this version or a newer one (another PC's Mira,
+    /// more recent, is in charge). Only where Mira's repository is registered and enabled (by the guide, a Mac or by
+    /// hand), and for an administrator. True once Jellyfin is where it should be; false when Mira has nothing to do on
+    /// this server for now (no such repository, or not allowed), to look again at the next opening.
     /// </summary>
     public async Task<bool> KeepWebAppCurrentAsync(Version version, Func<Task<string>> verified, CancellationToken ct = default)
     {
@@ -2010,7 +2010,24 @@ public sealed partial class JellyfinClient : IDisposable
         if (mira.Count == 0) return false;
         if (mira.Any(url => MiraWeb.PinnedVersion(url) is { } pinned && pinned >= version)) return true;
         if (await WebAppVersionAsync(ct) is { } installed && installed >= version) return true;
+        // The latest release's repository: what it offers, only Jellyfin knows. Not said in time (another repository of its
+        // that doesn't answer), it stays: Jellyfin's own update task follows it.
+        if (mira.Any(url => MiraWeb.PinnedVersion(url) is null))
+            try { if (await OfferedWebAppAsync(ct) is { } offered && offered > version) return true; }
+            catch (Exception ex) when (!ct.IsCancellationRequested && ExpectedErrors.Are(ex)) { return false; }
         return await PinAsync(repositories, await verified(), ct) is null;
+    }
+    /// <summary>The newest version of Mira's plugin that Jellyfin's repositories offer it, read by Jellyfin itself; null when none does.</summary>
+    private async Task<Version?> OfferedWebAppAsync(CancellationToken ct)
+    {
+        using var response = await _http.GetAsync($"Packages/{Uri.EscapeDataString(MiraWeb.PluginName)}?assemblyGuid={MiraWeb.PluginId}", ct);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await CheckAsync(response);
+        return JsonNode.Parse(await response.Content.ReadAsStringAsync(ct)) is JsonObject package && package["versions"] is JsonArray versions
+            ? versions.Select(x => x is JsonObject one && one["version"] is JsonValue listed && listed.TryGetValue<string>(out var number) && Version.TryParse(number, out var found)
+                // Jellyfin writes four numbers (0.7.5.0), Mira three.
+                ? new Version(found.Major, found.Minor, Math.Max(found.Build, 0)) : null).Max()
+            : null;
     }
     /// <summary>Jellyfin's backups (<see cref="JellyfinBackups"/>), newest first; null when this account may not read them, or Jellyfin has none to give (before 10.11).</summary>
     public async Task<IReadOnlyList<JellyfinBackup>?> BackupsAsync(CancellationToken ct = default)
