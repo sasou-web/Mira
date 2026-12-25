@@ -2040,6 +2040,10 @@ public static partial class SelfCheck
                     mock.StreamOverHttp = false;
                     await window.StopPlaybackAsync();
                 }
+            }
+            // Apart: the check's Jellyfin above has given its address back.
+            if (mock is not null)
+            {
                 await SubtitlesBackAsync(window, mock, movie, Check);
                 await LastPlaceAsync(window, mock, Check);
             }
