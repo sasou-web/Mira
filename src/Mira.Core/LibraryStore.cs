@@ -83,9 +83,10 @@ public sealed class LibraryStore
     public static readonly TimeSpan CacheLifetime = TimeSpan.FromDays(30);
     /// <summary>
     /// What <see cref="Prune"/> never forgets: the home page and what a start draws with it (<see cref="KeptHome"/>), the
-    /// resume row, the playback history, the titles taken out of it, the tracks chosen in each series, the recent searches.
+    /// resume row, the playback history, the titles taken out of it, the tracks chosen in each series, the account's choices
+    /// (<see cref="AccountChoices"/>), the recent searches.
     /// </summary>
-    public static IReadOnlyList<string> Spared { get; } = ["home", "resume", "recent-playback", "resume-hidden", "series-tracks", Core.RecentSearches.Key, .. KeptHome.Keys];
+    public static IReadOnlyList<string> Spared { get; } = ["home", "resume", "recent-playback", "resume-hidden", "series-tracks", AccountChoices.Kept, Core.RecentSearches.Key, .. KeptHome.Keys];
     /// <summary>
     /// Forgets cached pages, and local positions already delivered, not updated since <paramref name="before"/>.
     /// What is <see cref="Spared"/> and anything still waiting to be sent stay.

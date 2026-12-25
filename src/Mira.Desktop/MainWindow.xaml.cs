@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -350,16 +351,16 @@ public partial class MainWindow : Window
         var client = _client = new JellyfinClient(connection, ServerHandler);
         // Another server, or the same from elsewhere: its connection is measured again (« Automatique »).
         _speed.Forget();
-        LibraryStore store; SyncService sync; KeptHome? kept;
+        LibraryStore store; SyncService sync; KeptHome? kept; JsonObject? choices;
         // Opened (and checked page by page) off the UI thread: a large cache on a slow disk takes a moment. What its Home
         // draws is read with it; at the start, both were begun beside the node's check (OpenStoreAhead).
         var ahead = TakeStoreAhead(connection); var directory = _profile.DirectoryPath;
         try
         {
-            (store, kept, sync) = await Task.Run(async () =>
+            (store, kept, choices, sync) = await Task.Run(async () =>
             {
                 var (opened, read) = ahead is not null ? await ahead : OpenStore(directory, connection);
-                return (opened, read, new SyncService(client, opened));
+                return (opened, read, AccountChoices.Document(opened), new SyncService(client, opened));
             });
         }
         // Even a new cache cannot be written (full disk, data folder read-only): no library without it. A damaged one
@@ -375,7 +376,7 @@ public partial class MainWindow : Window
         }
         // Another account or the demo took over meanwhile: this one stops here.
         if (!ReferenceEquals(_client, client)) { await sync.DisposeAsync(); client.Dispose(); return; }
-        _store = store;
+        _store = store; OpenChoices(connection.UserId, choices);
         var damaged = _store.DamagedCopy is not null;
         _catalog.Clear(); _pages.Clear(); _episodes = []; _detail = null; _detailTrail.Clear(); _hero = null; _returnToDetail = null; _seasonThumbs.Clear();
         LibrariesPanel.Children.Clear(); DetailOverlay.Visibility = ShelfOverlay.Visibility = Visibility.Collapsed; _shelfBox = null; _returnToShelf = false; _grouping = null; _groupingAsked = null;
@@ -478,7 +479,7 @@ public partial class MainWindow : Window
     private async Task DisconnectServicesAsync()
     {
         if (_playing) { await StopPlaybackAsync(); ReturnToLibrary(); }
-        await _stopWrites;
+        await _stopWrites; await KeepChoicesAsync();
         _heroClock.Stop(); _heroClockAttached = false; _heroCandidates = [];
         _heroSeries.Clear();
         // A slide still loading (from a Jellyfin that is not there, often) is left behind, and never holds the banner: it

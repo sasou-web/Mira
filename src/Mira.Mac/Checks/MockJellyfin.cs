@@ -48,6 +48,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public List<Mira.Core.GroupVersions.App> GroupApps { get; set; } = [];
     /// <summary>A Jellyfin without Mira's extension (most of them): every Mira/… path answers 404.</summary>
     public bool NoExtension { get; set; }
+    /// <summary>What each account's Mira last wrote in its display preferences (« Tes choix gardés sur ton Jellyfin »), given back when it asks; null: nothing is kept.</summary>
+    public Dictionary<string, string>? Preferences { get; set; }
     /// <summary>The account's session ended on Jellyfin: every request of it answered 401.</summary>
     public bool Expired { get; set; }
     /// <summary>Genres besides the library's own three, for their row to be longer than the window.</summary>
@@ -292,7 +294,12 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         if (path == "Years") return Items(new object[] { new { Id = "y1", Name = "2025" }, new { Id = "y2", Name = "2024" } });
         if (path.StartsWith("Shows/") && path.EndsWith("/Episodes") && RefuseEpisodes) return new HttpResponseMessage(HttpStatusCode.InternalServerError);
         if (path.StartsWith("Shows/") && path.EndsWith("/Episodes")) return Items(_episodes.GetValueOrDefault(path.Split('/')[1]) ?? []);
-        // This account's choices in Jellyfin (a collection's watch order…): none kept, a change taken.
+        // This account's choices in Jellyfin (a collection's watch order…): none kept, a change taken; kept for each account while a check asks for it.
+        if (path.StartsWith("DisplayPreferences/") && Preferences is { } kept && query["userId"] is { } whose)
+        {
+            if (request.Method != HttpMethod.Get) { kept[whose] = await request.Content!.ReadAsStringAsync(cancellationToken); return new HttpResponseMessage(HttpStatusCode.NoContent); }
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(kept.GetValueOrDefault(whose, """{"CustomPrefs":{}}"""), Encoding.UTF8, "application/json") };
+        }
         if (path.StartsWith("DisplayPreferences/")) return request.Method == HttpMethod.Get ? Json(new { CustomPrefs = new Dictionary<string, string>() }) : new HttpResponseMessage(HttpStatusCode.NoContent);
         // Items/{id}/LocalTrailers of Jellyfin 12.1: the trailer of « Ciel ouvert », a short video of its own.
         // « Brume basse » in a collection of the three films (a title page's collection row, point 7 of 2026-12-02).

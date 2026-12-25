@@ -398,6 +398,12 @@ public sealed class PlayerSettings
     public string AudioLanguage { get; set; } = DefaultAudioLanguage;
     public string SubtitleLanguage { get; set; } = DefaultSubtitleLanguage;
     /// <summary>
+    /// The account (its Jellyfin user id) whose choices these settings hold: the two languages above and
+    /// <see cref="AutoSkip"/> follow it from one device to another, and a PC may open several (<see cref="AccountChoices.Open"/>).
+    /// Empty: none said (0.9.34 and before, or nobody signed in yet).
+    /// </summary>
+    public string ChoicesOf { get; set; } = "";
+    /// <summary>
     /// The tracks preferred before any choice: an anime's original Japanese first, then the device's language, then English
     /// (an English or French device: Mira's language, then the other one; <see cref="TrackLanguages"/>).
     /// A profile keeps what it saved: only a new one, or a device that never chose, takes the order of its language.
