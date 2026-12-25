@@ -182,6 +182,14 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=home-moved: a home whose Jellyfin the router moved, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "home-moved")
+            {
+                await window.SignOutAsync(); await HomeMovedAsync(window, mock, output, Check, Capture);
+                exit = results.Count > 0 && results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=menus: what opens over Mira stays in its window, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "menus")
             {
@@ -2311,6 +2319,7 @@ public static partial class SelfCheck
                     bool leaveTold; lock (mock.Calls) leaveTold = mock.Calls.Contains("POST Mira/home/leave");
                     Check(gone && leaveTold && window.Profile.LoadHome() is null, "foyer : quitter ce foyer", window.NoticeText ?? "");
                 }
+                await HomeMovedAsync(window, mock, output, Check, Capture);
                 mock.HomeOn = false;
                 await window.ActivateAsync(new Connection(MockJellyfin.Server, MockJellyfin.UserId, "Contrôle", "check-token", window.Profile.DeviceId), mock);
                 await Until(() => window.Current is HomePage, 10);

@@ -680,7 +680,8 @@ public sealed partial class MainWindow : Window
         ForgetOfflineState(); ForgetAnimeLists();
         var erased = erase && session is not null ? await AccountData.EraseAsync(Profile.DirectoryPath, session.Connection) : (bool?)null;
         // The titles kept on this Mac go with the rest of the account's data.
-        if (erased is not null && session is not null) erased = await Task.Run(() => OfflineCopies.Erase(roots, session.Connection)) && erased.Value;
+        if (erased is not null && session is not null)
+            erased = await Task.Run(() => { Profile.ForgetAccount(session.Connection); return OfflineCopies.Erase(roots, session.Connection); }) && erased.Value;
         var message = session is null ? null : AccountData.SignedOut(L("ce Mac", "this Mac"), closed, erased);
         // What is left to do on Jellyfin stays on the sign-in page; a toast would leave after a few seconds.
         ShowLogin(closed ? null : message);

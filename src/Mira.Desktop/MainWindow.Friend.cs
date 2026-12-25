@@ -155,6 +155,7 @@ public partial class MainWindow
         _friendPoll?.Cancel(); _friendPoll = null; _friendWaiting = null;
         try { _profile.ClearFriendWait(); } catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
         var previous = _profile.LoadConnection();
+        connection = _profile.Continue(connection);
         _profile.SaveConnection(connection);
         if (LoginOverlay.Visibility == Visibility.Visible) LoginOverlay.Visibility = Visibility.Collapsed;
         await HideFamilyAsync();

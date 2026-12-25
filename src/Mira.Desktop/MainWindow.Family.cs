@@ -85,6 +85,8 @@ public partial class MainWindow
         if (home is null) return false;
         _home = home;
         var saved = _profile.LoadConnection();
+        // Jellyfin moved while only the session followed it (Mira before 0.9.35): the home is put right by itself.
+        if (saved is not null) { FollowHome(saved); home = _home ?? home; }
         switch (HomeStart.At(home, saved))
         {
             case HomeOpening.OwnAccount:
@@ -217,7 +219,7 @@ public partial class MainWindow
             async Task LoadFaceAsync()
             {
                 byte[]? bytes;
-                using (var client = new JellyfinClient(new(home.Server, "", "", "", _profile.DeviceId))) bytes = await client.ProfilePictureAsync(profile.Id, tag, 320);
+                using (var client = new JellyfinClient(new(HomeAt(home), "", "", "", _profile.DeviceId))) bytes = await client.ProfilePictureAsync(profile.Id, tag, 320);
                 ImageBrush? brush = null;
                 if (bytes is { Length: > 0 })
                     try { brush = new ImageBrush(PictureBytes.Decode(bytes, 320)) { Stretch = Stretch.UniformToFill }; brush.Freeze(); }
@@ -241,19 +243,19 @@ public partial class MainWindow
         if (_home is not { } home) return;
         FamilyRetry.Visibility = Visibility.Collapsed;
         if (!await ReachHomeAsync(home, null, opened: opened)) return;
-        using var client = HomeClient(home.Server);
         try
         {
-            var now = await client.HomeProfilesAsync(home.Token);
-            if (!ReferenceEquals(_home, home)) return;
-            _home = home with { Profiles = now.Profiles, Current = now.Current, DeviceId = now.DeviceId };
+            // Behind a library, its session looks for a Jellyfin that moved (FindMovedServerAsync), and the home follows it.
+            var (now, there) = await AskHomeAsync(home, client => client.HomeProfilesAsync(home.Token), search: FamilyHall.Visibility == Visibility.Visible && FamilyOverlay.Visibility == Visibility.Visible);
+            if (!ReferenceEquals(_home, there)) return;
+            _home = there with { Profiles = now.Profiles, Current = now.Current, DeviceId = now.DeviceId };
             SaveHome();
             if (FamilyHall.Visibility == Visibility.Visible && FamilyOverlay.Visibility == Visibility.Visible) { RenderTiles(_home); FamilyHallStatus.Text = _home.Profiles.Count == 0 ? HomeText.NoProfiles : ""; }
         }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.OutOfHome)
         {
             if (opened?.Expired(DateTimeOffset.UtcNow) == false) AskHomePassword(opened with { Name = home.Name });
-            else AskHomePasswordAgain(home, ex.Message);
+            else AskHomePasswordAgain(_home ?? home, ex.Message);
         }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.NoHome) { HallSays(ex.Message, retry: false); }
         catch (Exception ex) when (IsExpected(ex)) { HallSays(HomeText.Unreachable(home.Name), retry: true); }
@@ -311,6 +313,60 @@ public partial class MainWindow
         return false;
     }
 
+    // ---- The home's Jellyfin at another address (HomeMove) ----
+
+    /// <summary>Where this PC reaches the home's Jellyfin: its address, or Tailscale's while the session goes through it.</summary>
+    private string HomeAt(HomeMembership home) => HomeMove.Address(home, _client?.Connection ?? _profile.LoadConnection());
+
+    /// <summary>The session of this PC found Jellyfin at another address: the home goes there too (<see cref="HomeMove.Follow"/>).</summary>
+    private void FollowHome(Connection session) { if (_home is { } home) MoveHome(HomeMove.Follow(home, session)); }
+    /// <summary>The home at its Jellyfin's address now, kept; the one it leaves goes on naming its profiles' data on this PC.</summary>
+    private void MoveHome(HomeMembership moved)
+    {
+        if (_home is not { } home || moved.Server == home.Server) return;
+        _profile.RememberProfiles(home with { ServerId = moved.ServerId });
+        _home = moved;
+        SaveHome();
+    }
+
+    /// <summary>
+    /// The home's Jellyfin asked something, where this PC reaches it; silent there, and with <paramref name="search"/>,
+    /// asked again where it is found (<see cref="FindHomeAsync"/>) before its silence is said. With the answer, the home
+    /// as it is then.
+    /// </summary>
+    private async Task<(T Answer, HomeMembership Home)> AskHomeAsync<T>(HomeMembership home, Func<JellyfinClient, Task<T>> ask, bool search = true)
+    {
+        var at = HomeAt(home);
+        try { using var client = HomeClient(at); return (await ask(client), home); }
+        catch (Exception ex) when (search && Unanswered(ex))
+        {
+            if (await FindHomeAsync(home, at) is not { } found) throw;
+            using var client = HomeClient(found.At);
+            return (await ask(client), found.Home);
+        }
+    }
+
+    /// <summary>
+    /// The home's Jellyfin looked for elsewhere, as an open session's is (<see cref="HomeMove.FindAsync"/>): at another
+    /// address of the home network, the session kept and the home go there; through Tailscale, for now only. Null when it
+    /// is nowhere, or this PC left the home meanwhile.
+    /// </summary>
+    private async Task<(HomeMembership Home, string At)?> FindHomeAsync(HomeMembership home, string asked)
+    {
+        if (_demo || InParty || !HomeMove.Searchable(home)) return null;
+        // Found meanwhile, by the open session or by another question of the hall.
+        if (_home is { } known && known.SameHome(home) && known.Server != home.Server) return (known, known.Server);
+        var found = await HomeMove.FindAsync(home, asked, [_client?.Connection, _profile.LoadConnection(), .. _profile.LoadAccounts()], ServerHandler, tailnet: await TailnetDevicesAsync());
+        if (found is null || _home is not { } now || !now.SameHome(home)) return null;
+        if (found.ThroughTailnet) return (now, found.Address);
+        // The session first: read again before the home, it knows the way (FollowHome at the start).
+        if (_profile.LoadConnection() is { } saved && HomeMove.Moved(now, saved, found.Address) is var moved && moved != saved)
+            try { _profile.SaveConnection(moved); }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { }
+        MoveHome(now with { Server = found.Address });
+        return (_home!, found.Address);
+    }
+
     private JellyfinClient HomeClient(string server) => new(new(server, "", "", "", _profile.DeviceId), ServerHandler);
 
     private void SaveHome()
@@ -356,10 +412,11 @@ public partial class MainWindow
         try
         {
             if (!await ReachHomeAsync(home, null)) { if (FamilyOverlay.Visibility != Visibility.Visible) { ShowHall(); await RefreshHallAsync(); } return; }
-            using var client = HomeClient(home.Server);
-            var connection = await client.HomeOpenAsync(home.Token, profile.Id, pin);
+            var (opened, _) = await AskHomeAsync(home, client => client.HomeOpenAsync(home.Token, profile.Id, pin));
             // The hall may have read the profiles again meanwhile (a new membership, the same home): the profile is open, keep it.
             if (_home is not { } now || !now.SameHome(home)) return;
+            // Its data on this PC under the name it has, wherever Jellyfin is since.
+            var connection = _profile.Continue(HomeMove.Opened(now, opened));
             _home = now with { Current = profile.Id, DeviceId = connection.DeviceId };
             SaveHome();
             var previous = _profile.LoadConnection();
@@ -376,7 +433,7 @@ public partial class MainWindow
                 case HomeRefusal.PinAsked: AskPin(profile); break;
                 case HomeRefusal.PinWrong: AskPin(profile, HomeText.PinLeft(ex.Left ?? 0)); break;
                 case HomeRefusal.PinWait: AskPin(profile, HomeText.PinWait(ex.Wait ?? 300)); break;
-                case HomeRefusal.OutOfHome: AskHomePasswordAgain(home, ex.Message); break;
+                case HomeRefusal.OutOfHome: AskHomePasswordAgain(_home ?? home, ex.Message); break;
                 default: FamilyFailed(ex.Message); await RefreshHallAsync(); break;
             }
         }
@@ -604,7 +661,7 @@ public partial class MainWindow
         {
             var told = false;
             if (await ReachHomeAsync(home, null).WaitAsync(TimeSpan.FromSeconds(20)).ContinueWith(t => t.IsCompletedSuccessfully && t.Result))
-                using (var client = HomeClient(home.Server)) told = await client.HomeLeaveAsync(home.Token);
+                using (var client = HomeClient(HomeAt(home))) told = await client.HomeLeaveAsync(home.Token);
             if (home.ThroughTailnet) await FamilyNode.LeaveAsync();
             _home = null; _familyFaces.Clear();
             try { _profile.ClearHome(); } catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }

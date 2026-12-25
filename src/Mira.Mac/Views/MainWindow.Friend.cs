@@ -143,7 +143,7 @@ public sealed partial class MainWindow
         _friendPoll?.Cancel(); _friendPoll = null; _friendWaiting = null;
         try { await Task.Run(Profile.ClearFriendWait); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         var previous = await Task.Run(Profile.LoadConnection);
-        await Task.Run(() => Profile.SaveConnection(connection));
+        await Task.Run(() => Profile.SaveConnection(connection = Profile.Continue(connection)));
         HideFamily();
         await ActivateAsync(connection, _handler);
         if (previous is not null && !previous.DeviceId.StartsWith(FriendDevicePrefix, StringComparison.Ordinal) && !previous.DeviceId.StartsWith(FamilyDevicePrefix, StringComparison.Ordinal)

@@ -705,6 +705,17 @@ await Test("Session protégée par Windows, mot de passe absent du stockage", ()
     profile.SaveConnection(connection); Assert(profile.LoadConnection() == connection, "Session round trip failed");
     var disk = File.ReadAllBytes(Path.Combine(profile.DirectoryPath, "session.protected")); Assert(!Encoding.UTF8.GetString(disk).Contains("secret-session-token"), "Token stored as plain text"); return Task.CompletedTask;
 });
+await Test("Compte fermé puis rouvert à une autre adresse : ses données retrouvées, ce qui les nomme protégé par Windows, sans jeton", () =>
+{
+    var profile = new LocalProfile(Path.Combine(testRoot, "known-accounts"));
+    var opened = new Connection("http://192.168.1.42:8096/", "user", "Alex", "secret-session-token", profile.DeviceId) { ServerId = "server" };
+    profile.SaveConnection(opened); profile.ClearConnection();
+    var again = opened with { Server = "http://192.168.1.57:8096/" };
+    Assert(profile.LoadConnection() is null && profile.Continue(again) == again with { Origin = opened.Server }, "Not the account of before: " + profile.Continue(again));
+    Assert(profile.LoadAccounts() is [{ Token: "", UserName: "", UserId: "user" }], "Accounts remembered: " + profile.LoadAccounts().Count);
+    Assert(!Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(profile.DirectoryPath, "accounts.protected"))).Contains("192.168.1.42"), "Readable by another Windows account");
+    profile.ForgetAccount(again); Assert(profile.Continue(again) == again, "Remembered once its data was erased"); return Task.CompletedTask;
+});
 await Test("Tailscale intégré : clé de son état gardée par Windows, remplacée si illisible, jamais si occupée, effacée avec lui", () =>
 {
     var profile = new LocalProfile(Path.Combine(testRoot, "tailnet")); var file = Path.Combine(profile.DirectoryPath, "tailscale.protected");

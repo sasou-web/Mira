@@ -322,14 +322,16 @@ public partial class MainWindow : Window
             if (server.Address != _warnedPlainHttp && await ServerAddress.ExposesPasswordAsync(server.Address)) { _warnedPlainHttp = server.Address; LoginError.Text = ServerAddress.PlainHttpWarning; return; }
             ConnectText.Text = L("Connexion…", "Signing in…");
             client = new JellyfinClient(new(server.Address, "", UsernameBox.Text.Trim(), "", _profile.DeviceId));
-            var connection = await client.LoginAsync(UsernameBox.Text.Trim(), PasswordBox.Password);
+            // The same account on the same Jellyfin goes on with its data on this PC, at whatever address it signs in now.
+            var connection = _profile.Continue(await client.LoginAsync(UsernameBox.Text.Trim(), PasswordBox.Password));
             // Another account or server replaces the saved session: the old one ends on its Jellyfin too, since nothing
             // here could revoke it afterwards. The same account on the same server is replaced by Jellyfin itself.
             var previous = _profile.LoadConnection();
             _profile.SaveConnection(connection); PasswordBox.Clear(); _warnedPlainHttp = null;
             await ActivateConnectionAsync(connection);
             OfferGuide(L("Connecté. Voici l’essentiel.", "Signed in. Here are the essentials."));
-            if (previous is not null && (previous.Server != connection.Server || previous.UserId != connection.UserId)) _ = EndReplacedSessionAsync(previous);
+            if (previous is not null && (previous.Server != connection.Server || previous.UserId != connection.UserId)
+                && !(KnownAccounts.Same(previous, connection) && previous.DeviceId == connection.DeviceId)) _ = EndReplacedSessionAsync(previous);
         }
         catch (Exception ex) when (IsExpected(ex)) { LoginError.Text = Friendly(ex); }
         finally { client?.Dispose(); ConnectButton.IsEnabled = true; ConnectText.Text = _warnedPlainHttp == ServerBox.Text ? L("Se connecter quand même", "Sign in anyway") : L("Se connecter", "Sign in"); }
@@ -877,7 +879,7 @@ public partial class MainWindow : Window
             PasswordBox.Clear(); _catalog.Items = []; _catalog.Resume = []; _catalog.NextUp = []; _hero = null; _catalog.TotalCount = 0;
             var erased = erase && connection is not null ? await AccountData.EraseAsync(_profile.DirectoryPath, connection) : (bool?)null;
             // Its titles kept on this PC too, wherever they were put.
-            if (erased is not null && connection is not null) { var roots = OfflineRoots; erased &= await Task.Run(() => OfflineCopies.Erase(roots, connection)); }
+            if (erased is not null && connection is not null) { var roots = OfflineRoots; erased &= await Task.Run(() => OfflineCopies.Erase(roots, connection)); _profile.ForgetAccount(connection); }
             RenderLibrary(); _ = RefreshTorLinkLibrariesAsync();
             _loginPicture = null; ComposeLoginBackdrop();
             LogoutButton.Visibility = BackToLibrary.Visibility = Visibility.Collapsed;

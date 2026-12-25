@@ -70,9 +70,10 @@ public sealed record HomeMembership
     /// <summary>« Ask every time Mira opens », of this device (off at first): « Who's watching? » at each start, not the last profile (<see cref="HomeStart"/>).</summary>
     public bool AskEveryOpening { get; init; }
 
-    /// <summary>Still the same home (its server and token), however its profiles, open profile or settings were read again since:
-    /// a profile opened while the hall reads the profiles again belongs to the membership that reading left.</summary>
-    public bool SameHome(HomeMembership? other) => other is not null && other.Server == Server && other.Token == Token;
+    /// <summary>Still the same home (its server, at whatever address, and its token), however its profiles, open profile or
+    /// settings were read again since: a profile opened while the hall reads the profiles again, or finds the home at another
+    /// address (<see cref="HomeMove"/>), belongs to the membership that reading left.</summary>
+    public bool SameHome(HomeMembership? other) => other is not null && other.Token == Token && (other.Server == Server || ServerMove.SameId(other.ServerId, ServerId));
 }
 
 // ---- The administrator's side ----
