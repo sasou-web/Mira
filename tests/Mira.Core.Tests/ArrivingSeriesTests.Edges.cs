@@ -165,6 +165,7 @@ internal static partial class ArrivingSeriesTests
             Assert(season.Stage == ArrivingStage.Away && season.Pill == "37%" && season.Words == ("Mira is closed on the server PC", "37%") && season.Control is null && !season.Episodes[1].Playable, season.Words.ToString());
             Assert(ArrivingShows.Group(away, _ => null)[0] is { Line: "Season 2 · Mira closed there", Pill: "37%" }, ArrivingShows.Group(away, _ => null)[0].Line);
             Assert(memory.Read(Status(false, pack with { Status = "failed" }), at) is [{ Status: "failed" }], "A failed one stays failed");
+            Assert(ArrivingShows.Group(memory.Read(Status(false, pack with { Progress = 100, Speed = 0, Checked = 30 }), at), _ => null)[0] is { Pill: "30%" }, "Closed during its check: as far as it was");
             Assert(memory.Read(Status(true, pack), at.AddMinutes(3)) is [{ Status: "downloading" }], "Back");
         });
 

@@ -27,6 +27,7 @@ public sealed record ArrivingShow(MediaItem? Series, string Name, int? Year, IRe
     public bool Adding => All(x => x == ArrivingShows.Adding);
     private bool Waiting => All(x => x is "queued" or "paused" or "stopped") && !Paused;
     private bool Away => All(x => x == ArrivingShows.Away);
+    private bool Checking => ArrivingShows.Checking(Parts.Select(x => x.Download));
     /// <summary>One of its downloads has every season, however many.</summary>
     internal bool Complete => Parts.Any(x => x.Play.Several is (_, null));
 
@@ -40,7 +41,7 @@ public sealed record ArrivingShow(MediaItem? Series, string Name, int? Year, IRe
     internal IReadOnlyList<int?> Seasons => [.. Parts.Where(x => x.Season).SelectMany(x => x.Seasons).Distinct()];
     internal int Alone => Parts.Where(x => !x.Season).Sum(x => Math.Max(1, x.Play.Episodes.Count));
 
-    /// <summary>Under its name: « 2 seasons arriving », « Season 3 · 15 min left », « S2 E9 · 3 min left », « 2 seasons · paused ».</summary>
+    /// <summary>Under its name: « 2 seasons arriving », « Season 3 · 15 min left », « S2 E9 · 3 min left », « 2 seasons · paused », « Season 3 · checking ».</summary>
     public string Line
     {
         get
@@ -58,6 +59,7 @@ public sealed record ArrivingShow(MediaItem? Series, string Name, int? Year, IRe
             if (Adding) return $"{what} · {L("rangement", "being added")}";
             if (Waiting) return $"{what} · {L("en attente", "waiting")}";
             if (Away) return $"{what} · {L("Mira fermé là-bas", "Mira closed there")}";
+            if (Checking) return $"{what} · {L("vérification", "checking")}";
             if (!one) return L($"{what} en route", $"{what} arriving");
             var left = Parts.Select(x => RemoteLines.TimeLeft(x.Download)).Max();
             return left is { } seconds ? $"{what} · {ArrivingShows.Left(seconds)}" : $"{what} · {L("en route", "arriving")}";
@@ -142,10 +144,12 @@ public sealed record ArrivingSeason(int Season, ArrivingStage Stage, int Percent
             }
             var active = Downloads.Where(x => ArrivingShows.StageOf(x) == ArrivingStage.Downloading).ToList();
             var left = active.Select(RemoteLines.TimeLeft).Max();
-            var rest = left is { } seconds ? ArrivingShows.Left(seconds)
+            var checking = ArrivingShows.Checking(active);
+            var rest = left is { } seconds ? checking ? L($"vérification, {ArrivingShows.Left(seconds)}", $"checking, {ArrivingShows.Left(seconds)}") : ArrivingShows.Left(seconds)
                 : active.Any(RemoteLines.Checking) ? L("vérification…", "checking…")
                 : active.All(x => x.Peers <= 0) ? L("recherche de pairs…", "looking for peers…") : L("en attente de données", "waiting for data");
             if (Total is { } total and > 1) return (L($"{Ready} sur {total} {(Ready > 1 ? "prêts" : "prêt")}", $"{Ready} of {total} ready"), rest);
+            if (checking) return (RemoteLines.CheckingText, left is { } still ? ArrivingShows.Left(still) : "");
             return left is null ? (Pill, rest) : (rest, "");
         }
     }
@@ -178,10 +182,14 @@ public static class ArrivingShows
         seasons > 0 ? Count(seasons, "saison", "saisons", "season", "seasons") : "", episodes > 0 ? Count(episodes, "épisode", "épisodes", "episode", "episodes") : "",
     }.Where(x => x.Length > 0));
 
-    /// <summary>How much of several downloads is there, by their sizes; each alike when one's is unknown.</summary>
+    /// <summary>All of them came, and what is left is the server PC checking them (<see cref="RemoteLines.Checking"/>): their share is the one checked.</summary>
+    internal static bool Checking(IEnumerable<RelayDownload> downloads) => downloads.Any(RemoteLines.Checking) && downloads.All(x => x.Progress >= 100);
+
+    /// <summary>How much of several downloads is there, by their sizes; each alike when one's is unknown. One being checked beside another still coming has all come.</summary>
     internal static int Share(IEnumerable<RelayDownload> downloads)
     {
-        var all = downloads.Select(x => (x.Size, Progress: Math.Clamp(x.Progress, 0, 100))).ToList();
+        var checking = Checking(downloads);
+        var all = downloads.Select(x => (x.Size, Progress: checking ? RemoteLines.Share(x) : Math.Clamp(x.Progress, 0, 100))).ToList();
         if (all.Count == 0) return 0;
         return all.All(x => x.Size > 0) ? (int)(all.Sum(x => (double)x.Size * x.Progress) / all.Sum(x => (double)x.Size)) : all.Sum(x => x.Progress) / all.Count;
     }
@@ -345,7 +353,7 @@ public static class ArrivingShows
             var files = part.Download.Episodes is { Count: > 0 } known ? known : null;
             List<(int? Season, int Number, int? Percent)> brings;
             if (files is not null) brings = [.. files.Select(x => (x.Season ?? play.Season, x.Episode, (int?)x.Progress))];
-            else if (play.Episode is { } single) brings = [(play.Season, single, part.Download.Progress)];
+            else if (play.Episode is { } single) brings = [(play.Season, single, RemoteLines.Share(part.Download))];
             else if (part.Ranged || play.Season is null) brings = [.. play.Episodes.Select(x => (play.Season, x, (int?)null))];
             else brings = [.. Whole(play, held, virtuals, today).Select(x => ((int?)x.Season, x.Number, (int?)null))];
             var shifts = brings.Where(x => x.Season is not null).GroupBy(x => x.Season!.Value).ToDictionary(x => x.Key, x => Shift(x.Key, x.Min(y => y.Number), x.Max(y => y.Number), numbers, dated.Contains(x.Key)));
@@ -527,7 +535,7 @@ public sealed class ArrivingMemory
             if (download.Status is "completed" or "seeding") continue;
             listed.Add(download.Id);
             if (!_cancelled.ContainsKey(download.Id)) _seen[download.Id] = (download, null);
-            all.Add(away && download.Status != "failed" ? download with { Status = ArrivingShows.Away, Speed = 0, Eta = null } : download);
+            all.Add(away && download.Status != "failed" ? download with { Status = ArrivingShows.Away, Progress = RemoteLines.Share(download), Speed = 0, Eta = null } : download);
         }
         foreach (var (id, (last, gone)) in _seen.Where(x => !listed.Contains(x.Key)).ToList())
         {
