@@ -14,7 +14,7 @@ public sealed class MediaCard : Button
     /// <summary>A poster's corners: Mira's squircle, rounder than the 5 they were so a poster reads as an object rather than a crop.</summary>
     public const double PosterRadius = 11;
     /// <summary>A soft shadow under the corner badges: they stay legible on a light poster.</summary>
-    private static System.Windows.Media.Effects.Effect? BadgeShadow => Services.Trial.NoShadow ? null : Palette.ShadowPill;
+    private static System.Windows.Media.Effects.Effect? BadgeShadow => Palette.ShadowPill;
     public MediaItem Item { get; }
     public string RenderKey { get; }
     public ImageSource? ImageSource => _image.Source;
@@ -55,7 +55,7 @@ public sealed class MediaCard : Button
     internal bool Pictured
     {
         get => _artwork.CacheMode is not null;
-        set { var picture = value && !Services.Trial.NoCache ? RenderCache.Picture : null; if (!ReferenceEquals(_artwork.CacheMode, picture)) { _artwork.CacheMode = picture; FrameEvents.Pictures++; } }
+        set { var picture = value ? RenderCache.Picture : null; if (!ReferenceEquals(_artwork.CacheMode, picture)) { _artwork.CacheMode = picture; FrameEvents.Pictures++; } }
     }
     /// <summary>
     /// Its template: the content alone. The default button's rounded background, invisible on a card, was still a shape
@@ -121,7 +121,7 @@ public sealed class MediaCard : Button
             SnapsToDevicePixels = false, UseLayoutRounding = false
         };
         _image.RenderTransformOrigin = new Point(.5, .5); _image.RenderTransform = _zoom;
-        RenderOptions.SetBitmapScalingMode(_image, Services.Trial.Linear ? BitmapScalingMode.Linear : BitmapScalingMode.HighQuality); _visual.Children.Add(_image);
+        RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.HighQuality); _visual.Children.Add(_image);
         // Watched and begun again: its time left and bar say where it is, not a check beside them (the Dell, 2026-11-14).
         // A series with seasons on their way (Coming): how far they are has that corner.
         if (item.UserData.Played && !item.Resumable && item.Coming is null)
@@ -250,7 +250,7 @@ public sealed class MediaCard : Button
             _visual.Children.Add(new Border { Height = 4, CornerRadius = new CornerRadius(2), Margin = inset, VerticalAlignment = VerticalAlignment.Bottom, Background = Palette.Get("ProgressTrack") });
             _progress = new Border { Height = 4, CornerRadius = new CornerRadius(2), Margin = inset, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, Background = Palette.Get("Accent") }; _visual.Children.Add(_progress);
         }
-        _artwork = new Decorator { Child = _visual, CacheMode = Services.Trial.NoCache ? null : RenderCache.Picture };
+        _artwork = new Decorator { Child = _visual, CacheMode = RenderCache.Picture };
         if (item.Shelf is not null)
         {
             // A pile: two slices of posters behind the first, a little narrower each, showing above it (maquette A).

@@ -787,7 +787,7 @@ await Test("Images : mémoire bornée, les moins récentes libérées puis relue
     using var client = new JellyfinClient(new("http://localhost/", "u", "Alice", "token", "device"), new Handler(_ =>
     { Interlocked.Increment(ref downloads); return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) }); }));
     const long each = 1_000_000;
-    var cache = new ImageCache(client, Path.Combine(testRoot, "image-cache")) { MemoryLimit = each * 3, MemoryTarget = each * 2 };
+    var cache = new ImageCache(client, Path.Combine(testRoot, "image-cache")); cache.Memory.Resize(each * 3, each * 2);
     MediaItem Poster(int i) => new() { Id = "poster-" + i, ImageTags = new() { ["Primary"] = "tag" } };
     var requests = new List<Task<System.Windows.Media.Imaging.BitmapSource?>>();
     for (var i = 0; i < 5; i++) { requests.Add(cache.GetAsync(Poster(i), targetWidth: 500)); Assert(await requests[i] is { PixelWidth: 500 }, "Image not decoded"); }
@@ -797,6 +797,44 @@ await Test("Images : mémoire bornée, les moins récentes libérées puis relue
     var again = cache.GetAsync(Poster(0), targetWidth: 500);
     Assert(!ReferenceEquals(again, requests[0]), "The oldest image stayed in memory past the budget");
     Assert(await again is { PixelWidth: 500 } && downloads == 5, "An image evicted from memory was downloaded again instead of read from disk");
+});
+await Test("Cadence des images : l’attente de WPF trouvée, finie à l’heure (FramePace)", () =>
+{
+    // A WPF thread of its own: the wait asked 2 ms away, as a 240 Hz screen makes WPF ask, comes to its end well before the
+    // 10 ms Windows' own timer takes at least. The best of ten: a runner may be held elsewhere for a moment.
+    var found = false; var best = double.MaxValue; Exception? failure = null;
+    var thread = new Thread(() =>
+    {
+        try
+        {
+            var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            Mira.Desktop.Services.FramePace.Start(dispatcher);
+            found = Mira.Desktop.Services.FramePace.Current is { Running: true };
+            if (!found) return;
+            var type = typeof(System.Windows.Media.Visual).Assembly.GetType("System.Windows.Media.MediaContext")!;
+            var context = type.GetMethod("From", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic, [typeof(System.Windows.Threading.Dispatcher)])!.Invoke(null, [dispatcher]);
+            var timer = (System.Windows.Threading.DispatcherTimer)type.GetField("_estimatedNextVSyncTimer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(context)!;
+            for (var i = 0; i < 10; i++)
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.Normal, () =>
+                {
+                    timer.Interval = TimeSpan.FromMilliseconds(2);
+                    timer.Tag = (long)(System.Diagnostics.Stopwatch.GetTimestamp() * (1e7 / System.Diagnostics.Stopwatch.Frequency)) + 20_000;
+                    timer.Start();
+                });
+                while (timer.IsEnabled && clock.ElapsedMilliseconds < 500) dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.Background, () => { });
+                best = Math.Min(best, clock.Elapsed.TotalMilliseconds);
+            }
+        }
+        catch (Exception ex) { failure = ex; }
+        finally { System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown(); }
+    });
+    thread.SetApartmentState(ApartmentState.STA); thread.Start(); thread.Join();
+    if (failure is not null) throw new InvalidOperationException("The wait's thread failed", failure);
+    Assert(found, "WPF's wait for a vsync not found: another .NET? (Services/FramePace.cs)");
+    Assert(best is >= 2 and < 8, $"The wait asked 2 ms away ended after {best:0.0} ms at best");
+    return Task.CompletedTask;
 });
 await Test("Images : décodées à la taille affichée sur l’écran le plus net, jamais plus grandes que le fichier", async () =>
 {

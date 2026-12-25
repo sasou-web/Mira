@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Mira.Desktop.Views;
 
@@ -9,90 +11,85 @@ namespace Mira.Desktop;
 public partial class MainWindow
 {
     /// <summary>
-    /// The rail as a hurried hand uses it (ogsas, 2026-12-25: « too laggy when we go from tab to tab or scroll fast »), what
-    /// --smooth-check did not measure: its pages one click after the other, slowly then before each has landed, the wheel
-    /// turned as soon as a page is chosen, and the wheel flicked (a burst of notches, a pause, another).
+    /// The rail and the wheel in a hurry (--smooth-check with --smooth-navigation; ogsas, 2026-12-25: « too laggy when we go
+    /// from tab to tab or scroll fast »), what the check's own phases leave each time to come to rest: the rail's pages one
+    /// click after the other, slowly then before each has landed, the wheel turned as soon as a page is chosen, and the wheel
+    /// flicked (a burst of notches, a pause, another). The pages were each seen once: found again is the everyday case.
     /// </summary>
-    private async Task MeasureNavigationAsync(Func<string, Func<Task>, ScrollViewer?, Task> measure, Action<string> note)
+    private async Task MeasureNavigationAsync(Func<string, Func<Task>, ScrollViewer?, Action?, Task> measure, Action<string> note)
     {
         string[] pages = ["home", "Movie", "Series", "library"];
-        // Each page seen once first: a page found again is the everyday case.
         foreach (var page in pages) { await GoToPageAsync(page); await Task.Delay(900); }
-        await measure("Onglets : un par un", () => ClicksAsync([.. Enumerable.Range(0, 12).Select(i => pages[i % 4])], 900, note), null);
-        await measure("Onglets : vite", () => ClicksAsync([.. Enumerable.Range(0, 24).Select(i => pages[i % 4])], 250, note), null);
-        await measure("Onglets : très vite", () => ClicksAsync([.. Enumerable.Range(0, 24).Select(i => pages[i % 4])], 120, note), null);
+        string[] Clicks(int count) => [.. Enumerable.Range(0, count).Select(i => pages[i % pages.Length])];
+        await measure("Onglets : un par un", () => ClickPagesAsync(Clicks(12), 900, note), null, null);
+        await measure("Onglets : vite", () => ClickPagesAsync(Clicks(24), 250, note), null, null);
+        await measure("Onglets : très vite", () => ClickPagesAsync(Clicks(24), 120, note), null, null);
         await Task.Delay(1200);
         await measure("Onglets puis molette aussitôt", async () =>
         {
             foreach (var page in (string[])["Movie", "Series", "home", "Movie", "Series", "home"])
             {
-                var going = GoToPageAsync(page); SmoothScroll.Jump(LibraryScroll);
+                var going = GoToPageAsync(page);
                 await Task.Delay(60); await WheelAsync(LibraryScroll, 10, 30, down: true); await going;
             }
-        }, LibraryScroll);
-        await GoToPageAsync("Movie"); SmoothScroll.Jump(LibraryScroll); await Task.Delay(1000);
-        await measure("Films : gestes vifs vers le bas", () => FlicksAsync(down: true), LibraryScroll);
-        await measure("Films : gestes vifs vers le haut", () => FlicksAsync(down: false), LibraryScroll);
-        await GoToPageAsync("home"); SmoothScroll.Jump(LibraryScroll); await Task.Delay(1000);
-        await measure("Accueil : gestes vifs vers le bas", () => FlicksAsync(down: true), LibraryScroll);
-        await measure("Accueil : gestes vifs vers le haut", () => FlicksAsync(down: false), LibraryScroll);
-    }
-    /// <summary>The grid's posters on screen without their image.</summary>
-    private int BlankPosters()
-    {
-        if (!PosterCards.IsVisible || !PosterCards.IsDescendantOf(LibraryScroll)) return 0;
-        var grid = PosterCards.TransformToAncestor(LibraryScroll); var blank = 0;
-        foreach (var card in PosterCards.Children.OfType<MediaCard>())
+        }, LibraryScroll, null);
+        foreach (var (page, name) in new[] { ("Movie", "Films"), ("home", "Accueil") })
         {
-            if (card.ImageSource is not null) continue;
-            var top = grid.Transform((System.Windows.Point)VisualTreeHelper.GetOffset(card)).Y;
-            if (top < LibraryScroll.ActualHeight && top + card.ActualHeight > 0) blank++;
+            await GoToPageAsync(page); SmoothScroll.Jump(LibraryScroll); await Task.Delay(1000);
+            await measure(name + " : gestes vifs vers le bas", () => FlickAsync(down: true, note), LibraryScroll, null);
+            await measure(name + " : gestes vifs vers le haut", () => FlickAsync(down: false, note), LibraryScroll, null);
         }
-        return blank;
     }
     /// <summary>Six flicks of the wheel: eight notches 16 ms apart, then a rest of a quarter of a second.</summary>
-    private async Task FlicksAsync(bool down)
+    private async Task FlickAsync(bool down, Action<string> note)
     {
+        var target = LibraryScroll.Content as UIElement ?? LibraryScroll;
         for (var i = 0; i < 6; i++)
         {
-            var target = LibraryScroll.Content as System.Windows.UIElement ?? LibraryScroll;
             for (var k = 0; k < 8; k++)
             {
-                target.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, down ? -120 : 120) { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseWheelEvent });
+                target.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, down ? -120 : 120) { RoutedEvent = Mouse.PreviewMouseWheelEvent });
                 await Task.Delay(16);
             }
             await Task.Delay(250);
         }
         await SettleAsync(LibraryScroll);
+        note(PicturesKept());
     }
     /// <summary>
-    /// The rail's pages clicked <paramref name="every"/> ms apart. For each click: how long until the first frame with the
-    /// page chosen (its titles drawn), the longest frame gap until the next click, how many times the library was drawn.
+    /// The rail's pages chosen <paramref name="every"/> ms apart. For each: how long until the first frame that shows it, then
+    /// until every poster on screen has its picture, and the longest time without a frame before the next one is chosen.
     /// </summary>
-    private async Task ClicksAsync(string[] pages, int every, Action<string> note)
+    private async Task ClickPagesAsync(string[] pages, int every, Action<string> note)
     {
-        var said = new List<string>(); var answers = new List<double>(); var gaps = new List<double>(); var wholes = new List<double>();
+        List<double> shown = [], whole = [], gaps = [];
         foreach (var page in pages)
         {
-            var clock = Stopwatch.StartNew(); var draws = LibraryDraws; double shown = -1, whole = -1, last = 0, gap = 0; var lastTime = TimeSpan.Zero;
+            var clock = Stopwatch.StartNew(); var drawn = FrameEvents.Pages; double first = -1, all = -1, last = 0, gap = 0; var before = TimeSpan.Zero;
             void Frame(object? sender, EventArgs e)
             {
-                if (e is not RenderingEventArgs { RenderingTime: var time } || time == lastTime) return;
-                lastTime = time; var now = clock.Elapsed.TotalMilliseconds;
+                if (e is not RenderingEventArgs { RenderingTime: var time } || time == before) return;
+                before = time; var now = clock.Elapsed.TotalMilliseconds;
                 gap = Math.Max(gap, now - last); last = now;
                 // This frame is drawn once this handler is done: the page chosen shows in it.
-                if (shown < 0 && LibraryDraws != draws) shown = now;
-                if (shown >= 0 && whole < 0 && BlankPosters() == 0) whole = now;
+                if (first < 0 && FrameEvents.Pages != drawn) first = now;
+                if (first >= 0 && all < 0 && BlankPosters() == 0) all = now;
             }
             CompositionTarget.Rendering += Frame;
-            var going = GoToPageAsync(page);
-            var held = clock.Elapsed.TotalMilliseconds;
+            _ = GoToPageAsync(page);
             while (clock.ElapsedMilliseconds < every) await Task.Delay(5);
             CompositionTarget.Rendering -= Frame;
-            answers.Add(shown); gaps.Add(gap); wholes.Add(whole < 0 ? every : whole);
-            said.Add(string.Create(CultureInfo.InvariantCulture, $"{page} {held:0}/{shown:0}/{whole:0}/{gap:0}×{LibraryDraws - draws}"));
-            _ = going;
+            shown.Add(first < 0 ? every : first); whole.Add(all < 0 ? every : all); gaps.Add(gap);
         }
-        note(string.Create(CultureInfo.InvariantCulture, $" ; clic → page à l’écran : médiane {answers.Order().ElementAt(answers.Count / 2):0} ms, max {answers.Max():0} ms ; toutes les affiches là : médiane {wholes.Order().ElementAt(wholes.Count / 2):0} ms, max {wholes.Max():0} ms ; plus long trou : médiane {gaps.Order().ElementAt(gaps.Count / 2):0} ms, max {gaps.Max():0} ms ; page fil tenu au clic/affichée/complète/trou×dessins : ") + string.Join(", ", said));
+        static string Said(List<double> values) => string.Create(CultureInfo.InvariantCulture, $"médiane {values.Order().ElementAt(values.Count / 2):0} ms, max {values.Max():0} ms");
+        note($" ; clic → page à l’écran : {Said(shown)} ; toutes les affiches là : {Said(whole)} ; plus long trou : {Said(gaps)}" + PicturesKept());
+    }
+    private string PicturesKept() => string.Create(CultureInfo.InvariantCulture, $" ; images gardées : {(_images?.MemoryBytes ?? 0) / 1e6:0} Mo sur {(_images?.Memory.Limit ?? 0) / 1e6:0}");
+    /// <summary>The grid's posters on screen without their picture.</summary>
+    private int BlankPosters()
+    {
+        if (!PosterCards.IsVisible || !PosterCards.IsDescendantOf(LibraryScroll)) return 0;
+        var top = PosterCards.TransformToAncestor(LibraryScroll).Transform(default).Y;
+        return PosterCards.Children.OfType<MediaCard>().Count(card => card.ImageSource is null && top + VisualTreeHelper.GetOffset(card).Y is var y && y < LibraryScroll.ActualHeight && y + card.ActualHeight > 0);
     }
 }

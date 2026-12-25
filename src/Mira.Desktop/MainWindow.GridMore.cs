@@ -121,15 +121,10 @@ public partial class MainWindow
             if (kept < 0) kept = items.FindIndex(x => x.Id == focused.Item.Id);
         }
         var wanted = new List<MediaCard>(range.End - range.First + 1); var made = 0;
-        var put = 0; var left = false;
         void Want(int index)
         {
             var item = items[index]; var key = MediaCard.Key(item, _settings);
-            if (!existing.Remove(key, out var card))
-            {
-                if (Trial.Spread && !force && put >= 2) { left = true; return; }
-                card = CardFor(item, key, false, _gridFound, index, ref made); put++;
-            }
+            if (!existing.Remove(key, out var card)) card = CardFor(item, key, false, _gridFound, index, ref made);
             PosterGrid.SetIndex(card, index); wanted.Add(card);
         }
         if (kept >= 0 && kept < range.First) Want(kept);
@@ -148,8 +143,6 @@ public partial class MainWindow
         }
         while (children.Count > wanted.Count) children.RemoveAt(children.Count - 1);
         FocusAgain(focused, wanted);
-        FrameEvents.Cards += put;
-        if (left) { _gridRange = (-1, -1, -1); Dispatcher.BeginInvoke(() => RealizeGrid(), System.Windows.Threading.DispatcherPriority.Loaded); }
         GridCardsMade += made; GridCardsMost = Math.Max(GridCardsMost, children.Count);
         if (made > 0) FrameProbe.Mark($"{made} new card{(made > 1 ? "s" : "")} in {PosterCards.Name}");
         RefreshHover(); ScheduleVisibleArtwork();

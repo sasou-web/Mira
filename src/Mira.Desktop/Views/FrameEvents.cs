@@ -8,9 +8,8 @@ namespace Mira.Desktop.Views;
 internal static class FrameEvents
 {
     public static int Hover, Images, Pictures;
-    /// <summary>Cards put in the grid, and pages of the library drawn.</summary>
-    public static int Cards, Pages;
-    public static (int Cards, int Pages) TakeWork() { var taken = (Cards, Pages); Cards = Pages = 0; return taken; }
+    /// <summary>The library drawn, since Mira started (--smooth-navigation: which frame shows the page chosen).</summary>
+    public static int Pages;
     public static (int Hover, int Images, int Pictures) Take()
     {
         var taken = (Hover, Images, Pictures);

@@ -459,14 +459,18 @@ public partial class MainWindow : Window
     }
     /// <summary>Jellyfin said the library or a progress changed: the page asked again, its details and hero no longer as known.</summary>
     private async Task RefreshChangedAsync() { _metadata?.Clear(); _heroSeries.Clear(); await RefreshAsync(quiet: true); }
-    /// <summary>Artwork decoded for the sharpest and widest of the screens connected now, and for the pages' zoom.</summary>
     /// <summary>The least scale artwork is decoded for: 2 for the README's captures, drawn at twice the window's size.</summary>
     private double _artworkScale = 1;
+    /// <summary>
+    /// Artwork decoded for the sharpest and widest of the screens connected now, and for the pages' zoom; kept for reuse in
+    /// proportion of the largest (<see cref="ImageMemory{T}.FitScreen"/>).
+    /// </summary>
     private void FitArtwork(ImageCache cache)
     {
         var screens = Screens.All();
         cache.Scale = screens.Select(x => x.Scale).Where(x => double.IsFinite(x) && x > 0).Append(_artworkScale).Max() * _zoom;
         cache.ScreenPixels = (int)Math.Round(screens.Select(x => x.WorkArea.Width).Where(x => double.IsFinite(x) && x > 0).DefaultIfEmpty(1920).Max());
+        cache.Memory.FitScreen(screens.Select(x => x.WorkArea.Width * x.WorkArea.Height).DefaultIfEmpty(0).Max());
     }
     private async Task DisconnectServicesAsync()
     {
@@ -634,10 +638,10 @@ public partial class MainWindow : Window
             // Behind the page (every 45 s, back from the player, Jellyfin's « library changed »): drawn once the page rests,
             // never a few frames into a scroll, where drawing every card again is a jolt (smoothness lot 6). A list the
             // reader asks for, or its next page, comes at once.
-            if (quiet && !more && (PageScrolling || Trial.LateRefresh && Environment.TickCount64 < MediaCard.QuietUntil))
+            if (quiet && !more && PageScrolling)
             {
                 RefreshesHeld++;
-                try { while (PageScrolling || Trial.LateRefresh && Environment.TickCount64 < MediaCard.QuietUntil) await Task.Delay(50, ct); }
+                try { while (PageScrolling) await Task.Delay(50, ct); }
                 finally { RefreshesHeld--; }
                 if (version != _viewVersion) return false;
             }

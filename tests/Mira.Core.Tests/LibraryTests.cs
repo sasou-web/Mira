@@ -1436,6 +1436,14 @@ internal static class LibraryTests
             await WaitUntil(() => memory.Settled == 7);
             Assert(memory.Bytes == 0, "A request made before emptying was counted: " + memory.Bytes);
             var again = memory.Get("a", () => Fetch(100)); Assert(!ReferenceEquals(again, first) && fetches == 5, "An image let go was not asked again");
+            // A smaller budget lets go of what is past it at once, the oldest first; a larger one keeps everything.
+            await memory.Get("b", () => Fetch(100)); await WaitUntil(() => memory.Settled == 9);
+            memory.Resize(1000, 800); Assert(memory.Bytes == 200, "A larger budget let something go: " + memory.Bytes);
+            memory.Resize(150, 100); Assert(memory.Bytes == 100 && memory.Count == 1 && memory.Get("b", () => Fetch(100)).IsCompletedSuccessfully && fetches == 6, "A smaller budget: " + memory.Bytes);
+            // In proportion of the screen: 1080p's for a smaller one, three times it at most.
+            (long, long) For(double pixels) { memory.FitScreen(pixels); return (memory.Limit >> 20, memory.Target >> 20); }
+            Assert(For(1920 * 1080) == (128, 96) && For(1366 * 768) == (128, 96) && For(0) == (128, 96) && For(double.NaN) == (128, 96), "1080p and smaller: " + For(1366 * 768));
+            Assert(For(2560 * 1440) == (227, 170) && For(3840 * 2160) == (384, 288) && For(7680 * 4320) == (384, 288), "1440p and 4K: " + For(2560 * 1440) + ", " + For(3840 * 2160));
         });
         await Test("Affiches de la grille : image lâchée à deux fenêtres de l’écran, demandée de nouveau à un écran de la liste, jamais lâchée sitôt demandée (CardReach)", () =>
         {
