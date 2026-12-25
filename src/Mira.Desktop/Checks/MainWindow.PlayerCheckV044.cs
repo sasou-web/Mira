@@ -203,6 +203,13 @@ public partial class MainWindow
             pointerOn = true; await Task.Delay(MiniDock.Dwell + TimeSpan.FromMilliseconds(MiniSlide.LongestMs + 300));
             PlaceMini(new Point(RailWidth + 60, MiniTop + 20)); _miniDragging = true; EndMiniDrag(); await Task.Delay(MiniSlide.LongestMs + 300);
             require(await Settles(() => !_miniTucked && !_miniSliding && Near(PlayerShell.Margin, MiniPoint(true))) && _miniShare < .1 && Math.Abs(PlayerShell.Margin.Top - MiniTop - 20) < 1 && ReferenceEquals(engine, _mpv), $"let go up the window, it rests against the right edge at that height ({PlayerShell.Margin.Left:0}, {PlayerShell.Margin.Top:0})");
+            // Pressed on its way out, where layout has the page and not the player: the whole player all the same.
+            pointerOn = false; var tuckedAgain = await Settles(() => _miniTucked && !_miniSliding);
+            pointerOn = true; for (var timer = System.Diagnostics.Stopwatch.StartNew(); !_miniSliding && timer.Elapsed.TotalSeconds < 4; await Task.Delay(5)) { }
+            var press = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = PreviewMouseDownEvent }; var onTheWay = _miniSliding; Root.RaiseEvent(press);
+            require(tuckedAgain && onTheWay && press.Handled && await Settles(() => !_miniPlayer && !_morphing) && ReferenceEquals(engine, _mpv), $"a press on the mini-player on its way out brings the whole player back (sliding {onTheWay}, taken {press.Handled}, {Dock()})");
+            SetMiniPlayerSmoothly(true);
+            require(await Settles(() => _miniPlayer && !_morphing), $"then reduced again ({Dock()})");
         }
         finally { pointerOn = true; _miniPointerForCheck = null; _dockTimer?.Stop(); }
         _miniShare = 1; _miniTucked = false; KeepMiniInPlace(); await Task.Delay(150);
