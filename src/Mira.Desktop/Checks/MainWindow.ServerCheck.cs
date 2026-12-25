@@ -318,6 +318,14 @@ public partial class MainWindow
             }
             if (opened) Info("the group's title opened before it could be given up");
             else { await Until("the opening given up", () => !_playBusy, 20); await GoesOnWithoutUs("the group's title given up while it opened here: the group goes on without this PC"); }
+            // The mini-player closed here while the group plays: nobody else is paused (it leaves in 200 ms, paused and mute).
+            await friend.QueueAsync(signs.Id);
+            await Until("the group plays its next title here", () => PlayingForGroup && _loaded && !_groupReadyPending && _session.Item?.Id == signs.Id && _mpv is { } mpv && !mpv.Flag("pause"), 60);
+            await Advancing("the group's next title plays");
+            SetMiniPlayerSmoothly(true); await Until("the mini-player at rest", () => _miniPlayer && !_morphing, 10);
+            var pauses = friend.Pauses;
+            await LeavePlayerAsync(); await Task.Delay(TimeSpan.FromSeconds(3));
+            Require(_groupAway && !_playing && friend.Pauses == pauses, $"the player closed here: the group plays on, paused for nobody ({friend.Pauses - pauses} pauses sent)");
             await LeaveGroupAsync(); await StopPlaybackAsync(); ReturnToLibrary();
             Require(GroupNav.Visibility == Visibility.Collapsed, "out of the group: its button leaves the rail");
             // The other device is still in it, with this same account: Home offers it as one's own, on the banner, no row moved.
@@ -519,6 +527,8 @@ public partial class MainWindow
         public int Seeks { get; private set; }
         /// <summary>The times Jellyfin said to play: once every member it waits for is ready.</summary>
         public int Plays { get; private set; }
+        /// <summary>The times the group was told to pause.</summary>
+        public int Pauses { get; private set; }
         private Friend(JellyfinClient client)
         {
             _client = client;
@@ -561,7 +571,7 @@ public partial class MainWindow
                         await SendAsync("Ready", State(entry.StartTicks, entry.PlaylistItemId)); Readied++;
                     }
                 }
-                else if (type == "SyncPlayCommand" && data.TryGetProperty("Command", out var said) && said.GetString() == "Unpause") Plays++;
+                else if (type == "SyncPlayCommand" && data.TryGetProperty("Command", out var said) && said.GetString() is "Unpause" or "Pause") { if (said.GetString() == "Pause") Pauses++; else Plays++; }
                 else if (type == "SyncPlayCommand" && data.TryGetProperty("Command", out var command) && command.GetString() == "Seek" && _playlistItem is { } item
                     && data.TryGetProperty("PositionTicks", out var ticks) && ticks.TryGetInt64(out var position))
                 { Seeks++; await SendAsync("Ready", State(position, item)); }

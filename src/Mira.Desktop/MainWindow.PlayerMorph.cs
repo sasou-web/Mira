@@ -147,8 +147,9 @@ public partial class MainWindow
             return false;
         }
         var version = ++_morphVersion; _morphing = true; TakeOverMiniSlide();
-        // Still opening, mpv would be waited for: nothing of it is heard or seen yet.
-        if (_loaded) { mpv.Set("pause", "yes"); mpv.Set("mute", "yes"); }
+        // Still opening, mpv would be waited for: nothing of it is heard or seen yet. Known as paused at once: the tick
+        // took it for a press, and paused everyone watching together (Dell, 2026-12-25).
+        if (_loaded) { mpv.Set("pause", "yes"); mpv.Set("mute", "yes"); _session.Paused = true; }
         ClosePlayerPopups();
         var moved = new TaskCompletionSource(); _releaseWhen = moved.Task;
         try
