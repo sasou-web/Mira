@@ -104,7 +104,7 @@ public partial class MainWindow
 
             // A white picture: the shade is dosed for it, and what is drawn under the facts and the summary keeps 4.5:1 with their grey.
             var white = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[] { 255, 255, 255, 255 }, 4); var page = new WriteableBitmap(new FormatConvertedBitmap(new TransformedBitmap(white, new ScaleTransform(640, 360)), PixelFormats.Bgra32, null, 0)); page.Freeze();
-            SetDetailBackdrop(page, animate: false); await Come(() => _seriesShade!.Opacity > SeriesFront.ShadeLeast + .01 || width > 1300, "the shade stays at its least over a white picture"); await Task.Delay(300); await Settled();
+            SetDetailBackdrop(page, animate: false); await Come(() => _seriesShade!.Opacity > SeriesFront.ShadeLeast + .01, $"the shade stays at its least over a white picture at {width:0} × {height:0}");
             var ratio = Contrast(); Wrong(ratio < 4.5, $"over a white picture the text has {ratio:0.0}:1, its shade at {_seriesShade!.Opacity:0.00}"); if (name != "usual") await draw("title-front-white-" + name);
             Keyboard.ClearFocus();
         }
