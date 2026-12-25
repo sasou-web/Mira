@@ -727,7 +727,7 @@ public partial class MainWindow
             try { group = await Together.WaitForGroupAsync(ReadAsync, invite, TimeSpan.FromSeconds(4), wait.Token); }
             catch (OperationCanceledException) { return; }
             if (!ReferenceEquals(_inviteWait, wait) || !ReferenceEquals(client, _client)) return;
-            _inviteWait = null;
+            _inviteWait = null; WithdrawNotice(Together.WaitingLead);
             if (_group is not null) return;
             RestoreFromWindows();
             await EnterGroupAsync(c => c.SyncJoinAsync(group.GroupId), invite: false);

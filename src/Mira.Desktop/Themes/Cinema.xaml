@@ -74,7 +74,6 @@
   <SolidColorBrush x:Key="ProgressTrack" Color="#8C000000" po:Freeze="True"/>
   <SolidColorBrush x:Key="ProgressTrackPage" Color="#38FFFFFF" po:Freeze="True"/>
   <SolidColorBrush x:Key="Menu" Color="#F5151515" po:Freeze="True"/>
-  <SolidColorBrush x:Key="Toast" Color="#F0242424" po:Freeze="True"/>
   <SolidColorBrush x:Key="Pill" Color="#E0161616" po:Freeze="True"/>
   <SolidColorBrush x:Key="Sheet" Color="#F0111111" po:Freeze="True"/>
   <SolidColorBrush x:Key="Scrim" Color="#F4000000" po:Freeze="True"/>
@@ -119,6 +118,9 @@
   <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource PrimaryButton}"/>
   <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource QuietButton}"/>
   <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="{StaticResource DangerSurface}"/><Setter Property="BorderBrush" Value="{StaticResource DangerLine}"/><Setter Property="Foreground" Value="{StaticResource Danger}"/></Style>
+  <!-- A notice's buttons (« La capsule »): dark on its white shape, round ends, their keyboard ring as dark (the usual one is white). -->
+  <Style x:Key="NoticeKeyboardFocus" BasedOn="{StaticResource KeyboardFocus}"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><v:Squircle x:Name="Ring" Margin="{StaticResource FocusRingRoom}" CornerRadius="{StaticResource RadiusSheet}" BorderBrush="{StaticResource OnAccent}" BorderThickness="2" SnapsToDevicePixels="True"/><ControlTemplate.Triggers><Trigger Property="v:Accessible.FocusRingShown" Value="False"><Setter TargetName="Ring" Property="Visibility" Value="Hidden"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+  <Style x:Key="NoticeButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="{StaticResource OnAccent}"/><Setter Property="Foreground" Value="{StaticResource Accent}"/><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Height" Value="28"/><Setter Property="Padding" Value="12,0"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="v:Motion.Radius" Value="14"/><Setter Property="FocusVisualStyle" Value="{StaticResource NoticeKeyboardFocus}"/></Style>
   <!-- The window's close button turns red under the pointer, as Windows' own does. -->
   <Style x:Key="CaptionClose" TargetType="Button" BasedOn="{StaticResource QuietButton}"><Setter Property="v:Motion.Interactive" Value="False"/><Setter Property="v:Motion.Radius" Value="0"/>
     <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource CloseHover}"/><Setter Property="Foreground" Value="White"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="{StaticResource ClosePressed}"/><Setter Property="Foreground" Value="White"/></Trigger></Style.Triggers>

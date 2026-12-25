@@ -143,7 +143,7 @@ public sealed partial class MainWindow
     {
         if (offline && status.TrimStart('○', ' ') is var text && _offlineText.Text != text) _offlineText.Text = text;
         if (offline == _offlineShown) return;
-        _offlineShown = offline;
+        _offlineShown = offline; PlaceNotice();
         if (offline) { _offlineBadge.IsVisible = true; _offlineBadge.Opacity = 1; return; }
         _offlineBadge.Opacity = 0;
         DispatcherTimer.RunOnce(() => { if (!_offlineShown) _offlineBadge.IsVisible = false; }, TimeSpan.FromMilliseconds(220));

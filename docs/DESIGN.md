@@ -28,8 +28,8 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
 - **The accent is white.** `Accent` #F5F5F5 with `OnAccent` #121212 on it. A white button means the main action.
 - **States.** `Success` #86C6A2, `Warning` #D5B787 (with `WarningText`), `Danger` #F3AD99 (the one alert red, the iPhone's too; iOS's `.destructive` buttons keep the system red), each with a `…Surface` and a
   `…Line` for a banner or a badge. No other red, green or yellow in the code.
-- **Layers.** `Hairline`, `HairlineStrong`, `Wash` (white at low opacity over a picture), `Menu`, `Toast`, `Pill`,
-  `Sheet`, `Scrim`, `SheetScrim`.
+- **Layers.** `Hairline`, `HairlineStrong`, `Wash` (white at low opacity over a picture), `Menu`, `Pill`, `Sheet`,
+  `Scrim`, `SheetScrim`.
 - **Never a hard-coded colour** except in gradients, content (demo, posters, brand) and animations. On the Mac, a test
   refuses a token's value written by hand in `src/Mira.Mac/Views`.
 
@@ -107,6 +107,10 @@ A value kept different on purpose goes in `exceptions` with its reason (none tod
 - **Notices.** Only an error, what the screen does not show, or a notice with a button (“Undo”, “Restart”): never to
   repeat what just changed on screen. What Mira says on its own and can wait (an update ready, a firewall rule) is a
   reminder (`SetReminder`, `Remind`): never over a screen, Settings or a film.
+- **The capsule (Windows, Mac).** A notice is a white capsule (`Accent`, `Danger` for an error, ink `OnAccent`) in the middle of
+  the window's top, 10 px down, 36 px high, 640 px wide at most: icon 17, text 14 Bold, a dark button, a cross. It goes under
+  “Offline” rather than over it, comes down in `Normal` and leaves the way it came. Its time runs only while someone is there:
+  Mira in front, and the mouse or a key moved since it came (`NoticeClock`, `NoticePlace`). Never at the bottom, never dark.
 - **Touch (iPhone).** Every target answers a 44 pt touch, even when drawn smaller.
 
 ## Type

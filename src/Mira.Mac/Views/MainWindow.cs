@@ -16,9 +16,6 @@ using static Mira.Core.Lang;
 
 namespace Mira.Mac.Views;
 
-/// <summary>What a notice says, drawn by the icon in its tile: news, something done, a failure.</summary>
-public enum NoticeTone { Info, Done, Error }
-
 /// <summary>A screen of the library: home, a grid, a title page, the settings.</summary>
 public abstract class Page : UserControl
 {
@@ -113,13 +110,7 @@ public sealed partial class MainWindow : Window
     private readonly Panel _overlay = new();
     private readonly StackPanel _railItems = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Border _rail;
-    private readonly Squircle _toast;
-    private readonly TextBlock _toastText = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, LineHeight = 20, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-    private readonly Button _toastAction = new() { Classes = { "primary" }, Padding = new Thickness(16, 8), Margin = new Thickness(8, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly Icon _toastIcon = new("info", 21);
-    private readonly Border _toastTile = new() { Width = 40, Height = 40, CornerRadius = Ui.RadiusCard, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 13, 0) };
-    private readonly Border _toastTime = new() { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Background = Ui.LineStrong, RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative), IsHitTestVisible = false };
-    private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(6) };
+    private readonly Panel _toast;
     /// <summary>Jellyfin's change notifications come in bursts (a scan, a playback elsewhere): one refresh after the last.</summary>
     private readonly DispatcherTimer _serverChanged = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly Avalonia.Controls.Shapes.Ellipse _avatarPhoto = new() { IsVisible = false };
@@ -134,7 +125,6 @@ public sealed partial class MainWindow : Window
     private Button _helpRail = null!;
     private readonly Button _accountRail = new() { Padding = new Thickness(0) };
     private readonly TextBlock _groupCount = new() { FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.Field, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private Action? _toastClick;
     public PlayerPage? Player { get => _player; private set { _player = value; CoverPages(); } }
     private PlayerPage? _player;
     /// <summary>The player over the whole window: the pages under it are put away (<see cref="CoverPages"/>).</summary>
@@ -203,8 +193,6 @@ public sealed partial class MainWindow : Window
         _root.Children.Add(_rail);
         Grid.SetColumnSpan(_overlay, 2); _root.Children.Add(_overlay);
         Grid.SetColumnSpan(_sheets, 2); _root.Children.Add(_sheets);
-        _toast = BuildToast();
-        Grid.SetColumnSpan(_toast, 2); _root.Children.Add(_toast);
         if (TitleBarInset > 0)
         {
             // The strip where the title bar was: drags the window, and a double click zooms it, as on any Mac window.
@@ -219,12 +207,15 @@ public sealed partial class MainWindow : Window
         }
         // « Hors connexion », over the strip of the title bar, as on Windows (MainWindow.Unanswered.cs).
         _offlineBadge = BuildOfflineBadge(); _root.Children.Add(_offlineBadge);
+        // What Mira says, over the strip too: under it, a press on a message would drag the window (MainWindow.Notice.cs).
+        _toast = BuildToast();
+        Grid.SetColumnSpan(_toast, 2); _root.Children.Add(_toast);
         // The mark and « mira » on black while Mira loads, over everything (MainWindow.Opening.cs).
         BuildVeil();
         Content = _root;
         ListenToTrackpad();
         BuildMenuBar();
-        _toastTimer.Tick += (_, _) => NoticeTick();
+        InitializeNotices();
         _serverChanged.Tick += (_, _) => { _serverChanged.Stop(); _ = RefreshPagesAsync(fromServer: true); };
         _choicesSoon.Tick += async (_, _) => { _choicesSoon.Stop(); await SyncChoicesAsync(); };
         Activated += (_, _) =>
@@ -327,142 +318,6 @@ public sealed partial class MainWindow : Window
         // As on Windows: the rail is the window itself (no panel of its own, no edge), only the chosen page is lit.
         return new Border { Width = RailWidth, Background = Brushes.Transparent, Child = dock };
     }
-    // A notice: a card at the bottom of the window, its icon in a tile, its button, a close button, and the time it has left under it.
-    private Squircle BuildToast()
-    {
-        _toastAction.Click += (_, _) => { var click = _toastClick; HideNotice(); click?.Invoke(); };
-        _toastTile.Child = _toastIcon;
-        AutomationProperties.SetLiveSetting(_toastText, AutomationLiveSetting.Polite);
-        var close = Ui.IconButton("close", L("Masquer le message", "Hide the message"), HideNotice, "icon", 16);
-        close.VerticalAlignment = VerticalAlignment.Center;
-        var row = new DockPanel { Margin = new Thickness(12, 11, 8, 11) };
-        DockPanel.SetDock(_toastTile, Dock.Left); DockPanel.SetDock(close, Dock.Right); DockPanel.SetDock(_toastAction, Dock.Right);
-        row.Children.Add(_toastTile); row.Children.Add(close); row.Children.Add(_toastAction); row.Children.Add(_toastText);
-        var card = new Grid(); card.Children.Add(row); card.Children.Add(_toastTime);
-        var toast = new Squircle
-        {
-            Background = Ui.Brush("#F21B1B1B"), BorderBrush = Ui.LineStrong, BorderThickness = new Thickness(1), CornerRadius = Ui.RadiusPopover, ClipToBounds = true,
-            Margin = new Thickness(0, 0, 0, 28), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
-            Child = card, IsVisible = false, Opacity = 0, MinWidth = 380, MaxWidth = 580, MinHeight = 64,
-            Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }]
-        };
-        // Held under the pointer: it waits, and leaves a moment after the pointer does.
-        toast.PointerEntered += (_, _) => { if (_toastTimer.IsEnabled) { _toastTimer.Stop(); RunNoticeTime(null); } };
-        toast.PointerExited += (_, _) => { if (_toastOn && !_toastSticky) { _toastTimer.Interval = TimeSpan.FromSeconds(3); _toastTimer.Start(); RunNoticeTime(_toastTimer.Interval); } };
-        return toast;
-    }
-    private bool _toastSticky;
-    /// <summary>The line under the notice empties as its time runs out (none for a notice that waits).</summary>
-    private void RunNoticeTime(TimeSpan? left)
-    {
-        _toastTime.Transitions = null;
-        _toastTime.RenderTransform = TransformOperations.Parse("scaleX(1)");
-        _toastTime.IsVisible = left is not null;
-        if (left is not { } time) return;
-        DispatcherTimer.RunOnce(() =>
-        {
-            _toastTime.Transitions = [new TransformOperationsTransition { Property = RenderTransformProperty, Duration = time }];
-            _toastTime.RenderTransform = TransformOperations.Parse("scaleX(0)");
-        }, TimeSpan.FromMilliseconds(16));
-    }
-    private static readonly IBrush NoticeDanger = Ui.Danger, NoticeDangerTile = Ui.Brush("#2EF3AD99"), NoticeTile = Ui.Hairline, NoticeOnAccent = Ui.Field, NoticeAccent = Ui.Ink;
-
-    /// <summary>
-    /// A short message at the bottom of the window, as on Windows: said by VoiceOver, it leaves on its own once there was
-    /// time to read it (<see cref="Legibility.NoticeDuration"/>), never while the pointer or the keyboard focus is on it.
-    /// <paramref name="action"/> adds a button (« Réessayer », « Redémarrer »…): such a message stays until it is used or
-    /// closed, as does one marked <paramref name="sticky"/> (an error that matters); sticky false lets a message with a
-    /// button leave all the same (« Annuler »). A message with a button that stays is not lost under the next one: it
-    /// comes back once that one is closed. Never for what the window already shows (a button that changed, a row that
-    /// left): only a failure, what cannot be seen otherwise (the clipboard, work in the background or on another device,
-    /// what Jellyfin does later), or a message with a button.
-    /// </summary>
-    public void Notice(string text, string? action = null, Action? click = null, bool? sticky = null, NoticeTone tone = NoticeTone.Info)
-    {
-        _parkedNotices.RemoveAll(parked => parked.Text == text);
-        // A reminder waits its turn again, with the others.
-        if (!_reminders.StepBack() && _toastOn && _toastSticky && _toastClick is { } waiting && _toastAction.Content is string label && _toastText.Text != text)
-        {
-            _parkedNotices.Add(new(_toastText.Text ?? "", label, waiting, _toastTone));
-            if (_parkedNotices.Count > 5) _parkedNotices.RemoveAt(0);
-        }
-        ShowNotice(text, action, click, sticky ?? click is not null, tone);
-    }
-    /// <summary>
-    /// Said by Mira on its own, with its button and no hurry (an update ready, Jellyfin to restart…), as on Windows: never over
-    /// a sheet, Settings, a screen that covers the pages or a film, nor in place of another notice. It leaves when one opens and comes back after.
-    /// </summary>
-    public void Remind(string text, string action, Action click) { _reminders.Add(new(text, action, click)); ShowReminder(); }
-    private readonly Reminders _reminders = new();
-    /// <summary>Called again whenever something that hides the pages comes or goes (<see cref="WatchReminders"/>).</summary>
-    private void ShowReminder()
-    {
-        var free = RemindersFree;
-        if (!free && _reminders.StepBack()) { HideNotice(); return; }
-        if (_reminders.Next(free && !_toastOn) is { } next) ShowNotice(next.Text, next.Action, next.Act, true, NoticeTone.Info);
-    }
-    // The sign-in form is a page one may stay on: an update ready is still said there.
-    private bool RemindersFree => !Watching && CurrentSheet is null && Current is not SettingsPage && !_overlay.Children.Any(x => x is not (PlayerPage or LoginPage) && x.IsVisible);
-    private void WatchReminders() => _overlay.Children.CollectionChanged += (_, _) => ShowReminder();
-    /// <summary>Said under the message still on screen, which keeps its button, instead of replacing it.</summary>
-    public void AddNotice(string text)
-    {
-        // Not under a reminder, which leaves as soon as a screen opens: what is said now would leave with it.
-        if (_reminders.Shown is null && NoticeText is { Length: > 0 } shown) ShowNotice(shown + "\n" + text, _toastAction.Content as string, _toastClick, _toastSticky, _toastTone);
-        else Notice(text);
-    }
-    private readonly List<ParkedNotice> _parkedNotices = [];
-    private sealed record ParkedNotice(string Text, string Action, Action Click, NoticeTone Tone);
-    private NoticeTone _toastTone;
-    /// <summary>A notice is on screen (its card still fades out a moment after it is closed).</summary>
-    private bool _toastOn;
-    private void ShowNotice(string text, string? action, Action? click, bool sticky, NoticeTone tone)
-    {
-        _toastClick = click; _toastSticky = sticky; _toastTone = tone;
-        _toastAction.Content = action; _toastAction.IsVisible = action is not null && click is not null;
-        _toastIcon.Kind = tone switch { NoticeTone.Done => "check", NoticeTone.Error => "warning", _ => "info" };
-        _toastIcon.Foreground = tone switch { NoticeTone.Done => NoticeOnAccent, NoticeTone.Error => NoticeDanger, _ => Ui.Ink };
-        _toastTile.Background = tone switch { NoticeTone.Done => NoticeAccent, NoticeTone.Error => NoticeDangerTile, _ => NoticeTile };
-        // Shown before its text changes, so that VoiceOver finds it there.
-        _toast.IsVisible = _toastOn = true; _toast.Opacity = 1;
-        _toastText.Text = text;
-        _toastTimer.Stop();
-        if (!sticky) { _toastTimer.Interval = Legibility.NoticeDuration(text); _toastTimer.Start(); }
-        RunNoticeTime(sticky ? null : _toastTimer.Interval);
-    }
-    /// <summary>A message with a button that no longer holds (what it offered happened another way): gone from the screen, and from under the next one.</summary>
-    public void WithdrawNotice(string text)
-    {
-        _reminders.Withdraw(text);
-        _parkedNotices.RemoveAll(parked => parked.Text == text);
-        if (_toastOn && _toastText.Text == text) HideNotice();
-    }
-    /// <summary>Closed (its button, ×, its time run out): the message that was waiting under it comes back, with its button.</summary>
-    public void HideNotice()
-    {
-        _reminders.Close();
-        if (_parkedNotices.Count > 0)
-        {
-            var next = _parkedNotices[^1]; _parkedNotices.RemoveAt(_parkedNotices.Count - 1);
-            ShowNotice(next.Text, next.Action, next.Click, true, next.Tone);
-            return;
-        }
-        if (_reminders.Next(RemindersFree) is { } reminder) { ShowNotice(reminder.Text, reminder.Action, reminder.Act, true, NoticeTone.Info); return; }
-        _toastTimer.Stop(); _toastSticky = _toastOn = false; _toast.Opacity = 0;
-        DispatcherTimer.RunOnce(() => { if (!_toastOn) _toast.IsVisible = false; }, TimeSpan.FromMilliseconds(200));
-    }
-    /// <summary>The time ran out: not under the pointer (see <see cref="BuildToast"/>) nor the keyboard focus, which hold it.</summary>
-    private void NoticeTick()
-    {
-        if (_toast.IsKeyboardFocusWithin || _toast.IsPointerOver) { RunNoticeTime(_toastTimer.Interval); return; }
-        HideNotice();
-    }
-    public string? NoticeText => _toastOn ? _toastText.Text : null;
-    /// <summary>The button of the notice shown (the checks).</summary>
-    public string? NoticeAction => _toastOn && _toastAction.IsVisible ? _toastAction.Content as string : null;
-    /// <summary>The button of the notice shown, pressed as a click on it does (the checks).</summary>
-    public void PressNotice() => _toastAction.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-
     private async Task StartAsync()
     {
         // The checks open their own account: no opening of Mira's (the self-check draws it again on its Home page).
@@ -795,7 +650,7 @@ public sealed partial class MainWindow : Window
             try { group = await Together.WaitForGroupAsync(ReadAsync, invite, TimeSpan.FromSeconds(4), wait.Token); }
             catch (OperationCanceledException) { return; }
             if (!ReferenceEquals(_inviteWait, wait) || !ReferenceEquals(session, Session)) return;
-            _inviteWait = null;
+            _inviteWait = null; WithdrawNotice(Together.WaitingLead);
             if (Group.Active) return;
             Reopen();
             await Group.EnterAsync((client, ct) => client.SyncJoinAsync(group.GroupId, ct));

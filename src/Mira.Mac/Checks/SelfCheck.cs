@@ -195,6 +195,14 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=notices: what Mira says at the window's top, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "notices")
+            {
+                await NoticesAsync(window, mock, output, Check);
+                exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=places: the keyboard's place and the reminders', alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "places")
             {
@@ -662,7 +670,7 @@ public static partial class SelfCheck
 
             // —— Title pages ——
             await TitleOpeningAsync(window, output, Check);
-            if (mock is not null) await PlacesAsync(window, mock, output, Check);
+            if (mock is not null) { await PlacesAsync(window, mock, output, Check); await NoticesAsync(window, mock, output, Check); }
             window.Open(movie);
             Check(await Until(() => window.Current is DetailPage { Item.People.Count: > 0 } or DetailPage { Item.Overview: not null }, 15), "fiche d’un film", movie.Name);
             await Task.Delay(1200); Capture(window, output, "05-film");

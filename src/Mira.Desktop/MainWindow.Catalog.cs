@@ -966,8 +966,5 @@ public partial class MainWindow
         finally { _heroFavoriteBusy = false; }
     }
     private bool _heroFavoriteBusy;
-    /// <summary>The countdown bar follows the notice's rounded corners (ClipToBounds clips a rectangle: the bar showed past them).</summary>
-    private void NoticeBody_SizeChanged(object sender, SizeChangedEventArgs e) => NoticeBody.Clip = new RectangleGeometry(new Rect(e.NewSize), 15, 15);
-    private void DismissNotice_Click(object sender, RoutedEventArgs e) => HideNotice();
     private void Combo_PreviewClick(object sender, MouseButtonEventArgs e) => ((ComboBox)sender).Focus();
 }

@@ -282,6 +282,8 @@ public sealed partial class MainWindow
         {
             // Watched again meanwhile (the same title asked once more): still its own, nothing to let go.
             if (live.Closes != close || !live.Ended) return;
+            // Nobody follows it any more: its message could stop nothing.
+            WithdrawNotice($"{WatchNow.KeepsDownloading(live.Name)}. {WatchNow.IntoLibrary}");
             if (!stopped) _ = live.Session.Client.LiveOrderAsync(id, "keep", CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
             ForgetLive(live);
         }, TimeSpan.FromMinutes(1));
