@@ -150,7 +150,7 @@ public partial class MainWindow
             FrameProbe.Mark("the page left gone");
             _playingCopy = kept; UseStream(stream); _startTracks = memory;
             // After the previous playback stopped: it may have been this title, now further on or watched.
-            _session.Begin(item, source, session, StartAt(), stream?.PlayMethod ?? "DirectPlay"); _loaded = false; _started = false;
+            _session.Begin(item, source, session, StartAt(), stream?.PlayMethod ?? "DirectPlay"); _loaded = false; _started = false; LiveOpened(item);
             if (!nextPart) _stillWatching.Started(DateTimeOffset.Now, byItself);
             // "Épisode 3" at once; the total of the season follows with the episode list (LoadServerMarkersAsync).
             var shown = film ?? _parts?.Title ?? item;
