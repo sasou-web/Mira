@@ -41,7 +41,11 @@ public static partial class SelfCheck
         check(!downloads.Ready && never.Posters == 0 && !never.Queue && downloads.ResultsHint.Shown, "téléchargements : Mira jamais ouvert là-bas, la page dit quoi faire", never.Head);
         capture(window, output, "07a-downloads-never");
         // Received whole, its pieces still checked: how far and how long, never a still « 100 % » when the server PC says it.
+        await State("coming");
+        var playing = downloads.QueueSeenForCheck.Count(x => x.Contains(DownloadPlays.Play, StringComparison.Ordinal));
         await State("checking");
+        var still = downloads.QueueSeenForCheck.Count(x => x.Contains(DownloadPlays.Play, StringComparison.Ordinal));
+        check(playing == 2 && still == 0, "téléchargements : « Lire » s’en va de la ligne quand la vérification commence, comme sur une page ouverte pendant elle", $"{playing} puis {still}");
         var lines = downloads.QueueLinesForCheck;
         check(lines is [{ Bar: > .299 and < .301 } first, { Bar: > .999 } second] && first.Words == Lang.L("30 % | 53 Go | Vérification… | reste 1 h 05 | ", "30% | 53 GB | Checking… | 1 hr 5 min left | ") && second.Words == Lang.L("100 % | 83 Go | Vérification… |  | ", "100% | 83 GB | Checking… |  | "),
             "téléchargements : tout est reçu, la ligne dit où en est la vérification et le temps restant", string.Join(" ; ", lines.Select(x => $"« {x.Words} » barre {x.Bar:0.00}")));
