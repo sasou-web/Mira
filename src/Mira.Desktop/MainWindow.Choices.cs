@@ -50,7 +50,8 @@ public partial class MainWindow
         if (OwnClient is not { } client || _store is not { } store) return;
         // Changed on Réglages a moment ago, not applied yet.
         AutoSaveSettings();
-        var waiting = _choicesSoon.IsEnabled && !_choicesBusy; _choicesSoon.Stop();
+        // Jellyfin being asked right now is no reason to lose what was chosen since: that sync ends with the session.
+        var waiting = _choicesSoon.IsEnabled || _choicesAgain; _choicesSoon.Stop();
         if (waiting && AccountChoices.Of(_settings, client.Connection.UserId) is { } choices) await Task.Run(() => TryCache(() => AccountChoices.Keep(store, choices)));
     }
     private async Task SyncChoicesAsync()

@@ -296,13 +296,18 @@ public static class AccountChoices
         var usedHidden = ((JsonObject)used["hidden"]!).ToDictionary(p => p.Key, p => DateTimeOffset.FromUnixTimeMilliseconds(p.Value!.GetValue<long>()));
         var tracksChanged = !Same(used["tracks"], local["tracks"]) || !usedTracks.Select(x => x.Key).SequenceEqual(order);
         var hiddenChanged = !Same(used["hidden"], local["hidden"]);
+        // Jellyfin still to be told: the settings it brought are noted once it was, as the caller uses them only then. Noted
+        // before, a sending refused or cut left the old ones in use, which the next sync took for a change made here.
+        var tell = Differs(merged, remote);
+        var noted = merged;
+        if (tell) { noted = (JsonObject)merged.DeepClone(); noted["settings"] = mine["settings"]!.DeepClone(); }
         await Task.Run(() =>
         {
             if (tracksChanged) store.ReplaceTracks(usedTracks);
             if (hiddenChanged) store.ReplaceHidden(usedHidden);
-            store.Save(Kept, merged);
+            store.Save(Kept, noted);
         }, ct);
-        if (Differs(merged, remote))
+        if (tell)
         {
             var shared = (JsonObject)merged.DeepClone(); shared.Remove("seen");
             // Read again just before sending: what another change wrote meanwhile (a collection's choice, « Not my
@@ -313,6 +318,7 @@ public static class AccountChoices
                 custom[Preference] = shared.ToJsonString();
                 return true;
             }, ct);
+            await Task.Run(() => store.Save(Kept, merged), ct);
         }
         return new(Text("audioLanguages", current.Audio), Text("subtitleLanguages", current.Subtitles), Flag("autoSkip", current.AutoSkip), hiddenChanged ? usedHidden : null);
     }
