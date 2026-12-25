@@ -8,23 +8,44 @@ public sealed record MpvTrack(string Id, string Type, string Label, string Detai
 /// <summary>mpv's track-list and chapter-list properties (JSON), read the same way by the Windows and Mac players.</summary>
 public static class MpvLists
 {
-    /// <summary>Audio and subtitle tracks, named for the menu: title or language first, then codec and channels.</summary>
+    /// <summary>
+    /// Audio and subtitle tracks, named for the menu: title or language first, then codec and channels. Two that would show
+    /// the same line show their whole titles (« DTS-HD MA 5.1 », « DTS 5.1 »), then the region of their languages (« BR »,
+    /// « PT »), when these tell them apart.
+    /// </summary>
     public static List<MpvTrack> Tracks(string? trackList)
     {
         try
         {
             using var doc = JsonDocument.Parse(trackList ?? "[]");
-            return doc.RootElement.EnumerateArray().Where(t => t.GetProperty("type").GetString() is "audio" or "sub").Select(t =>
+            var tracks = doc.RootElement.EnumerateArray().Where(t => t.GetProperty("type").GetString() is "audio" or "sub").Select(t =>
             {
                 string Read(string name) => t.TryGetProperty(name, out var v) && v.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined) ? v.ToString() : "";
                 bool Flag(string name) => t.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
                 var channels = t.TryGetProperty("demux-channel-count", out var count) && count.TryGetInt32(out var value) ? value : 0;
-                var id = Read("id"); var type = Read("type");
-                var (label, details) = PlayerText.Track(id, Read("title"), Read("lang"), Read("codec"), type == "audio" ? channels : 0, Flag("forced"), Flag("external"));
-                return new MpvTrack(id, type, label, details);
+                return new Facts(Read("id"), Read("type"), Read("title"), Read("lang"), Read("codec"), channels, Flag("forced"), Flag("external"));
             }).ToList();
+            var named = tracks.Select(t => t.Named()).ToList();
+            Tell(t => t.Title.Trim(), t => t.Named(whole: true));
+            Tell(t => PlayerText.Region(t.Language) ?? "", t => t.Named(whole: true, PlayerText.Region(t.Language)));
+            return named;
+
+            // The lines still the same named otherwise, where that tells them apart.
+            void Tell(Func<Facts, string> apart, Func<Facts, MpvTrack> otherwise)
+            {
+                foreach (var twins in Enumerable.Range(0, tracks.Count).GroupBy(i => (named[i].Type, named[i].Label, named[i].Details)).ToList())
+                    if (twins.Select(i => apart(tracks[i])).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1) foreach (var i in twins) named[i] = otherwise(tracks[i]);
+            }
         }
         catch (JsonException) { return []; }
+    }
+    private sealed record Facts(string Id, string Type, string Title, string Language, string Codec, int Channels, bool Forced, bool External)
+    {
+        public MpvTrack Named(bool whole = false, string? region = null)
+        {
+            var (label, details) = PlayerText.Track(Id, Title, Language, Codec, Type == "audio" ? Channels : 0, Forced, External, whole, region);
+            return new(Id, Type, label, details);
+        }
     }
     /// <summary>Chapters stored in the media file itself (Matroska/MP4 chapter titles and times).</summary>
     public static List<ChapterMark> Chapters(string? chapterList)

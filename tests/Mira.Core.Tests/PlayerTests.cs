@@ -1571,6 +1571,38 @@ internal static class PlayerTests
             Assert(PlayerText.Delay(.5) == "+0,5 s" && PlayerText.Delay(-1.5) == "−1,5 s" && PlayerText.Delay(0) == "0,0 s", "Offset formatting");
             return Task.CompletedTask;
         });
+        await Test("Lecteur : jamais deux lignes pareilles pour deux pistes différentes, le titre gardé dès qu’il dit autre chose que la langue et le format (tests/fixtures/track-names.json)", () =>
+        {
+            var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
+            var fixture = JsonNode.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "track-names.json")))!;
+            var (titles, lists) = (fixture["titles"]!.AsArray(), fixture["lists"]!.AsArray());
+            Assert(titles.Count > 10 && lists.Count > 3, "The shared cases");
+            var wrong = new List<string>();
+            foreach (var row in titles)
+            {
+                var forced = row!["forced"]?.GetValue<bool>() == true;
+                var details = PlayerText.Track("1", row["title"]!.GetValue<string>(), row["lang"]!.GetValue<string>(), row["codec"]!.GetValue<string>(), 0, forced).Details;
+                var expected = string.Join(" · ", new[] { row["kept"]?.GetValue<string>(), PlayerText.Codec(row["codec"]!.GetValue<string>()), forced ? "forcés" : null }.OfType<string>());
+                if (details != expected) wrong.Add($"« {row["title"]} »: {details}, not {expected}");
+            }
+            foreach (var row in lists)
+            {
+                var tracks = row!["tracks"]!.AsArray();
+                var list = new JsonArray([.. tracks.Select((t, i) => (JsonNode)new JsonObject
+                {
+                    ["id"] = i + 1, ["type"] = t!["type"]!.GetValue<string>(), ["title"] = t["title"]?.GetValue<string>(), ["lang"] = t["lang"]?.GetValue<string>(),
+                    ["codec"] = t["codec"]?.GetValue<string>(), ["demux-channel-count"] = t["channels"]?.GetValue<int>() ?? 0,
+                })]);
+                var shown = MpvLists.Tracks(list.ToJsonString()).Select(t => t.Details).ToList();
+                var expected = tracks.Select((t, i) => string.Join(" · ", new[]
+                {
+                    row["kept"]!.AsArray()[i]?.GetValue<string>(), PlayerText.Codec(t!["codec"]!.GetValue<string>()), t["channels"]?.GetValue<int>() switch { 2 => "stéréo", 6 => "5.1", _ => null }
+                }.OfType<string>())).ToList();
+                if (!shown.SequenceEqual(expected)) wrong.Add($"{row["name"]}: {string.Join(" | ", shown)}, not {string.Join(" | ", expected)}");
+            }
+            Assert(wrong.Count == 0, string.Join("\n", wrong));
+            return Task.CompletedTask;
+        });
         await Test("Lecteur : pistes et chapitres lus de mpv de la même façon sur Windows et sur Mac", () =>
         {
             var tracks = MpvLists.Tracks("""
