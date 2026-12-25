@@ -226,12 +226,7 @@ public sealed partial class DetailPage
         catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException) { return image; }
     });
     /// <summary>The shade's strength measured for the picture shown and the place of the text over it, once laid out.</summary>
-    private async void MeasureShade()
-    {
-        // Never while the page opens from its card: the picture read again would cost it a frame or two.
-        await Shell.TitleLandedAsync(this);
-        Avalonia.Threading.Dispatcher.UIThread.Post(ApplyShade, Avalonia.Threading.DispatcherPriority.Background);
-    }
+    private void MeasureShade() => Avalonia.Threading.Dispatcher.UIThread.Post(ApplyShade, Avalonia.Threading.DispatcherPriority.Background);
     /// <summary>A small copy of a picture, 4 bytes a pixel (BGRA), for its shade to be measured on.</summary>
     internal static (byte[] Bgra, int Width, int Height) SmallPixels(Bitmap picture)
     {

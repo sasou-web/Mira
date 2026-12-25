@@ -87,6 +87,7 @@ public partial class MainWindow
             where = PlaceForMeasure(placement);
             step = "sign in";
             ServerHandler = standIn;
+            await RevealStartupAsync(); await (_detailRehearsed ?? Task.CompletedTask);
             await ActivateConnectionAsync(new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, _profile.DeviceId));
             await Until("Accueil loaded", () => !_catalog.Loading && PosterCards.Children.Count > 0 && ResumeCards.Children.Count > 0, 40);
             await ArtworkAsync(); await Shot("accueil");
@@ -115,10 +116,17 @@ public partial class MainWindow
             await Measure("Films : ouverture (2e fois)", async () => { await GoToPageAsync("Movie"); await Task.Delay(1000); });
             await Until("a film on Films", () => PosterCards.Children.OfType<MediaCard>().Any(), 10);
             var filmCard = PosterCards.Children.OfType<MediaCard>().First();
-            await Measure("Fiche : ouverture", async () => { await ShowDetailsAsync(filmCard.Item, from: filmCard); await Task.Delay(1200); });
+            // A title's page step by step, as Réglages below: what holds the thread between the click and the first frame.
+            void Steps() { Services.FrameProbe.Flush(); note += " ; pas à pas : " + Services.FrameProbe.LastSteps; Services.FrameProbe.Forced = false; }
+            Services.FrameProbe.Forced = true;
+            await Measure("Fiche : ouverture", async () => { await ShowDetailsAsync(filmCard.Item); await Task.Delay(1200); Steps(); });
             await Shot("fiche");
             await Measure("Fiche : molette", () => Wheel(DetailScroll, 12, 70, down: true), DetailScroll);
             await Measure("Fiche : fermeture", async () => { await CloseDetailsAsync(); await Task.Delay(500); });
+            // Its styles, templates and code met once: what every page after the first costs.
+            Services.FrameProbe.Forced = true;
+            await Measure("Fiche : ouverture, la deuxième", async () => { await ShowDetailsAsync(filmCard.Item); await Task.Delay(1200); Steps(); });
+            await CloseDetailsAsync();
             // Settings_Click's own steps as the frame probe times them on a PC (« settings: values »…, the backdrop and the
             // way it was made), in the report: what held the thread there is chosen from them (2026-12-07).
             Services.FrameProbe.Forced = true;
