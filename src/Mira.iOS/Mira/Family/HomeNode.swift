@@ -32,11 +32,23 @@ final class HomeNode {
 
     /// How long a key may take to bring the node on the tailnet.
     var joinWait: Duration = .seconds(45)
+    /// How long the saved state may take to say where it stands, after a key that did nothing: under a second when
+    /// Tailscale answers.
+    var refusedWait: Duration = .seconds(10)
 
     /// Starts the node for the home's Jellyfin, logged in by `key` when its state has no login yet (a home link's; nil
     /// once joined): nil once it is on the tailnet, otherwise why not (the library's codes: « needs-login » for a key
     /// spent, taken back or expired, or this iPhone removed from the tailnet).
     func start(key: String?) async -> String? {
+        let code = await start(key: key, within: joinWait)
+        // An iPhone taken off the tailnet, its new link's key refused too (used, taken back): Tailscale says nothing of it,
+        // the node keeps « starting » for good. Its saved state, without that key, says whether it is signed out (the link
+        // was used) or there is no network, as on Windows and Mac.
+        guard key != nil, code == "unreachable", state == "starting" else { return code }
+        return await start(key: nil, within: refusedWait)
+    }
+
+    private func start(key: String?, within wait: Duration) async -> String? {
         guard let config = Self.config(key: key) else { return "keychain" }
         var status = await library.start(config)
         let clock = ContinuousClock(), began = clock.now
@@ -44,10 +56,10 @@ final class HomeNode {
             apply(status)
             if let error = status.error { return error.code }
             if status.state == "running", relay != nil { return nil }
-            if status.state == "expired" || status.state == "machine-auth" { return status.state }
+            if status.state == "machine-auth" { return status.state }
             // Without a key nothing will log it in; with one, Tailscale had its time to take it.
-            if status.state == "needs-login", key == nil || clock.now - began > .seconds(12) { return "needs-login" }
-            if clock.now - began > joinWait { return "unreachable" }
+            if status.state == "needs-login" || status.state == "expired", key == nil || clock.now - began > .seconds(12) { return status.state }
+            if clock.now - began > wait { return "unreachable" }
             try? await Task.sleep(for: .milliseconds(250))
             status = await library.status()
         }
