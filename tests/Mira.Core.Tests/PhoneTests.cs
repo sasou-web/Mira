@@ -586,8 +586,8 @@ internal static class PhoneTests
             Assert(await Open(new(0, 9, 34), "0.9.35.0") is (true, MiraWeb.LatestRepository) && !calls.Contains("POST Repositories"), "Taken back to an older Mira’s version: " + repositories);
             // This Mira is the latest: its checked repository takes over, as the guide's does (docs/INSTALLATION-WEB.md).
             Assert(await Open(new(0, 9, 35), "0.9.35.0") is (true, { } pinned) && pinned == MiraWeb.RepositoryFor(new(0, 9, 35)), "Not moved to the checked version: " + repositories);
-            // Jellyfin can't read the repository (nothing offered): the checked one replaces it, as before.
-            Assert(await Open(new(0, 9, 34), "") is (true, { } alone) && alone == MiraWeb.RepositoryFor(new(0, 9, 34)), "An unreadable repository kept: " + repositories);
+            // Jellyfin without Internet for now (nothing offered, 404): this Mira may be the older one, the repository stays.
+            Assert(await Open(new(0, 9, 34), "") is (false, MiraWeb.LatestRepository) && !calls.Contains("POST Repositories"), "Taken back while Jellyfin couldn’t read what it offers: " + repositories);
             // Jellyfin didn't say in time what it offers: left as it is, looked at again at the next opening.
             slow = true;
             Assert(await Open(new(0, 9, 34), "0.9.35.0") is (false, MiraWeb.LatestRepository), "Moved without knowing what the repository offers: " + repositories);
