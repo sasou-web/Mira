@@ -27,6 +27,9 @@ public partial class MainWindow
 
     private async Task MiniSkipCheck(string output, MpvEngine engine, Action<bool, string> require)
     {
+        // The title has just opened: its own chapters, read from mpv without waiting (FileLoaded), would take the place of
+        // the passage given here, and the pill would then skip to the end of the clip's « Opening ». Not every clip has some.
+        for (var i = 0; i < 40 && _skips.FileChapters.Count == 0; i++) await Task.Delay(50);
         var autoNext = _settings.AutoNext; _settings.AutoNext = true; var from = engine.Number("time-pos");
         ShowPlayerControls(); PassageForCheck(SkipKind.Intro); await Task.Delay(500);
         CaptureElement(output, "27-pill-mini-intro", PlayerSurface);

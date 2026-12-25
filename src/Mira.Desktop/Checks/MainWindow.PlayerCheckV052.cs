@@ -77,6 +77,8 @@ public partial class MainWindow
         CaptureOverVideo(output, "player-bar", PlayerSurface);
 
         VolumeGroup_MouseEnter(this, null!); await Task.Delay(320);
+        // The movement takes the frames it gets: a PC drawing few of them is waited for.
+        for (var i = 0; i < 40 && VolumeReveal.ActualWidth <= VolumeRevealWidth - .5; i++) await Task.Delay(50);
         require(Math.Abs(VolumeReveal.ActualWidth - VolumeRevealWidth) < .5 && VolumeSlider.IsVisible, "pointing at the speaker slides the volume slider out");
         CaptureOverVideo(output, "player-volume", PlayerSurface);
         VolumeGroup_MouseLeave(this, null!); await Task.Delay(1300); Hold();

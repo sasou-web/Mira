@@ -23,6 +23,8 @@ public partial class MainWindow
         var found = new List<string>();
         SmoothScroll.Jump(LibraryScroll, 0); await Task.Delay(120);
         SmoothScroll.Jump(LibraryScroll, Math.Max(0, PosterCards.TransformToVisual(LibraryScroll).Transform(new Point()).Y - 160)); await Task.Delay(500);
+        // The posters rise as Movies comes; a PC drawing few frames (the Dell, off screen) still moved them two seconds later.
+        for (var i = 0; i < 100 && _crossingRows.Count > 0; i++) await Task.Delay(50);
         var card = PosterCards.Children.OfType<MediaCard>().Where(x => CardPlace(x) is { } at && TitleOpening.Shows((at.X, at.Y, at.Width, at.Height), ActualWidth, ActualHeight - 100)).ElementAtOrDefault(2);
         Require(card is not null, "no poster of the grid shows whole."); ClosePreview();
         // The machine's pointer may rest over a card: it would light up and grow once the page is gone.
