@@ -30,10 +30,13 @@ struct SleepTimer: Equatable, Sendable {
 
     /// True once, when the minutes are over: the player pauses, and the timer is off.
     mutating func due(_ now: Date) -> Bool {
-        guard let until, now >= until else { return false }
+        guard isOver(now) else { return false }
         clear()
         return true
     }
+
+    /// Whether the minutes are over, nothing changed.
+    func isOver(_ now: Date) -> Bool { until.map { now >= $0 } ?? false }
 
     func status(_ now: Date) -> Status? {
         if chosen == 0 { return .endOfEpisode }

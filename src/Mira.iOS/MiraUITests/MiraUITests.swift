@@ -805,7 +805,7 @@ final class MiraUITests: MiraUITestCase {
             settle()
             together.tap()
             let create = app.buttons["together.create"]
-            XCTAssertTrue(create.waitForExistence(timeout: 5), "Watch together has no Create a group")
+            XCTAssertTrue(create.waitForExistence(timeout: 5), "Watch together opened nothing for the \(turn) group. \(shown(app, ["Sheet", "Button"]))")
             settle()
             create.tap()
             let group = app.descendants(matching: .any)["together.group"]

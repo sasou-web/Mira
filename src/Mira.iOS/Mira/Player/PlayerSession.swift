@@ -712,7 +712,7 @@ final class PlayerSession: NSObject {
             return
         }
         // The sleep timer's minutes are over: a pause, once.
-        if app?.sleep.due(Date()) == true { player.pause() }
+        if app?.sleepOver(Date()) == true { player.pause() }
         watchPassages()
         if inGroup { watchGroupStall(); watchGroupDrift() } else if groupAnchor != nil { endGroupCatchup() }
         model.set(\.groupLine, groupLine())
