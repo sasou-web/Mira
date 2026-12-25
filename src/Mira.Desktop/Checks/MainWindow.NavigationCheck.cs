@@ -49,6 +49,7 @@ public partial class MainWindow
     private async Task MeasureDiscoverAsync(Func<string, Func<Task>, ScrollViewer?, Action?, Task> measure, Action<string> note)
     {
         string Built(int before) => $" ; page construite {DiscoverPagesBuilt - before} fois, {DiscoverRows.Children.Count} rangées";
+        var wrong = new List<string>();
         await GoToPageAsync("home"); await Task.Delay(900);
         var built = DiscoverPagesBuilt;
         await measure("Découvrir quitté pendant qu’il charge", async () =>
@@ -58,9 +59,9 @@ public partial class MainWindow
             for (var clock = Stopwatch.StartNew(); _discover is null; await Task.Delay(20)) if (clock.Elapsed.TotalSeconds > 20) throw new TimeoutException("Discover's page: not read within 20 s.");
             await Task.Delay(1500); note(Built(built));
         }, null, null);
-        if (DiscoverPagesBuilt != built) throw new InvalidOperationException("Discover's page was built behind another one, once its answer came.");
+        if (DiscoverPagesBuilt != built) wrong.Add("Discover's page was built behind another one, once its answer came.");
         await measure("Découvrir : ouverture (1re fois)", async () => { await ShowDiscoverAsync(); await Task.Delay(2000); note(Built(built)); }, null, null);
-        if (DiscoverRows.Children.Count < 6) throw new InvalidOperationException($"Discover shows {DiscoverRows.Children.Count} rows: the measure needs a full page.");
+        if (DiscoverRows.Children.Count < 6) wrong.Add($"Discover shows {DiscoverRows.Children.Count} rows: the measure needs a full page.");
         await measure("Découvrir : molette", () => WheelAsync(DiscoverScroll, 14, 60, down: true), DiscoverScroll, null);
         SmoothScroll.Jump(DiscoverScroll);
         var first = DiscoverRows.Children[0]; built = DiscoverPagesBuilt;
@@ -74,8 +75,9 @@ public partial class MainWindow
             note(Built(built));
         }, null, null);
         await measure("Découvrir : retrouvé", async () => { await ShowDiscoverAsync(); await Task.Delay(900); note(Built(built)); }, null, null);
-        if (DiscoverPagesBuilt != built || !ReferenceEquals(DiscoverRows.Children[0], first)) throw new InvalidOperationException($"Discover, found again unchanged, was built {DiscoverPagesBuilt - built} times again.");
+        if (DiscoverPagesBuilt != built || !ReferenceEquals(DiscoverRows.Children[0], first)) wrong.Add($"Discover, found again unchanged, was built {DiscoverPagesBuilt - built} times again.");
         await GoToPageAsync("home"); await Task.Delay(600);
+        if (wrong.Count > 0) throw new InvalidOperationException(string.Join(' ', wrong));
     }
     /// <summary>Six flicks of the wheel: eight notches 16 ms apart, then a rest of a quarter of a second.</summary>
     private async Task FlickAsync(bool down, Action<string> note)
