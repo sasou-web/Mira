@@ -194,6 +194,37 @@ internal static partial class ArrivingSeriesTests
             return Task.CompletedTask;
         });
 
+        await Test("Saisons en route : la vérification, la même part sur l'affiche, la pastille, la ligne et dans Téléchargements", () =>
+        {
+            Lang.Use("en");
+            try
+            {
+                var jjk = Series("jjk", "Jujutsu Kaisen", 2020);
+                // All of it came: qBittorrent reads it back, and an episode is whole once checked.
+                RelayDownload Check(int? done, params int[] episodes) => Pack("c", "Jujutsu.Kaisen.S03.1080p.x265", 100, 53 * Gb, eta: done is null ? null : 900, episodes: [.. episodes.Select((x, i) => new RelayEpisode(3, i + 1, x))]) with { Speed = 0, Checked = done };
+                ArrivingShow Show(params RelayDownload[] all) => ArrivingShows.Group(all, x => jjk)[0];
+                ArrivingSeason Season(params RelayDownload[] all) => ArrivingShows.Seasons(ArrivingShows.Parts(all), [], [])[3];
+                var three = Check(30, 100, 60, 0);
+                var (show, season) = (Show(three), Season(three));
+                Assert(RemoteBoard.Percent(three) == "30%" && show.Pill == "30%" && show.Percent == 30 && season.Pill == "30%" && season.Percent == 30, $"One share: {show.Pill}, {season.Pill}");
+                Assert(show.Line == "Season 3 · checking" && season.Words == ("1 of 3 ready", "checking, 15 min left"), $"{show.Line} / {season.Words}");
+                var later = Check(70, 100, 100, 10);
+                Assert(Show(later).Pill == "70%" && Season(later).Words.Main == "2 of 3 ready", "They move together");
+                // One episode, whose file has no line of its own: not ready before it is checked.
+                var single = Pack("d", "Jujutsu.Kaisen.S03E09.1080p.WEB.x264", 100, Gb, eta: 60) with { Speed = 0, Checked = 40 };
+                Assert(Season(single).Episodes[9] is { Ready: false, Arriving: true, Percent: 40 } && Season(single).Words == ("Checking…", "1 min left") && Season(single).WordsAlone == ("Checking…", "40%  ·  1 min left"), Season(single).Words.ToString());
+                // An older Mira there doesn't say how far the check is.
+                Assert(Show(Check(null)).Line == "Season 3 · checking" && Season(Check(null, 100, 60, 0)).Words == ("1 of 3 ready", "checking…"), Show(Check(null)).Line);
+                // Another season still comes: the one being checked has all come, and the card is about what comes.
+                var two = Pack("b", "Jujutsu.Kaisen.S02.1080p.x265", 50, 53 * Gb);
+                Assert(Show(two, three) is { Percent: 75, Line: "2 seasons arriving" } && Show(three, Check(50) with { Id = "e", Name = "Jujutsu.Kaisen.S04.1080p.x265" }) is { Percent: 40, Line: "2 seasons · checking" }, Show(two, three).Line);
+                Lang.Use("fr");
+                Assert(Show(three).Line == "Saison 3 · vérification" && Season(three).Words == ("1 sur 3 prêt", "vérification, reste 15 min") && Season(single).Words.Main == "Vérification…", Season(three).Words.ToString());
+            }
+            finally { Lang.Use("fr"); }
+            return Task.CompletedTask;
+        });
+
         await Test("Saisons en route : fini, il se range (vu auparavant) ; annulé, il part", () =>
         {
             var at = new DateTimeOffset(2026, 12, 24, 22, 0, 0, TimeSpan.Zero);

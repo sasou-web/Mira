@@ -71,6 +71,13 @@ public static partial class SelfCheck
                 var tiles = page.TilesForCheck; await Tell(Second("downloading", 12), Third(41, 90));
                 if (!tiles.SequenceEqual(page.TilesForCheck) || !Words(tiles[4]).Contains(Lang.L("90 %", "90%"), StringComparison.Ordinal)) wrong.Add("la suite de la saison 3 refait ses vignettes, ou dit " + Words(tiles[4]));
 
+                // All of it came: the share checked and the time the check still needs, on the same tiles.
+                await Tell(Second("downloading", 12), Third(100, 60) with { Speed = 0, Checked = 30 }); words = page.ComingForCheck[3].Words;
+                if (!tiles.SequenceEqual(page.TilesForCheck) || !Words(Pill(3)).EndsWith(Lang.L("30 %", "30%"), StringComparison.Ordinal) || Words(side) != $"{words.Main}  ·  {words.More}" || !words.More.StartsWith(Lang.L("vérification, ", "checking, "), StringComparison.Ordinal)) wrong.Add($"la vérification dit « {Words(side)} », sa pastille « {Words(Pill(3))} »");
+                (said, more) = (At(side), At(line.More));
+                if (said.Left < At(line.Seasons).Right || said.Right > more.Left + 9) wrong.Add($"la vérification passe sur une autre partie : {At(line.Seasons)} {said} {more}");
+                await Look("-checking");
+
                 Tap(Pill(2)); await Task.Delay(300);
                 foreach (var status in new[] { "queued", "paused", "failed" })
                 {

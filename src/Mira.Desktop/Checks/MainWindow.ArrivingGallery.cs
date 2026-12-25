@@ -116,6 +116,10 @@ public partial class MainWindow
                     // More of it came: the same tiles, only their words.
                     var tiles = _tiles.Select(x => x.Tile).ToList(); await Tell(Second("downloading", 12), Third(41, 90));
                     Wrong(!tiles.SequenceEqual(_tiles.Select(x => x.Tile)) || !Words(tiles[4]).Contains(L("90 %", "90%"), StringComparison.Ordinal), $"{name}: more of season 3 makes its tiles again, or says {Words(tiles[4])}");
+                    // All of it came: the share checked and the time the check still needs, on the same tiles.
+                    await Tell(Second("downloading", 12), Third(100, 60) with { Speed = 0, Checked = 30 }); var check = _coming[3].Words;
+                    Wrong(!tiles.SequenceEqual(_tiles.Select(x => x.Tile)) || !Words(Pill(3)).EndsWith(L("30 %", "30%"), StringComparison.Ordinal) || Words(SeasonComing) != string.Concat(check.Main, "  ·  ", check.More) || !check.More.StartsWith(L("vérification, ", "checking, "), StringComparison.Ordinal), $"{name}: its check says « {Words(SeasonComing)} », its pill « {Words(Pill(3))} »");
+                    await Draw(name + "-checking"); await Tell(Second("downloading", 12), Third(41, 90));
                     // From a pill, ↓ goes to its first tile.
                     Pill(3).Focus(); Pill(3).RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(this)!, 0, System.Windows.Input.Key.Down) { RoutedEvent = PreviewKeyDownEvent });
                     Wrong(!ReferenceEquals(System.Windows.Input.FocusManager.GetFocusedElement(this), tiles[0]), $"{name}: ↓ from season 3 goes to {System.Windows.Input.FocusManager.GetFocusedElement(this)}");
