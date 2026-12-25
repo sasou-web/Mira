@@ -56,6 +56,8 @@ On the PC that runs Jellyfin, signed in with Jellyfin's administrator account, o
 
 With a Mac (Mira 0.9.6 or later), signed in with Jellyfin's administrator account: **Settings → Server → Jellyfin → Install**. Mira checks the extension's signature first, then Jellyfin restarts for a few seconds, only once nobody is watching.
 
+It then follows each new version of Mira when you open Mira with that account. {since 0.9.35}
+
 Otherwise, to add Mira's extension from Jellyfin's web page:
 
 1. **Dashboard → Plugins → Repositories → +**, name `Mira`, URL:

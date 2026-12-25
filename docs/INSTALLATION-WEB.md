@@ -46,4 +46,4 @@ Jellyfin then updates the extension by itself with each new version of Mira. It 
 
 - **Mira on the iPhone can’t find the server**: open **Help** in Mira for Windows: the **Mira on your iPhone** card says what’s missing (most often the firewall: **Set everything up**).
 - **Your party or Download to the server PC says the extension is missing**: check in **Dashboard → Plugins → My Plugins** that **Mira** is there, “Active”, then restart Jellyfin.
-- **The extension keeps the old version after an update**: first open the updated Mira for Windows, with Jellyfin’s administrator account. To get it right away: **Dashboard → Scheduled Tasks → Update Plugins** (▶), then **Dashboard → Restart**.
+- **The extension keeps the old version after an update**: first open the updated Mira for Windows or Mac, with Jellyfin’s administrator account. To get it right away: **Dashboard → Scheduled Tasks → Update Plugins** (▶), then **Dashboard → Restart**.

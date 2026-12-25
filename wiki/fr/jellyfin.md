@@ -56,6 +56,8 @@ Sur le PC où tourne Jellyfin, connecté avec le compte administrateur de Jellyf
 
 Avec un Mac (Mira 0.9.6 ou plus), connecté avec le compte administrateur de Jellyfin : **Réglages → Serveur → Jellyfin → Installer**. Mira vérifie d’abord la signature de l’extension, puis Jellyfin redémarre quelques secondes, seulement quand personne ne regarde.
 
+Elle suit ensuite chaque nouvelle version de Mira quand tu ouvres Mira avec ce compte. {since 0.9.35}
+
 Sinon, pour ajouter l’extension de Mira depuis la page web de Jellyfin :
 
 1. **Tableau de bord → Extensions → Dépôts → +**, nom `Mira`, URL :
