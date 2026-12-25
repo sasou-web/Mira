@@ -48,6 +48,9 @@ internal sealed class FrameMeter : IDisposable
     public List<Phase> Phases { get; } = [];
     /// <summary>WPF's waits for a vsync in the last phase (<see cref="Services.FramePace"/>).</summary>
     public (int Waits, double LateMs) LastWaits { get; private set; }
+    /// <summary>Posters on screen without their image, asked at each frame (lab).</summary>
+    public Func<int>? Blank { get; set; }
+    public string LastBlank { get; private set; } = "";
     /// <summary>What reflection found of WPF's private state (presentations unread without it).</summary>
     public string Sources => $"MediaContext {(_context is null ? "missing" : "found")}, presentation time {(PresentedAt is null ? "missing" : "found")}, result {(Result is null ? "missing" : "found")}, refresh rate {(Refresh is null ? "missing" : "found")}, pace {(Pace is null ? "missing" : "found")}";
     /// <summary>The screen's refresh rate as WPF knows it (0 before its first presentation).</summary>
@@ -103,7 +106,11 @@ internal sealed class FrameMeter : IDisposable
             GC.CollectionCount(0) - p.Gen0, GC.CollectionCount(1) - p.Gen1, GC.CollectionCount(2) - p.Gen2, Math.Round((GC.GetTotalPauseDuration() - p.Pause).TotalMilliseconds, 2),
             [.. p.Slow.OrderByDescending(x => x.Ms).Take(6).Select(x => string.Create(CultureInfo.InvariantCulture, $"{x.Name} {x.Ms:0.0} ms at {x.At:0} ms"))],
             motion.Repeated, motion.PresentGaps, motion.Jerks, motion.JerkMax, motion.TailMs, motion.Moved, motion.LateCauses, [.. p.Collections]);
-        Phases.Add(phase); _traces.Add((p.Name, p.Frames)); LastWaits = (p.Frames.Sum(x => x.Waits), p.Frames.Sum(x => x.WaitLate));
+        Phases.Add(phase); _traces.Add((p.Name, p.Frames)); {
+            var blank = p.Frames.Where(x => x.Blank >= 0).ToList();
+            LastBlank = blank.Count == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $" ; affiches à l’écran sans image : {blank.Average(x => x.Blank):0.0} en moyenne, {blank.Max(x => x.Blank)} au plus, {blank.Count(x => x.Blank > 0) / (double)blank.Count:P0} des images");
+        }
+        LastWaits = (p.Frames.Sum(x => x.Waits), p.Frames.Sum(x => x.WaitLate));
         return phase;
     }
 
@@ -114,9 +121,9 @@ internal sealed class FrameMeter : IDisposable
         var c = CultureInfo.InvariantCulture;
         for (var i = 0; i < _traces.Count; i++)
         {
-            var text = new StringBuilder("# ").Append(_traces[i].Name).Append('\n').Append("ms,gap_ms,work_ms,offset,present_gap_ms,hover,images,pictures,gc,cards,pages,vsync_waits,vsync_late_ms\n");
+            var text = new StringBuilder("# ").Append(_traces[i].Name).Append('\n').Append("ms,gap_ms,work_ms,offset,present_gap_ms,hover,images,pictures,gc,cards,pages,vsync_waits,vsync_late_ms,blank\n");
             foreach (var f in _traces[i].Frames)
-                text.Append(string.Create(c, $"{f.At:0.00},{f.Gap:0.00},{f.Work:0.00},{f.Offset:0.###},{f.Present:0.00},{f.Hover},{f.Images},{f.Pictures},{f.Gc},{f.Cards},{f.Pages},{f.Waits},{f.WaitLate:0.00}\n"));
+                text.Append(string.Create(c, $"{f.At:0.00},{f.Gap:0.00},{f.Work:0.00},{f.Offset:0.###},{f.Present:0.00},{f.Hover},{f.Images},{f.Pictures},{f.Gc},{f.Cards},{f.Pages},{f.Waits},{f.WaitLate:0.00},{f.Blank}\n"));
             File.WriteAllText(Path.Combine(folder, string.Create(c, $"frames-{i + 1:00}.csv")), text.ToString());
         }
     }
@@ -219,6 +226,7 @@ internal sealed class FrameMeter : IDisposable
             var (hover, images, pictures) = FrameEvents.Take();
             var frame = new Frame { At = (args.RenderingTime - p.FirstRendering).TotalMilliseconds, Hover = hover, Images = images, Pictures = pictures, Gc = collected };
             (frame.Cards, frame.Pages) = FrameEvents.TakeWork(); if (_pace is not null) (frame.Waits, frame.WaitLate) = _pace.Take();
+            if (Blank is not null) frame.Blank = Blank();
             p.Frames.Add(frame);
             if (collected > 0) LookAtCollections(p, frame.At);
             if (previous != TimeSpan.MinValue) { frame.Gap = (args.RenderingTime - previous).TotalMilliseconds; p.Gaps.Add(frame.Gap); }
@@ -297,7 +305,7 @@ internal sealed class FrameMeter : IDisposable
     private sealed class Frame
     {
         public double At, Gap = double.NaN, Work = double.NaN, Offset = double.NaN, Present = double.NaN;
-        public int Hover, Images, Pictures, Gc, Cards, Pages, Waits; public double WaitLate;
+        public int Hover, Images, Pictures, Gc, Cards, Pages, Waits, Blank = -1; public double WaitLate;
     }
 
     private sealed class Recording(string name)

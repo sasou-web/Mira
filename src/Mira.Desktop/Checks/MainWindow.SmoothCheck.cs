@@ -51,11 +51,12 @@ public partial class MainWindow
             step = name; note = null;
             // A moment of rest between phases: what one left moving is not counted in the next.
             await Task.Delay(400);
+            var (asked, fetched) = (Services.ImageCache.Asked, Services.ImageCache.Fetched); Services.ImageCache.Line = 0;
             meter.Begin(name, viewer);
             await action();
             var phase = meter.End();
             afterward?.Invoke();
-            var waits = meter.LastWaits; note += string.Create(CultureInfo.InvariantCulture, $" ; attentes vsync de WPF : {waits.Waits}, en retard de {waits.LateMs:0} ms en tout");
+            var waits = meter.LastWaits; note += string.Create(CultureInfo.InvariantCulture, $" ; attentes vsync de WPF : {waits.Waits}, en retard de {waits.LateMs:0} ms en tout{meter.LastBlank} ; affiches demandées {Services.ImageCache.Asked - asked}, relues ou téléchargées {Services.ImageCache.Fetched - fetched}, file d’attente jusqu’à {Services.ImageCache.Line}, mémoire d’images {(_images?.MemoryBytes ?? 0) / 1e6:0} Mo");
             lines.Add(string.Create(CultureInfo.InvariantCulture, $"{name}: {phase.Frames} images en {phase.Seconds:0.00} s ({phase.Shown:P0} des rafraîchissements), {phase.MissedRefreshes} manqués, écart max {phase.GapMax:0.0} ms, travail max {phase.WorkMax:0.0} ms, présentations : {(phase.Results.Length > 0 ? phase.Results : "?")}{note}"));
             if (viewer is not null)
                 lines.Add(string.Create(CultureInfo.InvariantCulture, $"  mouvement : {phase.Moved:0} px d’écran, {phase.Repeated} rafraîchissements répétés (présentations restées {(phase.PresentGaps.Length > 0 ? phase.PresentGaps : "?")}), {phase.Jerks} à-coups de vitesse (le plus fort {phase.JerkMax:P0}), dernier pixel en {phase.TailMs:0} ms ; images en retard avec : {(phase.LateCauses.Length > 0 ? phase.LateCauses : "aucune")}"));
@@ -91,6 +92,7 @@ public partial class MainWindow
             await ArtworkAsync(); await Shot("accueil");
             if (_args.Contains("--smooth-navigation"))
             {
+                meter.Blank = BlankPosters;
                 await MeasureNavigationAsync((name, action, viewer) => Measure(name, action, viewer), text => note += text);
                 return;
             }

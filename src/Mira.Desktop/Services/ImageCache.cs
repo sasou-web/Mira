@@ -23,12 +23,12 @@ public sealed class ImageCache
     public const double EpisodeTileWidth = 420;
     private readonly JellyfinClient _client;
     private readonly string _directory;
-    private readonly SemaphoreSlim _downloads = new(6);
+    private readonly Lane _downloads = new(6);
     /// <summary>
     /// A title page's backdrop and logo have their own lane: they never wait behind the posters and stills a page asks for
     /// at the same time (they came last on the Dell, 2026-11-18).
     /// </summary>
-    private readonly SemaphoreSlim _pageDownloads = new(3);
+    private readonly Lane _pageDownloads = new(3);
     /// <summary>
     /// Cards hovered warm their page one at a time, in their own line: never ahead of an open page's backdrop and logo
     /// (audit, 2026-11-19: twenty posters hovered, the page then waited behind them, its name shown before its logo).
@@ -42,7 +42,7 @@ public sealed class ImageCache
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _warmed = new();
     private ImageMemory<BitmapSource>? _memory;
     /// <summary>Made on first use, once the init-only budget is known.</summary>
-    private ImageMemory<BitmapSource> Memory => LazyInitializer.EnsureInitialized(ref _memory, () => new(MemoryLimit, MemoryTarget, Size));
+    private ImageMemory<BitmapSource> Memory => LazyInitializer.EnsureInitialized(ref _memory, () => Trial.BigMemory ? new(512L << 20, 480L << 20, Size) : new(MemoryLimit, MemoryTarget, Size));
     public ImageCache(JellyfinClient client, string directory)
     {
         _client = client;
@@ -147,7 +147,35 @@ public sealed class ImageCache
     /// the window's thread from the start: its file checks, opened and read, each held that thread a little while a page
     /// opened or scrolled (more with an antivirus that reads each file opened).
     /// </summary>
-    private Task<BitmapSource?> Cached(string key, string id, string type, int width, bool first = false) => Memory.Get(key, () => Task.Run(() => FetchAsync(key, id, type, width, first)));
+    private Task<BitmapSource?> Cached(string key, string id, string type, int width, bool first = false)
+    {
+        var fetched = false; Asked++;
+        var image = Memory.Get(key, () => { fetched = true; return Task.Run(() => FetchAsync(key, id, type, width, first)); });
+        if (fetched) Fetched++;
+        return image;
+    }
+    /// <summary>Lab: images asked by the pages, those not in memory, and the longest line of those waiting.</summary>
+    internal static int Asked, Fetched, Line;
+    /// <summary>So many at a time; the others wait, first come first served, or the last one first (lab).</summary>
+    private sealed class Lane(int places)
+    {
+        private readonly LinkedList<TaskCompletionSource> _waiting = new(); private int _free = places;
+        public Task WaitAsync()
+        {
+            lock (_waiting)
+            {
+                if (_free > 0) { _free--; return Task.CompletedTask; }
+                var turn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                if (Trial.Lifo) _waiting.AddFirst(turn); else _waiting.AddLast(turn);
+                Line = Math.Max(Line, _waiting.Count);
+                return turn.Task;
+            }
+        }
+        public void Release()
+        {
+            lock (_waiting) { if (_waiting.First is { } next) { _waiting.RemoveFirst(); next.Value.SetResult(); } else _free++; }
+        }
+    }
     /// <summary>
     /// A poster or a backdrop of a film the library lacks (Discover): TMDB's picture through the server's extension, never
     /// from TMDB itself, kept on disk and in memory as Jellyfin's are. Its file name is TMDB's, which changes with the picture.

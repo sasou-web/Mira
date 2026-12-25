@@ -37,6 +37,19 @@ public partial class MainWindow
         await measure("Accueil : gestes vifs vers le bas", () => FlicksAsync(down: true), LibraryScroll);
         await measure("Accueil : gestes vifs vers le haut", () => FlicksAsync(down: false), LibraryScroll);
     }
+    /// <summary>The grid's posters on screen without their image.</summary>
+    private int BlankPosters()
+    {
+        if (!PosterCards.IsVisible || !PosterCards.IsDescendantOf(LibraryScroll)) return 0;
+        var grid = PosterCards.TransformToAncestor(LibraryScroll); var blank = 0;
+        foreach (var card in PosterCards.Children.OfType<MediaCard>())
+        {
+            if (card.ImageSource is not null) continue;
+            var top = grid.Transform((System.Windows.Point)VisualTreeHelper.GetOffset(card)).Y;
+            if (top < LibraryScroll.ActualHeight && top + card.ActualHeight > 0) blank++;
+        }
+        return blank;
+    }
     /// <summary>Six flicks of the wheel: eight notches 16 ms apart, then a rest of a quarter of a second.</summary>
     private async Task FlicksAsync(bool down)
     {
@@ -58,10 +71,10 @@ public partial class MainWindow
     /// </summary>
     private async Task ClicksAsync(string[] pages, int every, Action<string> note)
     {
-        var said = new List<string>(); var answers = new List<double>(); var gaps = new List<double>();
+        var said = new List<string>(); var answers = new List<double>(); var gaps = new List<double>(); var wholes = new List<double>();
         foreach (var page in pages)
         {
-            var clock = Stopwatch.StartNew(); var draws = LibraryDraws; double shown = -1, last = 0, gap = 0; var lastTime = TimeSpan.Zero;
+            var clock = Stopwatch.StartNew(); var draws = LibraryDraws; double shown = -1, whole = -1, last = 0, gap = 0; var lastTime = TimeSpan.Zero;
             void Frame(object? sender, EventArgs e)
             {
                 if (e is not RenderingEventArgs { RenderingTime: var time } || time == lastTime) return;
@@ -69,16 +82,17 @@ public partial class MainWindow
                 gap = Math.Max(gap, now - last); last = now;
                 // This frame is drawn once this handler is done: the page chosen shows in it.
                 if (shown < 0 && LibraryDraws != draws) shown = now;
+                if (shown >= 0 && whole < 0 && BlankPosters() == 0) whole = now;
             }
             CompositionTarget.Rendering += Frame;
             var going = GoToPageAsync(page);
             var held = clock.Elapsed.TotalMilliseconds;
             while (clock.ElapsedMilliseconds < every) await Task.Delay(5);
             CompositionTarget.Rendering -= Frame;
-            answers.Add(shown); gaps.Add(gap);
-            said.Add(string.Create(CultureInfo.InvariantCulture, $"{page} {held:0}/{shown:0}/{gap:0}×{LibraryDraws - draws}"));
+            answers.Add(shown); gaps.Add(gap); wholes.Add(whole < 0 ? every : whole);
+            said.Add(string.Create(CultureInfo.InvariantCulture, $"{page} {held:0}/{shown:0}/{whole:0}/{gap:0}×{LibraryDraws - draws}"));
             _ = going;
         }
-        note(string.Create(CultureInfo.InvariantCulture, $" ; clic → page à l’écran : médiane {answers.Order().ElementAt(answers.Count / 2):0} ms, max {answers.Max():0} ms ; plus long trou : médiane {gaps.Order().ElementAt(gaps.Count / 2):0} ms, max {gaps.Max():0} ms ; page fil tenu au clic/affichée/trou×dessins : ") + string.Join(", ", said));
+        note(string.Create(CultureInfo.InvariantCulture, $" ; clic → page à l’écran : médiane {answers.Order().ElementAt(answers.Count / 2):0} ms, max {answers.Max():0} ms ; toutes les affiches là : médiane {wholes.Order().ElementAt(wholes.Count / 2):0} ms, max {wholes.Max():0} ms ; plus long trou : médiane {gaps.Order().ElementAt(gaps.Count / 2):0} ms, max {gaps.Max():0} ms ; page fil tenu au clic/affichée/complète/trou×dessins : ") + string.Join(", ", said));
     }
 }

@@ -24,6 +24,10 @@ internal static class Trial
     public static readonly bool Spread = On.Contains("spread");
     /// <summary>WPF's wait for the next vsync ended on time (<see cref="FramePace"/>).</summary>
     public static readonly bool Pace = On.Contains("pace");
+    /// <summary>Four times the memory for decoded images.</summary>
+    public static readonly bool BigMemory = On.Contains("bigmem");
+    /// <summary>The posters asked last are fetched first.</summary>
+    public static readonly bool Lifo = On.Contains("lifo");
     /// <summary>The rows do not rise.</summary>
     public static readonly bool NoRise = On.Contains("norise");
 }
