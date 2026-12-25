@@ -45,10 +45,12 @@ public static class PlayerText
     };
 
     /// <summary>Menu text of a track, its language first (panel « A · Deux étages », ogsas 2026-12-10): the language
-    /// ("Japanese"), else its title, else "Track 2". Details: the title when the language leads and the title repeats
-    /// neither the language nor the format (« FLAC 2.0 » says nothing more), then the codec, the channel layout of audio,
-    /// and whether subtitles are forced or external.</summary>
-    public static (string Label, string Details) Track(string id, string? title, string? language, string? codec, int channels = 0, bool forced = false, bool external = false)
+    /// ("Japanese"), else its title, else "Track 2". Details: what the title says beside the language and the format
+    /// (<see cref="Beside"/>: « FLAC 2.0 » says nothing more, « English [SDH] » says « SDH »), then the codec, the channel
+    /// layout of audio, and whether subtitles are forced or external.</summary>
+    /// <param name="whole">The title as it is, when another track of the file would show the same line (<see cref="MpvLists.Tracks"/>).</param>
+    /// <param name="region">The region of the language's code, for the same reason (<see cref="Region"/>).</param>
+    public static (string Label, string Details) Track(string id, string? title, string? language, string? codec, int channels = 0, bool forced = false, bool external = false, bool whole = false, string? region = null)
     {
         var name = Language(language);
         var shownTitle = string.IsNullOrWhiteSpace(title) ? null : title!.Trim();
@@ -58,19 +60,53 @@ public static class PlayerText
         var shownCode = code is { Length: 2 or 3 } && code.All(char.IsAsciiLetter) && code.ToLowerInvariant() is not ("und" or "zxx" or "mis" or "mul") ? code.ToUpperInvariant() : null;
         var label = name ?? shownTitle ?? shownCode ?? L($"Piste {id}", $"Track {id}");
         var details = new List<string>();
-        if (name is not null && shownTitle is not null && !Repeats(shownTitle, language, name, format)) details.Add(Capitalize(shownTitle));
+        if (name is not null && shownTitle is not null && (whole ? shownTitle : Beside(shownTitle, language, name, format, forced)) is { } beside) details.Add(Capitalize(beside));
+        if (region is not null) details.Add(region);
         if (format is not null) details.Add(format);
         if (channels > 0) details.Add(channels switch { 1 => "mono", 2 => L("stéréo", "stereo"), 6 => "5.1", 8 => "7.1", _ => L($"{channels} canaux", $"{channels} channels") });
         if (forced) details.Add(L("forcés", "forced"));
         if (external) details.Add(L("fichier externe", "external file"));
         return (Capitalize(label), string.Join(" · ", details));
     }
-    /// <summary>A track's title that says its language (in French or English) or its format again.</summary>
-    private static bool Repeats(string title, string? code, string name, string? format)
+    /// <summary>
+    /// What a track's title says beside the rest of its line: null when it only says its language (in French or English),
+    /// its format, channels or bitrate again; what follows them when it starts with them, without its brackets
+    /// (« English [SDH] »: « SDH », « Français (VFF) »: « VFF »); the whole title otherwise. Until 2026-12-25 a title that
+    /// held the language's name was left out whole: two tracks looked the same. Cases shared with the iPhone in
+    /// tests/fixtures/track-names.json.
+    /// </summary>
+    private static string? Beside(string title, string? code, string name, string? format, bool forced)
     {
         var both = !string.IsNullOrWhiteSpace(code) && Languages.TryGetValue(code.Trim().Split('-', '_')[0], out var names) ? new[] { names.French, names.English } : [name];
-        return both.Any(x => title.Contains(x, StringComparison.CurrentCultureIgnoreCase)) || format is not null && title.Contains(format, StringComparison.OrdinalIgnoreCase);
+        var formats = format is null || Regex.IsMatch(format, $"^(?:{FormatWords})$", Loosely) ? FormatWords : $"{FormatWords}|{Regex.Escape(format)}";
+        var said = $@"^(?:(?:{string.Join('|', both.Select(Regex.Escape))}|{formats}|{TrackWords}{(forced ? "|forced|forcée?s?" : "")})(?!\p{{L}})|{SoundWords})";
+        // Brackets that say nothing more, wherever they are: « Commentary (English AAC 2.0) ».
+        var rest = Regex.Replace(title, @"[(\[{]([^()\[\]{}]*)[)\]}]", x => After(x.Groups[1].Value).Length == 0 ? " " : x.Value);
+        rest = After(rest);
+        // The format at the end too (« Signs & Songs ASS »), not the language: « Commentary in English ».
+        for (var before = ""; rest != before;) { before = rest; rest = Regex.Replace(rest, $@"\s+(?:(?:{formats})|{SoundWords})$", "", Loosely).TrimEnd(Separators); }
+        return rest.Length > 0 ? rest : null;
+
+        string After(string text)
+        {
+            for (var before = ""; text != before;)
+            {
+                before = text; text = text.Trim(Separators);
+                if (Regex.Match(text, @"^[(\[{]([^()\[\]{}]*)[)\]}]$") is { Success: true } bracketed) text = bracketed.Groups[1].Value;
+                text = Regex.Replace(text, said, "", Loosely);
+            }
+            return text;
+        }
     }
+    private const RegexOptions Loosely = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+    private static readonly char[] Separators = [.. " \t\u00a0-–—:|/\\·•,._~+&@"];
+    /// <summary>The formats as titles write them; « DTS:X » says more than « DTS ».</summary>
+    private const string FormatWords = @"dolby(?:\s*digital)?(?:\s*plus|\+)?(?:\s*true-?hd)?|true-?hd|dts(?![\s:-]*x\b)(?:[\s-]*(?:hd|es)\b)?(?:[\s-]*(?:ma|hra|master\s+audio)\b)?|e-?ac-?3|ac-?3|ddp?\+?|(?:he-?)?aac(?:[\s-]*lc\b)?|flac|l?pcm|mp3|opus|vorbis|subrip|srt|ass|ssa|pgs|sup|vobsub|web-?vtt|hdmv";
+    private const string TrackWords = @"subtitles?|subs?|sous-titres?|audio(?![\s-]*descri)|track|piste";
+    private const string SoundWords = @"(?:st[eé]r[eé]o|mono|surround)(?!\p{L})|\d\.\d(?:\.\d)?(?!\d)(?:\s*(?:ch|channels?|canaux)\b)?|\d\s*(?:ch|channels?|canaux)\b|\d+(?:[.,]\d+)?\s*(?:kb(?:ps|/s|it/s)|k?hz|bits?)\b";
+    /// <summary>The region or script of a language's code (« pt-BR »: « BR », « zh-hant »: « Hant »); null without one.</summary>
+    public static string? Region(string? code) => code?.Trim().Split('-', '_') is [_, .., { Length: 2 or 3 or 4 } last] && last.All(char.IsAsciiLetterOrDigit)
+        ? last.Length == 4 ? char.ToUpperInvariant(last[0]) + last[1..].ToLowerInvariant() : last.ToUpperInvariant() : null;
     /// <summary>Name of a bonus video's kind (Jellyfin's ExtraType, as Mira web); null for a video of an Extras folder.</summary>
     public static string? ExtraKind(string? type) => type switch
     {
