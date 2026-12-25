@@ -7,7 +7,7 @@ using static TestSupport;
 /// Seasons still downloading shown in their series (maquette A « Dans les pastilles », ogsas, 2026-12-24): which series a
 /// download is of, its card in the grid, the pills, the season's line and the tiles of its page.
 /// </summary>
-internal static class ArrivingSeriesTests
+internal static partial class ArrivingSeriesTests
 {
     private const long Gb = 1L << 30;
     private static RelayDownload Pack(string id, string name, int progress, long size = 0, string status = "downloading", long? eta = null, params RelayEpisode[] episodes) =>
@@ -197,7 +197,7 @@ internal static class ArrivingSeriesTests
         await Test("Saisons en route : fini, il se range (vu auparavant) ; annulé, il part", () =>
         {
             var at = new DateTimeOffset(2026, 12, 24, 22, 0, 0, TimeSpan.Zero);
-            var pack = Pack("b", "Jujutsu.Kaisen.S02.1080p.x265", 98, 83 * Gb);
+            var pack = Pack("b", "Jujutsu.Kaisen.S02.1080p.x265", 99, 83 * Gb);
             RelayStatus Status(List<RelayPlaced>? placed, params RelayDownload[] all) => new(null, [], [], [.. all], placed ?? []);
             var memory = new ArrivingMemory();
             Assert(memory.Read(Status(null, pack), at) is [{ Status: "downloading" }], "Under way");
@@ -370,5 +370,7 @@ internal static class ArrivingSeriesTests
             finally { Lang.Use("fr"); }
             return Task.CompletedTask;
         });
+
+        await RunEdgesAsync(run);
     }
 }
