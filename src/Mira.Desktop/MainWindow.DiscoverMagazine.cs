@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Mira.Core;
 using Mira.Core.Discover;
 using Mira.Desktop.Views;
@@ -50,29 +51,104 @@ public partial class MainWindow
         ShowMyListChoice();
     }
 
+    // The page is built once, and shown again as it is while what it was made from is the same: built at each visit (a
+    // hundred cards, their words laid out, a fade per picture), it held Mira still for 200 ms in CI each time Discover was
+    // chosen, twice in a row for who only passes by (2026-12-25).
+    /// <summary>What the page kept was made from: what was read, the tab, the day, and whether « Get » and « Watch now » are there.</summary>
+    private (DiscoverPage Page, DiscoverKind Kind, DateOnly Day, bool Get, bool Watch)? _magazineOf;
+    /// <summary>Its blocks built so far, on screen or not (a title opened takes their place meanwhile), and those left to build.</summary>
+    private readonly List<FrameworkElement> _magazine = [];
+    private IEnumerator<FrameworkElement>? _magazineRest;
+    /// <summary>The pictures that did not come (a server slow to answer, a network gone for a minute): asked again when the page is found again.</summary>
+    private readonly List<(FrameworkElement Where, Func<Services.ImageCache, Task<bool>> Load)> _magazineMissing = [];
+    /// <summary>The blocks below the first screen being built, one at a time (the harnesses wait for the last).</summary>
+    private Task _magazineFilled = Task.CompletedTask;
+    private int _magazineTurn;
     /// <summary>How many times the page was built, since Mira started (--smooth-check reads it).</summary>
     internal static int DiscoverPagesBuilt;
-    /// <summary>The page for the tab chosen: each block only when it has enough to stand.</summary>
+
+    private (DiscoverPage Page, DiscoverKind Kind, DateOnly Day, bool Get, bool Watch) MagazineOf(DiscoverPage page)
+    {
+        var get = _torlinkEnabled && _downloadsOffered && MayDownload;
+        return (page, _discoverKind, DiscoverToday, get, get && WatchNowAvailable);
+    }
+    /// <summary>The page kept still says what it would if it were built now.</summary>
+    private bool MagazineStands(DiscoverPage page) => _magazine.Count > 0 && _magazineOf is { } of && ReferenceEquals(of.Page, page) && of == MagazineOf(page);
+    private void ForgetMagazine() { ++_magazineTurn; _magazineOf = null; _magazine.Clear(); _magazineRest = null; _magazineMissing.Clear(); }
+
+    /// <summary>
+    /// The page for the tab chosen: each block only when it has enough to stand. What the screen shows is built at once,
+    /// the rest a block at a time once its rows have landed; all of it when the page comes back lower than its top.
+    /// </summary>
     private void RenderMagazine(DiscoverPage page)
     {
-        using var timed = Services.FrameProbe.Time("RenderMagazine"); DiscoverPagesBuilt++;
-        var issue = Magazine.Issue(page, _discoverKind, DiscoverToday);
-        DiscoverRows.Children.Clear();
-        if (issue.Empty)
+        if (!MagazineStands(page))
         {
-            DiscoverStateIcon.Kind = "compass";
-            DiscoverStateTitle.Text = L("Rien ici pour l’instant", "Nothing here yet");
-            DiscoverStateHint.Text = L("Les autres onglets ont des titres pour toi. Celui-ci se remplit avec ce que tu regardes.", "The other tabs have titles for you. This one fills up with what you watch.");
-            DiscoverRetry.Visibility = Visibility.Collapsed; DiscoverState.Visibility = Visibility.Visible; DiscoverState.Margin = new Thickness(0, 64, 0, 40);
-            return;
+            ForgetMagazine(); DiscoverRows.Children.Clear();
+            var issue = Magazine.Issue(page, _discoverKind, DiscoverToday);
+            if (issue.Empty) { ShowEmptyTab(); return; }
+            _magazineOf = MagazineOf(page); _magazineRest = Blocks(issue).GetEnumerator(); DiscoverPagesBuilt++;
         }
         DiscoverState.Visibility = Visibility.Collapsed;
-        if (Lead(issue) is { } lead) DiscoverRows.Children.Add(lead);
-        if (issue.Top.Count > 0) DiscoverRows.Children.Add(TopTen(issue.Top));
-        if (issue.Focus is { } focus) DiscoverRows.Children.Add(Focus(focus));
-        foreach (var row in issue.Rows) DiscoverRows.Children.Add(DiscoverRowView(row.Title, row.Why, row.Titles));
-        if (issue.Coming.Count > 0) DiscoverRows.Children.Add(ComingSoon(issue.Coming));
-        if (issue.Moods.Count > 0) DiscoverRows.Children.Add(MoodRow(issue.Moods));
+        if (!DiscoverRows.Children.Cast<FrameworkElement>().SequenceEqual(_magazine))
+        {
+            DiscoverRows.Children.Clear();
+            foreach (var block in _magazine) DiscoverRows.Children.Add(block);
+        }
+        var missing = _magazineMissing.ToArray(); _magazineMissing.Clear();
+        foreach (var (where, load) in missing) _ = DiscoverPictureAsync(where, load);
+        // This week's pick (480 with its margin) and the Top 10 (370) under the heading; a tall window shows the person in focus too.
+        var first = _discoverOffset > 0 ? int.MaxValue : ActualHeight > 960 ? 3 : 2;
+        while (_magazine.Count < first && BuildBlock()) { }
+        _magazineFilled = FillMagazineAsync();
+    }
+    /// <summary>The next block of the page, at its bottom; false when there is none left.</summary>
+    private bool BuildBlock()
+    {
+        if (_magazineRest is not { } rest) return false;
+        using var timed = Services.FrameProbe.Time("Discover: a block");
+        if (!rest.MoveNext()) { _magazineRest = null; return false; }
+        _magazine.Add(rest.Current); DiscoverRows.Children.Add(rest.Current);
+        return true;
+    }
+    /// <summary>The blocks below the first screen, stopped where they are when the page is left, and taken up again there.</summary>
+    private async Task FillMagazineAsync()
+    {
+        var turn = ++_magazineTurn;
+        if (_magazineRest is null) return;
+        await Task.Delay(Motion.Reduced ? 1 : PageCrossing.Landed);
+        // After the keys, the wheel and the frame waiting, each time.
+        while (true)
+        {
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
+            if (turn != _magazineTurn || !DiscoverOpen || _discoverTitle is not null || MyListShown || !BuildBlock()) return;
+            await Task.Delay(25);
+        }
+    }
+    /// <summary>A picture of the page asked for (<paramref name="load"/> says whether it came).</summary>
+    private async Task DiscoverPictureAsync(FrameworkElement where, Func<Services.ImageCache, Task<bool>> load)
+    {
+        if (_images is not { } images || await load(images)) return;
+        if (ReferenceEquals(images, _images) && _magazine.Any(x => x.IsAncestorOf(where))) _magazineMissing.Add((where, load));
+    }
+
+    private void ShowEmptyTab()
+    {
+        DiscoverStateIcon.Kind = "compass";
+        DiscoverStateTitle.Text = L("Rien ici pour l’instant", "Nothing here yet");
+        DiscoverStateHint.Text = L("Les autres onglets ont des titres pour toi. Celui-ci se remplit avec ce que tu regardes.", "The other tabs have titles for you. This one fills up with what you watch.");
+        DiscoverRetry.Visibility = Visibility.Collapsed; DiscoverState.Visibility = Visibility.Visible; DiscoverState.Margin = new Thickness(0, 64, 0, 40);
+    }
+
+    /// <summary>The page's blocks from its top, each built only when it is asked for.</summary>
+    private IEnumerable<FrameworkElement> Blocks(DiscoverIssue issue)
+    {
+        if (Lead(issue) is { } lead) yield return lead;
+        if (issue.Top.Count > 0) yield return TopTen(issue.Top);
+        if (issue.Focus is { } focus) yield return Focus(focus);
+        foreach (var row in issue.Rows) yield return DiscoverRowView(row.Title, row.Why, row.Titles);
+        if (issue.Coming.Count > 0) yield return ComingSoon(issue.Coming);
+        if (issue.Moods.Count > 0) yield return MoodRow(issue.Moods);
     }
 
     // ——— This week's pick, a saga to complete, the week's number one ———
@@ -126,7 +202,7 @@ public partial class MainWindow
         return grid;
     }
 
-    private void Load(IEnumerable<DiscoverTile> tiles) { if (_images is { } images) foreach (var tile in tiles) _ = tile.LoadImageAsync(images); }
+    private void Load(IEnumerable<DiscoverTile> tiles) { foreach (var tile in tiles) _ = DiscoverPictureAsync(tile, tile.LoadImageAsync); }
 
     /// <summary>The pieces of a saga: those the library has lit, the others dim.</summary>
     private static FrameworkElement Progress(int owned, int total)
@@ -196,7 +272,7 @@ public partial class MainWindow
         foreach (var button in actions.Children.OfType<Button>()) button.Margin = new Thickness(0, 0, 12, 8);
         words.Children.Add(actions);
         root.Children.Add(words);
-        if (_images is { } images) _ = LoadPictureAsync(images, image, title.Backdrop, 1280);
+        _ = DiscoverPictureAsync(root, images => LoadPictureAsync(images, image, title.Backdrop, 1280));
         if (_client is { } client) _ = LoadAsync(client);
         return root;
 
@@ -210,11 +286,12 @@ public partial class MainWindow
         }
     }
 
-    private static async Task LoadPictureAsync(Services.ImageCache images, Image image, string? file, int width)
+    private static async Task<bool> LoadPictureAsync(Services.ImageCache images, Image image, string? file, int width)
     {
         var bitmap = await images.TmdbAsync(file, width, first: true);
-        if (bitmap is null) return;
-        image.Source = bitmap; Motion.Fade(image, 1, Motion.Normal, 0, Motion.Soft);
+        if (bitmap is null) return file is not { Length: > 0 };
+        image.Source = bitmap; Motion.Arrive(image);
+        return true;
     }
 
     /// <summary>A button of a picture's actions: « Get » solid, the others glass over the picture.</summary>
@@ -245,7 +322,7 @@ public partial class MainWindow
             var pair = new StackPanel { Orientation = Orientation.Horizontal };
             pair.Children.Add(rank); pair.Children.Add(card);
             row.Cards.Children.Add(pair);
-            if (_images is { } images) _ = card.LoadImageAsync(images);
+            _ = DiscoverPictureAsync(card, card.LoadImageAsync);
         }
         return row.Section;
     }
@@ -282,19 +359,20 @@ public partial class MainWindow
             var card = new DiscoverCard(title, Magazine.CardLine(title, today));
             card.Click += (_, _) => _ = OpenDiscoveredAsync(title, row, why, focus.Titles);
             cards.Children.Add(card);
-            if (_images is { } images) _ = card.LoadImageAsync(images);
+            _ = DiscoverPictureAsync(card, card.LoadImageAsync);
         }
         Grid.SetColumn(scroll, 1); panel.Children.Add(scroll);
-        if (_images is { } pictures && person is { JellyfinId: { Length: > 0 } id, Photo: { Length: > 0 } tag }) _ = LoadFaceAsync(pictures, photo, id, tag);
+        if (person is { JellyfinId: { Length: > 0 } id, Photo: { Length: > 0 } tag }) _ = DiscoverPictureAsync(frame, images => LoadFaceAsync(images, photo, id, tag));
         return frame;
     }
 
-    private static async Task LoadFaceAsync(Services.ImageCache images, System.Windows.Shapes.Ellipse photo, string id, string tag)
+    private static async Task<bool> LoadFaceAsync(Services.ImageCache images, System.Windows.Shapes.Ellipse photo, string id, string tag)
     {
         var bitmap = await images.GetAsync(new MediaItem { Id = id, Type = "Person", ImageTags = new() { ["Primary"] = tag } }, false, images.Pixels(104));
-        if (bitmap is null) return;
+        if (bitmap is null) return false;
         photo.Fill = new ImageBrush(bitmap) { Stretch = Stretch.UniformToFill };
-        Motion.Fade(photo, 1, Motion.Normal, 0, Motion.Soft);
+        Motion.Arrive(photo);
+        return true;
     }
 
     // ——— What comes out, the moods ———
@@ -325,7 +403,7 @@ public partial class MainWindow
             System.Windows.Automation.AutomationProperties.SetName(tile, $"{pick.Title.Name}, {Discovery.Coming(pick.Title)}, {pick.Why}");
             tile.Click += (_, _) => _ = OpenDiscoveredAsync(pick.Title, Magazine.ComingRow, Magazine.ComingWhy, titles);
             row.Cards.Children.Add(item);
-            if (_images is { } images) _ = tile.LoadImageAsync(images);
+            _ = DiscoverPictureAsync(tile, tile.LoadImageAsync);
         }
         return row.Section;
     }
@@ -342,7 +420,7 @@ public partial class MainWindow
             var tile = new DiscoverTile(first.Backdrop, "", mood.Name, Magazine.MoodCount(mood), width, nameSize: 18) { Width = width, Height = 150, Margin = new Thickness(0, 0, 16, 4) };
             tile.Click += (_, _) => _ = OpenDiscoveredAsync(first, mood.Name, Magazine.MoodCount(mood), mood.Titles);
             row.Cards.Children.Add(tile);
-            if (_images is { } images) _ = tile.LoadImageAsync(images);
+            _ = DiscoverPictureAsync(tile, tile.LoadImageAsync);
         }
         return row.Section;
     }

@@ -73,10 +73,11 @@ public sealed class AnimePoster : Button
         MouseEnter += (_, _) => ring.Opacity = 1; MouseLeave += (_, _) => { if (!IsKeyboardFocused) ring.Opacity = 0; };
         GotKeyboardFocus += (_, _) => { if (IsMouseOver || Accessible.GetFocusRingShown(this)) ring.Opacity = 1; }; LostKeyboardFocus += (_, _) => { if (!IsMouseOver) ring.Opacity = 0; };
     }
-    /// <summary>Its cover, through the server (never from the site itself), decoded at the size shown.</summary>
-    public async Task LoadImageAsync(ImageCache images)
+    /// <summary>Its cover, through the server (never from the site itself), decoded at the size shown. False when it has one and it did not come.</summary>
+    public async Task<bool> LoadImageAsync(ImageCache images)
     {
-        if (await images.AnimeAsync(Card.Title.Cover, images.Pixels(DiscoverCard.Width2)) is not { } bitmap) return;
-        _image.Source = bitmap; Motion.Fade(_image, 1, Motion.Normal, 0, Motion.Soft);
+        if (await images.AnimeAsync(Card.Title.Cover, images.Pixels(DiscoverCard.Width2)) is not { } bitmap) return Card.Title.Cover is not { Length: > 0 };
+        _image.Source = bitmap; Motion.Arrive(_image);
+        return true;
     }
 }

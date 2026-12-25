@@ -53,9 +53,9 @@ public partial class MainWindow
             _demo = false;
             _discover = (stand, page, DateTimeOffset.UtcNow); _discoverTitle = null; _discoverKind = DiscoverKind.All;
             foreach (var choice in DiscoverKinds.Children.OfType<RadioButton>()) choice.IsChecked = Equals(choice.Tag, DiscoverKind.All);
-            DiscoverOverlay.Visibility = Visibility.Visible; DiscoverOverlay.Opacity = 1;
+            DiscoverOverlay.Visibility = Visibility.Visible; DiscoverOverlay.Opacity = 1; DiscoverOverlay.IsHitTestVisible = true;
             Width = 1440; Height = 900;
-            RenderDiscover(); SmoothScroll.Jump(DiscoverScroll); UpdateLayout();
+            RenderDiscover(); await _magazineFilled; SmoothScroll.Jump(DiscoverScroll); UpdateLayout();
             await CaptureAsync(output, "24-discover");
             var blocks = DiscoverRows.Children.Count;
             var ranks = Descendants<OutlinedNumber>(DiscoverRows).Count();
@@ -66,10 +66,10 @@ public partial class MainWindow
             SmoothScroll.Jump(DiscoverScroll, 1720); UpdateLayout();
             await CaptureAsync(output, "24-discover-end");
             // Anime: only its titles (the Top 10 and the moods leave, too thin or films).
-            DiscoverKinds.Children.OfType<RadioButton>().First(x => Equals(x.Tag, DiscoverKind.Anime)).IsChecked = true; UpdateLayout();
+            DiscoverKinds.Children.OfType<RadioButton>().First(x => Equals(x.Tag, DiscoverKind.Anime)).IsChecked = true; await _magazineFilled; UpdateLayout();
             await CaptureAsync(output, "24-discover-anime");
             var animeBlocks = DiscoverRows.Children.Count;
-            DiscoverKinds.Children.OfType<RadioButton>().First(x => Equals(x.Tag, DiscoverKind.All)).IsChecked = true; UpdateLayout();
+            DiscoverKinds.Children.OfType<RadioButton>().First(x => Equals(x.Tag, DiscoverKind.All)).IsChecked = true; await _magazineFilled; UpdateLayout();
             await OpenDiscoveredAsync(top[0], Magazine.TopRow, Magazine.TopWhy, top); UpdateLayout();
             await CaptureAsync(output, "24-discover-title");
             if (DiscoverHead.Visibility == Visibility.Visible || DiscoverHero.Visibility != Visibility.Visible) throw new InvalidOperationException("A title opened from Discover keeps the page's heading.");

@@ -43,6 +43,15 @@ public static class Motion
     {
         target.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation { To = value, From = from, Duration = TimeSpan.FromMilliseconds(Reduced ? 0 : ms), EasingFunction = ease ?? Ease }, HandoffBehavior.SnapshotAndReplace);
     }
+    /// <summary>
+    /// A picture that has just come: it fades in where it is looked at, and is simply there on a page left meanwhile or not
+    /// shown yet (a hundred fades behind another page took its frames).
+    /// </summary>
+    public static void Arrive(UIElement picture)
+    {
+        if (picture.IsVisible) { Fade(picture, 1, Normal, 0, Soft); return; }
+        picture.BeginAnimation(UIElement.OpacityProperty, null); picture.Opacity = 1;
+    }
     /// <param name="delay">Stagger in milliseconds: the element stays hidden, then rises in. Lets a grid
     /// appear as a short cascade instead of every card popping at once.</param>
     public static void Reveal(FrameworkElement target, int ms = Slow, double distance = Rise, int delay = 0)

@@ -46,7 +46,7 @@ public partial class MainWindow
     private void ForgetDiscover()
     {
         ++_discoverVersion; _discover = null; _discoverTitle = null; _discoverShown = null; _discoverDetail = null;
-        DiscoverOverlay.Visibility = Visibility.Collapsed; DiscoverRows.Children.Clear(); DiscoverBackdrop.Source = null;
+        DiscoverOverlay.Visibility = Visibility.Collapsed; ForgetMagazine(); DiscoverRows.Children.Clear(); DiscoverBackdrop.Source = null;
         ++_surpriseVersion; _surpriseRefused = null; _surpriseDetails.Clear(); ClearSurprise(); SurpriseLayer.Visibility = Visibility.Collapsed;
     }
 
@@ -90,7 +90,9 @@ public partial class MainWindow
             try { await MayDownloadAsync(client); } catch (Exception ex) when (IsExpected(ex)) { }
             if (version != _discoverVersion || !ReferenceEquals(client, _client)) return;
             _discover = (client, page, DateTimeOffset.UtcNow);
-            if (_discoverTitle is null) { if (MyListShown) ShowDiscoverHead(page); else RenderDiscover(); }
+            // Left meanwhile: built when it is opened again, never behind the page looked at (ogsas, 2026-12-25: « I go to
+            // Discover and change tab at once, a small hitch »; its hundred cards held the next tab still, 266 ms in CI).
+            if (_discoverTitle is null && DiscoverOpen) { if (MyListShown) ShowDiscoverHead(page); else RenderDiscover(); }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (DiscoverException ex)
@@ -129,11 +131,12 @@ public partial class MainWindow
     /// <summary>The page: its heading and tabs, the magazine of the tab chosen (MainWindow.DiscoverMagazine.cs), TMDB's words at the bottom.</summary>
     private void RenderDiscover()
     {
-        if (MyListShown) { RenderMyList(); SmoothScroll.Jump(DiscoverScroll, _discoverOffset); _discoverOffset = 0; return; }
+        if (MyListShown) { RenderMyList(found: true); SmoothScroll.Jump(DiscoverScroll, _discoverOffset); _discoverOffset = 0; return; }
         if (_discover is not { } known) return;
         var page = known.Page;
         DiscoverBack.Visibility = Visibility.Collapsed; DiscoverHero.Visibility = Visibility.Collapsed; _discoverShown = null;
-        if (Magazine.Issue(page, DiscoverKind.All, DiscoverToday).Empty) { var (title, text) = DiscoverLoader.Empty; ShowDiscoverState("compass", title, text, retry: false); return; }
+        // The page shown last holds something: nothing to look through again.
+        if (!MagazineStands(page) && Magazine.Issue(page, DiscoverKind.All, DiscoverToday).Empty) { var (title, text) = DiscoverLoader.Empty; ShowDiscoverState("compass", title, text, retry: false); return; }
         ShowDiscoverHead(page);
         RenderMagazine(page);
         ShowDiscoverAttribution();
@@ -155,7 +158,7 @@ public partial class MainWindow
             var card = new DiscoverCard(title, Magazine.CardLine(title, today));
             card.Click += (_, _) => _ = OpenDiscoveredAsync(title, name, why, all ?? titles);
             row.Cards.Children.Add(card);
-            if (_images is { } images) _ = card.LoadImageAsync(images);
+            _ = DiscoverPictureAsync(card, card.LoadImageAsync);
         }
         return row.Section;
     }

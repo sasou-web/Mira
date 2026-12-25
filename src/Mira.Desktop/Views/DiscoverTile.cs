@@ -73,12 +73,12 @@ public sealed class DiscoverTile : Button
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
 
-    /// <summary>Its backdrop, through the server (never from TMDB), decoded at the width shown.</summary>
-    public async Task LoadImageAsync(ImageCache images)
+    /// <summary>Its backdrop, through the server (never from TMDB), decoded at the width shown. False when it has one and it did not come.</summary>
+    public async Task<bool> LoadImageAsync(ImageCache images)
     {
         var bitmap = await images.TmdbAsync(_file, images.Pixels(_width));
-        if (bitmap is null) return;
-        _image.Source = bitmap;
-        Motion.Fade(_image, 1, Motion.Normal, 0, Motion.Soft);
+        if (bitmap is null) return _file is not { Length: > 0 };
+        _image.Source = bitmap; Motion.Arrive(_image);
+        return true;
     }
 }
