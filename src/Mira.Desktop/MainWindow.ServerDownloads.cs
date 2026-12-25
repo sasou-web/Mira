@@ -348,11 +348,12 @@ public partial class MainWindow
         {
             // Its row says it at once: only a refusal is a notice.
             if (await ControlHereAsync(download.Id, action) is { } refused) SetNotice(refused);
+            else if (action == "delete") _arrivals.Forget(download.Id);
             await LoadServerDownloadsAsync();
             return;
         }
         if (_client is not { } client) return;
-        try { await client.TorLinkControlAsync(download.Id, action, _connectionLifetime.Token); SetNotice(RemoteLines.ActionLine(action) ?? ""); }
+        try { await client.TorLinkControlAsync(download.Id, action, _connectionLifetime.Token); if (action == "delete") _arrivals.Forget(download.Id); SetNotice(RemoteLines.ActionLine(action) ?? ""); }
         catch (Exception ex) when (IsExpected(ex)) { SetNotice(ServerError(ex)); }
         await LoadServerDownloadsAsync();
     }

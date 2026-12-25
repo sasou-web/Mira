@@ -1074,6 +1074,7 @@ public sealed partial class DownloadsPage : Page
         try
         {
             await session.Client.TorLinkControlAsync(download.Id, action, session.Lifetime);
+            if (action == "delete") Shell.Arrivals.Forget(download.Id);
             if (RemoteLines.ActionLine(action) is { } said) Shell.Notice(said);
         }
         catch (Exception ex) when (Errors.Expected(ex)) { Shell.Notice(Errors.Friendly(ex), tone: NoticeTone.Error); }

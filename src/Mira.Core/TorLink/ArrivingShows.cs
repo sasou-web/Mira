@@ -7,7 +7,13 @@ namespace Mira.Core.TorLink;
 public sealed record ArrivingPart(RelayDownload Download, DownloadPlay Play, bool Ranged)
 {
     /// <summary>The seasons it brings, null for one whose number only counts from the show's beginning.</summary>
-    public IReadOnlyList<int?> Seasons => Download.Episodes is { Count: > 0 } files ? [.. files.Select(x => x.Season ?? Play.Season).Distinct().Order()] : [Play.Season];
+    public IReadOnlyList<int?> Seasons => Download.Episodes is { Count: > 0 } files ? [.. files.Select(x => x.Season ?? Play.Season).Distinct().Order()]
+        : Play.Several is (var first, { } last) ? [.. Enumerable.Range(first, last - first + 1).Select(x => (int?)x)] : [Play.Season];
+
+    /// <summary>A few episodes said together (« S02E09-E10 »), not a season: counted, and shown, as episodes.</summary>
+    internal bool Few => Play.Ranged && Play.Episodes.Count <= 3;
+    /// <summary>A whole season, or enough of one to say how far it is.</summary>
+    internal bool Season => Play.Pack && !Few;
 }
 
 /// <summary>
@@ -20,6 +26,9 @@ public sealed record ArrivingShow(MediaItem? Series, string Name, int? Year, IRe
     public bool Paused => All(x => x is "paused" or "stopped");
     public bool Adding => All(x => x == ArrivingShows.Adding);
     private bool Waiting => All(x => x is "queued" or "paused" or "stopped") && !Paused;
+    private bool Away => All(x => x == ArrivingShows.Away);
+    /// <summary>One of its downloads has every season, however many.</summary>
+    internal bool Complete => Parts.Any(x => x.Play.Several is (_, null));
 
     /// <summary>How much of everything that comes is there, each download by its size.</summary>
     public int Percent => ArrivingShows.Share(Parts.Select(x => x.Download));
@@ -28,8 +37,8 @@ public sealed record ArrivingShow(MediaItem? Series, string Name, int? Year, IRe
     public string Pill => Paused ? L("En pause", "Paused") : Adding ? L("Rangement", "Adding") : L($"{Math.Min(Percent, 99)} %", $"{Math.Min(Percent, 99)}%");
 
     /// <summary>The seasons coming, an episode alone being none.</summary>
-    internal IReadOnlyList<int?> Seasons => [.. Parts.Where(x => x.Play.Pack).SelectMany(x => x.Seasons).Distinct()];
-    internal int Alone => Parts.Count(x => !x.Play.Pack);
+    internal IReadOnlyList<int?> Seasons => [.. Parts.Where(x => x.Season).SelectMany(x => x.Seasons).Distinct()];
+    internal int Alone => Parts.Where(x => !x.Season).Sum(x => Math.Max(1, x.Play.Episodes.Count));
 
     /// <summary>Under its name: « 2 seasons arriving », « Season 3 · 15 min left », « S2 E9 · 3 min left », « 2 seasons · paused ».</summary>
     public string Line
@@ -37,14 +46,18 @@ public sealed record ArrivingShow(MediaItem? Series, string Name, int? Year, IRe
         get
         {
             var (seasons, alone) = (Seasons, Alone);
-            var one = seasons.Count + alone == 1;
-            var what = one && Parts.FirstOrDefault(x => !x.Play.Pack) is { } episode ? ArrivingShows.Code(episode.Play)
-                : seasons is [{ } season] && alone == 0 ? L($"Saison {season}", $"Season {season}")
+            // One download of several seasons, or of episodes said together: its own words, and its time left.
+            var together = Parts is [{ Play: { Several: not null } or { Ranged: true } }] ? Parts[0].Play : null;
+            var one = seasons.Count + alone == 1 || together is not null;
+            var what = together is { Ranged: true } ? ArrivingShows.Code(together) : (together?.SeasonWords ?? (Complete ? L("Série complète", "Complete series") : null)) is { } words ? words
+                : one && Parts.FirstOrDefault(x => !x.Play.Pack) is { } episode ? ArrivingShows.Code(episode.Play)
+                : seasons is [{ } season] && alone == 0 ? ArrivingShows.SeasonName(season)
                 : seasons is [null] && alone == 0 ? L($"{Parts[0].Play.Episodes.Count} épisodes", $"{Parts[0].Play.Episodes.Count} episodes")
                 : ArrivingShows.Counted(seasons.Count, alone);
             if (Paused) return $"{what} · {L("en pause", "paused")}";
             if (Adding) return $"{what} · {L("rangement", "being added")}";
             if (Waiting) return $"{what} · {L("en attente", "waiting")}";
+            if (Away) return $"{what} · {L("Mira fermé là-bas", "Mira closed there")}";
             if (!one) return L($"{what} en route", $"{what} arriving");
             var left = Parts.Select(x => RemoteLines.TimeLeft(x.Download)).Max();
             return left is { } seconds ? $"{what} · {ArrivingShows.Left(seconds)}" : $"{what} · {L("en route", "arriving")}";
@@ -52,7 +65,7 @@ public sealed record ArrivingShow(MediaItem? Series, string Name, int? Year, IRe
     }
 }
 
-public enum ArrivingStage { Downloading, Waiting, Paused, Failed, Adding }
+public enum ArrivingStage { Downloading, Waiting, Paused, Failed, Adding, Away }
 
 /// <summary>
 /// An episode still coming, at its number in its season. <paramref name="Play"/> and <paramref name="File"/>: what the server
@@ -61,8 +74,8 @@ public enum ArrivingStage { Downloading, Waiting, Paused, Failed, Adding }
 /// </summary>
 public sealed record ArrivingEpisode(int Number, RelayDownload Download, DownloadPlay Play, int File, int? Percent)
 {
-    /// <summary>It can be played now: its download is neither failed nor being placed in the library.</summary>
-    public bool Playable => Download.Status is not ("failed" or ArrivingShows.Adding);
+    /// <summary>It can be played now: its download is neither failed nor being placed in the library, and the server PC is there.</summary>
+    public bool Playable => Download.Status is not ("failed" or ArrivingShows.Adding or ArrivingShows.Away);
     /// <summary>Whole: it plays at once, though the rest still comes.</summary>
     public bool Ready => Playable && Percent >= 100;
     public bool Arriving => Percent is > 0 and < 100 && Download.Status == "downloading";
@@ -82,20 +95,20 @@ public sealed record ArrivingSeason(int Season, ArrivingStage Stage, int Percent
     public bool Pack { get; init; }
 
     /// <summary>The title of a page's only season: « Season 1 · 28 ».</summary>
-    public string Heading => L($"Saison {Season}", $"Season {Season}") + (Total is { } total ? $"  ·  {total}" : "");
+    public string Heading => ArrivingShows.SeasonName(Season) + (Total is { } total ? $"  ·  {total}" : "");
 
     /// <summary><see cref="Words"/> of a season without a pill (the only one of its page): its percent with them.</summary>
     public (string Main, string More) WordsAlone => Stage == ArrivingStage.Downloading && Words is var (main, more) && main != Pill ? (main, more.Length > 0 ? $"{Pill}  ·  {more}" : Pill) : Words;
 
     /// <summary>At the head of its « ⋮ »: « Season 3 · 53.2 GB ».</summary>
-    public string Facts => L($"Saison {Season}", $"Season {Season}") + (TitleStorage.Text(Downloads.Sum(x => x.Size)) is { } size ? $"  ·  {size}" : "");
+    public string Facts => ArrivingShows.SeasonName(Season) + (TitleStorage.Text(Downloads.Sum(x => x.Size)) is { } size ? $"  ·  {size}" : "");
 
-    /// <summary>What can be done of it (its « ⋮ », the button on its line): the action the server PC is asked, its words and its icon; null while it is placed.</summary>
+    /// <summary>What can be done of it (its « ⋮ », the button on its line): the action the server PC is asked, its words and its icon; null while it is placed, or Mira is closed there.</summary>
     public (string Action, string Label, string Icon)? Control => Stage switch
     {
         ArrivingStage.Paused => ("resume", L("Reprendre", "Resume"), "play"),
         ArrivingStage.Failed => ("resume", L("Réessayer", "Try again"), "refresh"),
-        ArrivingStage.Adding => null,
+        ArrivingStage.Adding or ArrivingStage.Away => null,
         _ => ("pause", L("Mettre en pause", "Pause"), "pause"),
     };
     /// <summary>The downloads <see cref="Control"/> is about.</summary>
@@ -125,6 +138,7 @@ public sealed record ArrivingSeason(int Season, ArrivingStage Stage, int Percent
                 case ArrivingStage.Paused: return (L("En pause", "Paused"), L($"à {Percent} %", $"at {Percent}%"));
                 case ArrivingStage.Failed: return (L("Le téléchargement a échoué", "The download failed"), RemoteLines.Failure(Downloads.Select(x => x.Error).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))));
                 case ArrivingStage.Adding: return (L("Rangement dans ta bibliothèque…", "Adding to your library…"), "");
+                case ArrivingStage.Away: return (L("Mira est fermé sur le PC serveur", "Mira is closed on the server PC"), Pill);
             }
             var active = Downloads.Where(x => ArrivingShows.StageOf(x) == ArrivingStage.Downloading).ToList();
             var left = active.Select(RemoteLines.TimeLeft).Max();
@@ -147,10 +161,16 @@ public static class ArrivingShows
     /// <summary>The status Mira gives a download that finished and that Jellyfin doesn't list yet (<see cref="ArrivingMemory"/>).</summary>
     public const string Adding = "adding";
 
+    /// <summary>The status of all of them while Mira is closed on the server PC: nothing moves, nothing can be asked.</summary>
+    public const string Away = "away";
+
     internal static string Left(double seconds) => L($"reste {RemoteLines.Remaining(seconds)}", $"{RemoteLines.Remaining(seconds)} left");
 
-    /// <summary>« S2 E9 », or « Episode 38 » numbered from the show's beginning.</summary>
-    internal static string Code(DownloadPlay play) => play.Season is { } season ? L($"S{season} É{play.Episode}", $"S{season} E{play.Episode}") : L($"Épisode {play.Episode}", $"Episode {play.Episode}");
+    /// <summary>« Season 2 », « Specials » as Jellyfin's own (<see cref="EpisodePages"/>).</summary>
+    internal static string SeasonName(int season) => season == 0 ? L("Épisodes spéciaux", "Specials") : L($"Saison {season}", $"Season {season}");
+
+    /// <summary>« S2 E9 », « S2 E9–10 », or « Episode 38 » numbered from the show's beginning.</summary>
+    internal static string Code(DownloadPlay play) => play.Ranged ? L($"S{play.Season} É{play.Range}", $"S{play.Season} E{play.Range}") : play.Season is { } season ? L($"S{season} É{play.Episode}", $"S{season} E{play.Episode}") : L($"Épisode {play.Episode}", $"Episode {play.Episode}");
 
     /// <summary>« 2 seasons », « 3 episodes », « 1 season, 2 episodes ».</summary>
     internal static string Counted(int seasons, int episodes) => string.Join(", ", new[]
@@ -172,6 +192,7 @@ public static class ArrivingShows
         "paused" or "stopped" => ArrivingStage.Paused,
         "failed" => ArrivingStage.Failed,
         Adding => ArrivingStage.Adding,
+        Away => ArrivingStage.Away,
         _ => ArrivingStage.Downloading,
     };
 
@@ -225,6 +246,8 @@ public static class ArrivingShows
     {
         var order = new List<string>();
         var groups = new Dictionary<string, (MediaItem? Series, List<ArrivingPart> Parts)>(StringComparer.Ordinal);
+        // The key of one the library doesn't have: another download of it already there, when only one of them says its year.
+        string Unseen(ArrivingPart part) => order.FirstOrDefault(x => groups[x] is { Series: null } its && its.Parts.All(y => SameUnseen(y, part))) ?? "name:" + part.Download.Id;
         foreach (var download in downloads)
         {
             if (download.Status == "failed") continue;
@@ -234,11 +257,12 @@ public static class ArrivingShows
             if (!groups.TryGetValue(key, out var group)) { groups[key] = group = (series, []); order.Add(key); }
             group.Parts.Add(part);
         }
-        return [.. order.Select(x => groups[x]).Select(x => new ArrivingShow(x.Series, x.Series?.Name ?? x.Parts[0].Play.Title, x.Series?.ProductionYear ?? x.Parts[0].Play.Year, x.Parts))];
+        return [.. order.Select(x => groups[x]).Select(x => new ArrivingShow(x.Series, x.Series?.Name ?? x.Parts[0].Play.Title, x.Series?.ProductionYear ?? x.Parts.Select(y => y.Play.Year).FirstOrDefault(y => y is not null), x.Parts))];
     }
 
-    /// <summary>What holds together the downloads of a series the library doesn't have: its name and year.</summary>
-    internal static string Unseen(ArrivingPart part) => "name:" + ReleaseRanking.TitleKey(part.Play.Title) + part.Play.Year;
+    /// <summary>What holds together the downloads of a series the library doesn't have: its name, and its year when both say it.</summary>
+    internal static bool SameUnseen(ArrivingPart one, ArrivingPart other) => ReleaseRanking.TitleKey(one.Play.Title) == ReleaseRanking.TitleKey(other.Play.Title)
+        && (one.Play.Year is not { } year || other.Play.Year is not { } its || year == its);
 
     /// <summary>The card of a series still coming: the library's title, or one of its own (« arriving-… ») when it doesn't have it.</summary>
     /// <param name="found">What TMDB said of one the library doesn't have: its name, its year, its summary and its rating.</param>
@@ -268,6 +292,8 @@ public static class ArrivingShows
     /// <summary>After « 21 titles »: « · 2 seasons arriving »; empty when nothing comes.</summary>
     public static string CountLine(IReadOnlyList<ArrivingShow> shows)
     {
+        // A complete series doesn't say how many seasons it has.
+        if (shows.Any(x => x.Complete)) return $" · {Count(shows.Count, "série en route", "séries en route", "show arriving", "shows arriving")}";
         var (seasons, episodes) = (shows.Sum(x => x.Seasons.Count), shows.Sum(x => x.Alone));
         return seasons + episodes == 0 ? "" : L($" · {Counted(seasons, episodes)} en route", $" · {Counted(seasons, episodes)} arriving");
     }
@@ -289,7 +315,7 @@ public static class ArrivingShows
             if (!ReleaseName.IsVideo(name) || ReleaseName.IsSample(file.Path) || ReleaseName.InExtrasFolder(file.Path) || ReleaseName.CreditlessLabel(name, bare: false) is not null) continue;
             var release = ReleaseRanking.Parse(Path.GetFileNameWithoutExtension(name));
             if (release.Half is not null || release.Episode is not ({ } first and > 0)) continue;
-            var season = release.Season ?? (release.Absolute ? null : ReleaseName.SeasonOfFolder(Path.GetFileName(Path.GetDirectoryName(file.Path.Replace('\\', '/')) ?? "")));
+            var season = ReleaseRanking.SeasonOf(release, file.Path);
             var last = release.LastEpisode is { } to && to > first && to - first < 10 ? to : first;
             var progress = file.Progress >= 1 ? 100 : (int)Math.Clamp(Math.Floor(file.Progress * 100), 0, 99);
             // Two files of one episode: the bigger one, as it is placed (MediaPlanner).
@@ -310,24 +336,26 @@ public static class ArrivingShows
         var numbers = held.Concat(virtuals).Where(x => x.ParentIndexNumber >= 1 && x.IndexNumber >= 1)
             .GroupBy(x => x.ParentIndexNumber!.Value).OrderBy(x => x.Key).ToDictionary(x => x.Key, x => (First: x.Min(e => e.IndexNumber!.Value), Last: x.Max(e => Math.Max(e.IndexNumber!.Value, e.IndexNumberEnd ?? 0))));
         var owned = held.Where(x => x.IndexNumber is not null).SelectMany(x => Enumerable.Range(x.IndexNumber!.Value, Math.Clamp((x.IndexNumberEnd ?? x.IndexNumber.Value) - x.IndexNumber.Value, 0, 50) + 1).Select(n => (x.ParentIndexNumber ?? 1, n))).ToHashSet();
+        var dated = virtuals.Select(x => x.ParentIndexNumber).OfType<int>().ToHashSet();
         var today = DateOnly.FromDateTime(DateTime.Now);
         var found = new SortedDictionary<int, List<(ArrivingEpisode Episode, ArrivingPart Part, bool Known)>>();
         foreach (var part in parts)
         {
             var play = part.Play;
             var files = part.Download.Episodes is { Count: > 0 } known ? known : null;
-            IEnumerable<(int? Season, int Number, int? Percent)> brings;
-            if (files is not null) brings = files.Select(x => (x.Season ?? (play.Season is { } own ? own : null), x.Episode, (int?)x.Progress));
+            List<(int? Season, int Number, int? Percent)> brings;
+            if (files is not null) brings = [.. files.Select(x => (x.Season ?? play.Season, x.Episode, (int?)x.Progress))];
             else if (play.Episode is { } single) brings = [(play.Season, single, part.Download.Progress)];
-            else if (!part.Ranged && play.Season is { } whole && Aired(virtuals, whole, today) is { Count: > 0 } aired) brings = aired.Select(x => ((int?)whole, x, (int?)null));
-            else brings = play.Episodes.Select(x => (play.Season, x, (int?)null));
+            else if (part.Ranged || play.Season is null) brings = [.. play.Episodes.Select(x => (play.Season, x, (int?)null))];
+            else brings = [.. Whole(play, held, virtuals, today).Select(x => ((int?)x.Season, x.Number, (int?)null))];
+            var shifts = brings.Where(x => x.Season is not null).GroupBy(x => x.Season!.Value).ToDictionary(x => x.Key, x => Shift(x.Key, x.Min(y => y.Number), x.Max(y => y.Number), numbers, dated.Contains(x.Key)));
             foreach (var (season, number, percent) in brings)
             {
-                var place = Located(season, number, numbers);
+                var place = season is { } its ? (Season: its, Number: number - shifts[its]) : Counted(number, numbers);
                 if (owned.Contains(place)) continue;
                 if (!found.TryGetValue(place.Season, out var list)) found[place.Season] = list = [];
                 // What the server PC is asked: the season and the number the file has.
-                list.Add((new(place.Number, part.Download, play with { Season = season }, number, percent), part, files is not null || play.Episode is not null));
+                list.Add((new(place.Number, part.Download, play with { Season = season, Several = null, Ranged = false }, number, percent), part, files is not null || play.Episode is not null));
             }
         }
         var seasons = new SortedDictionary<int, ArrivingSeason>();
@@ -337,14 +365,14 @@ public static class ArrivingShows
             var going = all.Any(x => x.Part.Download.Status != "failed") ? all.Where(x => x.Part.Download.Status != "failed").ToList() : all;
             var episodes = new SortedDictionary<int, ArrivingEpisode>();
             foreach (var (episode, _, _) in going)
-                if (!episodes.TryGetValue(episode.Number, out var other) || (episode.Percent ?? -1) > (other.Percent ?? -1)) episodes[episode.Number] = episode;
+                if (!episodes.TryGetValue(episode.Number, out var other) || (episode.Playable, episode.Percent ?? -1).CompareTo((other.Playable, other.Percent ?? -1)) > 0) episodes[episode.Number] = episode;
             var downloads = going.Select(x => x.Part.Download).DistinctBy(x => x.Id).ToList();
             var stages = downloads.Select(StageOf).ToList();
-            var stage = new[] { ArrivingStage.Downloading, ArrivingStage.Adding, ArrivingStage.Waiting, ArrivingStage.Paused }.Where(stages.Contains).DefaultIfEmpty(ArrivingStage.Failed).First();
+            var stage = new[] { ArrivingStage.Downloading, ArrivingStage.Adding, ArrivingStage.Waiting, ArrivingStage.Paused, ArrivingStage.Away }.Where(stages.Contains).DefaultIfEmpty(ArrivingStage.Failed).First();
             // A download of several seasons: this one's own share, by its episodes.
             var shared = going.Any(x => found.Any(y => y.Key != season && y.Value.Any(z => z.Part.Download.Id == x.Part.Download.Id)));
             var percent = shared && going.All(x => x.Known) ? (int)episodes.Values.Average(x => x.Percent ?? 0) : Share(downloads);
-            seasons[season] = new(season, stage, stage == ArrivingStage.Adding ? 100 : Math.Min(percent, 99), going.All(x => x.Known) ? episodes.Count : null, downloads, episodes) { Pack = going.Any(x => x.Part.Play.Pack) };
+            seasons[season] = new(season, stage, stage == ArrivingStage.Adding ? 100 : Math.Min(percent, 99), going.All(x => x.Known) ? episodes.Count : null, downloads, episodes) { Pack = going.Any(x => x.Part.Season) };
         }
         return seasons;
     }
@@ -363,18 +391,46 @@ public static class ArrivingShows
         [.. virtuals.Where(x => x.ParentIndexNumber == season && x.IndexNumber >= 1 && EpisodeCalendar.AirDay(x) <= today).Select(x => x.IndexNumber!.Value).Distinct().Order()];
 
     /// <summary>
-    /// Where an episode is in the series: its season and number as said, or counted from the show's beginning (« - 38 » of a
-    /// series whose first season has 24: S02E14, also in a download that says season 2).
+    /// The episodes of whole seasons whose files are unknown (TorLink): those TheTVDB says are out and the library doesn't have.
+    /// A season neither of them knows gets <see cref="DownloadPlays.Guessed"/>, never one the library has: it would only gain
+    /// episodes that don't exist.
     /// </summary>
-    private static (int Season, int Number) Located(int? season, int number, Dictionary<int, (int First, int Last)> known)
+    private static IEnumerable<(int Season, int Number)> Whole(DownloadPlay play, IReadOnlyList<MediaItem> held, IReadOnlyList<MediaItem> virtuals, DateOnly today)
+    {
+        var has = held.Select(x => x.ParentIndexNumber ?? 1).ToHashSet();
+        IEnumerable<int> seasons = play.Several switch
+        {
+            (var first, { } last) => Enumerable.Range(first, last - first + 1),
+            (_, null) when has.Count > 0 || virtuals.Any(x => x.ParentIndexNumber > 0) => virtuals.Select(x => x.ParentIndexNumber).OfType<int>().Where(x => x > 0).Distinct().Order(),
+            _ => [play.Season ?? 1],
+        };
+        foreach (var season in seasons)
+        {
+            var aired = Aired(virtuals, season, today);
+            foreach (var number in aired.Count > 0 ? aired : has.Contains(season) ? [] : play.Episodes) yield return (season, number);
+        }
+    }
+
+    /// <summary>
+    /// How much to take from the numbers of a download that says a season but counts from the show's beginning (« S02E38 » of a
+    /// series whose first season has 24: S02E14); 0 when they are its season's own, as soon as one of them
+    /// (<paramref name="first"/>) can only be. A season TheTVDB says nothing of (<paramref name="dated"/> false) may be longer
+    /// than those before it: its next episode is its own, and one the library has nothing of is counted on only from a number
+    /// few seasons reach.
+    /// </summary>
+    private static int Shift(int season, int first, int last, Dictionary<int, (int First, int Last)> known, bool dated)
     {
         var before = 0;
-        if (season is { } said)
-        {
-            foreach (var (its, range) in known) if (its < said) before = range.First > before ? range.Last : before + range.Last;
-            var last = known.TryGetValue(said, out var own) ? own.Last : 0;
-            return (said, before > 0 && number > before && number > last ? number - before : number);
-        }
+        foreach (var (its, range) in known) if (its < season) before = range.First > before ? range.Last : before + range.Last;
+        var end = known.TryGetValue(season, out var own) ? own.Last : 0;
+        if (before == 0 || first <= before) return 0;
+        return (dated ? last > end : end > 0 ? first > end + 1 && first - before > end : first > ReleaseRanking.LongSeason) ? before : 0;
+    }
+
+    /// <summary>Where an episode counted from the show's beginning is in the series: « - 38 » of one whose first season has 24 is S02E14.</summary>
+    private static (int Season, int Number) Counted(int number, Dictionary<int, (int First, int Last)> known)
+    {
+        var before = 0;
         (int Season, int Number)? place = null;
         foreach (var (its, range) in known)
         {
@@ -437,7 +493,7 @@ public static class ArrivingShows
         // The names decided with theirs, as those of every season of the row (EpisodePages.Labels).
         var theirs = virtuals.Where(x => x.ParentIndexNumber is { } s && absent.Contains(s)).Concat(coming.Select(x => new MediaItem { Type = "Episode", ParentIndexNumber = x })).ToList();
         var labels = EpisodePages.Labels(held, theirs);
-        List<EpisodePage> all = [.. EpisodePages.From(held, theirs), .. pages.Where(x => x.Absent && !coming.Contains(x.Season)), .. coming.Select(x => new EpisodePage(x, 0, 0, labels[x], Absent: true))];
+        List<EpisodePage> all = [.. EpisodePages.From(held, theirs), .. pages.Where(x => x.Absent && !coming.Contains(x.Season)), .. coming.Select(x => new EpisodePage(x, 0, 0, labels.GetValueOrDefault(x) ?? SeasonName(x), Absent: true))];
         return [.. all.Where(x => x.Season == 0), .. all.Where(x => x.Season != 0).OrderBy(x => x.Season).ThenBy(x => x.Skip)];
     }
 }
@@ -445,45 +501,59 @@ public static class ArrivingShows
 /// <summary>
 /// The downloads as the relay lists them, and those that just finished: gone from the list, not in Jellyfin yet
 /// (<see cref="ArrivingShows.Adding"/>), so a season never goes away between its last percent and its episodes. One left
-/// before its end was cancelled: it goes, unless the server PC then says it placed it.
+/// before its end was cancelled: it goes, unless the server PC then says it places it, or placed it. While Mira is closed on
+/// that PC, its last list stays as it was: <see cref="ArrivingShows.Away"/>.
 /// </summary>
 public sealed class ArrivingMemory
 {
     /// <summary>How long a finished one is said « being added », at most: Jellyfin lists it in a minute or two.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(15);
-    private const int NearlyDone = 90;
+    /// <summary>One gone at this percent is taken for finished; below, only the server PC says so.</summary>
+    private const int Done = 99;
+    /// <summary>How long a cancelled one may stay listed: Mira on the server PC looks every few seconds.</summary>
+    private static readonly TimeSpan Going = TimeSpan.FromMinutes(2);
+    private readonly Dictionary<string, DateTimeOffset> _cancelled = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (RelayDownload Last, DateTimeOffset? Gone)> _seen = new(StringComparer.Ordinal);
 
     public List<RelayDownload> Read(RelayStatus status, DateTimeOffset now)
     {
         var all = new List<RelayDownload>();
         var listed = new HashSet<string>(StringComparer.Ordinal);
+        var away = status.Agent is { Online: false };
+        foreach (var control in status.Controls.Where(x => x.Action == "delete")) Forget(control.Target, now);
+        foreach (var id in _cancelled.Where(x => now - x.Value > Going).Select(x => x.Key).ToList()) _cancelled.Remove(id);
         foreach (var download in status.Downloads)
         {
             if (download.Status is "completed" or "seeding") continue;
             listed.Add(download.Id);
-            _seen[download.Id] = (download, null);
-            all.Add(download);
+            if (!_cancelled.ContainsKey(download.Id)) _seen[download.Id] = (download, null);
+            all.Add(away && download.Status != "failed" ? download with { Status = ArrivingShows.Away, Speed = 0, Eta = null } : download);
         }
         foreach (var (id, (last, gone)) in _seen.Where(x => !listed.Contains(x.Key)).ToList())
         {
-            var since = gone ?? now;
-            _seen[id] = (last, since);
+            // Being placed: from one disk to another, a big season takes longer than any patience.
+            var sorting = status.Sorting?.Contains(id) == true && last.Status != "failed";
+            var since = gone is { } left && !sorting ? left : now;
+            _seen[id] = (sorting ? last with { Progress = 100 } : last, sorting ? null : since);
             var placed = status.Placed.FirstOrDefault(x => x.Id == id);
-            var finished = status.Downloads.Any(x => x.Id == id) || placed is not null || last.Progress >= NearlyDone;
+            var finished = status.Downloads.Any(x => x.Id == id) || placed is not null || sorting || last.Progress >= Done;
             if (now - since > Patience || placed is { Ok: false } or { ItemId: not null }) { _seen.Remove(id); continue; }
             if (finished && last.Status != "failed") all.Add(last with { Status = ArrivingShows.Adding, Progress = 100, Speed = 0, Eta = null, Error = null });
         }
         return all;
     }
 
+    /// <summary>One cancelled: gone from the list, it isn't being added, however far it was.</summary>
+    public void Forget(string download, DateTimeOffset now) { _seen.Remove(download); _cancelled[download] = now; }
+
     /// <summary>Another account or server: nothing seen yet.</summary>
-    public void Clear() => _seen.Clear();
+    public void Clear() { _seen.Clear(); _cancelled.Clear(); }
 }
 
 /// <summary>
 /// What each episode of the seasons in qBittorrent has, for the page of their series: the agent on Jellyfin's PC reads a
-/// torrent's files again only when more of it came, or when an episode is set aside for another (never at each visit).
+/// torrent's files again only when more of it came, when an episode is set aside for another, or while qBittorrent checks what
+/// it received (an episode is whole once checked, and nothing more comes by then), never at each visit.
 /// </summary>
 public sealed class TorrentEpisodes
 {
@@ -498,7 +568,7 @@ public sealed class TorrentEpisodes
             if (DownloadPlays.Of(download) is not { Pack: true }) { all.Add(download); continue; }
             var aside = held(download.Id);
             var state = $"{download.Downloaded}|{download.Size}|{string.Join(',', aside.Order())}";
-            if (!_read.TryGetValue(download.Id, out var known) || known.State != state)
+            if (!_read.TryGetValue(download.Id, out var known) || known.State != state || RemoteLines.Checking(download))
             {
                 try
                 {
@@ -507,7 +577,8 @@ public sealed class TorrentEpisodes
                     known = (episodes.Count == 0 ? "" : state, episodes.Count is 0 or > RelayEpisode.Most ? null : episodes);
                     _read[download.Id] = known;
                 }
-                catch (HttpRequestException) { }
+                // Too slow to answer, or busy: what was known of it stays.
+                catch (Exception ex) when (ex is HttpRequestException or QBittorrentException || ex is OperationCanceledException && !ct.IsCancellationRequested) { }
             }
             all.Add(download with { Episodes = known.Episodes });
         }
@@ -547,8 +618,7 @@ public sealed class ArrivingReader
     public List<ArrivingPart> Of(MediaItem page)
     {
         if (page.Coming is not { Series: null } show) return Of(page.Id);
-        var names = show.Parts.Select(ArrivingShows.Unseen).ToHashSet();
-        return [.. ArrivingShows.Parts(Downloads.Where(x => SeriesOf(x) is null)).Where(x => names.Contains(ArrivingShows.Unseen(x)))];
+        return [.. ArrivingShows.Parts(Downloads.Where(x => SeriesOf(x) is null)).Where(x => show.Parts.All(y => ArrivingShows.SameUnseen(y, x)))];
     }
 
     /// <summary>The library's series a page of its own was about, once Jellyfin lists it: the page becomes its.</summary>
@@ -566,6 +636,9 @@ public sealed class ArrivingReader
         Downloads = Believe(Downloads);
         Shows = Grouped();
     }
+
+    /// <summary>One was cancelled from here: once gone, it isn't said « being added ».</summary>
+    public void Forget(string download) => _memory.Forget(download, DateTimeOffset.UtcNow);
 
     private List<RelayDownload> Believe(IReadOnlyList<RelayDownload> downloads)
     {

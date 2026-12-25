@@ -9,10 +9,12 @@ namespace Mira.Core.TorLink;
 /// numbered without a season; <see cref="Pack"/>: a whole season or more), resolution, source (remux, bluray, webdl,
 /// webrip, hdrip, hdtv, dvd, cam), codec, HDR, languages (MULTI, VFF, VFQ, VF, VOSTFR), group (<see cref="Fansub"/>: given in
 /// brackets in front, as fansub groups of anime do, « [Erai-raws] »). <see cref="Half"/>: an episode between two, a recap or a
-/// special, « Show - 07.5 » (7; <see cref="Episode"/> is null).
+/// special, « Show - 07.5 » (7; <see cref="Episode"/> is null). <see cref="Seasons"/>: the first and the last of a pack of several
+/// (« S01-S05 »; <see cref="Season"/> is null).
 /// </summary>
 public sealed record ReleaseInfo(string Title, int? Year, string? Alternate, int? Season, int? Episode, int? LastEpisode, bool Absolute, bool Pack,
-    int? Resolution, string? Source, string? Codec, bool TenBit, string? Hdr, IReadOnlyList<string> Languages, string? Group, bool Repack, bool Fansub = false, int? Half = null);
+    int? Resolution, string? Source, string? Codec, bool TenBit, string? Hdr, IReadOnlyList<string> Languages, string? Group, bool Repack, bool Fansub = false, int? Half = null,
+    (int First, int Last)? Seasons = null);
 
 /// <summary>A result of a search, what its name says and how good it is for us (<see cref="ReleaseRanking.Score"/>).</summary>
 public sealed record RankedRelease(RelayHit Hit, ReleaseInfo Release, int Order, int Score);
@@ -31,6 +33,23 @@ public sealed record ReleaseGroup(string Key, string Show, string Title, string 
 /// </summary>
 public static partial class ReleaseRanking
 {
+    /// <summary>The most episodes a season usually has: a number past it, with no other sign, counts from the show's beginning.</summary>
+    internal const int LongSeason = 24;
+
+    /// <summary>
+    /// The season of a file: as its name says it, else as its folder does (« Season 2/Show - 03 », « Specials/Show - 01 »), where
+    /// Mira will place it (<see cref="MediaPlanner"/>); null when only its number says it, counted from the show's beginning.
+    /// </summary>
+    internal static int? SeasonOf(ReleaseInfo release, string path)
+    {
+        if (release.Season is { } said) return said;
+        if (ReleaseName.InSpecialsFolder(path)) return 0;
+        var folders = path.Split('\\', '/')[..^1];
+        if (folders.Length == 0) return null;
+        // The torrent's own folder is its name again (« Show S1+S2 »): only one inside it is a season's.
+        return ReleaseName.SeasonOfFolder(folders[^1]) ?? (folders.Length > 1 && Parse(folders[^1]) is { Episode: null, Season: { } season } ? season : null);
+    }
+
     private static Dictionary<string, string> SourceLabels => new()
     { ["remux"] = "Remux", ["bluray"] = "BluRay", ["webdl"] = "WEB-DL", ["webrip"] = "WEBRip", ["hdrip"] = "HDRip", ["hdtv"] = "HDTV", ["dvd"] = "DVD", ["cam"] = L("Filmé en salle", "Cam") };
     /// <summary>A source as the page says it: « WEB-DL », « BluRay »; the key itself when Mira has no word for it.</summary>
@@ -89,6 +108,7 @@ public static partial class ReleaseRanking
     // What « Complete » and « Intégrale » may come before and still mean every episode or every film: « Complete Collection »,
     // « COMPLETE S01-S05 », « Complete Movie Series », « Complete 8-Film Collection », « Complete Trilogy », « Integrale Livres I a VI ».
     [GeneratedRegex(@"^(?:series|seasons?|saisons?|s\d{1,2}(?:[-~]s?\d{1,2})?|collection|saga|box|boxset|pack|movies?|films?|(?:tri|duo|di|tetra|quadri|penta|hexa|antho)log(?:y|ie)|livres?|\d{1,2}-?(?:films?|movies?)|\d{1,3}[-~]\d{1,3})$", Options)] private static partial Regex Whole();
+    [GeneratedRegex(@"[0-9]+")] private static partial Regex Digits();
     [GeneratedRegex(@"\s+")] private static partial Regex Spaces();
     [GeneratedRegex(@"^[\s\-–—.:;,_+~|]+|[\s\-–—.:;,_+~|(\[]+$")] private static partial Regex TidyEdges();
 
@@ -237,7 +257,7 @@ public static partial class ReleaseRanking
         var plain = Parenthesized().Replace(Bracketed().Replace(spaced, m => BatchPart(m.Value[1..^1], year: true)), m => BatchPart(m.Groups[1].Value, year: true));
 
         // Season and episode.
-        int? season = null, episode = null, lastEpisode = null, half = null; bool absolute = false, pack = false; var cut = plain.Length;
+        int? season = null, episode = null, lastEpisode = null, half = null; bool absolute = false, pack = false; (int First, int Last)? seasons = null; var cut = plain.Length;
         void Mark(int index) { if (index >= 0 && index < cut) cut = index; }
         var se = SeasonEpisode().Match(plain);
         if (se.Success)
@@ -262,7 +282,11 @@ public static partial class ReleaseRanking
             if (range.Success && dashed.Success && dashed.Index > range.Index && dashed.Index < range.Index + range.Length
                 && !range.Value.StartsWith("seasons", StringComparison.OrdinalIgnoreCase) && !range.Value.StartsWith("saisons", StringComparison.OrdinalIgnoreCase)) range = Match.Empty;
             var single = SeasonMarker().Match(plain);
-            if (range.Success) { pack = true; Mark(range.Index); }
+            if (range.Success)
+            {
+                pack = true; Mark(range.Index);
+                if (Digits().Matches(range.Value) is [var from, var to] && Int(from.Groups[0]) is var low && Int(to.Groups[0]) is var high && low < high) seasons = (low, high);
+            }
             else if (single.Success) { season = SeasonOf(single); pack = true; Mark(single.Index); }
             if (between.Success && (group is not null || season is not null || between.Groups[1].Length <= 3))
             {
@@ -335,7 +359,7 @@ public static partial class ReleaseRanking
         if (Has(lower, "vostfr|subfrench")) languages.Add("VOSTFR");
 
         return new(title, year, alternate, season, episode, lastEpisode, absolute, pack, resolution, source, codec, Has(lower, "10-?bits?|hi10p?|main10"),
-            vision ? (hdr is null ? "DV" : $"DV {hdr}") : hdr, languages, group, Has(lower, "repack|proper|rerip"), lead.Success, half);
+            vision ? (hdr is null ? "DV" : $"DV {hdr}") : hdr, languages, group, Has(lower, "repack|proper|rerip"), lead.Success, half, pack && season is null && episode is null ? seasons : null);
     }
 
     /// <summary>

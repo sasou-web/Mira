@@ -9,6 +9,22 @@ public sealed record DownloadPlay(string Title, int? Year, bool Series, int? Sea
 {
     /// <summary>A pack: one of its episodes is chosen first.</summary>
     public bool Pack => Episodes.Count > 0;
+
+    /// <summary>
+    /// More than one season (« S01-S05 »), the last one null when nothing says how many (« Complete Series »); « Play » starts
+    /// with <see cref="Season"/>, the first there is.
+    /// </summary>
+    public (int First, int? Last)? Several { get; init; }
+
+    /// <summary>Its name says which episodes of its season it has: « S02E01-E12 », « S02E09-E10 ».</summary>
+    public bool Ranged { get; init; }
+
+    /// <summary>What it brings of the series, in words: « Season 2 », « Seasons 1 to 5 », « Complete series »; null when only its episodes say it.</summary>
+    public string? SeasonWords => Several is (var first, { } last) ? L($"Saisons {first} à {last}", $"Seasons {first} to {last}") : Several is not null ? L("Série complète", "Complete series")
+        : Season is { } season ? ArrivingShows.SeasonName(season) : null;
+
+    /// <summary>« 9–10 », the episodes of one <see cref="Ranged"/>.</summary>
+    internal string Range => Episodes.Count > 1 ? $"{Episodes[0]}–{Episodes[^1]}" : $"{Episodes[0]}";
 }
 
 public static class DownloadPlays
@@ -32,15 +48,20 @@ public static class DownloadPlays
         var anime = release.Fansub || release.Absolute;
         var series = release.Pack || release.Episode is not null || release.Season is not null || release.Absolute;
         if (!series) return new(release.Title, release.Year, false, null, null, [], false);
-        if (release.Pack)
+        var ranged = release.LastEpisode > release.Episode;
+        if (release.Pack || ranged)
         {
-            var season = release.Season ?? (release.Absolute ? null : (int?)1);
+            var season = release.Season ?? (release.Absolute ? null : release.Seasons?.First ?? 1);
+            (int, int?)? several = release.Season is null && !release.Absolute ? release.Seasons is { } range ? (range.First, range.Last) : (1, null) : null;
+            if (several is not null && download.Episodes is { Count: > 0 } known && known.Select(x => x.Season ?? season).Where(x => x > 0).Distinct().Order().ToList() is { Count: > 0 } there)
+                (season, several) = (there[0], there.Count > 1 ? (there[0]!.Value, there[^1]) : null);
             // Its files, when Mira on the PC of Jellyfin lists them, say better than its name which episodes are in it.
             var files = (download.Episodes ?? []).Where(x => (x.Season ?? season) == season).Select(x => x.Episode).Distinct().Order().ToList();
-            if (files.Count > 0) return new(release.Title, release.Year, true, season, null, files, anime);
+            DownloadPlay Of(IReadOnlyList<int> episodes) => new(release.Title, release.Year, true, season, null, episodes, anime) { Several = several, Ranged = ranged && season is not null };
+            if (files.Count > 0) return Of(files);
             var first = release.Episode is { } from and > 0 ? from : 1;
             var last = release.LastEpisode is { } to && to >= first && to - first < 500 ? to : first + Guessed - 1;
-            return new(release.Title, release.Year, true, season, null, Enumerable.Range(first, last - first + 1).ToList(), anime);
+            return Of([.. Enumerable.Range(first, last - first + 1)]);
         }
         return new(release.Title, release.Year, true, release.Season ?? (release.Absolute ? null : 1), release.Episode, [], anime);
     }
@@ -49,7 +70,8 @@ public static class DownloadPlays
     public static string Under(RelayDownload download, DownloadPlay play)
     {
         var parts = new List<string>();
-        if (play.Pack) parts.Add(play.Season is { } season ? L($"Saison {season}", $"Season {season}") : L($"{play.Episodes.Count} épisodes", $"{play.Episodes.Count} episodes"));
+        if (play.Ranged) parts.Add($"S{play.Season} · E{play.Range}");
+        else if (play.Pack) parts.Add(play.SeasonWords ?? L($"{play.Episodes.Count} épisodes", $"{play.Episodes.Count} episodes"));
         else if (play.Series && play.Episode is { } episode) parts.Add(play.Season is { } s ? $"S{s} · E{episode}" : L($"Épisode {episode}", $"Episode {episode}"));
         else if (play.Year is { } year) parts.Add(year.ToString(Lang.Culture));
         parts.Add(download.Status is "paused" or "stopped" ? L("en pause", "paused") : download.Status == "queued" ? L("en attente", "waiting") : L("arrive", "arriving"));
@@ -62,7 +84,7 @@ public static class DownloadPlays
         download.Status is "paused" or "stopped" ? L("En pause", "Paused") : RemoteBoard.Percent(download with { Progress = Math.Min(download.Progress, 99) });
 
     /// <summary>What the whole download is, in words: « Frieren · Season 1 » for a pack, whatever episode of it is played.</summary>
-    public static string Whole(DownloadPlay play) => play.Title + (play.Season is { } season ? L($" · Saison {season}", $" · Season {season}") : "");
+    public static string Whole(DownloadPlay play) => play.Title + (play.SeasonWords is { } season ? $" · {season}" : "");
 
     public static string Play => L("Lire", "Play");
     public static string PlayEpisode(int episode) => L($"Lire É{episode}", $"Play E{episode}");

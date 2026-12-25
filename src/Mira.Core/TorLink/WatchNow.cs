@@ -325,12 +325,14 @@ public static class WatchNow
         if (videos.Count == 0) return null;
         if (episode is { } wanted)
         {
-            var matching = videos.Where(f =>
-            {
-                var r = ReleaseRanking.Parse(Path.GetFileNameWithoutExtension(f.Path));
-                return r.Episode == wanted && (season is null || r.Season is null || r.Season == season || r.Absolute);
-            }).OrderByDescending(f => f.Size).FirstOrDefault();
-            if (matching is not null) return matching.Index;
+            // Its season, said by its name or its folder (« Season 2/Show - 03 »); « S02E03-E04 » has the fourth too.
+            var matching = videos.Select(f => (File: f, Release: ReleaseRanking.Parse(Path.GetFileNameWithoutExtension(f.Path))))
+                .Where(x => x.Release.Episode is { } first && (first == wanted || first < wanted && wanted <= x.Release.LastEpisode))
+                .Select(x => (x.File, x.Release, Season: ReleaseRanking.SeasonOf(x.Release, x.File.Path), Exact: x.Release.Episode == wanted))
+                .OrderByDescending(x => x.Exact).ThenByDescending(x => x.File.Size).ToList();
+            if (matching.Where(x => season is null || x.Season is null || x.Season == season).Select(x => x.File).FirstOrDefault() is { } file) return file.Index;
+            // Numbered from the show's beginning, all in its first season's folder: that number alone says which.
+            if (matching is [{ Release.Absolute: true } only] && wanted > ReleaseRanking.LongSeason) return only.File.Index;
             if (videos.Count > 1) return null;
         }
         return videos.OrderByDescending(f => f.Size).First().Index;
