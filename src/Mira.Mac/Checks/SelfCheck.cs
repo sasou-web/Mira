@@ -2332,7 +2332,8 @@ public static partial class SelfCheck
         }
         catch (Exception ex)
         {
-            Check(false, "contrôle interrompu", ex.GetType().Name + " : " + ex.Message);
+            // Where it came from: this log is all that is left of a run on GitHub's Mac.
+            Check(false, "contrôle interrompu", ex.GetType().Name + " : " + ex.Message + string.Concat((ex.StackTrace ?? "").Split('\n').Take(12).Select(x => " | " + x.Trim())));
         }
         // A film playing in « Image dans l’image », whose small window refuses a close of its own: both are asked.
         async Task PrepareQuitAsync(MediaItem movie)
