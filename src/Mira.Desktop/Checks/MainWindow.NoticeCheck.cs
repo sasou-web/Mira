@@ -53,7 +53,7 @@ public partial class MainWindow
             if (badge.Width < 40 || under.IntersectsWith(badge) || beside.IntersectsWith(badge) || beside.Y != NoticePlace.Top) Fail($"« Offline » {badge}, a long one {under}, a short one {beside}.");
             ShowOffline(false, ""); HideNotice(); await Task.Delay(320);
             // Nobody there: it stays, its time stopped; a key pressed, and it runs.
-            _noticesWait = true; SetNotice(brief); await Task.Delay(600);
+            NoticesWait = true; SetNotice(brief); await Task.Delay(600);
             if (!NoticeShown || _noticeTimer.IsEnabled) Fail("its time runs with nobody there.");
             Press(Key.LeftShift);
             if (!_noticeTimer.IsEnabled) Fail("its time does not run once a key is pressed.");
@@ -61,6 +61,6 @@ public partial class MainWindow
             if (NoticeShown || Notice.Visibility == Visibility.Visible || _noticeTimer.IsEnabled) Fail("closed, it stays.");
             return $"24c: a notice in the middle of the window's top, {small.Width:0} × {small.Height:0} for a short one, {large.Width:0} × {large.Height:0} for the longest, under « Offline » ({badge.Bottom:0}) at {under.Y:0}";
         }
-        finally { _noticesWait = false; if (_offlineShown) ShowOffline(false, ""); HideNotice(); Width = 1440; Height = 900; }
+        finally { NoticesWait = false; if (_offlineShown) ShowOffline(false, ""); HideNotice(); Width = 1440; Height = 900; }
     }
 }

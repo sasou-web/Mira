@@ -94,7 +94,7 @@ public partial class MainWindow
         NoticeText.Text = message;
         _noticeSticky = sticky ?? onAction is not null;
         _noticeTimer.Stop();
-        if (!_noticeSticky) { _noticeClock.Start(message, seen: ValidationRun && !_noticesWait || NoticeOverVideo); RunNoticeTime(); }
+        if (!_noticeSticky) { _noticeClock.Start(message, seen: ValidationRun && !NoticesWait || NoticeOverVideo); RunNoticeTime(); }
         Accessible.Say(NoticeText);
     }
     /// <summary>A message with a button that no longer holds (what it offered happened another way): gone from the screen, and from under the next one.</summary>
@@ -153,7 +153,7 @@ public partial class MainWindow
     /// <summary>In sight, or already said on the player's line: its time may run.</summary>
     private bool NoticeInFront => IsActive || NoticeOverVideo || ValidationRun;
     /// <summary>The checks: the messages wait for someone as they do outside a check.</summary>
-    private bool _noticesWait;
+    private bool NoticesWait { get; set; }
     private void RunNoticeTime() { if (NoticeShown && !_noticeSticky && _noticeClock.Seen && NoticeInFront) _noticeTimer.Start(); }
     private void NoticeTick()
     {
