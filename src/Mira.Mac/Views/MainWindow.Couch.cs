@@ -99,9 +99,7 @@ public sealed partial class MainWindow
         CouchZoom = zoom;
         Zoom(_host, fill: true); Zoom(_rail, fill: true); Zoom(_sheets, fill: true);
         foreach (var child in _overlay.Children.OfType<Control>()) Zoom(child, fill: child is not PlayerPage, skip: child is PlayerPage);
-        // The notice grows from its bottom edge, where it sits.
-        _toast.RenderTransformOrigin = new RelativePoint(.5, 1, RelativeUnit.Relative);
-        _toast.RenderTransform = zoom == 1 ? null : new ScaleTransform(zoom, zoom);
+        _toast.RenderTransform = zoom == 1 ? null : new ScaleTransform(zoom, zoom); PlaceNotice();
 
         void Zoom(Control control, bool fill, bool skip = false)
         {
@@ -301,7 +299,7 @@ public sealed partial class MainWindow
     public void Do(Couch.Action action)
     {
         // Someone is there, though macOS saw no input (« Tu regardes toujours ? »).
-        Player?.Touched();
+        Player?.Touched(); NoticeTouched();
         switch (action)
         {
             case Couch.Action.Up: Press(Key.Up); break;

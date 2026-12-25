@@ -71,7 +71,7 @@ public static class Ui
     /// a picture, menus, messages, pills, sheets and their veils).
     /// </summary>
     public static readonly IBrush Line = MenuLine, Accent = Ink, OnAccent = Brush("#121212"), Field = Brush("#121212"), TrackPill = Brush("#363636"),
-        Hairline = Brush("#30FFFFFF"), HairlineStrong = Brush("#5CFFFFFF"), Wash = Brush("#24FFFFFF"), Menu = Brush("#F5151515"), Toast = Brush("#F0242424"),
+        Hairline = Brush("#30FFFFFF"), HairlineStrong = Brush("#5CFFFFFF"), Wash = Brush("#24FFFFFF"), Menu = Brush("#F5151515"),
         Pill = Brush("#E0161616"), Sheet = Brush("#F0111111"), Scrim = Brush("#F4000000"), SheetScrim = Brush("#80000000"), SheetSide = Brush("#0C0C0C"), SheetRow = Brush("#181818");
     /// <summary>When the wheel or the trackpad last scrolled (Environment.TickCount64), set by the window for every event, momentum included.</summary>
     public static long ScrolledAt { get; set; } = long.MinValue / 2;

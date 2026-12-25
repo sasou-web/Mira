@@ -325,7 +325,7 @@ public partial class MainWindow
     private void Do(Couch.Action action)
     {
         // Someone is there, though Windows saw no input (« Tu regardes toujours ? »).
-        _stillWatching.Touched(DateTimeOffset.Now);
+        _stillWatching.Touched(DateTimeOffset.Now); NoticeTouched();
         Accessible.UseController(true);
         switch (action)
         {

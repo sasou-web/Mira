@@ -38,7 +38,6 @@
     "hairlineStrong":{ "value": "#5CFFFFFF", "windows": "HairlineStrong", "mac": "HairlineStrong", "ios": null },
     "wash":          { "value": "#24FFFFFF", "windows": "Wash", "mac": "Wash", "ios": null },
     "menu":          { "value": "#F5151515", "windows": "Menu", "mac": "Menu", "ios": null },
-    "toast":         { "value": "#F0242424", "windows": "Toast", "mac": "Toast", "ios": null },
     "pill":          { "value": "#E0161616", "windows": "Pill", "mac": "Pill", "ios": null },
     "sheet":         { "value": "#F0111111", "windows": "Sheet", "mac": "Sheet", "ios": null },
     "scrim":         { "value": "#F4000000", "windows": "Scrim", "mac": "Scrim", "ios": null },

@@ -303,7 +303,7 @@ public partial class MainWindow
     /// <summary>
     /// No notice in the README's or a banner's pictures (<see cref="CaptureAsync"/>): the gallery's account is new, so Mira says
     /// what it does on its own, « Grouped 9 titles into 3 collections. [Undo] » the first time Movies groups its sagas
-    /// (TellGroupedOnce), which stays 6 s or more over the page's bottom right (0.9.27's banner: over Kill Bill's buttons).
+    /// (TellGroupedOnce), which stays 6 s or more over the page (0.9.27's banner: over Kill Bill's buttons).
     /// Gone at once, its button unused, none left waiting under it.
     /// </summary>
     private void CloseNoticeForGallery()

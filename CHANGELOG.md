@@ -20,6 +20,7 @@
 - **The mouse wheel feels like in your other apps (Windows)**: every list starts and stops gently under the wheel, over the same distance as a page in your browser, instead of jumping forward at each notch.
 - **Discover no longer holds you back (Windows)**: open it and go to another tab at once, and the next page no longer catches while Discover gets ready behind it. Come back, and it is there as you left it, instead of being made again.
 - **No more error message for nothing in Discover (Windows)**: pressing Enter on a title while its name showed under the pointer could say “Something didn't go through”, though its page opened.
+- **Mira tells you things at the top, not at the bottom (Windows, Mac)**: the big card in the corner is gone. A small white capsule comes down in the middle of the window's top, red when something went wrong, with its button beside the words, and nothing of the page is hidden. And you no longer miss one: if you were in another app or away, it waits until you are back in front of Mira before it leaves.
 
 ## 0.9.34 — 2026-12-25
 
