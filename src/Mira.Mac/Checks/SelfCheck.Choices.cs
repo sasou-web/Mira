@@ -57,6 +57,15 @@ public static partial class SelfCheck
             // Alex again: the German chosen in the last second is there, and goes to Alex's Jellyfin.
             await OpenAsync(alex, "Alex"); var again = Uses(); var sent = await Until(() => Sent(alex, "audioLanguages") is not null, 10);
             check(again == german && sent && Sent(alex, "audioLanguages") == german.Item1 && Sent(alex, "autoSkip") is null, "profils : le choix fait juste avant de changer de profil n’est pas perdu", $"réglages {again}, Jellyfin {Sent(alex, "audioLanguages")}");
+
+            // A slow Jellyfin: Spanish chosen while it is asked, the profile left before it answers.
+            var spanish = (TrackLanguages.Audio("es", japaneseFirst: false), TrackLanguages.Subtitles("es"), false);
+            var answer = new TaskCompletionSource(); mock.SlowPreferences = (alex, answer.Task);
+            window.ChoicesChanged(); await Task.Delay(2500);
+            (window.Settings.AudioLanguage, window.Settings.SubtitleLanguage, window.Settings.AutoSkip) = spanish; window.ChoicesChanged(); await Task.Delay(2500);
+            await OpenAsync(MockJellyfin.UserId, "Contrôle"); back = Uses(); answer.SetResult(); mock.SlowPreferences = null; await Task.Delay(2500);
+            await OpenAsync(alex, "Alex"); again = Uses(); sent = await Until(() => Sent(alex, "audioLanguages") == spanish.Item1, 10);
+            check(back == french && Sent(MockJellyfin.UserId, "audioLanguages") == french.Item1 && again == spanish && sent, "profils : un choix fait pendant que Jellyfin tarde à répondre n’est pas perdu", $"premier compte {back}, Jellyfin {Sent(MockJellyfin.UserId, "audioLanguages")} ; Alex {again}, Jellyfin {Sent(alex, "audioLanguages")}");
         }
         finally
         {

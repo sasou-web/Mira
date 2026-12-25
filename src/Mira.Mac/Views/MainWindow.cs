@@ -520,7 +520,8 @@ public sealed partial class MainWindow : Window
     /// <summary>The account is left before the next sync: what was just changed is noted as its own, and goes to Jellyfin at its next opening.</summary>
     private async Task KeepChoicesAsync(Session session)
     {
-        var waiting = _choicesSoon.IsEnabled && !_choicesBusy; _choicesSoon.Stop();
+        // Jellyfin being asked right now is no reason to lose what was chosen since: that sync ends with the session.
+        var waiting = _choicesSoon.IsEnabled || _choicesAgain; _choicesSoon.Stop();
         if (waiting && AccountChoices.Of(Settings, session.Connection.UserId) is { } choices) await Task.Run(() => Errors.TryCache(() => AccountChoices.Keep(session.Store, choices)));
     }
     private async Task SyncChoicesAsync()

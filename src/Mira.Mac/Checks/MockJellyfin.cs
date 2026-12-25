@@ -50,6 +50,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public bool NoExtension { get; set; }
     /// <summary>What each account's Mira last wrote in its display preferences (« Tes choix gardés sur ton Jellyfin »), given back when it asks; null: nothing is kept.</summary>
     public Dictionary<string, string>? Preferences { get; set; }
+    /// <summary>An account whose preferences Jellyfin takes long to give: not before this ends.</summary>
+    public (string User, Task Until)? SlowPreferences { get; set; }
     /// <summary>The account's session ended on Jellyfin: every request of it answered 401.</summary>
     public bool Expired { get; set; }
     /// <summary>Genres besides the library's own three, for their row to be longer than the window.</summary>
@@ -297,6 +299,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         // This account's choices in Jellyfin (a collection's watch order…): none kept, a change taken; kept for each account while a check asks for it.
         if (path.StartsWith("DisplayPreferences/") && Preferences is { } kept && query["userId"] is { } whose)
         {
+            if (SlowPreferences is { } slow && slow.User == whose) await slow.Until.WaitAsync(cancellationToken);
             if (request.Method != HttpMethod.Get) { kept[whose] = await request.Content!.ReadAsStringAsync(cancellationToken); return new HttpResponseMessage(HttpStatusCode.NoContent); }
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(kept.GetValueOrDefault(whose, """{"CustomPrefs":{}}"""), Encoding.UTF8, "application/json") };
         }

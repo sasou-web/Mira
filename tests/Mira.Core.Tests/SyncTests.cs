@@ -518,6 +518,27 @@ internal static class SyncTests
             pc.Open("alex"); await pc.SyncAsync();
             Assert(jellyfin.Kept("alex") == (Japanese, "eng,en", true), "Alex's choices on Jellyfin: " + jellyfin.Kept("alex"));
         });
+        await Test("Tes choix gardés sur ton Jellyfin : un envoi refusé ou coupé ne fait pas passer les anciens réglages pour un choix fait ici", async () =>
+        {
+            const string Japanese = "jpn,ja,eng,en", French = "fre,fra,fr,eng,en", German = "ger,deu,de,eng,en";
+            var jellyfin = new AccountsOnJellyfin(); var pc = new SharedPc(jellyfin, Store, "refused-");
+            async Task<bool> StoppedAsync() { try { await pc.SyncAsync(); return false; } catch (HttpRequestException) { return true; } }
+            pc.Open("alex"); await pc.SyncAsync(); pc.Choose(Japanese, "eng,en", skip: false); await pc.SyncAsync();
+            // German on Alex's iPhone, then the openings skipped here: both to put together, and Jellyfin refuses what is sent.
+            jellyfin.Choose("alex", "audioLanguages", German); pc.Choose(Japanese, "eng,en", skip: true);
+            jellyfin.Sending = () => throw new HttpRequestException("refused");
+            var stopped = await StoppedAsync(); jellyfin.Sending = null;
+            await pc.SyncAsync();
+            Assert(stopped && pc.Uses == (German, "eng,en", true) && jellyfin.Kept("alex") == (German, "eng,en", true), $"After a refused sending ({stopped}): here {pc.Uses}, Jellyfin {jellyfin.Kept("alex")}");
+
+            // The same cut by the account being left, one more choice made as Jellyfin was told; Alex opened again at once
+            // (another address of the same Jellyfin, a party left).
+            jellyfin.Choose("alex", "subtitleLanguages", French); pc.Choose(Japanese, "eng,en", skip: true);
+            jellyfin.Sending = () => { pc.Choose(Japanese, "eng,en", skip: false); pc.Leave(); throw new HttpRequestException("cut"); };
+            stopped = await StoppedAsync(); jellyfin.Sending = null;
+            pc.Open("alex"); await pc.SyncAsync();
+            Assert(stopped && pc.Uses == (Japanese, French, false) && jellyfin.Kept("alex") == (Japanese, French, false), $"Left while Jellyfin was told ({stopped}): here {pc.Uses}, Jellyfin {jellyfin.Kept("alex")}");
+        });
         await Test("Tes choix gardés sur ton Jellyfin : réglages de la 0.9.34, qui ne disent pas à quel compte ils sont", async () =>
         {
             const string Japanese = "jpn,ja,eng,en", French = "fre,fra,fr,eng,en", German = "ger,deu,de,eng,en";
@@ -555,10 +576,12 @@ internal sealed class AccountsOnJellyfin
     private readonly Dictionary<string, string> _preferences = []; private readonly Dictionary<string, int> _posts = [];
     /// <summary>Done while Jellyfin answers, once: another profile opened meanwhile.</summary>
     public Action? Answering { get; set; }
+    /// <summary>Done as something is sent to Jellyfin, before it takes it: refused, or cut, by throwing.</summary>
+    public Action? Sending { get; set; }
     public int Posts(string account) => _posts.GetValueOrDefault(account);
     public JellyfinClient Client(string account) => new(new("http://localhost/", account, account, "secret", "pc"), new Handler(async request =>
     {
-        if (request.Method == HttpMethod.Post) { _preferences[account] = await request.Content!.ReadAsStringAsync(); _posts[account] = Posts(account) + 1; return new HttpResponseMessage(HttpStatusCode.NoContent); }
+        if (request.Method == HttpMethod.Post) { Sending?.Invoke(); _preferences[account] = await request.Content!.ReadAsStringAsync(); _posts[account] = Posts(account) + 1; return new HttpResponseMessage(HttpStatusCode.NoContent); }
         Answering?.Invoke();
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(_preferences.GetValueOrDefault(account, """{"Id":"x","CustomPrefs":{}}"""), Encoding.UTF8, "application/json") };
     }));
