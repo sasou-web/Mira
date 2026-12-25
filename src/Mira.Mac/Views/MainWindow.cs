@@ -406,6 +406,9 @@ public sealed partial class MainWindow : Window
         // Another account, a sign-out or a party asked for meanwhile: this one is closed again, never shown over it.
         if (turn != _sessionTurn || Session is not null) { await made.DisposeAsync(); return; }
         Session = made;
+        // Its own languages and intros, before any page shows or anything is compared with its Jellyfin: the ones here may
+        // be another profile's (AccountChoices.Open).
+        if (AccountChoices.Open(Settings, connection.UserId, made.KeptChoices)) Attempt(() => Profile.SaveSettings(Settings));
         if (handler is null)
         {
             var session = Session;
@@ -514,6 +517,12 @@ public sealed partial class MainWindow : Window
         if (Session is null || InParty) return;
         _choicesSoon.Stop(); _choicesSoon.Start();
     }
+    /// <summary>The account is left before the next sync: what was just changed is noted as its own, and goes to Jellyfin at its next opening.</summary>
+    private async Task KeepChoicesAsync(Session session)
+    {
+        var waiting = _choicesSoon.IsEnabled && !_choicesBusy; _choicesSoon.Stop();
+        if (waiting && AccountChoices.Of(Settings, session.Connection.UserId) is { } choices) await Task.Run(() => Errors.TryCache(() => AccountChoices.Keep(session.Store, choices)));
+    }
     private async Task SyncChoicesAsync()
     {
         if (Session is not { } session) return;
@@ -521,7 +530,7 @@ public sealed partial class MainWindow : Window
         _choicesBusy = true; _choicesAsked = DateTimeOffset.UtcNow;
         try
         {
-            var update = await AccountChoices.SyncAsync(session.Client, session.Store, () => (Settings.AudioLanguage, Settings.SubtitleLanguage, Settings.AutoSkip), session.Lifetime);
+            var update = await AccountChoices.SyncAsync(session.Client, session.Store, () => AccountChoices.Of(Settings, session.Connection.UserId), session.Lifetime);
             if (!ReferenceEquals(session, Session)) return;
             if (update.SettingsChanged)
             {
@@ -671,6 +680,7 @@ public sealed partial class MainWindow : Window
         await StopPlaybackAsync();
         Group.Gone();
         var session = Session; Session = null; SetPhoto(null);
+        if (session is not null) await KeepChoicesAsync(session);
         // Off this Mac first, so that quitting while Jellyfin is asked leaves no session saved; the keychain may ask the
         // person, never on the UI thread.
         await Task.Run(Profile.ClearConnection);
@@ -700,9 +710,9 @@ public sealed partial class MainWindow : Window
     private async Task CloseSessionAsync()
     {
         ++_sessionTurn;
-        Group.Gone(); _listening = false; _choicesSoon.Stop(); StopEpisodeNotices();
+        Group.Gone(); _listening = false; StopEpisodeNotices();
         ForgetOfflineState(); ForgetUnanswered(); ForgetAnimeLists();
-        if (Session is { } session) { Session = null; await session.DisposeAsync(); }
+        if (Session is { } session) { Session = null; await KeepChoicesAsync(session); await session.DisposeAsync(); }
     }
 
     // —— Navigation ——

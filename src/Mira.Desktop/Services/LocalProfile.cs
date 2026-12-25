@@ -153,7 +153,13 @@ public sealed class LocalProfile
     public PlayerSettings LoadSettings()
     {
         var path = Path.Combine(DirectoryPath, "settings.json");
-        try { return JsonSerializer.Deserialize<PlayerSettings>(File.ReadAllText(path), Json.Options) ?? new(); }
+        try
+        {
+            var settings = JsonSerializer.Deserialize<PlayerSettings>(File.ReadAllText(path), Json.Options) ?? new();
+            // Written by 0.9.34 or before: the languages and the intros in it are the account's that was signed in then.
+            if (settings.ChoicesOf.Length == 0) settings.ChoicesOf = LoadConnection()?.UserId ?? "";
+            return settings;
+        }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return new(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

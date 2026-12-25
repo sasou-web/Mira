@@ -207,6 +207,50 @@ public static class AccountChoices
         public bool SettingsChanged => AudioLanguage is not null || SubtitleLanguage is not null || AutoSkip is not null;
     }
 
+    /// <summary>The document this device keeps for the account of this store; null before its first sync, or unreadable.</summary>
+    public static JsonObject? Document(LibraryStore store)
+    {
+        try { return store.Load<JsonObject>(Kept); } catch (JsonException) { return null; }
+    }
+
+    /// <summary>
+    /// The settings of this device handed to the account just opened, before anything is compared with its Jellyfin. The
+    /// file is one for every account of the device (the profiles of a home, a friend's server), these choices are one
+    /// account's: another's are never this one's (they went to its Jellyfin as if it had made them, B1-11). It takes its
+    /// own, as this device last kept them (<paramref name="doc"/>), or Mira's when it never chose, as on the iPhone
+    /// (Preferences.use, I1-3). Settings that name no account go to the first one opened, unless this device already
+    /// keeps its choices. True: they changed hands, to be saved and shown.
+    /// </summary>
+    public static bool Open(PlayerSettings settings, string account, JsonNode? doc)
+    {
+        if (settings.ChoicesOf == account) return false;
+        if (settings.ChoicesOf.Length > 0 || Read(doc)["seen"]?.GetValueKind() == JsonValueKind.True)
+        {
+            var own = (JsonObject)Apply(doc)["settings"]!;
+            settings.AudioLanguage = (string?)own["audioLanguages"] ?? PlayerSettings.DefaultAudioLanguage;
+            settings.SubtitleLanguage = (string?)own["subtitleLanguages"] ?? PlayerSettings.DefaultSubtitleLanguage;
+            settings.AutoSkip = (bool?)own["autoSkip"] ?? false;
+        }
+        settings.ChoicesOf = account;
+        return true;
+    }
+
+    /// <summary>The choices the settings hold for this account; null when they are another's: nothing to compare then.</summary>
+    public static (string Audio, string Subtitles, bool AutoSkip)? Of(PlayerSettings settings, string account) =>
+        settings.ChoicesOf == account ? (settings.AudioLanguage, settings.SubtitleLanguage, settings.AutoSkip) : null;
+
+    /// <summary>
+    /// What changed on this device noted in the account's document, with its time, Jellyfin not asked: what a sync begins
+    /// with, and what an account left before its next sync needs, or its last change would go with the settings.
+    /// </summary>
+    public static JsonObject Keep(LibraryStore store, (string Audio, string Subtitles, bool AutoSkip) settings)
+    {
+        var doc = Document(store);
+        var mine = Capture(doc, Local(settings.Audio, settings.Subtitles, settings.AutoSkip, store.AllTracks(), store.HiddenFromResume()), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        if (!Same(mine, doc)) store.Save(Kept, mine);
+        return mine;
+    }
+
     /// <summary>What Mira for Windows and Mac use now, in the shape of <see cref="Capture"/>.</summary>
     public static JsonObject Local(string audioLanguage, string subtitleLanguage, bool autoSkip, IEnumerable<(string Series, TrackMemory Tracks)> tracks, IReadOnlyDictionary<string, DateTimeOffset> hidden)
     {
@@ -224,21 +268,20 @@ public static class AccountChoices
     /// <summary>
     /// Keeps this device and Jellyfin in step: what changed here goes to Jellyfin, what changed elsewhere comes here. The
     /// tracks and the titles removed are written to <paramref name="store"/>; the settings (read with <paramref name="settings"/>,
-    /// on the caller's thread) come back in the update, for the caller to use and save. Errors of the network or of the
-    /// store go to the caller.
+    /// on the caller's thread; null once they are another account's, <see cref="Of"/>: the sync stops there) come back in
+    /// the update, for the caller to use and save. Errors of the network or of the store go to the caller.
     /// </summary>
-    public static async Task<Update> SyncAsync(JellyfinClient client, LibraryStore store, Func<(string Audio, string Subtitles, bool AutoSkip)> settings, CancellationToken ct)
+    public static async Task<Update> SyncAsync(JellyfinClient client, LibraryStore store, Func<(string Audio, string Subtitles, bool AutoSkip)?> settings, CancellationToken ct)
     {
+        (string Audio, string Subtitles, bool AutoSkip) Current() => settings() ?? throw new OperationCanceledException();
         async Task<(JsonObject Local, (string Audio, string Subtitles, bool AutoSkip) Settings, List<string> Order)> ReadAsync()
         {
-            var current = settings();
+            var current = Current();
             var (tracks, hidden) = await Task.Run(() => (store.AllTracks(), store.HiddenFromResume()), ct);
             return (Local(current.Audio, current.Subtitles, current.AutoSkip, tracks, hidden), current, tracks.Select(x => x.Series).ToList());
         }
-        var doc = await Task.Run(() => store.Load<JsonObject>(Kept), ct);
-        var mine = Capture(doc, (await ReadAsync()).Local, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         // What changed here keeps its time even if Jellyfin does not answer now.
-        if (!Same(mine, doc)) await Task.Run(() => store.Save(Kept, mine), ct);
+        var before = Current(); var mine = await Task.Run(() => Keep(store, before), ct);
         var preferences = await client.ChoicesAsync(ct);
         var remote = Read(preferences["CustomPrefs"]?[Preference]);
         // A choice made here while Jellyfin answered counts too.

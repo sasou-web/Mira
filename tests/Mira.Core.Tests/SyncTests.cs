@@ -455,6 +455,144 @@ internal static class SyncTests
             update = await AccountChoices.SyncAsync(client, pc, () => ("fre,fra,fr", Subtitles, false), CancellationToken.None);
             Assert(update.AutoSkip == true && update.Hidden is { Count: 0 } && pc.HiddenFromResume().Count == 0, "PC after the Mac: " + update);
         });
+        await Test("Tes choix gardés sur ton Jellyfin : deux profils sur un PC, chacun garde ses langues et « Passer les génériques »", async () =>
+        {
+            const string Japanese = "jpn,ja,eng,en", French = "fre,fra,fr,eng,en", German = "ger,deu,de,eng,en";
+            var jellyfin = new AccountsOnJellyfin(); var pc = new SharedPc(jellyfin, Store, "profiles-");
+            // Alex on this PC: Japanese first, the openings skipped.
+            pc.Open("alex"); await pc.SyncAsync();
+            pc.Choose(Japanese, "eng,en", skip: true); await pc.SyncAsync();
+            Assert(jellyfin.Kept("alex") == (Japanese, "eng,en", true), "Alex's choices on Jellyfin: " + jellyfin.Kept("alex"));
+
+            // Sam's profile, who never chose anything: Mira's own settings, and nothing sent in Sam's name.
+            pc.Open("sam");
+            Assert(pc.Uses == (PlayerSettings.DefaultAudioLanguage, PlayerSettings.DefaultSubtitleLanguage, false), "Sam's profile opened with: " + pc.Uses);
+            await pc.SyncAsync();
+            Assert(jellyfin.Posts("sam") == 0, "Sent for Sam, who chose nothing: " + jellyfin.Kept("sam"));
+            pc.Choose(French, "fre,fra,fr", skip: false); await pc.SyncAsync();
+            Assert(jellyfin.Kept("sam") == (French, "fre,fra,fr", null), "Sam's choices on Jellyfin: " + jellyfin.Kept("sam"));
+
+            // Back to Alex, nothing touched: Alex's at once, before Jellyfin is asked, and Jellyfin is told nothing.
+            var posts = jellyfin.Posts("alex");
+            pc.Open("alex");
+            Assert(pc.Uses == (Japanese, "eng,en", true), "Back to Alex's profile, this PC uses: " + pc.Uses);
+            await pc.SyncAsync();
+            Assert(pc.Uses == (Japanese, "eng,en", true) && jellyfin.Kept("alex") == (Japanese, "eng,en", true) && jellyfin.Posts("alex") == posts, $"Back to Alex's profile, Jellyfin has: {jellyfin.Kept("alex")}, told {jellyfin.Posts("alex") - posts} time(s)");
+
+            // Alex's iPhone changed the audio while Sam watched here: it wins over what this PC had kept.
+            pc.Open("sam"); await pc.SyncAsync();
+            jellyfin.Choose("alex", "audioLanguages", German);
+            pc.Open("alex"); await pc.SyncAsync();
+            Assert(pc.Uses == (German, "eng,en", true) && jellyfin.Kept("alex") == (German, "eng,en", true), $"After the iPhone: here {pc.Uses}, Jellyfin {jellyfin.Kept("alex")}");
+
+            // Noa, never opened here, who chose on another device: hers come, nothing goes.
+            jellyfin.Choose("noa", "subtitleLanguages", German);
+            pc.Open("noa"); await pc.SyncAsync();
+            Assert(pc.Uses == (PlayerSettings.DefaultAudioLanguage, German, false) && jellyfin.Posts("noa") == 0, $"Noa's profile: {pc.Uses}, told {jellyfin.Posts("noa")} time(s)");
+
+            // Chosen just before the profile is left, no sync yet: kept with its account, sent at its next opening.
+            pc.Choose(French, German, skip: false); pc.Leave(); pc.Open("sam");
+            Assert(pc.Uses == (French, "fre,fra,fr", false), "Sam after Noa: " + pc.Uses);
+            await pc.SyncAsync(); pc.Open("noa");
+            Assert(pc.Uses == (French, German, false), "Noa's last choice, made as her profile was left: " + pc.Uses);
+            await pc.SyncAsync();
+            Assert(jellyfin.Kept("noa") == (French, German, null), "Noa's last choice on Jellyfin: " + jellyfin.Kept("noa"));
+
+            // A month without Alex's profile: what this PC kept of it is not forgotten with the pages.
+            pc.Cache("alex").Prune(DateTimeOffset.UtcNow.AddDays(31)); pc.Open("alex");
+            Assert(pc.Uses == (German, "eng,en", true), "Alex after a month away: " + pc.Uses);
+        });
+        await Test("Tes choix gardés sur ton Jellyfin : le profil change pendant que Jellyfin répond, rien de l'un n'est noté pour l'autre", async () =>
+        {
+            const string Japanese = "jpn,ja,eng,en", French = "fre,fra,fr,eng,en";
+            var jellyfin = new AccountsOnJellyfin(); var pc = new SharedPc(jellyfin, Store, "late-");
+            pc.Open("sam"); pc.Choose(French, "fre,fra,fr", skip: false); await pc.SyncAsync();
+            pc.Leave(); pc.Open("alex"); pc.Choose(Japanese, "eng,en", skip: true); await pc.SyncAsync();
+            var posts = jellyfin.Posts("alex");
+            jellyfin.Answering = () => pc.Open("sam");
+            var stopped = false;
+            try { await pc.SyncAsync(); } catch (OperationCanceledException) { stopped = true; }
+            jellyfin.Answering = null;
+            var kept = AccountChoices.Apply(AccountChoices.Document(pc.Cache("alex")))["settings"]!;
+            Assert(stopped && (string?)kept["audioLanguages"] == Japanese && jellyfin.Posts("alex") == posts, $"Alex's kept audio: {kept["audioLanguages"]}, told {jellyfin.Posts("alex") - posts} time(s), stopped {stopped}");
+            pc.Open("alex"); await pc.SyncAsync();
+            Assert(jellyfin.Kept("alex") == (Japanese, "eng,en", true), "Alex's choices on Jellyfin: " + jellyfin.Kept("alex"));
+        });
+        await Test("Tes choix gardés sur ton Jellyfin : réglages de la 0.9.34, qui ne disent pas à quel compte ils sont", async () =>
+        {
+            const string Japanese = "jpn,ja,eng,en", French = "fre,fra,fr,eng,en", German = "ger,deu,de,eng,en";
+            static PlayerSettings Old(string audio, bool skip = false) => JsonSerializer.Deserialize<PlayerSettings>(JsonSerializer.Serialize(new { AudioLanguage = audio, SubtitleLanguage = "eng,en", AutoSkip = skip }), Mira.Core.Json.Options)!;
+            Assert(Old(French).ChoicesOf == "" && JsonSerializer.Deserialize<PlayerSettings>(JsonSerializer.Serialize(new PlayerSettings { ChoicesOf = "alex" }, Mira.Core.Json.Options), Mira.Core.Json.Options)!.ChoicesOf == "alex", "The account of the settings, read and kept");
+
+            // One account, as nearly everyone: signed in when the previous version closed (LoadSettings says whose they are),
+            // with a change of its last second. Nothing moves here, and that change goes to Jellyfin.
+            var jellyfin = new AccountsOnJellyfin(); var pc = new SharedPc(jellyfin, Store, "one-") { Settings = Old(French) };
+            pc.Settings.ChoicesOf = "alex"; pc.Open("alex"); await pc.SyncAsync();
+            pc.Settings = Old(French, skip: true); pc.Settings.ChoicesOf = "alex";
+            pc.Open("alex"); await pc.SyncAsync();
+            Assert(pc.Uses == (French, "eng,en", true) && jellyfin.Kept("alex") == (French, "eng,en", true), $"One account: here {pc.Uses}, Jellyfin {jellyfin.Kept("alex")}");
+
+            // Signed out before the update: the first account opened takes them. Never opened here, what its Jellyfin keeps wins…
+            jellyfin = new(); jellyfin.Choose("alex", "audioLanguages", German);
+            pc = new SharedPc(jellyfin, Store, "first-") { Settings = Old(French) }; pc.Open("alex");
+            Assert(pc.Uses == (French, "eng,en", false) && pc.Settings.ChoicesOf == "alex", "First account opened: " + pc.Uses);
+            await pc.SyncAsync();
+            Assert(pc.Uses == (German, "eng,en", false) && jellyfin.Kept("alex").Audio == German, $"Jellyfin's, newer: here {pc.Uses}, Jellyfin {jellyfin.Kept("alex")}");
+            // … and with nothing on Jellyfin, they stay.
+            jellyfin = new(); pc = new SharedPc(jellyfin, Store, "kept-") { Settings = Old(French) }; pc.Open("alex"); await pc.SyncAsync();
+            Assert(pc.Uses == (French, "eng,en", false) && jellyfin.Kept("alex").Audio == French, $"Kept: here {pc.Uses}, Jellyfin {jellyfin.Kept("alex")}");
+
+            // An account this PC already knows: what it kept of it, not whatever the file holds (another profile's, or
+            // Mira's own after a file that could not be read).
+            pc.Settings = Old(Japanese, skip: true); pc.Open("alex"); await pc.SyncAsync();
+            Assert(pc.Uses == (French, "eng,en", false) && jellyfin.Kept("alex") == (French, "eng,en", null), $"Already known here: {pc.Uses}, Jellyfin {jellyfin.Kept("alex")}");
+        });
+    }
+}
+/// <summary>What Jellyfin keeps for each account (its display preferences « mira »), as « Tes choix gardés » reads and writes it.</summary>
+internal sealed class AccountsOnJellyfin
+{
+    private readonly Dictionary<string, string> _preferences = []; private readonly Dictionary<string, int> _posts = [];
+    /// <summary>Done while Jellyfin answers, once: another profile opened meanwhile.</summary>
+    public Action? Answering { get; set; }
+    public int Posts(string account) => _posts.GetValueOrDefault(account);
+    public JellyfinClient Client(string account) => new(new("http://localhost/", account, account, "secret", "pc"), new Handler(async request =>
+    {
+        if (request.Method == HttpMethod.Post) { _preferences[account] = await request.Content!.ReadAsStringAsync(); _posts[account] = Posts(account) + 1; return new HttpResponseMessage(HttpStatusCode.NoContent); }
+        Answering?.Invoke();
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(_preferences.GetValueOrDefault(account, """{"Id":"x","CustomPrefs":{}}"""), Encoding.UTF8, "application/json") };
+    }));
+    /// <summary>What it keeps of an account's settings; null: nothing.</summary>
+    public (string? Audio, string? Subtitles, bool? Skip) Kept(string account)
+    {
+        var settings = AccountChoices.Read(JsonNode.Parse(_preferences.GetValueOrDefault(account, "{}"))?["CustomPrefs"]?[AccountChoices.Preference])["settings"]!;
+        return ((string?)settings["audioLanguages"]?["value"], (string?)settings["subtitleLanguages"]?["value"], (bool?)settings["autoSkip"]?["value"]);
+    }
+    /// <summary>A choice made now on another device of the account.</summary>
+    public void Choose(string account, string setting, string value)
+    {
+        var whole = JsonNode.Parse(_preferences.GetValueOrDefault(account, """{"Id":"x","CustomPrefs":{}}"""))!;
+        var choices = AccountChoices.Read(whole["CustomPrefs"]![AccountChoices.Preference]);
+        choices["settings"]![setting] = new JsonObject { ["value"] = value, ["at"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 1 };
+        whole["CustomPrefs"]![AccountChoices.Preference] = choices.ToJsonString(); _preferences[account] = whole.ToJsonString();
+    }
+}
+/// <summary>A PC as Mira for Windows and Mac hold it: one file of settings for every account opened on it, one cache for each.</summary>
+internal sealed class SharedPc(AccountsOnJellyfin jellyfin, Func<string, LibraryStore> store, string name)
+{
+    private string _account = "";
+    public PlayerSettings Settings { get; set; } = new();
+    public (string Audio, string Subtitles, bool Skip) Uses => (Settings.AudioLanguage, Settings.SubtitleLanguage, Settings.AutoSkip);
+    public LibraryStore Cache(string account) => store(name + account);
+    public void Open(string account) { _account = account; AccountChoices.Open(Settings, account, AccountChoices.Document(Cache(account))); }
+    public void Leave() { if (AccountChoices.Of(Settings, _account) is { } choices) AccountChoices.Keep(Cache(_account), choices); }
+    // Two choices in the same millisecond would be a tie, which a person never makes.
+    public void Choose(string audio, string subtitles, bool skip) { Thread.Sleep(5); (Settings.AudioLanguage, Settings.SubtitleLanguage, Settings.AutoSkip) = (audio, subtitles, skip); }
+    public async Task SyncAsync()
+    {
+        var account = _account; using var client = jellyfin.Client(account);
+        var update = await AccountChoices.SyncAsync(client, Cache(account), () => AccountChoices.Of(Settings, account), CancellationToken.None);
+        (Settings.AudioLanguage, Settings.SubtitleLanguage, Settings.AutoSkip) = (update.AudioLanguage ?? Settings.AudioLanguage, update.SubtitleLanguage ?? Settings.SubtitleLanguage, update.AutoSkip ?? Settings.AutoSkip);
     }
 }
 /// <summary>A clock the tests move by hand.</summary>

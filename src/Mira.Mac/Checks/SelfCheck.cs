@@ -250,6 +250,14 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=choices: two accounts, each with its languages, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "choices")
+            {
+                await ChoicesAsync(window, mock, Check);
+                exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             if (mock is not null) Check(home.Continue.Any(x => x.Id == "movie-1"), "accueil : continuer à regarder", string.Join(", ", home.Continue.Select(x => x.Name)));
             await Task.Delay(1500); Capture(window, output, "02-home");
             // « Regarder ensemble »: a group open on Jellyfin, a chip on the banner, no row moved; this account's own said so.
@@ -2207,6 +2215,9 @@ public static partial class SelfCheck
                 await window.ActivateAsync(new Connection(MockJellyfin.Server, MockJellyfin.UserId, "Contrôle", "check-token", window.Profile.DeviceId), mock);
                 await Until(() => window.Current is HomePage, 10);
             }
+
+            // —— Two accounts, as a home's profiles: each with its languages and « Skip intros » ——
+            if (mock is not null) await ChoicesAsync(window, mock, Check);
 
             // —— « Lire sur… » from another device while the window is in the Dock: back as from the Dock icon ——
             if (mock is not null)

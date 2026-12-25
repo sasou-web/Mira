@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Threading;
 using Mira.Core;
@@ -25,6 +26,33 @@ public partial class MainWindow
         if (_demo || OwnClient is null || _store is null) return;
         _choicesSoon.Stop(); _choicesSoon.Start();
     }
+    /// <summary>
+    /// The account just opened takes its own languages and intros, before anything is compared with its Jellyfin: the
+    /// ones here may be another profile's (<see cref="AccountChoices.Open"/>). Réglages open behind the sign-in shows
+    /// them too, or leaving it would write back those of the account before.
+    /// </summary>
+    private void OpenChoices(string account, JsonObject? kept)
+    {
+        if (!AccountChoices.Open(_settings, account, kept)) return;
+        if (SettingsOverlay.Visibility == Visibility.Visible)
+        {
+            _settingsBusy = true;
+            AudioLanguageBox.Text = _settings.AudioLanguage; SubtitleLanguageBox.Text = _settings.SubtitleLanguage; AutoSkipCheck.IsChecked = _settings.AutoSkip;
+            ShowLanguageChoices();
+            _settingsBusy = false;
+            LanguageChoice_Changed(this, null!);
+        }
+        TrySaveSettings();
+    }
+    /// <summary>The account is left before the next sync: what was just changed is noted as its own, and goes to Jellyfin at its next opening.</summary>
+    private async Task KeepChoicesAsync()
+    {
+        if (OwnClient is not { } client || _store is not { } store) return;
+        // Changed on Réglages a moment ago, not applied yet.
+        AutoSaveSettings();
+        var waiting = _choicesSoon.IsEnabled && !_choicesBusy; _choicesSoon.Stop();
+        if (waiting && AccountChoices.Of(_settings, client.Connection.UserId) is { } choices) await Task.Run(() => TryCache(() => AccountChoices.Keep(store, choices)));
+    }
     private async Task SyncChoicesAsync()
     {
         if (_demo || _closing || OwnClient is not { } client || _store is not { } store) return;
@@ -32,7 +60,7 @@ public partial class MainWindow
         _choicesBusy = true; _choicesAsked = DateTimeOffset.UtcNow;
         try
         {
-            var update = await AccountChoices.SyncAsync(client, store, () => (_settings.AudioLanguage, _settings.SubtitleLanguage, _settings.AutoSkip), _connectionLifetime.Token);
+            var update = await AccountChoices.SyncAsync(client, store, () => AccountChoices.Of(_settings, client.Connection.UserId), _connectionLifetime.Token);
             if (ReferenceEquals(client, _client) && !_closing) UseChoices(update);
         }
         // Jellyfin or the disk not answering now: what changed here keeps its time for the next try.

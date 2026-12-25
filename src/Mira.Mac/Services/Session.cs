@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using Mira.Core;
 using Mira.Core.Tailscale;
@@ -14,6 +15,8 @@ public sealed class Session : IAsyncDisposable
 {
     public JellyfinClient Client { get; }
     public LibraryStore Store { get; }
+    /// <summary>The account's choices as this Mac last kept them, read as its cache opened (<see cref="AccountChoices.Open"/>).</summary>
+    public JsonObject? KeptChoices { get; }
     public SyncService Sync { get; }
     public Images Images { get; }
     /// <summary>The room titles take on the server, kept for the pages (TitleStorage).</summary>
@@ -27,6 +30,7 @@ public sealed class Session : IAsyncDisposable
     {
         // The cache first: when even a new one cannot be written, nothing else has been opened.
         Store = new LibraryStore(profile.DirectoryPath, AccountData.LibraryProfile(connection));
+        KeptChoices = AccountChoices.Document(Store);
         Client = new JellyfinClient(connection, handler);
         Sync = new SyncService(Client, Store);
         Images = new Images(Client, profile.DirectoryPath) { WarmDetails = WarmDetailsAsync };

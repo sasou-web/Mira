@@ -117,6 +117,20 @@ await Test("Préférences : migration des anciens réglages et persistance de l�
     Assert(!restored.ShowProgress && restored.ReduceMotion && !restored.HeroAutoPlay && restored.PosterDensity == "Compact" && !restored.RememberPosition && restored.AudioLanguage == "eng,en", "Preferences were not persisted");
     return Task.CompletedTask;
 });
+await Test("Préférences : les langues de la 0.9.34 sont au compte dont la session est gardée ici", () =>
+{
+    var profile = new LocalProfile(Path.Combine(testRoot, "choices-of"));
+    File.WriteAllText(Path.Combine(profile.DirectoryPath, "settings.json"), "{\"AudioLanguage\":\"fre,fra,fr\",\"AutoSkip\":true}");
+    var signedOut = profile.LoadSettings();
+    Assert(signedOut is { AudioLanguage: "fre,fra,fr", AutoSkip: true, ChoicesOf: "" }, $"No session kept, yet the settings are said to be of “{signedOut.ChoicesOf}”");
+    profile.SaveConnection(new Connection("http://localhost/", "alex", "Alex", "test-token", profile.DeviceId));
+    var alex = profile.LoadSettings();
+    Assert(alex is { AudioLanguage: "fre,fra,fr", AutoSkip: true, ChoicesOf: "alex" }, $"Alex signed in, the settings of “{alex.ChoicesOf}”");
+    // Once said, they stay that account's: a session saved for another one does not hand them over.
+    profile.SaveSettings(alex); profile.SaveConnection(new Connection("http://localhost/", "sam", "Sam", "test-token", profile.DeviceId));
+    Assert(profile.LoadSettings().ChoicesOf == "alex", "Alex's settings given to Sam at the next start");
+    return Task.CompletedTask;
+});
 await Test("qBittorrent : le programme qui écoute sur un port lu dans la table de Windows, un disque absent injoignable", () =>
 {
     var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
