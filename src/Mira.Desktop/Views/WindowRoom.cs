@@ -102,7 +102,8 @@ public static class WindowRoom
         // From a little over the pointer down to the tooltip: over it, it stays off the pointer.
         else { var from = Pointer() - new Vector(0, 6 * around.Dpi.DpiScaleY); anchor = new Rect(from, new Size(0, Math.Max(0, wanted.Top - from.Y))); }
         var at = Keep(target, wanted, anchor, menu: true);
-        popup.SetCurrentValue(Popup.CustomPopupPlacementCallbackProperty, new CustomPopupPlacementCallback((_, _, offset) => [new(at - (Vector)target.PointToScreen(offset), PopupPrimaryAxis.None)]));
+        // Its control can leave before it does (a card, once its page is open): no place given then, WPF keeps the one it had.
+        popup.SetCurrentValue(Popup.CustomPopupPlacementCallbackProperty, new CustomPopupPlacementCallback((_, _, offset) => PresentationSource.FromVisual(target) is null ? [] : [new(at - (Vector)target.PointToScreen(offset), PopupPrimaryAxis.None)]));
         popup.SetCurrentValue(Popup.PlacementProperty, PlacementMode.Custom);
     }
     /// <summary>Shown again elsewhere, a tooltip starts from its own place.</summary>
