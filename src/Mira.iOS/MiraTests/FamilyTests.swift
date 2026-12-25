@@ -123,10 +123,13 @@ struct FamilyTests {
         let answer = try HomeAPI.decoder.decode(HomeAnswer.self, from: Data(joined.utf8))
         #expect(answer.token == "t0k3n" && answer.deviceId == "mira-home-0011")
         #expect(answer.profiles?.map(\.name) == ["Sam", "Lina"] && answer.profiles?[1].pin == true && answer.profiles?[1].imageTag == "x9")
-        let settings = #"{"home":true,"changed":"2026-11-19T13:26:08.1234567+00:00","minPassword":8,"profiles":[{"id":"a1","name":"Sam","imageTag":null,"admin":false,"disabled":false,"offered":true,"pin":false,"allLibraries":true,"maxRating":"PG-13"}],"devices":[{"id":"d1","name":"Mira on iPhone","joined":"2026-11-19T13:26:08Z","seen":"2026-11-19T14:00:00.5Z","profile":"a1","profileName":"Sam"}]}"#
+        let settings = #"{"home":true,"changed":"2026-11-19T13:26:08.1234567+00:00","minPassword":8,"stays":true,"profiles":[{"id":"a1","name":"Sam","imageTag":null,"admin":false,"disabled":false,"offered":true,"pin":false,"allLibraries":true,"maxRating":"PG-13"}],"devices":[{"id":"d1","name":"Mira on iPhone","joined":"2026-11-19T13:26:08Z","seen":"2026-11-19T14:00:00.5Z","profile":"a1","profileName":"Sam"}]}"#
         let home = try HomeAPI.decoder.decode(HomeSettings.self, from: Data(settings.utf8))
         #expect(home.home && home.profiles.first?.maxRating == "PG-13" && home.devices.first?.profileName == "Sam")
         #expect(home.changed != nil && home.devices.first?.seen != nil, "The extension's dates, with fractions of a second or not")
+        #expect(home.stays == true)
+        let older = try HomeAPI.decoder.decode(HomeSettings.self, from: Data(settings.replacingOccurrences(of: #""stays":true,"#, with: "").utf8))
+        #expect(older.stays == nil, "An extension that signs every device out")
     }
 
     // The short links (JoinLink of Core), as the extension makes them: kind, 100.88.12.34, port, the key without

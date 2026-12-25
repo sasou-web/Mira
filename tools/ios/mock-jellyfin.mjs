@@ -15,7 +15,7 @@
 // /Mock/Mark?name=… notes when a moment of a filmed test came (/Mock/Marks, read by ios.yml to cut the film).
 // « Le foyer » (/Mira/home of the extension): /Mock/Home turns a home on, password « family-home », two profiles: Sam
 // (the account's own id, no PIN) and Lina (PIN 2580, 5 tries); /Mock/HomeLog lists what the family's side was asked
-// (join, open, leave). Without it, /Mira/home is Jellyfin's own 404, as on a server without the extension.
+// (join, open, leave); POST /Mock/HomeOff has its administrator turn it off. Without it, /Mira/home is Jellyfin's own 404, as on a server without the extension.
 // With a home on, this Jellyfin says its address is the next port (18098), where it answers too: POST /Mock/Moved cuts
 // the first port but for /Mock's, as when the box gives Jellyfin's PC another address, until /Mock/Up.
 // /Mock/Asked, the last 60 requests with their second and port: what a failed test says of them.
@@ -116,7 +116,7 @@ let lateSeasons = 0;
 // « Le foyer »: off until /Mock/Home; its devices by home token.
 const ACCOUNT_ID = 'f0e1d2c3b4a5968778695a4b3c2d1e0f', LINA_ID = 'e2d3c4b5a6978877695a4b3c2d1e0f1a';
 const homeProfiles = [{ id: ACCOUNT_ID, name: 'Sam', imageTag: null, pin: false }, { id: LINA_ID, name: 'Lina', imageTag: null, pin: true }];
-let homeOn = false, homeTries = 5, moved = false;
+let homeOn = false, homeGone = false, homeTries = 5, moved = false;
 const asked = [];
 const homeDevices = new Map(), homeLog = [];
 const marks = [];
@@ -516,7 +516,7 @@ const server = http.createServer(async (req, res) => {
     if (revoked) for (const socket of sockets) socket.destroy();
     if (down) for (const socket of sockets) socket.destroy();
     if (path === '/Mock/Up') {
-      administrator = extension = homeOn = discoverOn = seasonSync = false; homeTries = 5; arriving = live = null; arrivingLog.length = 0; lists = null; listsLog.length = 0; moved = false;
+      administrator = extension = homeOn = homeGone = discoverOn = seasonSync = false; homeTries = 5; arriving = live = null; arrivingLog.length = 0; lists = null; listsLog.length = 0; moved = false;
       if (shortEpisodes) { shortEpisodes = false; for (const [n, x] of episodes.entries()) Object.assign(x, episodesAsMade[n]); } homeDevices.clear(); pageSize = pageFails = lateSeasons = subtitleMisses = 0;
       boxSets.splice(0, boxSets.length, ...firstBoxSets());
     }
@@ -544,7 +544,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && path === '/Mock/Arriving') { arriving = downloadsUnderWay(); live = null; arrivingLog.length = 0; discoverOn = extension = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Arrived') { if (live) live.seconds = Number(q.get('seconds') ?? 1e6); return send(res, 204, undefined); }
   if (path === '/Mock/ArrivingLog') return send(res, 200, arrivingLog);
-  if (req.method === 'POST' && path === '/Mock/Home') { homeOn = true; homeTries = 5; return send(res, 204, undefined); }
+  if (req.method === 'POST' && path === '/Mock/HomeOff') { homeOn = false; homeGone = true; homeDevices.clear(); return send(res, 204, undefined); }
+  if (req.method === 'POST' && path === '/Mock/Home') { homeOn = true; homeGone = false; homeTries = 5; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Moved') { moved = true; for (const socket of sockets) if (socket.localPort === port) socket.destroy(); return send(res, 204, undefined); }
   if (path === '/Mock/HomeLog') return send(res, 200, homeLog);
   if (path === '/Mock/Mark' && req.method === 'POST') { marks.push({ name: q.get('name') ?? '', at: Date.now() }); return send(res, 204, undefined); }
@@ -614,11 +615,12 @@ const server = http.createServer(async (req, res) => {
   }
   // « Le foyer », the family's side: no Jellyfin session, the home token in X-Mira-Home (HomeController of the extension).
   if (url.pathname === '/Mira/home' || url.pathname.startsWith('/Mira/home/') && !['/Mira/home/settings', '/Mira/home/tailnet'].includes(url.pathname) && !/^\/Mira\/home\/(profiles\/[^/]+|password|devices\/)/.test(url.pathname)) {
-    if (!homeOn) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
-    if (url.pathname === '/Mira/home') return send(res, 200, { home: true });
+    if (!homeOn && !homeGone) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
+    if (url.pathname === '/Mira/home') return send(res, 200, { home: homeOn });
     const body = JSON.parse(raw || '{}');
     if (url.pathname === '/Mira/home/join' && req.method === 'POST') {
       homeLog.push({ what: 'join', name: body.name ?? '' });
+      if (homeGone) return send(res, 404, { error: 'This Jellyfin has no home.' });
       if (body.password !== 'family-home') return send(res, 401, { error: 'That’s not the home’s password.' });
       const token = randomUUID().replaceAll('-', '');
       const deviceId = 'mira-home-' + createHash('sha256').update(body.device ?? '').digest('hex').slice(0, 16);
@@ -749,7 +751,7 @@ const server = http.createServer(async (req, res) => {
       ...homeProfiles.map((x) => ({ id: x.id, name: x.name, imageTag: null, admin: false, disabled: false, offered: true, pin: x.pin, allLibraries: x.pin, maxRating: x.pin ? null : 'PG-13' }))];
     const devices = [...homeDevices.values()].map((x, i) => ({ id: `device${i}`, name: x.name, joined: new Date().toISOString(), seen: new Date().toISOString(), profile: x.profile,
       profileName: homeProfiles.find((p) => p.id === x.profile)?.name ?? null }));
-    return send(res, 200, { home: homeOn, changed: new Date().toISOString(), minPassword: 8, profiles: accounts, devices });
+    return send(res, 200, { home: homeOn, changed: new Date().toISOString(), minPassword: 8, stays: devices.some((x) => x.profile), profiles: accounts, devices });
   }
   if (url.pathname === '/Mira/home/tailnet') {
     return send(res, 200, { connected: false, server: '100.88.12.34', port: 8096, policy: null,

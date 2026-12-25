@@ -69,7 +69,7 @@ struct HomeSettingsView: View {
         .confirmationDialog(String(localized: "Change the home password?"), isPresented: $askChange, titleVisibility: .visible) {
             Button("Change") { Task { await setPassword(password) } }
         } message: {
-            Text("The home’s other devices will need to type the new one.")
+            Text(verbatim: HomeText.typeAgain(settings?.stays == true))
         }
         .confirmationDialog(String(localized: "Turn off the home?"), isPresented: $askOff, titleVisibility: .visible) {
             Button("Turn off", role: .destructive) { Task { await setPassword(nil) } }
@@ -124,7 +124,8 @@ struct HomeSettingsView: View {
         } header: {
             Text(verbatim: HomeText.password)
         } footer: {
-            settings.home ? Text("Your family types it once per device, then picks their profile. Changing it signs every device out of the home.")
+            settings.home ? (settings.stays == true ? Text("Your family types it once per device, then picks their profile. Changing it signs the other devices out.")
+                : Text("Your family types it once per device, then picks their profile. Changing it signs every device out of the home."))
                 : Text("One password for the whole family: on a device, it opens “Who’s watching?” with the profiles you pick below. An administrator is one of them only with a PIN.")
         }
         .listRowBackground(Palette.surface)

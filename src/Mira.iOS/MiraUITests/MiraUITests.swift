@@ -1622,6 +1622,33 @@ final class MiraUITests: MiraUITestCase {
         capture("86-home-left")
     }
 
+    /// The home turned off by its administrator while this iPhone is on « Who's watching? »: a profile touched brings the
+    /// usual sign-in, which says why, on the account's step (its server is known); no home password asked for a home that has none.
+    @MainActor
+    func testHomeTurnedOff() throws {
+        mock("/Mock/Home")
+        let app = launch(language: "en", locale: "en_US")
+        let address = app.textFields["login.address"]
+        XCTAssertTrue(address.waitForExistence(timeout: 10), "No sign-in screen")
+        enter(Self.server, into: address)
+        tapWhenEnabled(app.buttons["login.continue"], else: signInShows(app))
+        let password = app.secureTextFields["family.password"]
+        XCTAssertTrue(password.waitForExistence(timeout: 15), "The server's home was not offered")
+        focus(password)
+        password.typeText("family-home")
+        app.buttons["family.continue"].tap()
+        XCTAssertTrue(app.staticTexts["family.hall"].waitForExistence(timeout: 15), "Joining did not open « Who's watching? »")
+        dismissSavePassword(app, timeout: 4)
+        mock("/Mock/HomeOff")
+        app.buttons["family.profile.Sam"].tap()
+        let said = app.descendants(matching: .any)["login.message"]
+        XCTAssertTrue(said.waitForExistence(timeout: 15) && said.label.contains("turned off"), "The home turned off is not said. \(shown(app, ["StaticText", "Button", "TextField"]))")
+        XCTAssertFalse(app.descendants(matching: .any)["family.join"].exists, "The password of a home that is off is asked")
+        XCTAssertTrue(app.textFields["login.username"].exists, "The sign-in no longer has its server: \(signInShows(app))")
+        settle()
+        capture("87-home-turned-off")
+    }
+
     /// What the stand-in's home was asked (join, open, leave), in order.
     private func homeLog() -> [[String: Any]] {
         guard let data = try? Data(contentsOf: URL(string: "http://\(Self.server)/Mock/HomeLog")!),

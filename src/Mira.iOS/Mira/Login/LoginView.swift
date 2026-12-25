@@ -53,6 +53,10 @@ struct LoginView: View {
             focus = address.isEmpty ? .address : nil
             if let link = app.connectLink { Task { await connect(link) } }
         }
+        // Said while this page is already there, under « Who's watching? » (a home turned off).
+        .onChange(of: app.notice) { _, said in
+            if let said { message = said }
+        }
         .onChange(of: app.connectLink) { _, link in
             if let link { Task { await connect(link) } }
         }

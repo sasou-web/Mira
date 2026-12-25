@@ -31,6 +31,11 @@ enum HomeText {
     static func reaching(_ name: String) -> String { String(localized: "Connecting to \(name)’s home network…") }
     static var noNode: String { String(localized: "Mira can’t reach this home from this iPhone right now. Close Mira and open it again.") }
     static func removed(_ name: String) -> String { String(localized: "This iPhone is no longer in \(name)’s home. To come back, ask for a new home link.") }
+    /// Before a new home password: whether the device it is changed from stays in (`stays` of Mira/home/settings).
+    static func typeAgain(_ stays: Bool) -> String {
+        stays ? String(localized: "The home’s other devices will need to type the new one.") : String(localized: "Every device in the home will need to type the new one.")
+    }
+    static func turnedOffSignIn(_ name: String) -> String { String(localized: "\(name)’s home has been turned off. Sign in with your own Jellyfin account.") }
     static func left(_ name: String) -> String { String(localized: "This iPhone left \(name)’s home.") }
     static func leftHere(_ name: String) -> String {
         String(localized: "This iPhone left \(name)’s home here; the server didn’t hear it: its administrator can remove it in Settings → Family.")
