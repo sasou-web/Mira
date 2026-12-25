@@ -252,6 +252,24 @@ public partial class MainWindow
             require(Inside(said) && said.Bottom <= low.Y, $"a tooltip at the bottom right corner stays in the window, over the pointer ({Say(said)}; pointer {low.X:0},{low.Y:0})");
             tip.IsOpen = false; await Task.Delay(200);
 
+            // Its control gone while it is open (Enter on a card of Discover, its page over it): it stays where it is, no error (Dell, 2026-12-25).
+            var leaving = new Button { Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
+            Grid.SetRowSpan(leaving, 9); Grid.SetColumnSpan(leaving, 9); home.Children.Add(leaving); UpdateLayout();
+            Exception? thrown = null;
+            void Threw(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e) { thrown ??= e.Exception; e.Handled = true; }
+            Dispatcher.UnhandledException += Threw;
+            try
+            {
+                var last = new ToolTip { Content = "The name of a title", PlacementTarget = leaving, Placement = PlacementMode.Mouse };
+                last.IsOpen = true; await Task.Delay(350);
+                var stood = PresentationSource.FromVisual(last) is null ? Rect.Empty : OnScreen(last);
+                home.Children.Remove(leaving); last.Content = "The name of a title, and a second line\nto be placed again"; await Task.Delay(250);
+                var stays = PresentationSource.FromVisual(last) is null ? stood : OnScreen(last);
+                last.IsOpen = false; await Task.Delay(200);
+                require(Inside(stood) && thrown is null && Math.Abs(stays.Left - stood.Left) <= 1 && Math.Abs(stays.Top - stood.Top) <= 1, $"a tooltip whose control goes away stays where it is ({Say(stood)}, then {Say(stays)}; {thrown?.GetType().Name ?? "no error"})");
+            }
+            finally { Dispatcher.UnhandledException -= Threw; home.Children.Remove(leaving); }
+
             // The window hanging off the bottom of the screen (Dell, 2026-12-24): a list has the part that shows, not the whole window.
             Height = 560; Top = work.Bottom / dpi.DpiScaleY - 360; UpdateLayout(); await Task.Delay(500); await keep();
             var field = new ComboBox { Width = 200, ItemsSource = Enumerable.Range(1, 30).Select(i => "Choice " + i).ToList(), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(60, 150, 0, 0) };

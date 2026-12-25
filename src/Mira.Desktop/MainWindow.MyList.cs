@@ -112,15 +112,28 @@ public partial class MainWindow
     }
 
     /// <summary>The page from what is known, then asked again when nothing is, or it is old: drawn first, the answer draws it again.</summary>
-    private void RenderMyList()
+    /// <param name="found">Discover opened again: the list already drawn stays as it is while nothing of it changed.</param>
+    private void RenderMyList(bool found = false)
     {
         if (_client is not { } client || _animeLists?.Followed is not { } followed) return;
         if (_myList is { } old && !ReferenceEquals(old.Client, client)) _myList = null;
-        DrawMyList(client, followed);
+        if (found && MyListStands) ShowDiscoverHead(_discover?.Page); else DrawMyList(client, followed);
         if (!_myListBusy && _myListError is null && (_myList is not { } known || DateTimeOffset.UtcNow - known.At >= MyListAge)) _ = LoadMyListAsync(client);
     }
+    /// <summary>
+    /// What the list on screen was drawn from, its first block, and whether every picture of it came: Discover found again
+    /// with the same list shows it as it stands, as the rest of the page (<see cref="RenderMagazine"/>).
+    /// </summary>
+    private (AnimePage Page, AnimeListsState? Lists, DateOnly Day, bool Get, bool Watch, UIElement First)? _myListDrawn;
+    private bool _myListPictures;
+    private bool MyListStands => _myList is { } known && ReferenceEquals(known.Client, _client) && _myListDrawn is { } drawn && _myListPictures && _myListError is null
+        && ReferenceEquals(drawn.Page, known.Page) && known.Page.Problem == AnimeProblem.None && ReferenceEquals(drawn.Lists, _animeLists) && drawn.Day == DiscoverToday
+        && drawn.Get == MayDownload && drawn.Watch == WatchNowAvailable && DiscoverRows.Children.Count > 0 && ReferenceEquals(DiscoverRows.Children[0], drawn.First);
+    /// <summary>A picture of the list: one that did not come has the page drawn again at the next visit.</summary>
+    private async Task MyListPictureAsync(Task<bool> came) { if (!await came) _myListPictures = false; }
     private void DrawMyList(JellyfinClient client, AnimeSiteState followed)
     {
+        _myListDrawn = null; _myListPictures = true;
         // Nothing to press while it loads: on « My list » itself, above.
         AnimeHold(DiscoverRows, AnimeHeld(DiscoverRows), () => DiscoverKinds.Children.OfType<RadioButton>().FirstOrDefault(x => x.IsChecked == true));
         DiscoverBack.Visibility = DiscoverHero.Visibility = DiscoverState.Visibility = DiscoverAttribution.Visibility = Visibility.Collapsed; _discoverShown = null;
@@ -166,6 +179,7 @@ public partial class MainWindow
             DiscoverRows.Children.Add(mine);
         }
         DiscoverAttribution.Text = AnimeText.Attribution(page.Site) + "\n" + Discovery.Attribution; DiscoverAttribution.Visibility = Visibility.Visible;
+        if (DiscoverRows.Children.Count > 0) _myListDrawn = (page, _animeLists, DiscoverToday, MayDownload, WatchNowAvailable, DiscoverRows.Children[0]);
     }
 
     private StackPanel MyListRow(string name, string why, IReadOnlyList<AnimeCard> cards, Func<AnimeCard, string> line, Action<AnimePoster> open)
@@ -177,7 +191,7 @@ public partial class MainWindow
             var poster = new AnimePoster(card, line(card));
             poster.Click += (_, _) => open(poster);
             row.Cards.Children.Add(poster);
-            if (_images is { } images) _ = poster.LoadImageAsync(images);
+            if (_images is { } images) _ = MyListPictureAsync(poster.LoadImageAsync(images));
         }
         return row.Section;
     }
@@ -242,10 +256,11 @@ public partial class MainWindow
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, Margin = inset };
         return (new Grid { Children = { new Squircle { CornerRadius = radius, Background = Palette.Get("Raised") }, new Squircle { CornerRadius = radius, ClipContent = true, Child = new Grid { Children = { image, DiscoverTile.Shade() } } }, words } }, image, words);
     }
-    private static async Task ShowPictureAsync(Image image, Task<System.Windows.Media.Imaging.BitmapSource?> picture)
+    private static async Task<bool> ShowPictureAsync(Image image, Task<System.Windows.Media.Imaging.BitmapSource?> picture)
     {
-        if (await picture is not { } bitmap) return;
-        image.Source = bitmap; Motion.Fade(image, 1, Motion.Normal, 0, Motion.Soft);
+        if (await picture is not { } bitmap) return false;
+        image.Source = bitmap; Motion.Arrive(image);
+        return true;
     }
 
     /// <summary>The next episode of what was watched last: « Play episode 18 », its page, its place on the list.</summary>
@@ -301,7 +316,7 @@ public partial class MainWindow
                 var hidden = next is null || next.Type != "Episode" || Spoilers.Hides(next, _settings.HideSpoilers) || string.IsNullOrWhiteSpace(next.Overview);
                 overview.Text = OverviewText.Plain(hidden ? item?.Overview : L($"« {next!.Name} ». {next.Overview}", $"“{next!.Name}.” {next.Overview}"), flat: true);
                 overview.Visibility = overview.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-                if (item is not null) await ShowPictureAsync(image, images.PageBackdropAsync(item));
+                if (item is not null) await MyListPictureAsync(ShowPictureAsync(image, images.PageBackdropAsync(item)));
             }
             catch (Exception ex) when (IsExpected(ex)) { }
         }
@@ -343,12 +358,12 @@ public partial class MainWindow
             if (_images is not { } images) return;
             try
             {
-                if (card.ItemId is { } id) { await ShowPictureAsync(image, images.PageBackdropAsync(await client.ItemAsync(id, _connectionLifetime.Token))); return; }
+                if (card.ItemId is { } id) { await MyListPictureAsync(ShowPictureAsync(image, images.PageBackdropAsync(await client.ItemAsync(id, _connectionLifetime.Token)))); return; }
                 if (card.Tmdb is { } tmdb) detail = await DiscoverLoader.DetailAsync(client, tmdb, _connectionLifetime.Token, card.TmdbShow);
             }
             catch (Exception ex) when (IsExpected(ex) || ex is DiscoverException) { }
             // No picture across known: its cover, cut by the tile.
-            await ShowPictureAsync(image, detail?.Title.Backdrop is { } backdrop ? images.TmdbAsync(backdrop, images.Pixels(DiscoverSide)) : images.AnimeAsync(card.Title.Cover, images.Pixels(DiscoverSide)));
+            await MyListPictureAsync(ShowPictureAsync(image, detail?.Title.Backdrop is { } backdrop ? images.TmdbAsync(backdrop, images.Pixels(DiscoverSide)) : images.AnimeAsync(card.Title.Cover, images.Pixels(DiscoverSide))));
         }
     }
 

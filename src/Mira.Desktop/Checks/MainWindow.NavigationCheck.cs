@@ -18,6 +18,7 @@ public partial class MainWindow
     /// </summary>
     private async Task MeasureNavigationAsync(Func<string, Func<Task>, ScrollViewer?, Action?, Task> measure, Action<string> note)
     {
+        await MeasureDiscoverAsync(measure, note);
         string[] pages = ["home", "Movie", "Series", "library"];
         foreach (var page in pages) { await GoToPageAsync(page); await Task.Delay(900); }
         string[] Clicks(int count) => [.. Enumerable.Range(0, count).Select(i => pages[i % pages.Length])];
@@ -39,6 +40,44 @@ public partial class MainWindow
             await measure(name + " : gestes vifs vers le bas", () => FlickAsync(down: true, note), LibraryScroll, null);
             await measure(name + " : gestes vifs vers le haut", () => FlickAsync(down: false, note), LibraryScroll, null);
         }
+    }
+    /// <summary>
+    /// Discover opened and left in a hurry (ogsas, 2026-12-25: « I go to Discover and change tab at once, a small hitch »):
+    /// left while the server still reads its page, whose answer comes on another tab; found again; left as soon as it shows.
+    /// Its page is built when it is looked at, never behind another one, and found again as it was left, not built again.
+    /// </summary>
+    private async Task MeasureDiscoverAsync(Func<string, Func<Task>, ScrollViewer?, Action?, Task> measure, Action<string> note)
+    {
+        string Built(int before) => $" ; page construite {DiscoverPagesBuilt - before} fois, {DiscoverRows.Children.Count} rangées";
+        var wrong = new List<string>();
+        await GoToPageAsync("home"); await Task.Delay(900);
+        var built = DiscoverPagesBuilt;
+        await measure("Découvrir quitté pendant qu’il charge", async () =>
+        {
+            _ = ShowDiscoverAsync(); await Task.Delay(120);
+            await GoToPageAsync("Movie");
+            for (var clock = Stopwatch.StartNew(); _discover is null; await Task.Delay(20)) if (clock.Elapsed.TotalSeconds > 20) throw new TimeoutException("Discover's page: not read within 20 s.");
+            await Task.Delay(1500); note(Built(built));
+        }, null, null);
+        if (DiscoverPagesBuilt != built) wrong.Add("Discover's page was built behind another one, once its answer came.");
+        await measure("Découvrir : ouverture (1re fois)", async () => { await ShowDiscoverAsync(); await Task.Delay(2000); note(Built(built)); }, null, null);
+        if (DiscoverRows.Children.Count < 6) wrong.Add($"Discover shows {DiscoverRows.Children.Count} rows: the measure needs a full page.");
+        await measure("Découvrir : molette", () => WheelAsync(DiscoverScroll, 14, 60, down: true), DiscoverScroll, null);
+        SmoothScroll.Jump(DiscoverScroll);
+        var first = DiscoverRows.Children[0]; built = DiscoverPagesBuilt;
+        await measure("Découvrir quitté aussitôt", async () =>
+        {
+            foreach (var page in (string[])["Movie", "home", "Series"])
+            {
+                _ = ShowDiscoverAsync(); await Task.Delay(150);
+                await GoToPageAsync(page); await Task.Delay(700);
+            }
+            note(Built(built));
+        }, null, null);
+        await measure("Découvrir : retrouvé", async () => { await ShowDiscoverAsync(); await Task.Delay(900); note(Built(built)); }, null, null);
+        if (DiscoverPagesBuilt != built || !ReferenceEquals(DiscoverRows.Children[0], first)) wrong.Add($"Discover, found again unchanged, was built {DiscoverPagesBuilt - built} times again.");
+        await GoToPageAsync("home"); await Task.Delay(600);
+        if (wrong.Count > 0) throw new InvalidOperationException(string.Join(' ', wrong));
     }
     /// <summary>Six flicks of the wheel: eight notches 16 ms apart, then a rest of a quarter of a second.</summary>
     private async Task FlickAsync(bool down, Action<string> note)
