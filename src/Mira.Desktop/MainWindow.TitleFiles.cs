@@ -255,7 +255,7 @@ public partial class MainWindow
             var kind = item.Type switch { "Series" => RecycledKind.Series, "Episode" => RecycledKind.Episode, _ => RecycledKind.Movie };
             // Two episodes in one file (« S01E01-E02 »): both go.
             var extra = episode && last > first ? L($"Ce fichier contient aussi l’épisode {last} : il part avec. ", $"This file also holds episode {last}: it goes too. ") : "";
-            if (!await ConfirmTargetsAsync(name, episode ? title.SeriesName : null, kind, targets, extra)) return;
+            if (!await ConfirmTargetsAsync(name, episode ? title.SeriesName : null, kind, targets, extra, seriesFolder)) return;
             await RecycleAsync(client, name, targets, () => Forget(item, episode ? new HashSet<string> { item.Id } : null));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
@@ -298,7 +298,7 @@ public partial class MainWindow
     /// The card: what goes, counted from the disk itself (videos, subtitles and their languages, .nfo and images), its
     /// folder when a whole folder goes, where. Refused before it when a drive has no Recycle Bin: Mira never deletes for good.
     /// </summary>
-    private async Task<bool> ConfirmTargetsAsync(string name, string? of, RecycledKind kind, IReadOnlyList<string> targets, string extra)
+    private async Task<bool> ConfirmTargetsAsync(string name, string? of, RecycledKind kind, IReadOnlyList<string> targets, string extra, string? seriesFolder = null)
     {
         var (contents, kept) = await Task.Run(() => (TitleFiles.Describe(targets), targets.All(RecycleBin.Available)));
         if (!kept)
@@ -314,6 +314,7 @@ public partial class MainWindow
             {
                 RecycledKind.Series => L("Le dossier de la série", "The show’s folder"),
                 RecycledKind.Movie => L("Le dossier du film", "The movie’s folder"),
+                RecycledKind.Episode when seriesFolder is not null && TitleFiles.IsEpisodeFolder(folder, seriesFolder) => L("Son dossier", "Its folder"),
                 _ => L("Le dossier de la saison", "The season’s folder")
             }, Path.GetFileName(folder)));
         if (contents.Videos > 0)
