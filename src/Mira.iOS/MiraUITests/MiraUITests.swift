@@ -463,6 +463,9 @@ final class MiraUITests: MiraUITestCase {
     /// for a segment that comes late.
     @MainActor
     func testArriving() throws {
+        // Tried again after a failure: the Mira of the first try, still open, asks the server PC to play its film again, and
+        // that would be read below as this one's.
+        XCUIApplication().terminate()
         mock("/Mock/Arriving")
         let log = { (try? String(contentsOf: URL(string: "http://\(Self.server)/Mock/ArrivingLog")!, encoding: .utf8)) ?? "nothing" }
         let app = launch(language: "en", locale: "en_US")
@@ -504,7 +507,7 @@ final class MiraUITests: MiraUITestCase {
 
         // Its player, once the sheet is gone: up to the 14 s that have come, then it waits and says so.
         let button = app.buttons["player.play"]
-        XCTAssertTrue(button.waitForExistence(timeout: 20), "Its player never opened: \(log())")
+        XCTAssertTrue(button.waitForExistence(timeout: 20), "Its player never opened: \(log()). \(shown(app))")
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(waitFor({ (self.seconds(app) ?? 0) >= 2 }, timeout: 30), "It never played; at \(seconds(app) ?? -1) s, asked: \(log())")
         let note = app.descendants(matching: .any)["player.note"]
