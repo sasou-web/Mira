@@ -1908,6 +1908,39 @@ internal static class LibraryTests
             Assert(NewEpisodes.Floor(DateTimeOffset.MinValue) == DateTimeOffset.MinValue && NewEpisodes.Known(before, DateTimeOffset.MinValue).Count == 3, "MinValue");
             return Task.CompletedTask;
         });
+        await Test("Nouveaux épisodes : chaque compte garde sa marque, un profil retrouvé entend parler de ce qui est arrivé entre-temps", () =>
+        {
+            var monday = DateTimeOffset.Parse("2026-12-21T20:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+            var series = new Dictionary<string, MediaItem> { ["suivie"] = new() { Id = "suivie", Type = "Series", Name = "Courte Fin", UserData = new() { IsFavorite = true } } };
+            var episodes = new List<MediaItem>();
+            void Arrives(int number, DateTimeOffset date) => episodes.Insert(0, new() { Id = "e" + number, Type = "Episode", SeriesId = "suivie", SeriesName = "Courte Fin", Name = "Suite", ParentIndexNumber = 1, IndexNumber = number, DateCreated = date });
+            var settings = new PlayerSettings(); const string server = "http://192.168.1.42:8096/";
+            string alex = NewEpisodes.Account(new(server, "alex", "Alex", "secret", "device")), sam = NewEpisodes.Account(new(server, "sam", "Sam", "secret", "device"));
+            string Look(string account)
+            {
+                var (notices, more, moved) = NewEpisodes.Look(settings, account, episodes, series, whole: true);
+                // As Mira opened again: the settings read back from their file.
+                if (moved) settings = JsonSerializer.Deserialize<PlayerSettings>(JsonSerializer.Serialize(settings, Json.Options), Json.Options)!;
+                return string.Join(" | ", notices.Select(x => x.Text).Append(more).OfType<string>());
+            }
+            Arrives(1, monday);
+            Assert(Look(alex) == "" && NewEpisodes.MarkOf(settings, alex)?.Until == monday && NewEpisodes.MarkOf(settings, sam) is null, "A first look only sets the mark");
+            // Sam's profile, first opened: a mark of its own. An episode arrives while it is open.
+            Assert(Look(sam) == "", "Sam's first look"); Arrives(2, monday.AddDays(1));
+            Assert(Look(sam) == "Nouvel épisode : S1 É2 · Suite", "Told to Sam");
+            Assert(Look(alex) == "Nouvel épisode : S1 É2 · Suite", "Back on Alex's profile: told as well");
+            Assert(Look(alex) == "" && Look(sam) == "", "Never twice");
+            // Settings of Mira before 1.0: one mark, for the account it names; the others start as they did.
+            var known = NewEpisodes.Known(episodes, monday.AddDays(1));
+            settings = new() { EpisodesSeenFor = alex, EpisodesSeenUntil = monday.AddDays(1), EpisodesKnown = known }; Arrives(3, monday.AddDays(2));
+            Assert(Look(sam) == "" && NewEpisodes.MarkOf(settings, alex) is { Known.Count: 2 }, "Sam's first look leaves the old mark");
+            Assert(Look(alex) == "Nouvel épisode : S1 É3 · Suite" && settings is { EpisodesSeenFor: "", EpisodesSeenUntil: null, EpisodesKnown: null, EpisodeMarks.Count: 2 }, "The old mark taken over");
+            // Sam's data erased from this computer; the notices switched on again.
+            Assert(NewEpisodes.ForgetMark(settings, sam) && !NewEpisodes.ForgetMark(settings, sam) && NewEpisodes.MarkOf(settings, alex) is not null, "Sam's alone");
+            NewEpisodes.ForgetMarks(settings); Arrives(4, monday.AddDays(3));
+            Assert(Look(alex) == "", "What came while they were off is not news");
+            return Task.CompletedTask;
+        });
         await Test("Épisodes manquants et prochaines sorties : comme Mira web (tests/fixtures/calendar.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);

@@ -617,10 +617,12 @@ public static partial class SelfCheck
             // —— Notifications of the Mac, as Windows': « Nouvel épisode » of a series followed, once; the first look only marks ——
             if (mock is not null)
             {
-                window.Settings.EpisodeNotices = true; window.Settings.EpisodesSeenFor = "";
+                window.Settings.EpisodeNotices = true; NewEpisodes.ForgetMarks(window.Settings); var mine = NewEpisodes.Account(window.Session!.Connection);
                 var before = MacNotifications.Shown.Count;
                 await window.LookForNewEpisodesAsync();
-                Check(MacNotifications.Shown.Count == before && window.Settings.EpisodesSeenFor.Length > 0, "notifications : le premier regard ne fait que poser la marque", window.Settings.EpisodesSeenFor);
+                Check(MacNotifications.Shown.Count == before && NewEpisodes.MarkOf(window.Settings, mine) is not null, "notifications : le premier regard ne fait que poser la marque", string.Join(", ", window.Settings.EpisodeMarks.Keys));
+                // Another profile opened meanwhile: its own mark, never this one's.
+                window.Settings.EpisodeMarks["http://192.168.1.42:8096/ sam"] = new(DateTimeOffset.UtcNow, []);
                 mock.NewEpisodeAt = DateTimeOffset.UtcNow;
                 await window.LookForNewEpisodesAsync();
                 var told = MacNotifications.Shown.Skip(before).ToList();

@@ -8,7 +8,8 @@ namespace Mira.Core.Family;
 /// (the person's own Tailscale, if any), in its own folder with its own state key, logged in once by a home link's key on
 /// the tailnet of the home's administrator, as a device of the tag:mira-home tag that reaches nothing but that Jellyfin.
 /// It reaches only the home's Jellyfin (<see cref="TailnetNetwork.UseHome"/>); the person needs no Tailscale account.
-/// Its state stays (the key is single-use, the device keeps its place) until the device leaves the home.
+/// Its state stays (the key is single-use, the device keeps its place) until the device leaves the home, or signs out of
+/// the friend's server it was for: Tailscale ignores a key while a state is logged in, so another friend's would do nothing.
 /// </summary>
 public sealed class HomeNode : IAsyncDisposable
 {
@@ -55,10 +56,20 @@ public sealed class HomeNode : IAsyncDisposable
 
     private async Task<string?> StartAsync(string host, string? key, TimeSpan wait, bool afresh, CancellationToken ct)
     {
-        TailnetProcess? node; bool stopped;
+        TailnetProcess? node; bool stopped; var leaves = Volatile.Read(ref _leaves);
         // Two pages asking at once (the hall at Mira's start, a profile chosen): one node, never two helpers.
         await _making.WaitAsync(ct);
-        try { (node, stopped) = await MakeAsync(host, key, afresh, ct); }
+        try
+        {
+            // Signed out of a friend's server, and another's invite at once: once that node is gone, or its state would be
+            // erased under this one. Left again meanwhile: nothing starts.
+            while (_leaving is { IsCompleted: false } leaving)
+            {
+                await leaving.WaitAsync(ct).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+                ct.ThrowIfCancellationRequested();
+            }
+            (node, stopped) = Volatile.Read(ref _leaves) != leaves ? (null, true) : await MakeAsync(host, key, afresh, ct);
+        }
         finally { _making.Release(); }
         if (stopped) return TailnetCodes.Stopped;
         if (node is null) return TailnetCodes.Helper;
@@ -118,7 +129,15 @@ public sealed class HomeNode : IAsyncDisposable
         {
             var found = _options.Locate();
             if (found.Path is null || Volatile.Read(ref _stops) != stops) return found;
-            try { System.IO.Directory.CreateDirectory(_options.Directory); return found; }
+            try
+            {
+                // Logged in on another server's tailnet (left without Mira signing it out, or by one before 1.0, which wrote
+                // no name there): a new login, or the key would be ignored.
+                if (!string.IsNullOrEmpty(key) && File.Exists(Path.Combine(_options.Directory, StateName)) && Host() != TailnetRoute.Clean(host)) _options.Forget();
+                System.IO.Directory.CreateDirectory(_options.Directory);
+                if (Host() != TailnetRoute.Clean(host)) File.WriteAllText(HostFile, TailnetRoute.Clean(host));
+                return found;
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (null, ex.Message); }
         }, ct);
         // Left the home while the helper was looked for: its state is gone, the home's Jellyfin goes nowhere, nothing starts again.
@@ -138,6 +157,12 @@ public sealed class HomeNode : IAsyncDisposable
         return (node, false);
     }
 
+    /// <summary>What mira-tailscale names the node's state in its folder (cmd/mira-tailscale, tailnet).</summary>
+    private const string StateName = "state.bin";
+    /// <summary>Beside it, the server that state is for.</summary>
+    private string HostFile => Path.Combine(_options.Directory, "server.txt");
+    private string? Host() => File.Exists(HostFile) ? File.ReadAllText(HostFile).Trim() : null;
+
     /// <summary>The home's Jellyfin goes nowhere any more, the helper ends; its state stays for the next start.</summary>
     public async Task StopAsync()
     {
@@ -150,9 +175,21 @@ public sealed class HomeNode : IAsyncDisposable
         Changed?.Invoke();
     }
 
-    /// <summary>The device left the home: the node signs out of the tailnet when it can, stops, and its state leaves this device.</summary>
-    public async Task LeaveAsync()
+    /// <summary>Counts the leaves, and the last one while it goes on: a node asked for before it never starts, one asked for after waits for its end.</summary>
+    private int _leaves;
+    private Task? _leaving;
+    /// <summary>
+    /// The device left the home, or signed out of the friend's server: the node signs out of the tailnet when it can, stops,
+    /// and its state leaves this device. May be left to end by itself: a start asked for meanwhile waits for it.
+    /// </summary>
+    public Task LeaveAsync()
     {
+        Interlocked.Increment(ref _leaves);
+        return _leaving = LeaveAsync(_leaving);
+    }
+    private async Task LeaveAsync(Task? before)
+    {
+        if (before is not null) await before;
         if (Node is { Helper: TailnetHelper.Running } node)
             try { await node.LogoutAsync(); }
             catch (TailnetException) { }

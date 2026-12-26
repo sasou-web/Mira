@@ -518,6 +518,55 @@ internal static class FamilyTests
             return Task.CompletedTask;
         });
 
+        await Test("Inviter par lien : d’un ami à un autre, l’appareil quitte le premier réseau avant d’entrer dans le second", async () =>
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "mira-home-node-" + Guid.NewGuid().ToString("N")); var state = Path.Combine(folder, "state.bin");
+            var (executable, arguments) = FakeTailnet.Command("--state", TailnetStates.Running);
+            var network = new TailnetNetwork(() => [], computer: null); var forgotten = 0;
+            HomeNode Node() => new(new()
+            {
+                Locate = () => (executable, null), Arguments = arguments, Directory = folder, StateKey = () => new byte[32], AppVersion = "test", Network = network,
+                Forget = () => { forgotten++; if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }, JoinWait = TimeSpan.FromSeconds(20),
+            });
+            try
+            {
+                await using (var node = Node())
+                {
+                    Assert(await node.StartAsync("100.64.0.2", "tskey-auth-alex") is null && forgotten == 0, "On Alex's network");
+                    File.WriteAllText(state, "Alex");
+                    // Signed out of Alex's server, Sam's invite opened at once: the sign-out still going on takes nothing from it.
+                    var leaving = node.LeaveAsync();
+                    var code = await node.StartAsync("100.88.12.34", "tskey-auth-sam"); await leaving;
+                    Assert(code is null && node.State == TailnetStates.Running && network.HomeHost == "100.88.12.34" && Directory.Exists(folder) && !File.Exists(state) && forgotten == 1, $"On Sam's network ({code}, {node.State}, erased {forgotten})");
+                    File.WriteAllText(state, "Sam");
+                    Assert(await node.StartAsync("100.88.12.34", "tskey-auth-sam") is null && forgotten == 1, "Its invite pressed again: as it is");
+                }
+                await using (var node = Node())
+                {
+                    // Mira opened again: Sam's session, then Sam's invite once more, a lost answer. The key is spent, its state is what counts.
+                    Assert(await node.StartAsync("100.88.12.34", null) is null && File.Exists(state), "Its state kept for the next start");
+                    await node.StopAsync();
+                    Assert(await node.StartAsync("100.88.12.34", "tskey-auth-sam") is null && File.Exists(state) && forgotten == 1, "The same server: its state kept");
+                    // Left without a sign-out (its session ended), then Alex's new invite: Sam's state would make Tailscale ignore the key.
+                    await node.StopAsync();
+                    Assert(await node.StartAsync("100.64.0.2", "tskey-auth-alex2") is null && !File.Exists(state) && forgotten == 2, "Another server: a new login");
+                }
+                // A state from Mira before 1.0, which didn't write whose it is: with a key a new login, without one its own server's.
+                await using (var node = Node())
+                {
+                    File.WriteAllText(state, "before 1.0"); File.Delete(Path.Combine(folder, "server.txt"));
+                    Assert(await node.StartAsync("100.64.0.2", null) is null && File.Exists(state) && forgotten == 2, "The session it has goes on");
+                    await node.StopAsync(); File.Delete(Path.Combine(folder, "server.txt"));
+                    Assert(await node.StartAsync("100.64.0.2", "tskey-auth-alex3") is null && !File.Exists(state) && forgotten == 3, "Whose it is, unknown: a new login");
+                    // Left twice, a start between the two: nothing runs.
+                    var first = node.LeaveAsync(); var starting = node.StartAsync("100.64.0.2", "tskey-auth-alex3"); var second = node.LeaveAsync();
+                    Assert(await starting == TailnetCodes.Stopped, "Left again while it waited"); await first; await second;
+                    Assert(node.Node is null && !Directory.Exists(folder), "Nothing left");
+                }
+            }
+            finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+        });
+
         await Test("Foyer : quitter le foyer pendant que son nœud démarre, il ne repart pas", async () =>
         {
             var folder = Path.Combine(Path.GetTempPath(), "mira-home-node-" + Guid.NewGuid().ToString("N"));

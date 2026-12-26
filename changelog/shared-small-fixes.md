@@ -5,3 +5,7 @@
 - **Summaries in Japanese, Chinese or Thai cut where they should be (Windows, Mac)**: on a show's page, “Read more” came after a summary that ran over the rest of the page.
 - **A film's summary readable in a small window (Mac)**: over a light picture, the end of its lines was lost in it. A soft shadow now comes under the words when they need it.
 - **Better French (Windows, Mac)**: “Code d'Alex” instead of “Code de Alex”, and “sortis le 27 mai 2022” for a season that came out in one day.
+- **A new router doesn't lose Jellyfin (Windows, Mac)**: at home with Tailscale on, Mira could keep going through Tailscale after your PC's address changed. It now looks for Jellyfin at home first.
+- **From one friend's server to another's (Mac)**: after signing out of a friend's server, another friend's invite could never get in. Signing out now leaves the first friend's network.
+- **New episodes for each profile (Mac)**: going back to a profile, the episodes that came out meanwhile were never announced. Each account now has its own.
+- **An extension you turn off stays off quietly (Windows, Mac)**: after disabling Mira's extension in Jellyfin, Mira restarted Jellyfin and talked of a new version.
