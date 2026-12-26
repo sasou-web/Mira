@@ -14,8 +14,8 @@ public partial class MainWindow
     /// <summary>Started hidden by the clock, by Windows when the person signed in or by its own update installed there
     /// (ClockInstall): never in front, never in the taskbar until shown.</summary>
     private bool AtSignIn => _args.Contains(SignInStart.Flag) || _args.Contains(Mira.Core.Updates.ClockInstall.Argument);
-    /// <summary>Where the window goes the first time it shows after a start at sign-in (<see cref="FitToScreen"/>).</summary>
-    private ScreenFit.Placement? _placementLater;
+    /// <summary>Started hidden and never shown yet: placed the first time it shows, on the screens there are then (<see cref="FitToScreen"/>).</summary>
+    private bool _placeLater;
     /// <summary>This copy is the one Windows starts at sign-in; null until judged.</summary>
     private bool? _signInWritten;
 
@@ -70,14 +70,16 @@ public partial class MainWindow
 
     /// <summary>
     /// Before the first show after a start at sign-in: where the window was last left, in the taskbar again. True when it
-    /// is to be maximized once shown (set before, Windows would show it at once, wherever it is).
+    /// is to be maximized once shown (set before, Windows would show it at once, wherever it is). The screens are read
+    /// now: Mira may have been by the clock for days, and a second screen unplugged since took the window with it.
     /// </summary>
     private bool PlaceAfterSignIn()
     {
-        if (_placementLater is not { } placement) return false;
-        _placementLater = null;
+        if (!_placeLater) return false;
+        _placeLater = false;
         ShowInTaskbar = true; ShowActivated = true;
-        Screens.Move(new System.Windows.Interop.WindowInteropHelper(this).Handle, placement.Window);
+        if (TakePlace() is { } placement) Screens.Move(new System.Windows.Interop.WindowInteropHelper(this).Handle, placement.Window);
+        else (Left, Top) = (0, 0);
         if (_settings.WindowMaximized) _lastVisibleState = WindowState.Maximized;
         return _settings.WindowMaximized;
     }

@@ -63,12 +63,20 @@ french.MiraDeleteData=Supprimer aussi les données de Mira (%2) ?%n%nSession Jel
 english.MiraDeleteData=Also delete Mira's data (%2)?%n%nJellyfin session, preferences, cache, mpv video engine and, when Mira installed them, Node.js and TorLink, with TorLink's log.%n%nOtherwise they stay in %1 for a later installation.
 french.MiraLeftBehind=Mira est désinstallé. Ceci reste sur ce PC, à retirer si tu veux :%n%n%1
 english.MiraLeftBehind=Mira is uninstalled. This stays on this PC, to remove if you want:%n%n%1
-french.MiraLeftRule=• La règle « Mira - Jellyfin » du pare-feu de Windows, qui laisse tes appareils joindre Jellyfin : Pare-feu Windows Defender avec fonctions avancées → Règles de trafic entrant → « Mira - Jellyfin » → Supprimer.
-english.MiraLeftRule=• The "Mira - Jellyfin" rule of Windows' firewall, which lets your devices reach Jellyfin: Windows Defender Firewall with Advanced Security → Inbound Rules → "Mira - Jellyfin" → Delete.
-french.MiraLeftJellyfin=• Jellyfin Server, avec tes bibliothèques : Paramètres → Applications → Jellyfin Server. Si Mira a réglé son démarrage avec Windows et ses relances, ils se changent dans services.msc → Jellyfin Server. Le droit de lecture donné à Jellyfin sur Films, Séries et Animes se retire avec : icacls "<dossier>" /remove:g *S-1-5-20 /t
-english.MiraLeftJellyfin=• Jellyfin Server, with your libraries: Settings → Apps → Jellyfin Server. If Mira set it to start with Windows and to restart, change that in services.msc → Jellyfin Server. The read access given to Jellyfin on your Movies, Shows and Anime folders is removed with: icacls "<folder>" /remove:g *S-1-5-20 /t
+french.MiraLeftRule=• La règle « Mira - Jellyfin » du pare-feu de Windows, qui laisse tes appareils joindre Jellyfin : Pare-feu Windows Defender avec fonctions avancées > Règles de trafic entrant > « Mira - Jellyfin » > Supprimer.
+english.MiraLeftRule=• The "Mira - Jellyfin" rule of Windows' firewall, which lets your devices reach Jellyfin: Windows Defender Firewall with Advanced Security > Inbound Rules > "Mira - Jellyfin" > Delete.
+french.MiraLeftJellyfin=• Jellyfin Server, avec tes bibliothèques : Paramètres > Applications > Jellyfin Server. Si Mira a réglé son démarrage avec Windows et ses relances, ils se changent dans services.msc > Jellyfin Server. Le droit de lecture donné à Jellyfin sur Films, Séries et Animes se retire avec : icacls "<dossier>" /remove:g *S-1-5-20 /t
+english.MiraLeftJellyfin=• Jellyfin Server, with your libraries: Settings > Apps > Jellyfin Server. If Mira set it to start with Windows and to restart, change that in services.msc > Jellyfin Server. The read access given to Jellyfin on your Movies, Shows and Anime folders is removed with: icacls "<folder>" /remove:g *S-1-5-20 /t
 french.MiraLeftTorLink=• Les réglages, la file et les téléchargements de TorLink : %APPDATA%\torlink, %LOCALAPPDATA%\torlink et Téléchargements\torlink.
 english.MiraLeftTorLink=• TorLink's settings, queue and downloads: %APPDATA%\torlink, %LOCALAPPDATA%\torlink and Downloads\torlink.
+french.MiraLeftLink=• La page Mira de ce PC, encore ouverte à Internet : Tailscale n’a pas voulu la fermer. Dans PowerShell : tailscale funnel --https=443 --set-path=/Mira off
+english.MiraLeftLink=• This PC's Mira page, still open to the Internet: Tailscale wouldn't close it. In PowerShell: tailscale funnel --https=443 --set-path=/Mira off
+french.MiraLeftDisks=• La surveillance des disques, qui les lit toutes les 30 minutes. Dans une invite de commandes ouverte en administrateur : schtasks /Delete /TN "Mira\Disk health" /F, puis supprime le dossier %1.
+english.MiraLeftDisks=• The disk health check, which reads the disks every 30 minutes. In a Command Prompt opened as administrator: schtasks /Delete /TN "Mira\Disk health" /F, then delete the folder %1.
+french.MiraLeftQBittorrent=• qBittorrent, dont Mira se sert pour les trackers privés. S’il continue près de l’horloge : clic droit sur son icône, puis Quitter. Pour l’enlever : Paramètres > Applications > qBittorrent.
+english.MiraLeftQBittorrent=• qBittorrent, which Mira uses for private trackers. If it goes on by the clock: right-click its icon, then Exit. To remove it: Settings > Apps > qBittorrent.
+french.MiraStillOpen=Mira est encore ouvert et ne se ferme pas. Ferme-le (clic droit sur son icône près de l’horloge, puis Quitter Mira), puis réessaie.
+english.MiraStillOpen=Mira is still open and isn't closing. Close it (right-click its icon by the clock, then Quit Mira), then try again.
 french.MiraLeftPortable=• Les bibliothèques de Mira portable, extraites par .NET : %1 (à supprimer quand Mira portable est fermé).
 english.MiraLeftPortable=• The portable Mira's libraries, extracted by .NET: %1 (delete it while the portable Mira is closed).
 french.MiraEngineGroup=Lecture :
@@ -104,6 +112,14 @@ Filename: "{app}\Mira.exe"; Description: "{cm:LaunchProgram,Mira}"; Flags: nowai
 
 
 [Code]
+const
+  { What Mira.exe --before-uninstall answers (Mira.Core/Leaving.cs). }
+  StillOpen = 10;
+  LinkOpen = 20;
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+var
+  PublicLinkOpen: Boolean;
+
 { Automatic update started by Mira with "Redémarrer" (/SILENT /RELAUNCH=1 /FROM=x.y.z /MIRA=<its Mira.exe>): Mira reopens
   when Setup ends, installed or not (a failed or cancelled Setup restores the previous files), and reports the outcome. }
 procedure DeinitializeSetup();
@@ -172,7 +188,7 @@ begin
 end;
 
 { What Mira set up outside its folder, or what it used, and that this uninstaller cannot remove: said, with the way. }
-function LeftBehind(): String;
+function LeftBehind(const QBittorrentUsed: Boolean): String;
 var
   Code: Integer;
   Temp: String;
@@ -183,6 +199,12 @@ begin
     Result := Result + CustomMessage('MiraLeftRule') + #13#10#13#10;
   if RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\JellyfinServer') or RegKeyExists(HKLM32, 'Software\Jellyfin\Server') then
     Result := Result + CustomMessage('MiraLeftJellyfin') + #13#10#13#10;
+  if PublicLinkOpen then
+    Result := Result + CustomMessage('MiraLeftLink') + #13#10#13#10;
+  if DirExists(ExpandConstant('{commonpf64}\Mira\Disk health')) then
+    Result := Result + FmtMessage(CustomMessage('MiraLeftDisks'), [ExpandConstant('{commonpf64}\Mira\Disk health')]) + #13#10#13#10;
+  if QBittorrentUsed and (RegKeyExists(HKLM64, 'Software\qBittorrent') or RegKeyExists(HKLM32, 'Software\qBittorrent') or FileExists(ExpandConstant('{commonpf64}\qBittorrent\qbittorrent.exe'))) then
+    Result := Result + CustomMessage('MiraLeftQBittorrent') + #13#10#13#10;
   if DirExists(ExpandConstant('{userappdata}\torlink')) or DirExists(ExpandConstant('{localappdata}\torlink')) then
     Result := Result + CustomMessage('MiraLeftTorLink') + #13#10#13#10;
   Temp := GetEnv('TEMP') + '\.net';
@@ -197,12 +219,68 @@ begin
   end;
 end;
 
+{ Before anything goes: Mira, open by the clock most often, leaves as with its « Quit Mira », and the public link it opened
+  with Tailscale closes. It ran on from deleted files before, and wrote its start at sign-in again. Not AppMutex: Setup
+  tests it too, before it closes Mira, and an automatic update would give up without a word. }
+procedure LeaveMira();
+var
+  Exe: String;
+  Code: Integer;
+begin
+  Exe := ExpandConstant('{app}\Mira.exe');
+  while True do
+  begin
+    if not FileExists(Exe) then Exit;
+    if not Exec(Exe, '--before-uninstall', ExtractFileDir(Exe), SW_HIDE, ewWaitUntilTerminated, Code) then Exit;
+    if Code <> StillOpen then Break;
+    { Nothing is removed yet: the uninstaller stops there, Mira stays whole. }
+    if UninstallSilent then Abort;
+    if MsgBox(CustomMessage('MiraStillOpen'), mbError, MB_RETRYCANCEL) <> IDRETRY then Abort;
+  end;
+  PublicLinkOpen := Code = LinkOpen;
+end;
+
+{ The qBittorrent running on Mira's own profile (its command line names it), never another one: ended before that profile is deleted. }
+procedure StopQBittorrent(const Data: String);
+var
+  Locator, Service, Found, One: Variant;
+  Line: String;
+  I, Ended: Integer;
+begin
+  Ended := 0;
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\cimv2');
+    Found := Service.ExecQuery('SELECT * FROM Win32_Process WHERE Name = ''qbittorrent.exe''');
+    for I := 0 to Found.Count - 1 do
+    begin
+      One := Found.ItemIndex(I);
+      Line := '';
+      if not VarIsNull(One.CommandLine) then Line := One.CommandLine;
+      if Pos(Lowercase('--profile=' + Data + '\'), Lowercase(Line)) > 0 then
+      begin
+        One.Terminate();
+        Ended := Ended + 1;
+      end;
+    end;
+  except
+  end;
+  if Ended > 0 then Sleep(1500);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Icon, Command, Data, Left: String;
+  QBittorrentUsed: Boolean;
 begin
+  if CurUninstallStep = usAppMutexCheck then
+    LeaveMira();
   if CurUninstallStep = usUninstall then
   begin
+    { Mira at sign-in, while the value still starts this installation. }
+    if RegQueryStringValue(HKCU, RunKey, 'Mira', Command) then
+      if Pos(Lowercase('"' + ExpandConstant('{app}\')), Lowercase(Command)) = 1 then
+        RegDeleteValue(HKCU, RunKey, 'Mira');
     RemoveShortcutIfOurs(ExpandConstant('{userprograms}\Mira.lnk'));
     RemoveShortcutIfOurs(ExpandConstant('{userdesktop}\Mira.lnk'));
     { The Shell identity is removed only while it still names this installation's icon. }
@@ -218,12 +296,16 @@ begin
   begin
     { Kept unless the user asks otherwise; a silent uninstall never deletes it. }
     Data := ExpandConstant('{app}\data');
+    QBittorrentUsed := DirExists(Data + '\qbittorrent');
     if DirExists(Data) and (not UninstallSilent) then
       if MsgBox(FmtMessage(CustomMessage('MiraDeleteData'), [Data, SizeText(FolderKB(Data))]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      begin
+        if QBittorrentUsed then StopQBittorrent(Data);
         DelTree(Data, True, True, True);
+      end;
     if not UninstallSilent then
     begin
-      Left := LeftBehind();
+      Left := LeftBehind(QBittorrentUsed);
       if Left <> '' then
         MsgBox(FmtMessage(CustomMessage('MiraLeftBehind'), [Trim(Left)]), mbInformation, MB_OK);
     end;

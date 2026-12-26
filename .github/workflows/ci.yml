@@ -279,9 +279,22 @@ jobs:
           '@
           $exe = [IO.Path]::GetFullPath('src/Mira.Desktop/bin/Release/net10.0-windows10.0.19041.0/Mira.exe')
           $profile = Join-Path $PWD '.artifacts/sign-in-profile'
+          # Beside it, a profile last used by an older version (not the demo, which has no « What's new »): nobody sees what
+          # that start has to say, so it is kept for the first time the window shows.
+          $newsProfile = Join-Path $PWD '.artifacts/sign-in-news-profile'; $newsSettings = Join-Path $newsProfile 'settings.json'
+          New-Item -ItemType Directory -Path $newsProfile -Force | Out-Null; Set-Content -LiteralPath $newsSettings -Value '{"SeenVersion":"0.9.0"}'
+          function SeenVersion { try { (Get-Content -LiteralPath $newsSettings -Raw | ConvertFrom-Json).SeenVersion } catch { '' } }
           $run = Start-Process -FilePath $exe -ArgumentList @('--demo', '--data', "`"$profile`"", '--at-sign-in') -PassThru
+          $news = Start-Process -FilePath $exe -ArgumentList @('--data', "`"$newsProfile`"", '--at-sign-in') -PassThru
           try {
             Start-Sleep -Seconds 20
+            if ($news.HasExited) { throw "Mira ended after a start at sign-in with an older profile (exit $($news.ExitCode))." }
+            if ((SeenVersion) -ne '0.9.0') { throw "« What's new » counted as seen by a start at sign-in that shows nothing: $(SeenVersion)" }
+            (Start-Process -FilePath $exe -ArgumentList @('--data', "`"$newsProfile`"") -PassThru).WaitForExit(30000) | Out-Null
+            $wait = [Diagnostics.Stopwatch]::StartNew()
+            while ((SeenVersion) -eq '0.9.0' -and $wait.Elapsed.TotalSeconds -lt 60) { Start-Sleep -Milliseconds 250 }
+            if ((SeenVersion) -eq '0.9.0') { throw "« What's new » not shown with the window." }
+            Write-Output "PASS: « What's new » kept for the window, seen $([int]$wait.ElapsedMilliseconds) ms after it showed"
             $run.Refresh()
             if ($run.HasExited) { throw "Mira ended after a start at sign-in (exit $($run.ExitCode))." }
             # Off screen and out of the taskbar is not enough: a window Windows shows is still drawn (Dell, 2026-11-19).
@@ -303,9 +316,8 @@ jobs:
             Write-Output "PASS: shown $([int]$asked.ElapsedMilliseconds) ms after a second launch at $($rect.Left), $($rect.Top), $($rect.Right - $rect.Left) x $($rect.Bottom - $rect.Top)"
           }
           finally {
-            if (-not $run.HasExited) { $run.Kill(); $run.WaitForExit(10000) | Out-Null }
-            $log = Join-Path $profile 'errors.log'
-            if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log }
+            foreach ($one in $run, $news) { if (-not $one.HasExited) { $one.Kill(); $one.WaitForExit(10000) | Out-Null } }
+            foreach ($log in (Join-Path $profile 'errors.log'), (Join-Path $newsProfile 'errors.log')) { if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log } }
           }
       # On request only (Run workflow → ui_audit): the interface audit of the nightly task on the Dell
       # (src/Mira.Desktop/Checks/MainWindow.UiAudit.cs), here on the offline demo, in English then French. Its report in
@@ -372,6 +384,10 @@ jobs:
       - name: Package without user data
         shell: pwsh
         run: ./tools/package.ps1
+      # The real installer, then the real uninstaller with Mira by the clock: it can't be tried on a PC where Mira is installed.
+      - name: Install and uninstall
+        shell: pwsh
+        run: ./tools/uninstall-check.ps1 -Setup (Get-ChildItem dist/packages/Mira-*-win-x64-setup.exe | Select-Object -First 1).FullName
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Mira-win-x64

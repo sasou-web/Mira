@@ -11,7 +11,7 @@ namespace Mira.Desktop;
 public partial class MainWindow
 {
     private Updater? _updater;
-    private bool _restartForUpdate, _restartHidden, _sessionEnding, _restartChecking;
+    private bool _restartForUpdate, _restartHidden, _sessionEnding, _restartChecking, _leavingForGood;
     /// <summary>Since when the window has been hidden by the clock, read once a minute (<see cref="InstallByTheClock"/>).</summary>
     private DateTime? _hiddenSince;
     private Version? _announcedUpdate;
@@ -19,8 +19,9 @@ public partial class MainWindow
 
     private void InitializeUpdates()
     {
-        // Read before anything else: the outcome of an installation started when Mira last closed.
-        _updateResult = Updater.TakeResult(_profile.DirectoryPath);
+        // Read before anything else: the outcome of an installation started when Mira last closed. Started hidden, it is
+        // read, and so counted as told, once the window shows (ShowStartupScreen).
+        if (!AtSignIn) _updateResult = Updater.TakeResult(_profile.DirectoryPath);
         _updater = Updater.Create(_args, _profile.DirectoryPath, App.ShellValidation);
         // Windows is shutting down: an installer started now would be cut off halfway.
         Application.Current.SessionEnding += (_, _) => _sessionEnding = true;
@@ -135,9 +136,16 @@ public partial class MainWindow
         if (hidden && IsVisible) return;
         _restartForUpdate = true; _restartHidden = hidden; Close();
     }
+    /// <summary>« Quit Mira », asked by its uninstaller (<see cref="BeforeUninstall"/>): no update installed on the way, never opened again.</summary>
+    internal void LeaveForGood()
+    {
+        _leavingForGood = true;
+        if (!_closing) Close();
+    }
     /// <summary>Called last when Mira closes, once playback, TorLink and the synchronisation are stopped.</summary>
     private async Task ApplyUpdateAtCloseAsync()
     {
+        if (_leavingForGood) { _updater?.Dispose(); return; }
         // Restarted for a new language (RestartMira): a ready update is installed on the way only when Mira installs them by itself.
         var restart = _restartForUpdate || _restartAtClose;
         var started = _updater is { } updater && !_sessionEnding && updater.State == UpdateState.Ready && (_settings.AutoUpdate || _restartForUpdate) && await updater.ApplyAsync(restart, _restartHidden);

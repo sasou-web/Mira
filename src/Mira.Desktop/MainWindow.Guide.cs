@@ -35,9 +35,27 @@ public partial class MainWindow
     // « Tout préparer » tried these, and Tailscale or Windows did not take them: said as the person's until Mira restarts.
     private bool _unattendedKept, _sleepKept;
 
+    /// <summary>Started hidden by the clock: nobody saw what the opening has to say, kept for the first time the window shows.</summary>
+    private bool _startupScreenWaits;
+    /// <summary>On screen for a mira:// link (<see cref="OpenLink"/>), until the window is hidden again.</summary>
+    private bool _shownForLink;
+    /// <summary>
+    /// The window shown after a hidden start: its « What's new » and how the update ended, unless the person came for
+    /// something else (a link, a film, a question on screen): the next time it shows, then.
+    /// </summary>
+    private void ShowWaitingStartupScreen()
+    {
+        if (!_startupScreenWaits || _closing || !IsVisible || _playing || _playBusy || _shownForLink || GuideOverlay.Visibility == Visibility.Visible || SettingsOverlay.Visibility == Visibility.Visible
+            || Covers.Any(x => x != LoginOverlay && x != FamilyOverlay && x.Visibility == Visibility.Visible)) return;
+        ShowStartupScreen();
+    }
     /// <summary>On opening: the welcome on a new profile, the main points after an update, or nothing.</summary>
     private void ShowStartupScreen()
     {
+        _startupScreenWaits = AtSignIn && !IsVisible;
+        if (_startupScreenWaits) return;
+        // Not read at a hidden start (InitializeUpdates): read once, it counts as told.
+        if (AtSignIn) _updateResult = Updater.TakeResult(_profile.DirectoryPath);
         var current = ReleaseFeed.ParseVersion(JellyfinClient.AppVersion);
         if (current is null || _args.Contains("--demo") || _args.Contains("--autoplay")) { AnnounceUpdateResult(whatsNewShown: false); return; }
         var screen = WhatsNew.Decide(_settings.SeenVersion, current, knownProfile: !_profile.IsNew);

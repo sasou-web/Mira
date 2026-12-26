@@ -1,0 +1,11 @@
+- **Uninstalling closes Mira first (Windows)**: put away by the clock, Mira kept running once uninstalled, and could open again the next time you signed in. It now closes before anything is removed, and its start with your PC goes with it. If it can't close, the uninstaller says so and leaves everything as it was.
+- **Your PC's Mira page closes with it (Windows)**: a page opened to the Internet for guest links stayed open after Mira was uninstalled. It is closed too.
+- **What stays after an uninstall (Windows)**: the list at the end now also names the disk health check and qBittorrent, with how to remove them.
+- **“What's new” waits for you (Windows, Mac)**: opened with your computer, without a window, Mira showed “What's new” to nobody and counted it as read. It comes the first time you open its window.
+- **The right place on the right screen (Windows)**: opened with your PC, Mira chose its window's place before you asked for it. With a screen unplugged since, it could open out of sight. It now looks when it shows.
+- **No more error when Windows closes during an update (Windows)**: signing out while Mira waited for its update to finish ended on an error window.
+- **Moving to another server, picked up where it stopped (Windows, Mac)**: cut halfway, trying again left out the accounts it had just made. And one title an account can't see on the new server stopped everything: it is now left aside, and the end says which accounts miss some.
+- **A backup folder that doesn't answer (Windows)**: with Jellyfin's backups copied to a NAS or another PC that is off, Mira froze for several seconds each time you opened **Settings → Server** on Jellyfin's PC. It no longer does.
+- **“On this PC” follows what you mark (Windows, Mac)**: a movie or an episode kept for offline, marked as watched or as a favorite, went back to what it was as soon as the page was drawn again.
+- **A show marked as unwatched stays unwatched (Windows, Mac)**: its episodes kept offline still showed as watched, and one finished without a connection could be marked as watched again later.
+- **A new library shows at once (Windows, Mac)**: a library or a genre added, renamed or removed in Jellyfin showed only after Mira was opened again.
