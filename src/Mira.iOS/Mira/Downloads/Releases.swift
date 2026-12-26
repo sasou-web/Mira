@@ -80,6 +80,33 @@ enum Releases {
     private static let frenchScore = ["MULTI": 8, "VFF": 5, "VFQ": 5, "VF": 5, "VOSTFR": 3]
     private static let otherScore = ["MULTI": 0, "VFF": -40, "VFQ": -40, "VF": -40, "VOSTFR": -20]
 
+    /// The other languages a release may be dubbed in (Dubs of ReleaseRanking.cs): what the page says of it, the code Settings
+    /// knows it by, the words of a name that say so. The first pattern is sure anywhere; the second is also a word of titles
+    /// (« S02E03.The.Italian »), and counts only before a tag. Never subtitles (« Sub ITA »).
+    private static let dubs: [(label: String, two: String, sure: String, word: String)] = [
+        ("HINDI", "hi", "hindi|hin", ""), ("TAMIL", "ta", "tamil", ""), ("TELUGU", "te", "telugu", ""), ("RUSSIAN", "ru", "rus", "russian"),
+        ("GERMAN", "de", "ger|deutsch", "german"), ("ITALIAN", "it", "ita", "italian"), ("SPANISH", "es", "castellano|latino|español|espanol", "spanish"),
+        ("POLISH", "pl", "pldub|lektor", "polish"), ("PORTUGUESE", "pt", "dublado", "portuguese"), ("UKRAINIAN", "uk", "ukr", "ukrainian"),
+        ("TURKISH", "tr", "", "turkish"), ("CZECH", "cs", "", "czech"), ("HUNGARIAN", "hu", "", "hungarian"), ("DUTCH", "nl", "", "dutch"),
+    ]
+    /// The original version is there too: « German.DL », « iTA.ENG », « Dual Audio »; or only the subtitles are in other languages.
+    private static let withOriginal = "(?<!web[-. ])dl|dual|multi|vo|ov|(?:eng|english|jpn|jap|japanese|kor|korean|chi|chinese)(?![-. ]?subs?)|multi[-. ]?subs?|multiple[-. ]subtitles?"
+    private static let beforeTag = #"(?=[-. \])]*(?:$|[\[(+/&]|(?:dl|dub|dubbed|audio|dual|aac|e?-?ac-?3|ddp?|dts|truehd|\d{3,4}[pi]|4k|uhd|hdr|blu-?ray|bd|bdrip|brrip|bdremux|remux|web|web-?dl|web-?rip|hdrip|hdtv|dvd|dvdrip|x26[45]|h[. ]?26[45]|hevc|av1|xvid|complete|proper|repack)(?![a-z])))"#
+    /// The only language a release is dubbed in, when its name says one and not the original version; nil otherwise.
+    private static func dubAlone(_ lower: String) -> String? {
+        for dub in dubs {
+            let words = [dub.sure, dub.word.isEmpty ? "" : "(?<!the[. ])(?:\(dub.word))\(beforeTag)"].filter { !$0.isEmpty }.joined(separator: "|")
+            if has(lower, "(?<!subs?[-. ])(?:\(words))(?![-. ]?sub(?:s|bed|titles?)?(?![a-z]))") { return has(lower, withOriginal) ? nil : dub.label }
+        }
+        return nil
+    }
+
+    /// A dub alone in a language that is neither French nor one of `spoken`, the languages the person listens in
+    /// (Preferences.spokenLanguages): never put forward.
+    static func foreign(_ release: Release, _ spoken: [String]) -> Bool {
+        dubs.first { release.languages.contains($0.label) }.map { !spoken.contains($0.two) } ?? false
+    }
+
     /// Words a title never goes past: the first of them ends it.
     private static let tags: Set<String> = Set("""
         4k 8k uhd hdr hdr10 hdr10+ hdr10plus dv dovi hlg sdr bluray blu-ray bdrip brrip bdremux remux bd bdmv
@@ -410,6 +437,7 @@ enum Releases {
         if has(lower, "vfq") { languages.append("VFQ") }
         if !languages.contains(where: { $0 == "VFF" || $0 == "VFQ" }), has(lower, "french|vfi|vf") { languages.append("VF") }
         if has(lower, "vostfr|subfrench") { languages.append("VOSTFR") }
+        if languages.isEmpty, let dub = dubAlone(lower) { languages.append(dub) }
 
         return Release(
             title: title, year: year, alternate: alternate, season: season, episode: episode, lastEpisode: lastEpisode,
@@ -482,11 +510,13 @@ enum Releases {
     }
 
     /// How good a result is for us, the higher the better. `french`: the tracks are wanted in French
-    /// (Preferences.prefersFrench); otherwise a French dub never goes before the original version.
-    static func score(_ hit: Hit, _ release: Release? = nil, french: Bool, category: String? = nil) -> Int {
+    /// (Preferences.prefersFrench); otherwise a French dub never goes before the original version. Nor does one in any
+    /// other language, but for those of `spoken` (foreign).
+    static func score(_ hit: Hit, _ release: Release? = nil, french: Bool, category: String? = nil, spoken: [String] = []) -> Int {
         let release = release ?? parse(hit.name)
         var score = (release.resolution.flatMap { resolutionScore[$0] } ?? 12) + (release.source.flatMap { sourceScore[$0] } ?? 5)
         score += release.languages.map { (french ? frenchScore : otherScore)[$0] ?? 0 }.max() ?? 0
+        if foreign(release, spoken) { score -= 40 }
         if release.repack { score += 1 }
         if release.codec == "AV1" { score -= 2 }
         if release.codec == "XviD" { score -= 4 }
@@ -525,10 +555,10 @@ enum Releases {
     /// search in every category meet only those of the same category; a film found by the search for series is the film
     /// of the same name and year of the search for films. A film whose name gives no year is the film of that name when
     /// only one year has it. Titles whose best release no one shares come last.
-    static func group(_ hits: [Hit], french: Bool, category: String? = nil) -> [Group] {
+    static func group(_ hits: [Hit], french: Bool, category: String? = nil, spoken: [String] = []) -> [Group] {
         let entries = hits.enumerated().map { order, hit in
             let release = parse(hit.name)
-            return Entry(hit: hit, release: release, order: order, score: score(hit, release, french: french, category: category))
+            return Entry(hit: hit, release: release, order: order, score: score(hit, release, french: french, category: category, spoken: spoken))
         }
         // A title known under another name: its other name points to it.
         var names: [String: String] = [:]

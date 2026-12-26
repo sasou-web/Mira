@@ -54,7 +54,7 @@ struct DownloadsTests {
                 Releases.Hit(id: hit[0] as? String ?? "", name: hit[1] as? String ?? "", size: (hit[2] as? NSNumber)?.int64Value, seeders: (hit[3] as? NSNumber)?.intValue,
                              leechers: nil, source: hit[4] as? String, added: nil, category: hit.count > 5 ? hit[5] as? String : nil)
             }
-            let groups = Releases.group(hits, french: set["french"] as? Bool ?? true, category: set["category"] as? String)
+            let groups = Releases.group(hits, french: set["french"] as? Bool ?? true, category: set["category"] as? String, spoken: set["spoken"] as? [String] ?? [])
             let expected = set["groups"] as? [[Any]] ?? []
             #expect(groups.count == expected.count)
             for (group, wanted) in zip(groups, expected) {

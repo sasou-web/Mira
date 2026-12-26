@@ -118,7 +118,7 @@ enum MissingDownloads {
     }
 
     /// The releases of TorLink's results (with the search of each) for what was asked.
-    static func choose(_ ask: Ask, _ series: Series, _ hits: [(search: String, hit: Releases.Hit)], french: Bool) -> Picks {
+    static func choose(_ ask: Ask, _ series: Series, _ hits: [(search: String, hit: Releases.Hit)], french: Bool, spoken: [String] = []) -> Picks {
         let wanted = Set(ask.episodes.filter { $0 >= 1 })
         let first = wanted.min() ?? 1, last = wanted.max() ?? Int.max
         let keys = Set(([series.name, withoutYear(series.name), series.originalTitle, series.query] + series.also.map { Optional($0) }).map(Releases.titleKey).filter { !$0.isEmpty })
@@ -132,7 +132,7 @@ enum MissingDownloads {
             guard let release = Releases.of(Releases.parse(hit.name), keys: keys) else { continue }
             if let year = release.year, let born = series.year, abs(year - born) > 1 { continue }
             if release.source == "cam" || Releases.reportsHealth(hit.source) && (hit.seeders ?? 0) <= 0 { continue }
-            let option = Option(search: search, entry: Releases.Entry(hit: hit, release: release, order: order, score: Releases.score(hit, release, french: french, category: hit.category)))
+            let option = Option(search: search, entry: Releases.Entry(hit: hit, release: release, order: order, score: Releases.score(hit, release, french: french, category: hit.category, spoken: spoken)))
             order += 1
             if release.pack || release.episode == nil && release.half == nil && release.season != nil {
                 // Only the season asked, whole: « S02 », or « S02E01-E09 » when it covers the episodes the page knows of. A pack

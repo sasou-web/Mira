@@ -412,12 +412,12 @@ public partial class MainWindow
                 hits.AddRange(found); failure ??= error;
                 // An anime's releases under the other names the PC of Jellyfin searched it under (AniList's).
                 if (names.Count > 0) known = known with { Also = [.. known.Also ?? [], .. names] };
-                var picks = MissingDownloads.Choose(menu.Ask, known, hits, _settings.PrefersFrench);
+                var picks = MissingDownloads.Choose(menu.Ask, known, hits, _settings.PrefersFrench, _settings.SpokenLanguages);
                 // Everything found already (or three season packs to choose from): the second, wider search would only add noise.
                 if (MissingDownloads.SearchedEnough(picks)) break;
             }
             if (ct.IsCancellationRequested) return;
-            menu.Picks = MissingDownloads.Choose(menu.Ask, known, hits, _settings.PrefersFrench);
+            menu.Picks = MissingDownloads.Choose(menu.Ask, known, hits, _settings.PrefersFrench, _settings.SpokenLanguages);
             if (menu.Picks.Empty && failure is not null) menu.Error = failure;
             menu.Pack = menu.Picks.Packs.FirstOrDefault();
             foreach (var choice in menu.Picks.Episodes) menu.Chosen[choice.Episode] = choice.Best;

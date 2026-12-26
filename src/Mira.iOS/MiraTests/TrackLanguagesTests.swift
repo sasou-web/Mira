@@ -65,6 +65,8 @@ struct TrackLanguagesTests {
             let x = row.object ?? [:]
             let audio = x["audio"]?.string ?? "", subtitles = x["subtitles"]?.string ?? ""
             #expect(TrackLanguages.inFrench(audio: audio, subtitles: subtitles) == x["french"]?.bool, "\(audio), \(subtitles)")
+            guard case let .array(spoken)? = x["spoken"] else { Issue.record("spoken"); continue }
+            #expect(TrackLanguages.spoken(audio) == spoken.compactMap(\.string), "\(audio)")
         }
     }
 

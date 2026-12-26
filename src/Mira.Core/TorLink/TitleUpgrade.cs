@@ -156,11 +156,11 @@ public static partial class TitleUpgrade
         return Clean(item.ProductionYear is { } year ? $"{Clean(name)} {year}" : name);
     }
 
-    /// <summary>The results of a search that are this title in a better picture than its file, as TorLink found them.</summary>
-    public static List<RelayHit> Candidates(MediaItem item, IEnumerable<RelayHit> hits)
+    /// <summary>The results of a search that are this title in a better picture than its file, as TorLink found them; never a dub alone in a language not listened in.</summary>
+    public static List<RelayHit> Candidates(MediaItem item, IEnumerable<RelayHit> hits, IReadOnlyCollection<string>? spoken = null)
     {
         var current = Current(item);
-        return hits.Where(hit => ReleaseRanking.Parse(hit.Name) is var release && Fits(item, release) && Better(current, release, hit.Size)).ToList();
+        return hits.Where(hit => ReleaseRanking.Parse(hit.Name) is var release && Fits(item, release) && !ReleaseRanking.Foreign(release, spoken) && Better(current, release, hit.Size)).ToList();
     }
 
     /// <summary>

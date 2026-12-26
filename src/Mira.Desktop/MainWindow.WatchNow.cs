@@ -251,7 +251,7 @@ public partial class MainWindow
             var id = $"here-live-{++_liveSearches}";
             if (_liveMagnets.Count > 2000) _liveMagnets.Clear();
             foreach (var hit in hits) _liveMagnets[id + "/" + hit.Id] = hit.Magnet;
-            return new(id, WatchNow.Choose(target, hits.Select(x => new RelayHit(x.Id, x.Name, x.Size, x.Seeders, x.Leechers, x.Source, x.Added, category)), _settings.PrefersFrench));
+            return new(id, WatchNow.Choose(target, hits.Select(x => new RelayHit(x.Id, x.Name, x.Size, x.Seeders, x.Leechers, x.Source, x.Added, category)), _settings.PrefersFrench, _settings.SpokenLanguages));
         }
         var searchId = await client.TorLinkSearchAsync(query, category, ct);
         var started = DateTime.UtcNow;
@@ -264,7 +264,7 @@ public partial class MainWindow
             catch (Exception ex) when (IsExpected(ex) && !ct.IsCancellationRequested && ex is not RelayRefusedException) { continue; }
             if (state is null) throw new IOException(L("Cette recherche a été perdue.", "This search was lost."));
             if (state.State == "failed") throw new IOException(string.IsNullOrEmpty(state.Error) ? L("La recherche n’a pas abouti.", "The search didn’t go through.") : state.Error);
-            if (state.State == "done") return new(searchId, WatchNow.Choose(target, state.Results ?? [], _settings.PrefersFrench));
+            if (state.State == "done") return new(searchId, WatchNow.Choose(target, state.Results ?? [], _settings.PrefersFrench, _settings.SpokenLanguages));
         }
     }
 

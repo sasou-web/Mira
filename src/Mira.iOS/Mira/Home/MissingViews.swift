@@ -432,12 +432,12 @@ struct MissingSheet: View {
                 known.also += found.names.filter { name in !also.contains { $0.caseInsensitiveCompare(name) == .orderedSame } }
                 hits += found.hits
                 failure = failure ?? found.error
-                let trial = MissingDownloads.choose(ask, known, hits, french: app.preferences.prefersFrench)
+                let trial = MissingDownloads.choose(ask, known, hits, french: app.preferences.prefersFrench, spoken: app.preferences.spokenLanguages)
                 // Everything found already (or three season packs to choose from): the second, wider search would only add noise.
                 if MissingDownloads.searchedEnough(trial) { break }
             }
             try Task.checkCancellation()
-            let result = MissingDownloads.choose(ask, known, hits, french: app.preferences.prefersFrench)
+            let result = MissingDownloads.choose(ask, known, hits, french: app.preferences.prefersFrench, spoken: app.preferences.spokenLanguages)
             if result.empty, let failure { error = failure }
             pack = result.packs.first
             for choice in result.episodes { chosen[choice.episode] = choice.best }
