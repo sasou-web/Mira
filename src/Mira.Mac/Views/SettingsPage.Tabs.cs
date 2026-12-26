@@ -395,6 +395,32 @@ public sealed partial class SettingsPage
             case "report": _ = Shell.ExportReportAsync(); break;
         }
     }
+    /// <summary>Two even columns, each row as tall as its own lines: one on two lines (a small window) does not spread the others.</summary>
+    private sealed class KeyLines : Panel
+    {
+        private IEnumerable<Control[]> Rows => Children.Where(x => x.IsVisible).Chunk(2);
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            var (half, wide, high) = (new Size(availableSize.Width / 2, double.PositiveInfinity), 0d, 0d);
+            foreach (var row in Rows)
+            {
+                foreach (var line in row) { line.Measure(half); wide = Math.Max(wide, line.DesiredSize.Width); }
+                high += row.Max(x => x.DesiredSize.Height);
+            }
+            return new Size(double.IsFinite(availableSize.Width) ? availableSize.Width : 2 * wide, high);
+        }
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            var (half, top) = (finalSize.Width / 2, 0d);
+            foreach (var row in Rows)
+            {
+                var high = row.Max(x => x.DesiredSize.Height);
+                for (var i = 0; i < row.Length; i++) row[i].Arrange(new Rect(i * half, top, half, high));
+                top += high;
+            }
+            return finalSize;
+        }
+    }
     /// <summary>The shortcuts by group, each on its card, two columns of keycaps; each line found by the search.</summary>
     private void BuildKeys()
     {
@@ -402,7 +428,7 @@ public sealed partial class SettingsPage
         {
             var label = new TextBlock { Text = group, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, Margin = new Thickness(4, 6, 0, 0) };
             Avalonia.Automation.AutomationProperties.SetHeadingLevel(label, 2);
-            var grid = new UniformGrid { Columns = 2 };
+            var grid = new KeyLines();
             var card = Card(grid); card.Classes.Add("setting");
             var holder = Ui.Column(10, label, card);
             foreach (var (keys, text) in lines)

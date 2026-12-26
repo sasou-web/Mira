@@ -74,8 +74,8 @@ public sealed partial class MainWindow
         FocusWhereLeft(next);
         return true;
     }
-    /// <summary>A card or « Who's watching? » lies over the page: neither a gesture nor a key turns the page under it.</summary>
-    private bool Covered => CurrentSheet is not null || Family is not null;
+    /// <summary>A card, « Who's watching? » or a party's question lies over the page: neither a gesture nor a key turns the page under it.</summary>
+    private bool Covered => CurrentSheet is not null || Family is not null || PartyAsks;
     /// <summary>For the gestures and the self-check: a page to go back (-1) or forward (1) to.</summary>
     public bool CanGo(int way) => !Watching && !Covered && Current is not SettingsPage && (way < 0 ? _history.Count > 0 : _forward.Count > 0);
     /// <summary>

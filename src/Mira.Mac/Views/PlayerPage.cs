@@ -1301,7 +1301,11 @@ public sealed partial class PlayerPage : UserControl
             Title = L("Choisir un fichier de sous-titres", "Choose a subtitle file"), AllowMultiple = false,
             FileTypeFilter = [new FilePickerFileType(L("Sous-titres", "Subtitles")) { Patterns = ["*.srt", "*.ass", "*.ssa", "*.vtt", "*.sub"] }]
         });
-        if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+        if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) await LoadSubtitleAsync(path);
+    }
+    /// <summary>The file chosen on this Mac, shown at once and for all of this playback (<see cref="_ownSubtitles"/>).</summary>
+    internal async Task LoadSubtitleAsync(string path)
+    {
         if (_mpv?.TryCommand("sub-add", path, "select") != true) { _shell.Notice(L("Ce fichier de sous-titres n’a pas pu être chargé.", "This subtitle file couldn’t be loaded.")); return; }
         if (!_ownSubtitles.Contains(path)) _ownSubtitles.Add(path);
         await KeepLoadedSubtitleAsync(path);

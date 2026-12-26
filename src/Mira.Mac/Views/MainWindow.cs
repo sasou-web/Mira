@@ -746,8 +746,8 @@ public sealed partial class MainWindow : Window
     private void NavigateRoot(string key)
     {
         if (Session is null || InParty) return;
-        // Neither under the player nor under « Who's watching? »: the page would change unseen.
-        if (Watching || Family is not null) return;
+        // Neither under the player nor under « Who's watching? » or a party's card: the page would change unseen.
+        if (Watching || Family is not null || PartyAsks) return;
         // Réglages: a window over the page shown, never a page of its own (MainWindow.Sheet.cs).
         if (key == "settings") { OpenSheet(); return; }
         _underSheet = null; SheetBackdrop = null;
@@ -850,6 +850,7 @@ public sealed partial class MainWindow : Window
         if (Player is { IsMini: false } player) { player.SetMini(true); return true; }
         // « Who's watching? », a PIN, a link's card over the library: what Escape does there, never the page under it.
         if (Family is not null) { FamilyEscape(); return true; }
+        if (PartyAsks) { if (!InParty && !_partyBusy) PartySecondary(); return true; }
         // Réglages and Aide's window: what is typed in its search goes first, then the window, back to the page under it.
         if (Current is SettingsPage sheet) { if (!sheet.ClearSearch()) CloseSettingsWindow(); return true; }
         // A title's whole summary (« Le carton »): back to its page.

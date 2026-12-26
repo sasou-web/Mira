@@ -78,6 +78,8 @@ public sealed partial class MainWindow
         }
         return _party;
     }
+    /// <summary>The party's card is on screen, over the library or the sign-in.</summary>
+    private bool PartyAsks => _party is { Parent: not null };
     private void HideParty() { if (_party is { } view) _overlay.Children.Remove(view); }
     private void ShowParty(PartyStage stage)
     {

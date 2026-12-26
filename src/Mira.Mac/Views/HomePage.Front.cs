@@ -60,7 +60,7 @@ public sealed partial class HomePage
     /// Without a banner (no title has a picture, nothing in progress), the rows start where the other pages do, clear of
     /// the strip that moves the window.
     /// </summary>
-    private double RowsTop => 44 + Shell.TitleBarInset - _page.Spacing;
+    private double RowsTop => 44 + Shell.TitleBarInset;
     /// <summary>
     /// The banner, its texts and the first row put in their places, from the window's size and the row as it measures.
     /// Called at each drawing of the page, each change of size, and when the row's height or the group's chip changes.

@@ -253,6 +253,13 @@ public static class Ui
         image.Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }];
         Page.WhileShown(host, on => { shown = on; if (on) retried = false; else Missed(false); Listen(on); });
     }
+    /// <summary>
+    /// An animation without an end, until <paramref name="until"/>. Avalonia plays it, but hands back a failed task (« Looping
+    /// animations must not use the Run method »): read here, or each one is written in errors.log, whose real lines an
+    /// exported report then lacks.
+    /// </summary>
+    public static void Loop(Animation animation, Animatable target, CancellationToken until) =>
+        _ = animation.RunAsync(target, until).ContinueWith(run => _ = run.Exception, TaskScheduler.Default);
     private static event Action? MissedImages;
     /// <summary>Jellyfin answers again: the pictures on screen that did not come are asked once more, as Windows' RetryMissedArtwork.</summary>
     public static void RetryMissedImages() => MissedImages?.Invoke();
@@ -872,7 +879,7 @@ public sealed class SkeletonCard : StackPanel
                 new KeyFrame { Cue = new Cue(1), Setters = { new Avalonia.Styling.Setter(OpacityProperty, 1d) } },
             }
         };
-        _ = pulse.RunAsync(this, _pulse.Token);
+        Ui.Loop(pulse, this, _pulse.Token);
     }
 }
 

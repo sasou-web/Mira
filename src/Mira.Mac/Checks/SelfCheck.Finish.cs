@@ -1,0 +1,376 @@
+using System.Net;
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
+using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
+using Mira.Core;
+using Mira.Core.Family;
+using Mira.Mac.Views;
+
+namespace Mira.Mac.Checks;
+
+public static partial class SelfCheck
+{
+    /// <summary>
+    /// The small defects of the 2026-12-24 bug hunt, before 1.0: what a page keeps while Jellyfin is silent and asks again
+    /// after, the mini-player between two titles, « Back » and the menu bar over a card, texts that fit. Called on Home; the
+    /// window is left there (<c>29-finish-*</c>).
+    /// </summary>
+    private static async Task FinishAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        try
+        {
+            TextsEnd(window, check);
+            await SilentPagesAsync(window, mock, output, check, capture);
+            await HomeWhileBusyAsync(window, mock, output, check, capture);
+            await TitleWhileBusyAsync(window, mock, output, check, capture);
+            await MiniBetweenTitlesAsync(window, mock, output, check, capture);
+            await OwnSubtitlesAsync(window, mock, check);
+            await CardInFrontAsync(window, mock, check);
+            await SettingsFinishAsync(window, output, check, capture);
+            await SignedOutAsync(window, mock, check);
+        }
+        finally { mock.Instead = null; mock.Rewrite = null; mock.Late = null; }
+    }
+
+    private static string Written(TextBlock text) => string.Concat(text.TextLayout.TextLines.SelectMany(x => x.TextRuns).Select(x => x.Text.ToString()));
+    private static HttpResponseMessage Status(HttpStatusCode code) => new(code);
+
+    /// <summary>A text cut at its last line says so; one that fits is left whole.</summary>
+    private static void TextsEnd(MainWindow window, Action<bool, string, string> check)
+    {
+        var bad = new List<string>();
+        foreach (var name in new[] { "The Lord of the Rings: The Return of the King", "Everything Everywhere All at Once and Then Some More of It", "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichen Deux", "Ciel ouvert" })
+        {
+            var card = Cards.Poster(new MediaItem { Id = "long", Type = "Movie", Name = name }, null, _ => { });
+            var title = card.GetLogicalDescendants().OfType<TextBlock>().First(x => x.MaxLines == 2);
+            for (var width = 110; width <= 190; width += 20)
+            {
+                title.Measure(new Size(width, double.PositiveInfinity));
+                var written = Written(title); var whole = written.Trim() == name;
+                if (!whole && !written.TrimEnd().EndsWith('…') || title.TextLayout.TextLines.Count > 2) bad.Add($"{width} : « {written} »");
+            }
+        }
+        check(bad.Count == 0, "textes : un titre coupé à sa deuxième ligne finit par « … »", string.Join(" / ", bad.Take(4)));
+    }
+
+    /// <summary>Films and Search while Jellyfin gives nothing: never another list's titles, then what was missed comes by itself.</summary>
+    private static async Task SilentPagesAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        const string what = "Jellyfin muet : ";
+        window.Go("Movie"); await Until(() => window.Current is BrowsePage { Items.Count: > 2 }, 10); await Task.Delay(400);
+        var page = (BrowsePage)window.Current!;
+        var genre = page.GetLogicalDescendants().OfType<ComboBox>().First(x => AutomationProperties.GetName(x) == Lang.L("Genre", "Genre"));
+        mock.Instead = (path, query) => path == "Items" && query["genres"] is not null ? MockJellyfin.Silence() : null;
+        genre.SelectedItem = "Comédie";
+        await Task.Delay(1500);
+        string Texts() => string.Join(" | ", page.GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible && x.Text is { Length: > 0 }).Select(x => x.Text).Take(14));
+        capture(window, output, "29-finish-genre-silent");
+        check(page.Items.Count == 0 && page.GetVisualDescendants().OfType<Button>().Any(x => x.IsEffectivelyVisible && (x.Content as string == Lang.L("Réessayer", "Try again") || AutomationProperties.GetName(x) == Lang.L("Réessayer", "Try again"))),
+            what + "un genre jamais lu, la page le dit au lieu de garder les films d’avant", $"{page.Items.Count} titres : {Texts()}");
+        mock.Instead = null; genre.SelectedIndex = 0;
+        check(await Until(() => page.Items.Count > 2, 8), what + "la liste revient avec lui", $"{page.Items.Count} titres");
+
+        // The big card of Films: its picture did not come, then Jellyfin answers; a title renamed is written again.
+        // Pictures this Mac never had: another tag.
+        const string tags = "\"(p|b)(movie-\\d)\"";
+        string Fresh(string json) => System.Text.RegularExpressions.Regex.Replace(json, tags, "\"$1new-$2\"");
+        mock.Rewrite = (_, json) => Fresh(json);
+        mock.Instead = (path, _) => path.Contains("/Images/") ? Status(HttpStatusCode.ServiceUnavailable) : null;
+        window.Go("home"); await Until(() => window.Current is HomePage, 5);
+        window.Go("Movie"); await Until(() => window.Current is BrowsePage { PickUpForCheck: not null }, 10); await Task.Delay(1500);
+        page = (BrowsePage)window.Current!;
+        List<Image> Missing() => [.. page.GetVisualDescendants().OfType<Image>().Where(x => x.IsEffectivelyVisible && x.Source is null)];
+        var before = Missing().Count;
+        mock.Instead = null;
+        await window.RefreshPagesAsync(fromServer: true);
+        check(before > 1 && await Until(() => Missing().Count == 0, 8), what + "les images manquées reviennent dès qu’il répond, sans quitter la page", $"{before} sans image, puis {Missing().Count}");
+        capture(window, output, "29-finish-pictures-back");
+        mock.Rewrite = (_, json) => Fresh(json).Replace("Les heures bleues", "Les heures d’or");
+        await window.RefreshPagesAsync(fromServer: true); await Task.Delay(600);
+        check(page.PickUpForCheck?.Name == "Les heures d’or" && page.GetVisualDescendants().OfType<TextBlock>().Count(x => x.IsEffectivelyVisible && x.Text == "Les heures d’or") > 1, "films : le titre à reprendre, renommé sur Jellyfin, change de nom", Texts());
+        mock.Rewrite = null; await window.RefreshPagesAsync(fromServer: true);
+        window.Go("home"); await Until(() => window.Current is HomePage, 5);
+    }
+
+    /// <summary>Home while Jellyfin is busy for one of its rows, without any picture, and with a black logo.</summary>
+    private static async Task HomeWhileBusyAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        var rows = window.Settings.HomeRows; var home = (HomePage)window.Current!;
+        List<string> Titles() => [.. home.GetVisualDescendants().OfType<CardRow>().Where(x => x.IsEffectivelyVisible).Select(x => x.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text is { Length: > 0 }).Text!)];
+        try
+        {
+            window.Settings.HomeRows = $"{HomeLayout.Continue},{HomeLayout.LibraryPrefix}view-movies,{HomeLayout.Latest},{HomeLayout.Favorites},-{HomeLayout.Collections}";
+            await window.RefreshPagesAsync(); await Task.Delay(500);
+            var whole = Titles();
+            mock.Instead = (path, query) => path == "Items" && query["parentId"] == "view-movies" ? Status(HttpStatusCode.InternalServerError) : null;
+            await window.RefreshPagesAsync(); await Task.Delay(500); var busy = Titles();
+            mock.Instead = (path, _) => path == "UserViews" ? Status(HttpStatusCode.ServiceUnavailable) : null;
+            await window.RefreshPagesAsync(); await Task.Delay(500); var unread = Titles();
+            mock.Instead = (path, query) => path == "Items" && query["parentId"] == "view-movies" ? Status(HttpStatusCode.BadRequest) : null;
+            await window.RefreshPagesAsync(); await Task.Delay(500); var refused = Titles();
+            check(whole.Count > 2 && busy.SequenceEqual(whole) && unread.SequenceEqual(whole), "accueil : une rangée que Jellyfin tarde à donner reste", $"{string.Join(", ", whole)} ; occupé : {string.Join(", ", busy)} ; bibliothèques : {string.Join(", ", unread)}");
+            check(refused.Count == whole.Count - 1, "accueil : une bibliothèque supprimée, sa rangée part", string.Join(", ", refused));
+        }
+        finally { mock.Instead = null; window.Settings.HomeRows = rows; await window.RefreshPagesAsync(); }
+
+        // No picture anywhere, nothing in progress: no banner, the first row below the strip that moves the window.
+        mock.Rewrite = (path, json) => System.Text.RegularExpressions.Regex.Replace(path == "UserItems/Resume" || path == "Shows/NextUp" ? """{"Items":[],"TotalRecordCount":0}""" : json, "\"(Parent)?BackdropImageTags\":\\[[^\\]]*\\]", "\"BackdropImageTags\":[]");
+        await window.RefreshPagesAsync(); await Task.Delay(700);
+        var first = home.GetVisualDescendants().OfType<CardRow>().Where(x => x.IsEffectivelyVisible).Select(x => x.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text is { Length: > 0 }).TranslatePoint(default, window)!.Value.Y).DefaultIfEmpty(-1).Min();
+        capture(window, output, "29-finish-home-bare");
+        check(first >= 40 + window.TitleBarInset, "accueil sans bandeau : la première rangée commence sous la barre de titre", $"à {first:0}");
+
+        // A logo all black, as Jellyfin has for some films: read on the banner's black veils.
+        var black = Logo();
+        mock.Instead = (path, _) => path.Contains("/Images/Logo") ? new(HttpStatusCode.OK) { Content = new ByteArrayContent(black) } : null;
+        mock.Rewrite = (_, json) => json.Replace("\"ImageTags\":{\"Primary\":\"pmovie-1\"}", "\"ImageTags\":{\"Primary\":\"pmovie-1\",\"Logo\":\"black\"}");
+        await window.RefreshPagesAsync(); var film = await window.Session!.Client.ItemAsync("movie-1");
+        home.ShowTitleForCheck(film);
+        await Until(() => home.FrontForCheck.Name is Image, 5); await Task.Delay(300); capture(window, output, "29-finish-black-logo");
+        var lit = home.FrontForCheck.Name is Image { Source: Bitmap logo } ? Brightest(logo) : -1;
+        check(film.ImageTags.ContainsKey("Logo") && lit > 90, "accueil : un logo noir se lit sur la bannière", $"clarté {lit}");
+        mock.Instead = null; mock.Rewrite = null; await window.RefreshPagesAsync();
+    }
+    private static byte[] Logo()
+    {
+        var text = new Border { Width = 400, Height = 120, Child = new TextBlock { Text = "NOIR", FontSize = 90, FontWeight = Avalonia.Media.FontWeight.Black, Foreground = Avalonia.Media.Brushes.Black } };
+        text.Measure(new Size(400, 120)); text.Arrange(new Rect(0, 0, 400, 120));
+        using var bitmap = new RenderTargetBitmap(new PixelSize(400, 120)); bitmap.Render(text);
+        using var stream = new MemoryStream(); bitmap.Save(stream); return stream.ToArray();
+    }
+    /// <summary>The lightest opaque pixel of a picture, 0 to 255.</summary>
+    private static int Brightest(Bitmap picture)
+    {
+        var (width, height) = (picture.PixelSize.Width, picture.PixelSize.Height); var pixels = new byte[width * height * 4];
+        unsafe { fixed (byte* start = pixels) picture.CopyPixels(new PixelRect(0, 0, width, height), (nint)start, pixels.Length, width * 4); }
+        var most = 0;
+        for (var i = 0; i < pixels.Length; i += 4) if (pixels[i + 3] > 250) most = Math.Max(most, Math.Max(pixels[i], Math.Max(pixels[i + 1], pixels[i + 2])));
+        return most;
+    }
+
+    /// <summary>A film's page: two answers that cross, names longer than their column, faces at one height.</summary>
+    private static async Task TitleWhileBusyAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        const string longName = "Christopher Bartholomew Featherstonehaugh-Cholmondeley III", studio = "Tokyo Metropolitan Television Broadcasting Corporation of Greater Tokyo";
+        mock.Rewrite = (path, json) => path != "Items/movie-3" ? json : json.Replace("Jeanne Essai", longName)
+            .Replace("\"OfficialRating\"", $"\"Studios\":[{{\"Name\":\"{studio}\",\"Id\":\"s1\"}},{{\"Name\":\"{studio} 2\",\"Id\":\"s2\"}}],\"OfficialRating\"");
+        var size = (window.Width, window.Height); (window.Width, window.Height) = (1440, 900); await Task.Delay(300);
+        window.Open(await window.Session!.Client.ItemAsync("movie-3"));
+        await Until(() => window.Current is DetailPage, 5); await Task.Delay(1500);
+        var page = (DetailPage)window.Current!;
+        // Each name of a person or a studio: its text within its button, and the button within the page. The wide window has
+        // « Starring » beside the title, the narrow one its cast and its studios below.
+        var cut = Long(); var over = Over();
+        for (var i = 0; i < cut.Count; i++) { cut[i].Button.BringIntoView(); await Task.Delay(200); capture(window, output, $"29-finish-names-wide-{i}"); }
+        (window.Width, window.Height) = (960, 600); await Task.Delay(1000);
+        var narrow = Long(); over.AddRange(Over());
+        if (narrow.Count > 0) { narrow[^1].Button.BringIntoView(); await Task.Delay(300); capture(window, output, "29-finish-names-narrow"); }
+        List<(Button Button, TextBlock Text)> Long() => page.GetVisualDescendants().OfType<Button>().Where(x => x.IsEffectivelyVisible && (x.Classes.Contains("link") || x.Classes.Contains("quiet")))
+            .SelectMany(x => x.GetVisualDescendants().OfType<TextBlock>().Take(1).Select(text => (Button: x, Text: text)))
+            .Where(x => x.Text.Text is { Length: > 40 }).ToList();
+        List<string> Over() => Long().Where(x => x.Text.TextLayout.WidthIncludingTrailingWhitespace > x.Text.Bounds.Width + .5 || !Written(x.Text).EndsWith('…') && Written(x.Text) != x.Text.Text || x.Button.TranslatePoint(new Point(x.Button.Bounds.Width, 0), page)!.Value.X > page.Bounds.Width)
+            .Select(x => $"« {Written(x.Text)} » {x.Text.TextLayout.WidthIncludingTrailingWhitespace:0} dans {x.Text.Bounds.Width:0}").ToList();
+        check(cut.Count >= 2 && narrow.Count >= 2 && over.Count == 0, "fiche : un nom plus long que sa colonne finit par « … »", $"{cut.Count} et {narrow.Count} noms longs ; {string.Join(" / ", over)}");
+        var faces = page.GetVisualDescendants().OfType<Button>().Where(x => x.IsEffectivelyVisible && x.Classes.Contains("card") && AutomationProperties.GetName(x) is { } said && (said.Contains(longName) || said.Contains("Paul Témoin") || said.Contains("Réa Lisatrice")))
+            .Select(x => x.GetVisualDescendants().OfType<Border>().First().TranslatePoint(default, page)!.Value.Y).ToList();
+        check(faces.Count > 1 && faces.Max() - faces.Min() < 1, "fiche : les portraits de la distribution à la même hauteur", string.Join(", ", faces.Select(x => $"{x:0}")));
+        mock.Rewrite = null; (window.Width, window.Height) = size;
+
+        // ♥ then ✓, the first one's reading late: it never takes the second one back.
+        var watched = false; var reads = 0;
+        mock.Rewrite = (path, json) => path == "Items/movie-3" && watched && reads != 1 ? json.Replace("\"Played\":false", "\"Played\":true") : json;
+        window.Go("home"); await Until(() => window.Current is HomePage, 5);
+        window.Open(await window.Session.Client.ItemAsync("movie-3")); await Until(() => window.Current is DetailPage, 5); await Task.Delay(1200);
+        page = (DetailPage)window.Current!;
+        // Answered as it was asked (not watched yet), 1.5 s later.
+        mock.Late = path => path == "Items/movie-3" && ++reads == 1 ? Task.Delay(1500) : Task.CompletedTask;
+        Button? Act(params string[] names) => page.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => x.IsEffectivelyVisible && names.Contains(AutomationProperties.GetName(x)));
+        var heart = Act(Lang.L("Ajouter aux favoris", "Add to favorites"), Lang.L("Favori", "Favorite")); var mark = Act(Lang.L("Marquer comme vu", "Mark as watched"));
+        heart?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await Task.Delay(250);
+        watched = true; mark?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Task.Delay(2500);
+        check(heart is not null && mark is not null && reads > 1 && Act(Lang.L("Marquer comme vu", "Mark as watched")) is null, "fiche : « Vu » reste allumé quand une lecture d’avant arrive après",
+            $"♥ {heart is not null}, ✓ {mark is not null}, {reads} lectures : {string.Join(", ", page.GetVisualDescendants().OfType<Button>().Where(x => x.IsEffectivelyVisible).Select(AutomationProperties.GetName).Take(12))}");
+        mock.Late = null; mock.Rewrite = null;
+        window.Go("home"); await Until(() => window.Current is HomePage, 5);
+    }
+
+    /// <summary>The mini-player from one title to the next: its name, its pill and its cross.</summary>
+    private static async Task MiniBetweenTitlesAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        const string what = "mini-lecteur : ";
+        var (first, second) = (await window.Session!.Client.ItemAsync("movie-1"), await window.Session.Client.ItemAsync("movie-2"));
+        await window.PlayAsync(first, fromStart: true); var player = window.Player!;
+        player.SetMini(true);
+        var early = player.MiniTitleText;
+        await Until(() => player is { IsFileLoaded: true, RisesFromBlack: false }, 20); await Task.Delay(500);
+        check(early == first.Name && player.MiniTitleText == first.Name, what + "réduit pendant l’ouverture, il a déjà son titre", $"« {early} », puis « {player.MiniTitleText} »");
+        player.PassageForCheck(SkipKind.Outro, 40, new MediaItem { Id = "next", Type = "Episode", Name = "Suite", IndexNumber = 4, RunTimeTicks = TimeSpan.FromMinutes(40).Ticks }); await Task.Delay(400);
+        var pill = player.MiniSkip.Shown;
+        mock.Late = path => path.EndsWith("/PlaybackInfo", StringComparison.Ordinal) ? Task.Delay(900) : Task.CompletedTask;
+        var next = player.PlayAgainForCheck(second); await Task.Delay(300);
+        var stays = player.MiniSkip.Shown;
+        await next; mock.Late = null;
+        await Until(() => window.Player is { IsFileLoaded: true } now && now.Item?.Id == "movie-2", 20); await Task.Delay(300);
+        check(pill && !stays, what + "la pastille « Épisode suivant » part avec le titre fini", $"avant {pill}, pendant l’ouverture {stays}");
+        check(window.Player?.MiniTitleText == second.Name, what + "le titre suivant porte son nom", $"« {window.Player?.MiniTitleText} »");
+
+        // A link opened while a film fills the window: its card is seen, the film goes on small.
+        window.Player!.SetMini(false); await Task.Delay(900);
+        window.OpenLink($"mira://party/{MockJellyfin.PartyCode}?server={Uri.EscapeDataString(MockJellyfin.FriendServer)}");
+        await Until(() => window.Player is { IsMini: true }, 5); await Task.Delay(900);
+        capture(window, output, "29-finish-party-over-film");
+        check(window.Player is { IsMini: true }, "lien de party ouvert pendant un film : le film se réduit, la question se voit", $"réduit {window.Player?.IsMini}");
+        await window.StopPlaybackAsync(); await Task.Delay(300);
+        var page = window.Current; Press(window, Avalonia.Input.Key.Escape); await Task.Delay(500);
+        check(window.Party?.Parent is null && window.Current == page, "lien de party : Échap ferme la question, la page dessous reste", $"question {window.Party?.Parent is not null}, {window.Current?.GetType().Name}");
+    }
+
+    /// <summary>A subtitle file of this Mac stays when the stream is opened again: the Mac woke up, another quality.</summary>
+    private static async Task OwnSubtitlesAsync(MainWindow window, MockJellyfin mock, Action<bool, string, string> check)
+    {
+        const string what = "sous-titres chargés depuis ce Mac : ";
+        using var streams = await Task.Run(() => StreamServer.TryStart(mock));
+        if (streams is null) { check(false, what + "le Jellyfin du contrôle sert ses vidéos", $"{StreamServer.Prefix} déjà pris"); return; }
+        var file = Path.Combine(Path.GetTempPath(), "Mira-check.own.srt");
+        await File.WriteAllTextAsync(file, "1\n00:00:00,000 --> 00:01:50,000\nLe fichier de ce Mac.\n");
+        var keep = window.Settings.KeepLoadedSubtitles; window.Settings.KeepLoadedSubtitles = false; mock.StreamOverHttp = true;
+        try
+        {
+            await window.PlayAsync(await window.Session!.Client.ItemAsync("movie-1"), fromStart: true); var player = window.Player!;
+            string? Shown() => player.Engine?.Get("current-tracks/sub/external-filename");
+            int Tracks() => player.Engine?.Tracks().Count(x => x.Type == "sub") ?? 0;
+            await Until(() => player is { IsFileLoaded: true, ReopeningForCheck: false }, 30);
+            var none = Tracks();
+            await player.LoadSubtitleAsync(file); await Task.Delay(300);
+            var loaded = Shown() == file;
+            async Task<bool> WakeAsync() { player.SleepForCheck(); await Task.Delay(200); player.WakeForCheck(); await Task.Delay(300); return await Until(() => player is { IsFileLoaded: true, ReopeningForCheck: false, TracksDueForCheck: false }, 30); }
+            var woke = await WakeAsync(); await Task.Delay(500);
+            check(loaded && woke && Shown() == file && Tracks() == none + 1, what + "là au réveil du Mac", $"chargé {loaded}, rouvert {woke} : « {Shown() ?? "aucun"} », {Tracks()} pistes");
+            player.ToggleSubtitlesForCheck(); await Task.Delay(200);
+            woke = await WakeAsync(); await Task.Delay(500); var hidden = Shown();
+            player.ToggleSubtitlesForCheck(); await Task.Delay(300);
+            check(woke && hidden is null && Shown() == file, what + "cachés par C, ils le restent, puis C les remet", $"au réveil « {hidden ?? "aucun"} », C : « {Shown() ?? "aucun"} »");
+        }
+        finally { mock.StreamOverHttp = false; window.Settings.KeepLoadedSubtitles = keep; await window.StopPlaybackAsync(); File.Delete(file); }
+    }
+
+    /// <summary>A question open over a page: « Back » (⌘[, the mouse, the trackpad) closes it, and Settings do not open behind it.</summary>
+    private static async Task CardInFrontAsync(MainWindow window, MockJellyfin mock, Action<bool, string, string> check)
+    {
+        window.Go("home"); await Until(() => window.Current is HomePage, 5); window.Go("Movie"); await Until(() => window.Current is BrowsePage, 5);
+        window.Open(await window.Session!.Client.ItemAsync("movie-3")); await Until(() => window.Current is DetailPage, 5); await Task.Delay(600);
+        var asked = window.ConfirmAsync("Contrôle ?", "Une carte ouverte.", "Oui", "Non"); await Task.Delay(400);
+        window.OpenSheet(); await Task.Delay(300);
+        check(window.Current is DetailPage && window.CurrentSheet is not null, "une carte ouverte : ⌘, n’ouvre pas les réglages derrière elle", window.Current?.GetType().Name ?? "");
+        if (window.Current is SettingsPage) { window.Back(); await Task.Delay(600); }
+        var back = window.CanGo(-1); window.Back(); await Task.Delay(600);
+        check(!back && window.Current is DetailPage && window.CurrentSheet is null && asked.IsCompletedSuccessfully && !asked.Result, "une carte ouverte : « Retour » la ferme, la page reste", $"{window.Current?.GetType().Name}, carte {window.CurrentSheet is not null}");
+        window.Go("home"); await Until(() => window.Current is HomePage, 5);
+    }
+
+    /// <summary>Settings: the shortcuts beside their keys in a small window, the recap's two periods.</summary>
+    private static async Task SettingsFinishAsync(MainWindow window, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        var size = (window.Width, window.Height);
+        window.Width = 960; window.Height = 600; await Task.Delay(400);
+        window.OpenSheet("keys"); await Until(() => window.Current is SettingsPage, 5); await Task.Delay(900);
+        var page = (SettingsPage)window.Current!;
+        capture(window, output, "29-finish-shortcuts");
+        var over = new List<string>(); var lines = 0;
+        foreach (var (keys, text) in MainWindow.Shortcuts.SelectMany(x => x.Lines))
+        {
+            var name = string.Join(" ", keys) + Lang.L(" : ", ": ") + text;
+            if (page.GetVisualDescendants().OfType<Panel>().FirstOrDefault(x => AutomationProperties.GetName(x) == name) is not { } line) continue;
+            lines++;
+            var said = line.GetVisualDescendants().OfType<TextBlock>().First(x => x.Text == text);
+            var end = said.TranslatePoint(new Point(said.TextLayout.WidthIncludingTrailingWhitespace, said.TextLayout.Height), line)!.Value;
+            if (end.X > line.Bounds.Width + 1 || end.Y > line.Bounds.Height + 1) over.Add($"« {text} » {end.X:0} × {end.Y:0} dans {line.Bounds.Width:0} × {line.Bounds.Height:0}");
+        }
+        check(lines > 20 && over.Count == 0, "raccourcis dans une petite fenêtre : chaque texte dans sa colonne", $"{lines} lignes ; {string.Join(" / ", over.Take(4))}");
+
+        page.Show("server"); await Task.Delay(300);
+        foreach (var fold in page.GetLogicalDescendants().OfType<SettingFold>().Where(x => x.Title == Lang.L("Ton bilan", "Your recap"))) fold.IsExpanded = true;
+        await Task.Delay(1200);
+        Button? Period(string name) => page.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => x.IsEffectivelyVisible && (x.Content as string == name || AutomationProperties.GetName(x) == name));
+        var (month, year) = (Lang.L("Ce mois-ci", "This month"), Lang.L("Cette année", "This year"));
+        Period(year)?.BringIntoView(); await Task.Delay(300);
+        var (was, high) = (Period(year)?.Bounds ?? default, Period(month)?.Bounds.Height ?? 0);
+        Period(year)?.Focus(NavigationMethod.Tab); Press(window, Avalonia.Input.Key.Space); await Task.Delay(700);
+        capture(window, output, "29-finish-recap");
+        check(was.Width > 0 && Math.Abs(high - was.Height) < 1 && Period(year)?.Bounds == was && window.FocusManager?.GetFocusedElement() == Period(year), "bilan : « Cette année » choisi au clavier garde sa place, sa taille et le clavier",
+            $"{was} → {Period(year)?.Bounds}, l’autre {high:0} de haut, focus {(window.FocusManager?.GetFocusedElement() as Control) switch { { } control => AutomationProperties.GetName(control) ?? control.GetType().Name, _ => "rien" }}");
+        window.Back(); await Until(() => window.Current is not SettingsPage, 5);
+        (window.Width, window.Height) = size; await Task.Delay(400);
+    }
+
+    /// <summary>
+    /// Settings closed and accounts left are given back to the Mac: one style of App.axaml kept every page ever shown, and
+    /// with it the account's whole session, until Mira was closed (2026-12-26).
+    /// </summary>
+    private static async Task LetGoAsync(MainWindow window, MockJellyfin mock, Action<bool, string, string> check)
+    {
+        var (pages, sessions) = (new List<WeakReference>(), new List<WeakReference>());
+        for (var i = 0; i < 4; i++)
+        {
+            window.OpenSheet(); await Until(() => window.Current is SettingsPage, 5); await Task.Delay(500);
+            Note(pages, window.Current); window.Back(); await Until(() => window.Current is not SettingsPage, 5); await Task.Delay(400);
+        }
+        // The account the checks began with stays: their own list of its Home holds it.
+        await AgainAsync();
+        for (var i = 0; i < 4; i++)
+        {
+            Note(sessions, window.Session);
+            window.Go("Movie"); await Until(() => window.Current is BrowsePage { Items.Count: > 0 }, 10);
+            await AgainAsync();
+        }
+        async Task AgainAsync() { await window.ActivateAsync(window.Session!.Connection, mock); await Until(() => window.Current is HomePage, 10); await Task.Delay(500); }
+        int Alive(List<WeakReference> seen) { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); return seen.Count(x => x.IsAlive); }
+        // A page's own clock (BrowsePage.Arriving, 20 s) ends by itself; the last account's requests may still be on their way.
+        var gone = await Until(() => Alive(pages) <= 1 && Alive(sessions) <= 1, 40);
+        check(gone, "mémoire : les réglages fermés et les comptes quittés sont libérés", $"{Alive(pages)} réglages sur {pages.Count}, {Alive(sessions)} comptes sur {sessions.Count} encore là");
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static void Note(List<WeakReference> seen, object? thing) => seen.Add(new(thing));
+    }
+
+    /// <summary>Signing out while Jellyfin is silent or Home still loads, the menu bar with no library, and what is read of an account as it opens.</summary>
+    private static async Task SignedOutAsync(MainWindow window, MockJellyfin mock, Action<bool, string, string> check)
+    {
+        var connection = window.Session!.Connection;
+        List<NativeMenuItem> Items() => [.. NativeMenu.GetMenu(window)!.Items.OfType<NativeMenuItem>().SelectMany(x => x.Menu?.Items.OfType<NativeMenuItem>() ?? [])];
+        bool On(string name) => Items().First(x => x.Header == name).IsEnabled;
+        string[] pages = [Lang.L("Accueil", "Home"), Lang.L("Films", "Movies"), Lang.L("Séries", "Shows"), Lang.L("Toute la bibliothèque", "Whole library"), Lang.L("Raccourcis clavier", "Keyboard Shortcuts")];
+        var inside = pages.All(On);
+
+        mock.Instead = (path, _) => path.StartsWith("Mira/home", StringComparison.Ordinal) ? MockJellyfin.Silence() : null; mock.Unreachable = true;
+        await window.RefreshPagesAsync(fromServer: true); var offline = await Until(() => window.OfflineBadgeText is not null, 5);
+        await window.SignOutAsync(); await Until(() => window.Login is not null, 5); await Task.Delay(300);
+        check(offline && window.OfflineBadgeText is null, "déconnexion pendant que Jellyfin est muet : « Offline » part avec le compte", window.OfflineBadgeText ?? "rien");
+        check(inside && pages.All(x => !On(x)), "menus du Mac : les pages grisées tant qu’aucun compte n’est ouvert", $"compte ouvert {inside}, sans : {string.Join(", ", pages.Where(On))}");
+        check(window.Administrator is null, "déconnexion : le menu du profil ne garde rien du compte d’avant", $"administrateur {window.Administrator}");
+        mock.Unreachable = false;
+
+        // Read again at the opening of the account, the home not answering: nothing is said of it, then it is known once it does.
+        await window.ActivateAsync(connection, mock); await Until(() => window.Current is HomePage, 10); await Task.Delay(1000);
+        var known = window.AwayKnown; mock.Instead = null;
+        await window.RefreshPagesAsync(fromServer: true);
+        check(!known && await Until(() => window.AwayKnown && window.Administrator == true, 5), "compte ouvert : ce que le menu du profil dit est lu tout seul, et relu quand Jellyfin répond", $"su d’abord {known}, puis {window.AwayKnown}, administrateur {window.Administrator}");
+
+        // Signed out while Home's answers are on their way.
+        Exception? error = null; mock.SlowResume = TimeSpan.FromSeconds(1.5);
+        await window.SignOutAsync(); await Until(() => window.Login is not null, 5);
+        var opening = window.ActivateAsync(connection, mock); await Task.Delay(600); await window.SignOutAsync();
+        try { await opening; } catch (Exception ex) { error = ex; }
+        await Until(() => window.Login is not null, 5);
+        check(error is null && window.Session is null, "déconnexion pendant que l’accueil charge : sans erreur", error?.ToString().Split('\n')[0] ?? "");
+        mock.SlowResume = default;
+        await window.ActivateAsync(connection, mock); await Until(() => window.Current is HomePage, 10);
+    }
+}
