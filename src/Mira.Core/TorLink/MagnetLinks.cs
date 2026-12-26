@@ -39,8 +39,6 @@ public static class MagnetLinks
     public static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
     /// <summary>A peeked link not downloaded is let go of this long after it was read (qBittorrent keeps it stopped meanwhile).</summary>
     public static readonly TimeSpan Kept = TimeSpan.FromMinutes(15);
-    /// <summary>The files a link's list keeps at most, and the length of a path: a 500-episode pack fits, the relay's 2 MB too.</summary>
-    public const int MaxFiles = RemoteDownloads.MaxLinkFiles, MaxPath = RemoteDownloads.MaxLinkPath;
     /// <summary>Episodes of a single season shown as one grid; more are cut into <see cref="Slice"/> numbers.</summary>
     public const int Flat = 30, Slice = 50;
     /// <summary>qBittorrent's category of a link being read: never among Mira's downloads, let go of after <see cref="Kept"/>.</summary>
@@ -306,6 +304,10 @@ public static class MagnetLinks
         LinkOption.Film => FilmFiles(contents),
         _ => Files(contents, Taken(option, contents, owned, chosen)),
     };
+
+    /// <summary>Nothing of the link to download as it stands: no video in it, or no episode chosen. Every file would be left out, for a download that stays at 0%.</summary>
+    public static bool Nothing(LinkOption option, LinkContents? contents, IReadOnlySet<(int Season, int Number)> owned, IReadOnlySet<(int, int)> chosen) => contents is not null
+        && (contents.Episodic ? option == LinkOption.Choose && !contents.Episodes.Any(e => chosen.Contains(e.Key) && !Owned(e, owned)) : contents.Films.Count == 0);
 
     /// <summary>
     /// « into » and where, the second part in bold: « Severance › Season 02 » for a series already there, « SERIES › Severance »

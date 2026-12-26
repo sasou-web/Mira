@@ -84,6 +84,7 @@ public partial class MainWindow
     private void LeaveServerSearch()
     {
         if (!_serverSearchShown) return;
+        _serverSearchWaiting = null;
         if (_serverSearching) { ++_serverSearchVersion; _serverSearching = false; ServerSearchButton.Content = L("Chercher", "Search"); ServerSearchButton.IsEnabled = true; }
         ServerResults.Children.Clear(); ServerResults.Opacity = 1; ServerSearchStatus.Text = "";
         ShowServerSearch(false);
@@ -250,6 +251,7 @@ public partial class MainWindow
         _serverShownKeys.Clear();
         _serverQueued = queue.Count + follows.Count;
         _ = FetchServerPostersAsync(queue.Select(x => x.PosterId).Concat(follows.Select(x => x.Follow.SeriesId)).Concat(placed.Select(x => x.ItemId)));
+        ResumeServerSearch(now);
     }
 
     /// <summary>The titles placed: the relay's, or on the PC of Jellyfin this PC's own placement journal.</summary>

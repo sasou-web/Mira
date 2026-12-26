@@ -103,6 +103,8 @@ public sealed partial class DownloadsPage : Page
     private bool _filled, _ready, _loading, _again, _searching;
     private bool _narrow, _searchShown, _placedAllShown, _followsOpen, _placedOpen;
     private int _searchVersion;
+    /// <summary>A search asked while the PC could not run it (not read yet, Mira closed there): run once it can.</summary>
+    private string? _searchWaiting;
     private RelayAgent? _agent;
     /// <summary>What the page last showed, drawn again when a picture arrives or the width changes.</summary>
     private RelayStatus? _status;
@@ -412,6 +414,7 @@ public sealed partial class DownloadsPage : Page
     private void LeaveSearch()
     {
         if (!_searchShown) return;
+        _searchWaiting = null;
         if (_searching) { _searchVersion++; _searching = false; _search.Content = L("Chercher", "Search"); _search.IsEnabled = true; }
         _results.Children.Clear(); _results.Opacity = 1; _searchStatus.Text = ""; _firstBest = null;
         ShowSearch(false);
@@ -583,6 +586,7 @@ public sealed partial class DownloadsPage : Page
         foreach (var key in _rows.Keys.Except(_shownKeys).ToList()) _rows.Remove(key);
         _shownKeys.Clear();
         _ = FetchPostersAsync(queue.Select(x => x.PosterId).Concat(follows.Select(x => x.Follow.SeriesId)).Concat(placed.Select(x => x.ItemId)));
+        ResumeSearch(now);
     }
 
     private void RenderPlaced(RelayStatus status)
@@ -1099,6 +1103,17 @@ public sealed partial class DownloadsPage : Page
 
     // —— Searching ——
 
+    private void DescribeWaitingSearch(DateTimeOffset now) => _searchStatus.Text = !_filled ? L("Lecture du PC serveur…", "Reading the server PC…") : RemoteLines.Agent(_agent, now).Text;
+    /// <summary>What the PC just said: the search waiting for it starts (the field still says it), or why it waits.</summary>
+    private void ResumeSearch(DateTimeOffset now)
+    {
+        if (_searchWaiting is not { } query) return;
+        if (!_ready) DescribeWaitingSearch(now);
+        else if (RemoteDownloads.CleanQuery(_query.Text) == query) _ = SearchAsync();
+        // Another title is being typed: Enter starts it.
+        else { _searchWaiting = null; _searchStatus.Text = ""; }
+    }
+
     /// <summary>
     /// A search TorLink runs on the PC of Jellyfin, in films, shows and anime at once, followed every second until it
     /// answers (90 s at most).
@@ -1109,9 +1124,16 @@ public sealed partial class DownloadsPage : Page
         // A magnet link typed or pasted in the search: its window, as « Paste a magnet link ».
         if ((_query.Text ?? "").Trim() is var typed && typed.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase) && RemoteDownloads.InfoHash(typed) is not null) { _query.Text = ""; OpenLinkWindow(typed); return; }
         if (RemoteDownloads.CleanQuery(_query.Text) is not { } query) { _query.Focus(); return; }
+        _searchWaiting = null;
         ShowSearch(true, launch: true);
-        if (!_filled) { _searchStatus.Text = L("Lecture du PC serveur…", "Reading the server PC…"); return; }
-        if (!_ready) { _searchStatus.Text = RemoteLines.Agent(_agent, DateTimeOffset.UtcNow).Text; return; }
+        if (!_ready)
+        {
+            _searchWaiting = query;
+            // The results of the search before are not those of this one.
+            if (!_searching) { _results.Children.Clear(); _firstBest = null; }
+            DescribeWaitingSearch(DateTimeOffset.UtcNow);
+            return;
+        }
         var mine = ++_searchVersion; var ct = session.Lifetime;
         _searching = true; _search.IsEnabled = false; _search.Content = L("Recherche…", "Searching…");
         _searchStatus.Text = L($"Recherche de « {query} » dans les films, les séries et les animes sur le PC serveur…", $"Searching for “{query}” in movies, shows and anime on the server PC…");

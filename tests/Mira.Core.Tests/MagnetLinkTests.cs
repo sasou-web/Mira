@@ -53,6 +53,7 @@ internal static class MagnetLinkTests
             Assert(MagnetLinks.Title(LinkOption.Film, contents, None()) == "Le film et ses 2 fichiers de sous-titres", MagnetLinks.Title(LinkOption.Film, contents, None()));
             var nothing = MagnetLinks.Read("notes", Files(("notes/readme.txt", 10)));
             Assert(!nothing.Episodic && nothing.Films.Count == 0, "No video");
+            Assert(MagnetLinks.Nothing(LinkOption.Film, nothing, None(), None()) && !MagnetLinks.Nothing(LinkOption.Film, contents, None(), None()) && !MagnetLinks.Nothing(LinkOption.Film, null, None(), None()), "« Download » only with something to take");
             return Task.CompletedTask;
         });
 
@@ -133,6 +134,33 @@ internal static class MagnetLinkTests
                 Assert(MagnetLinks.ReadingLeft(TimeSpan.Zero) == "60 s au plus" && MagnetLinks.ReadingLeft(TimeSpan.FromSeconds(12.4)) == "48 s au plus" && MagnetLinks.ReadingLeft(TimeSpan.FromSeconds(90)) == "1 s au plus", MagnetLinks.ReadingLeft(TimeSpan.FromSeconds(12.4)));
             }
             finally { Directory.Delete(root, recursive: true); }
+            return Task.CompletedTask;
+        });
+
+        await Test("Coller un lien magnet : un film ou une saison au nom très long garde ses vidéos, jusqu'à l'appareil qui le demande (B7-1)", () =>
+        {
+            var now = DateTimeOffset.Parse("2026-11-15T21:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+            List<LinkFile> Sent(IReadOnlyList<LinkFile> files)
+            {
+                var relay = new TorLinkRelay(() => now);
+                AgentReport Report(List<AgentLookOutcome>? looked = null) => new("MAISON-PC", true, null, [], [], [], null, [], QBittorrent: true, Looks: true, Looked: looked);
+                relay.Exchange("pc-1", Report());
+                var id = relay.Look(Magnet).Id!; relay.Exchange("pc-1", Report());
+                relay.Exchange("pc-1", Report([new(id, "done", "A link", RemoteDownloads.LinkFiles(files), null, null)]));
+                return relay.LookState(id)!.Files!;
+            }
+            const string Film = "Spider-Man.Across.the.Spider-Verse.2023.MULTi.VFF.2160p.UHD.BluRay.REMUX.DV.HDR10P.TrueHD.7.1.Atmos.HEVC-GRP";
+            var film = MagnetLinks.Read(Film, Sent(Files(($"{Film}/{Film}.mkv", 80 * Gb), ($"{Film}/{Film}.fr.srt", 50_000), ($"{Film}/{Film}.nfo", 5_000))));
+            Assert(film.Films.SequenceEqual([0, 1]) && film.FilmCount == 1, "Film: " + string.Join(",", film.Films));
+            // Longer than what travels, whatever the length of each file's name: every episode there, in one folder.
+            foreach (var length in new[] { 120, 240, 255 })
+            {
+                var pack = "[Group] A Very Long Title of a Show " + new string('x', length - 36);
+                var files = Sent(Files(Enumerable.Range(1, 12).Select(i => ($"{pack}/Season 02/[Group] A Very Long Title of a Show S02E{i:00} {new string('y', 130 + i)} [1080p][Multi-Subs].mkv", (long)Gb)).ToArray()));
+                var season = MagnetLinks.Read(pack, files);
+                Assert(season.Episodic && season.Episodes.Count == 12 && season.Episodes.All(e => e.Season == 2) && files.All(x => x.Path.Length <= RemoteDownloads.MaxLinkPath && x.Path.EndsWith("].mkv", StringComparison.Ordinal)) && files.Select(x => x.Path.Split('/')[0]).Distinct().Count() == 1,
+                    $"Season, {length}: {season.Episodes.Count}, " + files[0].Path);
+            }
             return Task.CompletedTask;
         });
 

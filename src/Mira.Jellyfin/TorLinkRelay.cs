@@ -292,8 +292,7 @@ public sealed partial class TorLinkRelay
                     look.State = outcome.State is "done" or "silent" ? outcome.State : "failed";
                     look.Error = look.State == "failed" ? Text(outcome.Error) ?? "Le PC serveur n’a pas pu lire ce lien." : null;
                     look.Name = look.State == "done" ? Text(outcome.Name) : null;
-                    look.Files = look.State == "done" ? (outcome.Files ?? []).Where(x => x.Index >= 0 && x.Size >= 0 && Text(x.Path) is not null).DistinctBy(x => x.Index).Take(RemoteDownloads.MaxLinkFiles)
-                        .Select(x => x with { Path = x.Path.Length > RemoteDownloads.MaxLinkPath ? x.Path[..RemoteDownloads.MaxLinkPath] : x.Path }).ToList() : null;
+                    look.Files = look.State == "done" ? RemoteDownloads.LinkFiles((outcome.Files ?? []).Where(x => x.Index >= 0 && x.Size >= 0 && Text(x.Path) is not null).DistinctBy(x => x.Index)) : null;
                     look.Place = look.State == "done" && outcome.Place is { } place && Text(place.Root) is { } root && Text(place.Folder) is { } folder ? new LinkPlace(root, folder, place.Exists) : null;
                     look.Done = now;
                 }
