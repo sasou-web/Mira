@@ -326,7 +326,6 @@ public partial class MainWindow
             var over = await SessionOverAsync(client);
             if (!ReferenceEquals(client, _client) || over && Replaced()) return true;
             if (!over) return false;
-            CloseSheets();
             try { _profile.ClearConnection(); } catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
             await DisconnectServicesAsync();
             await CloseCardsAsync();

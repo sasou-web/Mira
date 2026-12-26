@@ -20,7 +20,8 @@ public partial class MainWindow
     private void CloseSheets()
     {
         if (SettingsOverlay.Visibility == Visibility.Visible) AutoSaveSettings();
-        SettingsOverlay.Visibility = GuideOverlay.Visibility = Visibility.Collapsed; ForgetBackdrop(); UpdateNavigation();
+        // Even one that has just opened, which waits for its first frame to fade in: collapsed only, it came back with it.
+        Motion.Hide(SettingsOverlay); Motion.Hide(GuideOverlay); ForgetBackdrop(); UpdateNavigation();
     }
     private async Task CloseSettingsAnimatedAsync() { AutoSaveSettings(); await HideSheetAsync(SettingsOverlay, SettingsSheet); ForgetBackdrop(); UpdateNavigation(); UpdateHeroClock(); GiveFocusBack(ref _settingsOrigin); }
     /// <summary>What had the keyboard focus when a page opened (settings, guide, collections, « What's new », an invitation, « Identify… », « Watch now »): it gets it back on closing.</summary>
@@ -139,7 +140,7 @@ public partial class MainWindow
         }
         using (FrameProbe.Time("settings: groups")) { WatchSettingsGroups(); ShowSettingsGroups(); }
         // What « Soin de la bibliothèque » holds, read now: its tab is listed only once one of them shows.
-        using (FrameProbe.Time("settings: care")) { _ = ShowFailuresAsync(); _ = ShowFixAsync(); _ = ShowAutoSubtitlesAsync(); _ = ShowTvdbAsync(); _ = ShowIntroSkipperAsync(); ShowFileChecksSetting(); }
+        using (FrameProbe.Time("settings: care")) { ForgetExtensionRows(); _ = ShowFailuresAsync(); _ = ShowFixAsync(); _ = ShowAutoSubtitlesAsync(); _ = ShowTvdbAsync(); _ = ShowIntroSkipperAsync(); ShowFileChecksSetting(); }
         using (FrameProbe.Time("settings: sections"))
         {
             DescribeTorLinkSettings(); _friendShowing = ShowFriendAsync(); _ = ShowFriendLinesAsync(); _ = ShowPhotoAsync(); _guestShowing = ShowGuestLinksAsync(); _approveShowing = ShowApproveDeviceAsync(); _ = ShowSagasAsync(); _ = ShowTrickplaySettingAsync(); _ = ShowGpuAsync(); _ = ShowAudioSettingsAsync(); _jellyfinHereShowing = ShowJellyfinHereAsync(); ShowSignInStart(); ShowDiskHealth(); ShowOfflineSettings();

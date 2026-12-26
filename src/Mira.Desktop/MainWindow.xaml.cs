@@ -358,7 +358,7 @@ public partial class MainWindow : Window
     private async Task ActivateConnectionAsync(Connection connection)
     {
         var previous = _client?.Connection;
-        await DisconnectServicesAsync();
+        await DisconnectServicesAsync(keepSheets: true);
         _demo = false; DemoBadge.Visibility = Visibility.Collapsed;
         var client = _client = new JellyfinClient(connection, ServerHandler);
         client.SessionRefused += () => Dispatcher.BeginInvoke(() => { if (ReferenceEquals(client, _client) && !_sessionLooked) { _sessionRefused.Stop(); _sessionRefused.Start(); } });
@@ -511,8 +511,14 @@ public partial class MainWindow : Window
         cache.ScreenPixels = (int)Math.Round(screens.Select(x => x.WorkArea.Width).Where(x => double.IsFinite(x) && x > 0).DefaultIfEmpty(1920).Max());
         cache.Memory.FitScreen(screens.Select(x => x.WorkArea.Width * x.WorkArea.Height).DefaultIfEmpty(0).Max());
     }
-    private async Task DisconnectServicesAsync()
+    /// <param name="keepSheets">
+    /// Settings and Help stay open: the same account may only have moved to another address (<see cref="ActivateConnectionAsync"/>
+    /// closes them for another). Otherwise the session is over, and they go with it: signed out from Settings, they were still
+    /// open over the Home of whoever opened next (Dell, 2026-12-26).
+    /// </param>
+    private async Task DisconnectServicesAsync(bool keepSheets = false)
     {
+        if (!keepSheets && (SettingsOverlay.Visibility == Visibility.Visible || GuideOverlay.Visibility == Visibility.Visible)) CloseSheets();
         if (_playing) { await StopPlaybackAsync(); ReturnToLibrary(); }
         await _stopWrites; await KeepChoicesAsync();
         _heroClock.Stop(); _heroClockAttached = false; _heroCandidates = [];
