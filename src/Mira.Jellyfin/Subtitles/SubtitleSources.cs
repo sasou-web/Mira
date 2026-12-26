@@ -27,11 +27,18 @@ public sealed record SubtitleQuery(bool IsEpisode, string? Hash, long? FileSize,
 /// <summary>A subtitle file fetched from a source: its bytes, the name the source gave it, and what it is for (the episode of a pack).</summary>
 public sealed record FetchedSubtitle(byte[] Bytes, string FileName, string Format);
 
-/// <summary>A source could not serve: its daily quota is spent (<see cref="Until"/> says when it comes back), or it refused the key or the account.</summary>
-public sealed class SubtitleSourceException(string message, DateTimeOffset? until = null, bool refused = false) : Exception(message)
+/// <summary>
+/// A source could not serve: down, its daily quota spent (<see cref="Until"/> says when it comes back), the key or the
+/// account refused (<see cref="Refused"/>), or this one question not understood while it answers others (<see cref="ThisTitle"/>).
+/// </summary>
+public sealed class SubtitleSourceException(string message, DateTimeOffset? until = null, bool refused = false, bool thisTitle = false) : Exception(message)
 {
     public DateTimeOffset? Until { get; } = until;
     public bool Refused { get; } = refused;
+    public bool ThisTitle { get; } = thisTitle;
+
+    /// <summary>Whether an answer blames the question, not the service: asked again later, it says the same.</summary>
+    public static bool AboutTheTitle(System.Net.HttpStatusCode code) => (int)code is 400 or 404 or 422;
 }
 
 /// <summary>Language codes between Jellyfin (ISO 639-2, « fre ») and the sources (ISO 639-1, « fr »; « pt-br » for Brazil).</summary>
@@ -126,8 +133,17 @@ public static class SubtitleArchive
     /// <summary>Whether these bytes are a zip archive.</summary>
     public static bool IsZip(ReadOnlySpan<byte> bytes) => bytes.Length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B && bytes[2] is 3 or 5 or 7 && bytes[3] is 4 or 6 or 8;
 
-    /// <summary>The subtitle file of the archive that fits (season, episode); null when the archive has none.</summary>
+    /// <summary>
+    /// The subtitle file of the archive that fits (season, episode); null when the archive has none. One that cannot be
+    /// read (cut short, encrypted, packed another way) is the source's failure: the next result is tried.
+    /// </summary>
     public static FetchedSubtitle? Pick(byte[] zip, int? season, int? episode)
+    {
+        try { return Read(zip, season, episode); }
+        catch (Exception ex) when (ex is InvalidDataException or NotSupportedException) { throw new SubtitleSourceException("Unreadable archive: " + ex.Message); }
+    }
+
+    private static FetchedSubtitle? Read(byte[] zip, int? season, int? episode)
     {
         using var archive = new ZipArchive(new MemoryStream(zip), ZipArchiveMode.Read);
         var entries = archive.Entries.Where(x => ReleaseName.IsSubtitle(x.Name) && x.Length > 0 && x.Length <= MaxEntry).ToList();

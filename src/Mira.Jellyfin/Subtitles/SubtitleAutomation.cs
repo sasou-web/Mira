@@ -27,7 +27,8 @@ namespace Mira.Jellyfin;
 /// keeps its subtitles and read the title again (<see cref="Reread"/>). With « Recaler » on (the default), a subtitle not made for this very file is aligned first on
 /// when people speak in the video (<see cref="SubtitleReference"/>, <see cref="SubtitleAlign"/>): moved and sped up or
 /// down when it needs it, and one that was only worth taking once aligned is taken only if it fits. Nothing good yet: tried again later; a source's quota
-/// spent: everything waits for its reset. Independent of Jellyfin's own « Télécharger les sous-titres » of each
+/// spent: everything waits for its reset, or for the sources to be set another way; no source answering: the same, for
+/// <see cref="Rest"/>, the title kept as it was. Independent of Jellyfin's own « Télécharger les sous-titres » of each
 /// library, which also goes through « Mira » when it is on.
 /// </summary>
 public sealed class SubtitleAutomation : IHostedService, IDisposable
@@ -42,6 +43,10 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
     private static readonly TimeSpan NotReadYet = TimeSpan.FromMinutes(10);
     /// <summary>No source set: nothing to ask, the titles wait.</summary>
     private static readonly TimeSpan NoSource = TimeSpan.FromHours(6);
+    /// <summary>No source answered: none is asked for this long, <see cref="Refused"/> when they all refused the key or the account.</summary>
+    private static readonly TimeSpan Rest = CheckTick.Or(TimeSpan.FromMinutes(10)), Refused = TimeSpan.FromHours(1);
+    /// <summary>The title no source answered for: not tried, so nothing counted, and after the others.</summary>
+    private static readonly TimeSpan NoAnswer = TimeSpan.FromHours(1);
 
     private readonly ILibraryManager _library;
     private readonly ISessionManager _sessions;
@@ -55,7 +60,7 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
     // Titles that arrived while the queue's or the settings' file was held by another program: added at the next tick.
     private readonly ConcurrentQueue<Guid> _late = new();
     private Task? _loop;
-    private DateTimeOffset _pausedUntil;
+    private static readonly SubtitlePause Pause = new();
 
     public SubtitleAutomation(ILibraryManager library, ISessionManager sessions, ISubtitleManager subtitles, IMediaSourceManager mediaSources, IMediaEncoder encoder,
         IProviderManager providers, IFileSystem fileSystem, IHttpClientFactory clients, ILogger<SubtitleAutomation> logger, ILogger<MiraSubtitleProvider> providerLogger)
@@ -67,7 +72,7 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
     private static SubtitleQueue Queue => Plugin.SubtitleQueue;
 
     /// <summary>When the loop waits for a source's quota to come back (null: it does not).</summary>
-    public static DateTimeOffset? PausedUntil { get; private set; }
+    public static DateTimeOffset? PausedUntil => Pause.QuotaUntil(DateTimeOffset.UtcNow, Plugin.Subtitles.Current);
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -155,9 +160,7 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
         _ = Queue;
         while (_late.TryDequeue(out var late)) Add(late);
         if (!settings.Enabled || Queue.Count == 0) return;
-        var now = DateTimeOffset.UtcNow;
-        if (now < _pausedUntil) return;
-        PausedUntil = null;
+        if (Pause.Holds(DateTimeOffset.UtcNow, settings)) return;
         // Titles that need no search (already there, gone, not read yet) do not count: a whole library goes through fast.
         // The quick ones written once at the end, not the whole file for each; a search's outcome at once.
         var searched = 0;
@@ -165,13 +168,30 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
         foreach (var wait in Queue.Due(200))
         {
             if (searched >= PerTick || Watching() || ct.IsCancellationRequested) return;
-            var outcome = await TryAsync(wait, settings, ct).ConfigureAwait(false);
+            Outcome outcome;
+            try { outcome = await TryAsync(wait, settings, ct).ConfigureAwait(false); }
+            catch (Exception ex) when (ex is not FileHeldException && !ct.IsCancellationRequested)
+            {
+                // Nothing expected for this title (a file no reader takes, an error of Jellyfin's): it counts as a try. Left
+                // where it is, it would come first again at each tick, and no title behind it would ever be searched.
+                _logger.LogError(ex, "Mira: automatic subtitles for {Item}", wait.ItemId);
+                Plugin.SubtitleJournal.Add(new SubtitleJournalEntry(DateTimeOffset.UtcNow, wait.ItemId, Name(wait), wait.Language, "failed", Detail: Unwrap(ex).Message));
+                Queue.Retry(wait.ItemId, wait.Language);
+                outcome = Outcome.Searched;
+            }
             if (outcome == Outcome.Stop) return;
             if (outcome == Outcome.Searched) { searched++; Queue.Flush(); }
         }
     }
 
     private enum Outcome { Quick, Searched, Stop }
+
+    /// <summary>How the journal names the title of a wait; empty for one Jellyfin no longer gives.</summary>
+    private string Name(SubtitleWait wait)
+    {
+        try { return Guid.TryParse(wait.ItemId, out var id) && _library.GetItemById(id) is Video video ? MiraSubtitleProvider.Title(video) : ""; }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { return ""; }
+    }
 
     /// <summary>The exception under Jellyfin's wrapping (an AggregateException from its subtitle manager).</summary>
     private static Exception Unwrap(Exception ex) => ex is AggregateException { InnerExceptions.Count: 1 } one ? Unwrap(one.InnerExceptions[0]) : ex;
@@ -195,7 +215,15 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
         var mira = _subtitles.GetSupportedProviders(video).FirstOrDefault(p => p.Name == MiraSubtitleProvider.ProviderName);
         if (mira is null) { Queue.Done(wait.ItemId, wait.Language); return Outcome.Quick; }
 
-        var ranked = await _provider.RankAsync(video, sources, two, settings.Preferences, false, ct).ConfigureAwait(false);
+        var failed = new List<(string Source, bool Refused)>();
+        var ranked = await _provider.RankAsync(video, sources, two, settings.Preferences, false, ct, failed: failed).ConfigureAwait(false);
+        if (failed.Count == sources.Count)
+        {
+            // Nobody answered: not a try. Counted, a title of the backlog would be let go for good, a whole library within an outage.
+            Queue.Postpone(wait.ItemId, wait.Language, DateTimeOffset.UtcNow + NoAnswer);
+            Pause.Start(DateTimeOffset.UtcNow + (failed.All(x => x.Refused) ? Refused : Rest), settings, quota: false);
+            return Outcome.Stop;
+        }
         var ffmpeg = FfmpegPath.Resolve(_encoder.EncoderPath);
         var syncing = settings.Sync && ffmpeg is not null && video.Path is { Length: > 0 } && File.Exists(video.Path);
         var chosen = SubtitleMatch.Automatic(ranked, syncAvailable: syncing);
@@ -279,7 +307,7 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
             {
                 // The source's downloads of the day are spent: every title waits for them, this one keeps its place.
                 Plugin.SubtitleJournal.Add(new SubtitleJournalEntry(DateTimeOffset.UtcNow, wait.ItemId, name, wait.Language, "quota", candidate.Source, null, null, ex.Message));
-                _pausedUntil = until; PausedUntil = until;
+                Pause.Start(until, settings, quota: true);
                 Queue.Postpone(wait.ItemId, wait.Language, until);
                 return Outcome.Stop;
             }

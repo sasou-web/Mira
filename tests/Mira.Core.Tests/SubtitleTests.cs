@@ -861,6 +861,47 @@ internal static class SubtitleTests
             try { await api.FetchAsync("9002", null, null, default); throw new Exception("No quota error"); }
             catch (SubtitleSourceException ex) { Assert(ex.Until == DateTimeOffset.Parse("2026-10-29T00:00:00Z") && ex.Message.Contains("20 subtitles"), "Quota: " + ex.Message); }
         });
+        await Test("Sous-titres : une source en panne le dit, jamais « rien trouvé »", async () =>
+        {
+            var film = new SubtitleQuery(false, null, null, "tt15239678", null, null, null, null, null, "Dune: Part Two", 2024);
+            async Task<SubtitleSourceException?> Said(SubtitleSource source)
+            {
+                try { await source.SearchAsync(film, "fr", default); return null; }
+                catch (SubtitleSourceException ex) { return ex; }
+            }
+            Func<HttpResponseMessage> now = () => new(HttpStatusCode.OK); var asked = 0;
+            using var http = new HttpClient(new Handler(_ => { asked++; return Task.FromResult(now()); }));
+            HttpResponseMessage Says(int code, string body) => new((HttpStatusCode)code) { Content = new StringContent(body) };
+            foreach (var source in new SubtitleSource[] { new OpenSubtitlesApi(http, "key", "Mira v0", null, null, "http://down-os.test/api/v1/"), new SubDlApi(http, "key", "Mira v0", "http://down-sd.test/api/v1/") })
+            {
+                // Down, then too many requests twice in a row (once: asked again by itself).
+                now = () => Says(503, "<html>Service unavailable</html>");
+                Assert(await Said(source) is { Refused: false, ThisTitle: false } down && down.Message.Contains("503", StringComparison.Ordinal), source.Name + ": down");
+                now = () => { var many = Says(429, ""); many.Headers.RetryAfter = new(TimeSpan.Zero); return many; };
+                asked = 0;
+                Assert(await Said(source) is { Refused: false, ThisTitle: false } busy && busy.Message.Contains("429", StringComparison.Ordinal) && asked == 2, source.Name + ": too many requests, " + asked);
+                now = () => Says(403, """{"message":"You cannot consume this service"}""");
+                Assert(await Said(source) is { Refused: true }, source.Name + ": key refused");
+                // The question itself refused: the service answers, only not for this title.
+                now = () => Says(400, """{"message":"Not enough parameters"}""");
+                Assert(await Said(source) is { Refused: false, ThisTitle: true }, source.Name + ": this title only");
+                // An empty answer is a real « nothing ».
+                now = () => Says(200, """{"status":true,"total_pages":0,"data":[],"subtitles":[]}""");
+                Assert(await Said(source) is null, source.Name + ": nothing found");
+            }
+            // The first page came: what it says is kept when the next one fails.
+            var page = 0;
+            now = () => ++page == 1 ? JsonResponse(new { total_pages = 2, data = new[] { new { attributes = new { language = "fr", release = "Dune.Part.Two.2024", files = new[] { new { file_id = 1, file_name = "x.srt" } } } } } }) : Says(503, "");
+            var first = await new OpenSubtitlesApi(http, "key", "Mira v0", null, null, "http://down-os.test/api/v1/").SearchAsync(film, "fr", default);
+            Assert(first.Count == 1 && page == 2, "The first page kept: " + first.Count);
+            // An archive cut short or not a zip after all: said as the source's failure (the next result is tried), never an error nothing expects.
+            foreach (var broken in new[] { Zip(("Dune.srt", Srt))[..40], [0x50, 0x4B, 3, 4, 0, 0, 0, 0] })
+            {
+                now = () => new(HttpStatusCode.OK) { Content = new ByteArrayContent(broken) };
+                try { await new SubDlApi(http, "key", "Mira v0", "http://down-sd.test/api/v1/", "http://down-sd.test").FetchAsync("/subtitle/1.zip", null, null, default); throw new Exception("Broken archive taken"); }
+                catch (SubtitleSourceException ex) { Assert(ex is { Until: null, Refused: false }, "Broken archive: " + ex.Message); }
+            }
+        });
         await Test("Sous-titres : SubDL, ce qui part, l'épisode gardé et l'archive d'une saison", async () =>
         {
             var episode = new SubtitleQuery(true, "0123456789abcdef", 1, null, null, "tt22248376", null, 2, 3, "Frieren", 2023);
@@ -994,6 +1035,15 @@ internal static class SubtitleTests
             Assert(again.Count == 0 && new SubtitleQueue(file).Count == 0, "Title gone");
             File.WriteAllText(file, "{ broken");
             Assert(new SubtitleQueue(file).Count == 0, "Broken file: empty queue");
+            // A new title never waits behind the library asked for at once; too many titles, those of the library give way first.
+            var order = new SubtitleQueue(null, () => now);
+            Assert(order.AddBacklog(Enumerable.Range(0, 600).Select(i => ("old" + i, "fre"))) == 600, "The library waits");
+            now += TimeSpan.FromMinutes(10); order.Add("new", "fre"); now += SubtitleQueue.FirstDelay;
+            Assert(order.Due(3).Select(x => x.ItemId).SequenceEqual(["new", "old0", "old1"]), "The new episode first: " + string.Join(", ", order.Due(3).Select(x => x.ItemId)));
+            var full = new SubtitleQueue(null, () => now);
+            full.Add("early", "fre"); full.AddBacklog(Enumerable.Range(0, SubtitleQueue.Keep).Select(i => ("old" + i, "fre"))); full.Add("late", "fre");
+            now += SubtitleQueue.FirstDelay;
+            Assert(full.Count == SubtitleQueue.Keep && full.Due(3).Select(x => x.ItemId).SequenceEqual(["early", "late", "old1"]), "Full: " + string.Join(", ", full.Due(3).Select(x => x.ItemId)));
             // A film's other version waits as the film does: asked for once with the backlog, again and again when new.
             var versions = new SubtitleQueue(null, () => now);
             versions.Add("v", "fre", backlog: true); versions.Add("w", "fre"); versions.Add("v", "fre");
@@ -1024,6 +1074,29 @@ internal static class SubtitleTests
             Assert(new SubtitleQueue(batch).Count == 1 && held.Count == 1, "Written once released");
             held.Add("p", "fre");
             Assert(new SubtitleQueue(batch).Count == 2, "Written each time again");
+            return Task.CompletedTask;
+        });
+        await Test("Sous-titres : la pause d'un quota épuisé finit quand un compte ou une source change, pas au moindre réglage", () =>
+        {
+            var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+            var config = new SubtitleConfig(null);
+            config.Update(JsonNode.Parse("""{"enabled":true,"languages":["fre"]}""")!.AsObject());
+            var pause = new SubtitlePause();
+            Assert(!pause.Holds(now, config.Current) && pause.QuotaUntil(now, config.Current) is null, "Nothing to wait for");
+            var reset = now + TimeSpan.FromHours(9);
+            pause.Start(reset, config.Current, quota: true);
+            Assert(pause.Holds(now, config.Current) && pause.QuotaUntil(now, config.Current) == reset, "Quota spent: until its reset");
+            config.Update(JsonNode.Parse("""{"languages":["fre","eng"],"sync":false,"hearing":"avoid","machineTranslated":true}""")!.AsObject());
+            Assert(pause.Holds(now, config.Current) && pause.QuotaUntil(now, config.Current) == reset, "Another setting: nobody asked again");
+            Assert(!pause.Holds(reset, config.Current) && pause.QuotaUntil(reset, config.Current) is null, "Its time over");
+            foreach (var change in new[] { """{"openSubtitles":{"username":"alex","password":"secret"}}""", """{"openSubtitles":{"password":"other"}}""", """{"openSubtitles":{"apiKey":"own"}}""", """{"subDl":{"enabled":true,"apiKey":"own"}}""", """{"openSubtitles":{"enabled":false}}""" })
+            {
+                pause.Start(reset, config.Current, quota: true);
+                config.Update(JsonNode.Parse(change)!.AsObject());
+                Assert(!pause.Holds(now, config.Current) && pause.QuotaUntil(now, config.Current) is null, "The sources changed: searched again at once, " + change);
+            }
+            pause.Start(now + TimeSpan.FromMinutes(10), config.Current, quota: false);
+            Assert(pause.Holds(now, config.Current) && pause.QuotaUntil(now, config.Current) is null, "No source answered: a rest, not a quota");
             return Task.CompletedTask;
         });
         await Test("Sous-titres : réglages gardés par l'extension, secrets jamais renvoyés", () =>

@@ -142,9 +142,13 @@ public sealed partial class MiraSubtitleProvider : ISubtitleProvider
         lock (Gate) Fetched.Remove((item, two));
     }
 
-    /// <summary>Every candidate of every source for the video in one language, scored, best first; a source that fails is logged and skipped.</summary>
+    /// <summary>
+    /// Every candidate of every source for the video in one language, scored, best first; a source that fails is logged
+    /// and skipped. <paramref name="failed"/>, when given, gets each source that did not answer at all (down, out of
+    /// reach, its key or account refused), and whether it refused: « nothing found » is only true when one answered.
+    /// </summary>
     public async Task<List<SubtitleScore>> RankAsync(Video video, List<SubtitleSource> sources, string two, MatchPreferences preferences, bool hashOnly, CancellationToken ct,
-        int? season = null, int? episode = null)
+        int? season = null, int? episode = null, List<(string Source, bool Refused)>? failed = null)
     {
         if (season is null && episode is null) (season, episode) = Numbers(video);
         var facts = Facts(video, season, episode);
@@ -161,11 +165,13 @@ public sealed partial class MiraSubtitleProvider : ISubtitleProvider
             try { candidates.AddRange(await source.SearchAsync(query, two, ct).ConfigureAwait(false)); }
             catch (SubtitleSourceException ex)
             {
+                if (!ex.ThisTitle) failed?.Add((source.Name, ex.Refused));
                 _logger.LogWarning("Mira: {Source} did not answer: {Message}", source.Name, ex.Message);
                 Journal.Add(new SubtitleJournalEntry(DateTimeOffset.UtcNow, video.Id.ToString("N"), Title(video), SubtitleLanguages.Three(two), ex.Until is not null ? "quota" : "failed", source.Name, null, null, ex.Message));
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException && !ct.IsCancellationRequested)
             {
+                failed?.Add((source.Name, false));
                 _logger.LogWarning(ex, "Mira: {Source} unreachable", source.Name);
                 Journal.Add(new SubtitleJournalEntry(DateTimeOffset.UtcNow, video.Id.ToString("N"), Title(video), SubtitleLanguages.Three(two), "failed", source.Name, null, null, ex.Message));
             }

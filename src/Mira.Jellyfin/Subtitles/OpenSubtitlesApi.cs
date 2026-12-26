@@ -129,6 +129,13 @@ public sealed class OpenSubtitlesApi : SubtitleSource
             using var request = Request(HttpMethod.Get, "subtitles?" + SearchQuery(query, language) + (page > 1 ? "&page=" + page : ""));
             using var response = await SendAsync(request, ct).ConfigureAwait(false);
             var body = await Body(response, ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                // Down or refused is never « nothing found »: the title would be let go. What the first page said is kept.
+                if (page > 1) break;
+                throw new SubtitleSourceException($"OpenSubtitles: {(int)response.StatusCode}" + (Text(body, "message") is { Length: > 0 } said ? " " + said : ""),
+                    refused: response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, thisTitle: SubtitleSourceException.AboutTheTitle(response.StatusCode));
+            }
             if (body?["data"] is not JsonArray data) break;
             foreach (var entry in data.OfType<JsonObject>())
                 if (Candidate(entry, language) is { } candidate) found.Add(candidate);

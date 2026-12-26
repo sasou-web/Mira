@@ -74,7 +74,8 @@ public sealed class SubDlApi : SubtitleSource
         var error = body is not null && Text(body, "error") is { Length: > 0 } said ? said : null;
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || error?.Contains("key", StringComparison.OrdinalIgnoreCase) == true)
             throw new SubtitleSourceException("SubDL refused the key" + (error is null ? "" : ": " + error), refused: true);
-        if (!response.IsSuccessStatusCode) throw new SubtitleSourceException($"SubDL: {(int)response.StatusCode}" + (error is null ? "" : " " + error));
+        if (!response.IsSuccessStatusCode)
+            throw new SubtitleSourceException($"SubDL: {(int)response.StatusCode}" + (error is null ? "" : " " + error), thisTitle: SubtitleSourceException.AboutTheTitle(response.StatusCode));
         if (body?["subtitles"] is not JsonArray subtitles) return [];
         return subtitles.OfType<JsonObject>().Select(x => Candidate(x, language, query)).OfType<SubtitleCandidate>().ToList();
     }
