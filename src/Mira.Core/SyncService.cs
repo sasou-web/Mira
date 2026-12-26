@@ -94,6 +94,8 @@ public sealed class SyncService : IAsyncDisposable
         {
             try
             {
+                // Kept until another sign-in, or until Jellyfin takes this session again.
+                _client.RefuseIfOver();
                 if (looked.Add(next.Report.ItemId) && await WatchedElsewhereSinceAsync(next.Report.ItemId, ct).ConfigureAwait(false)) continue;
                 await _client.ReportAsync(next.Kind, next.Report, ct).ConfigureAwait(false);
                 _store.Acknowledge(next.Id); LastSynced = DateTimeOffset.Now; Error = null;

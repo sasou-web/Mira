@@ -60,6 +60,24 @@ internal static class SyncTests
                 Assert(sync.Error == said && store.PendingCount == 1, $"{status}, {device}: {sync.Error}, {store.PendingCount} waiting");
             }
         });
+        await Test("Session refusée : les rapports attendent sans rien redemander à Jellyfin, et partent une fois reconnecté", async () =>
+        {
+            var known = false; var asked = new List<string>();
+            using var client = new JellyfinClient(new("http://localhost/", "u", "Alice", "token", "device"), new Handler(request =>
+            {
+                lock (asked) asked.Add(request.RequestUri!.AbsolutePath);
+                return Task.FromResult(new HttpResponseMessage(known ? HttpStatusCode.OK : HttpStatusCode.Unauthorized) { Content = new StringContent("{}", Encoding.UTF8, "application/json") });
+            }));
+            // Waiting for longer than a minute: the title itself is asked for first.
+            var store = Store("session-over"); store.Enqueue("stop", Report(55), DateTimeOffset.UtcNow.AddHours(-1));
+            await using var sync = new SyncService(client, store);
+            Assert(!await client.SessionValidAsync() && client.SessionOver, "The session is over");
+            lock (asked) asked.Clear();
+            for (var i = 0; i < 5; i++) await sync.FlushAsync();
+            lock (asked) Assert(asked.Count == 0 && store.PendingCount == 1 && sync.Error == "Reconnecte ton compte", $"{string.Join(", ", asked)}; {store.PendingCount} waiting; {sync.Error}");
+            known = true; Assert(await client.SessionValidAsync(), "Known again");
+            await sync.FlushAsync(); await WaitUntil(() => store.PendingCount == 0);
+        });
         await Test("Coupure puis reconnexion : livraison ordonnée sans perte", async () =>
         {
             var online = false; var received = new List<string>();

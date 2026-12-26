@@ -621,6 +621,15 @@ internal static class ConnectionTests
             known = true;
             var (tries, told) = await ListenAsync();
             Assert(tries > 1 && told == 0, $"Refused while the session is still known (its hours): tried again, as before: {tries}, {told}");
+            // Nobody signs in again on a server PC left alone: Jellyfin is asked now and then, and Mira comes back by itself if it was wrong.
+            known = false; sockets = asked = 0;
+            using (var client = new JellyfinClient(new Connection($"http://127.0.0.1:{port}/", "user-1", "Alice", "jeton-perdu", "device-1")) { OverAskedAgain = TimeSpan.FromMilliseconds(150) })
+            {
+                using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20)); var listening = client.ListenAsync(() => { }, stop.Token);
+                await WaitUntil(() => Volatile.Read(ref asked) >= 3); Assert(sockets == 1 && client.SessionOver, $"Still over: only Users/Me is asked: {sockets}");
+                known = true; await WaitUntil(() => Volatile.Read(ref sockets) > 1); Assert(!client.SessionOver, "Known again: listened to as before");
+                stop.Cancel(); try { await listening; } catch (OperationCanceledException) { }
+            }
             server.Stop();
         });
         await Test("Session refusée : ce que Mira redemande toute seule (relais, « Watch now », qui regarde) ne part plus, le reste si", async () =>
@@ -637,7 +646,9 @@ internal static class ConnectionTests
             async Task<bool> RefusedAsync(Func<Task> ask) { try { await ask(); return false; } catch (UnauthorizedAccessException) { return true; } }
             var report = new Mira.Core.TorLink.AgentReport("MAISON-PC", true, null, [], [], [], [], []);
             var live = new Mira.Core.TorLink.LiveAgentReport([]);
-            async Task<bool> PollAsync() => await RefusedAsync(() => client.ViewersAsync()) & await RefusedAsync(() => client.TorLinkExchangeAsync(report)) & await RefusedAsync(() => client.LiveExchangeAsync(live));
+            // Downloads opened behind the sign-in form reads the relay every 3 s; a film that goes on reports where it is.
+            async Task<bool> PollAsync() => await RefusedAsync(() => client.ViewersAsync()) & await RefusedAsync(() => client.TorLinkExchangeAsync(report)) & await RefusedAsync(() => client.LiveExchangeAsync(live))
+                & await RefusedAsync(() => client.TorLinkStatusAsync()) & await RefusedAsync(() => client.ReportAsync("progress", new PlaybackReport { ItemId = "item-1" }));
             Assert(await RefusedAsync(() => client.ViewersAsync()), "The first refusal was not said");
             for (var i = 0; i < 40 && !asked.Contains("Users/Me"); i++) await Task.Delay(25);
             await Task.Delay(50);

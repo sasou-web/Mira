@@ -117,6 +117,7 @@ public sealed class TorLinkPlacement : IDisposable
     /// <summary>Tells Jellyfin where new titles arrived; its own folder monitor would find them too, a little later.</summary>
     public async Task NotifyAsync(JellyfinClient client, CancellationToken token)
     {
+        if (client.SessionOver) return;
         foreach (var entry in Importer.Entries.Where(x => !x.Notified && x.State is TorLinkImportState.Imported or TorLinkImportState.Partial && x.Folders.Count > 0).Take(10).ToList())
         {
             try { if (await client.ReportMediaChangedAsync(entry.Folders, ct: token)) Importer.MarkNotified(entry.Id); }
@@ -127,7 +128,8 @@ public sealed class TorLinkPlacement : IDisposable
     /// <summary>Finds the placed titles Jellyfin has indexed, by their exact file paths: one request for all of them.</summary>
     public async Task FindIndexedAsync(JellyfinClient client, CancellationToken token)
     {
-        if (_checking) return;
+        // Every 20 s while a title placed is not in Jellyfin: not with a session that is over (one more error in its log each time).
+        if (_checking || client.SessionOver) return;
         var pending = Importer.Entries.Where(x => x.JellyfinId is null && !x.Gone && x.State is TorLinkImportState.Imported or TorLinkImportState.Partial
             && DateTimeOffset.UtcNow - x.UpdatedAt < TimeSpan.FromHours(6) && x.Files.Any(f => f.Role == "video")).Take(20).ToList();
         if (pending.Count == 0) return;
@@ -160,7 +162,7 @@ public sealed class TorLinkPlacement : IDisposable
     /// </summary>
     public async Task ExtrasAsync(JellyfinClient client, CancellationToken token)
     {
-        if (_extras) return;
+        if (_extras || client.SessionOver) return;
         if (Importer.Entries.FirstOrDefault(x => x is { Extras.Operations.Count: > 0, State: TorLinkImportState.Imported or TorLinkImportState.Partial }) is not { Extras: { } held } entry) return;
         _extras = true;
         try
@@ -199,7 +201,7 @@ public sealed class TorLinkPlacement : IDisposable
     /// </summary>
     public async Task RenumberAsync(JellyfinClient client, CancellationToken token)
     {
-        if (_numbering) return;
+        if (_numbering || client.SessionOver) return;
         var now = DateTimeOffset.UtcNow;
         var due = Importer.Entries.Where(x => !x.NumbersChecked && x.JellyfinId is not null && x.Kind is MediaKind.Series or MediaKind.Anime
             && x.State is TorLinkImportState.Imported or TorLinkImportState.Partial && now - x.CompletedAt < TimeSpan.FromDays(14)
