@@ -60,8 +60,7 @@ Avec deux listes, **Ma liste suit** (réglages, **Listes d’anime**) dit laquel
 
 ## Sur la page d’un anime
 
-Une ligne dit où tu en es (« En cours · 17 sur 28 · ★ 9 »). Clique dessus pour changer le statut, les épisodes vus ou ta note. **Ajouter** met dans « À voir » un anime qui n’est pas encore sur ta liste. {until 0.9.34}
-Sur une série, ta liste est à côté du compteur de la saison affichée (« Terminé · ★ 9 ») ; où tu en es s’y ajoute quand ta liste et Mira ne comptent pas pareil. Sur un film, elle a sa ligne à elle. Clique dessus pour changer le statut, les épisodes vus ou ta note. **Ajouter à ma liste** (**Ajouter** sur un film) met dans « À voir » un anime qui n’est pas encore sur ta liste. {since 0.9.34}
+Sur une série, ta liste est à côté du compteur de la saison affichée (« Terminé · ★ 9 ») ; où tu en es s’y ajoute quand ta liste et Mira ne comptent pas pareil. Sur un film, elle a sa ligne à elle. Clique dessus pour changer le statut, les épisodes vus ou ta note. **Ajouter à ma liste** (**Ajouter** sur un film) met dans « À voir » un anime qui n’est pas encore sur ta liste.
 
 ## Quand Mira relie le mauvais anime
 

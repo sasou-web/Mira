@@ -44,7 +44,7 @@ La barre montre le titre et l’épisode à gauche, le chapitre et le temps à d
 | Sous-titres coupés / remis | <kbd>C</kbd> | <kbd>C</kbd> |
 | Plein écran | <kbd>F</kbd>, <kbd>F11</kbd>, double clic | <kbd>F</kbd>, <kbd>⌃</kbd> + <kbd>⌘</kbd> + <kbd>F</kbd>, double clic |
 | Mini-lecteur | <kbd>I</kbd> | <kbd>I</kbd>, <kbd>⌘</kbd> + <kbd>[</kbd> |
-| Fermer le mini-lecteur | <kbd>X</kbd> | <kbd>X</kbd> | {since 0.9.34}
+| Fermer le mini-lecteur | <kbd>X</kbd> | <kbd>X</kbd> |
 | Passer l’intro, le récap ou le générique | <kbd>S</kbd> | <kbd>S</kbd> |
 | Chapitre précédent / suivant | <kbd>Page préc.</kbd> / <kbd>Page suiv.</kbd> | <kbd>fn</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> |
 | Épisode suivant | <kbd>N</kbd> | <kbd>N</kbd> |
@@ -77,6 +77,8 @@ Touche l’image pour afficher les commandes. Double toucher sur un côté pour 
 Les boutons **Passer l’intro**, **Passer le générique** et **Passer le récap** viennent des segments de Jellyfin (Jellyfin 10.10 ou plus récent, du serveur ou d’une extension comme Intro Skipper) ou des noms de chapitres du fichier. Un chapitre « Intro » suivi d’un chapitre nommé comme l’opening (« Opening », « OP ») est l’avant-générique, qui fait partie de l’épisode : aucun bouton dessus. Avec **Réglages → Lecture & sous-titres → Passer les intros et les récaps** (sur iPhone aussi), Mira les passe sans demander, une fois chacun : revenir dedans les rejoue.
 
 **Épisode suivant** apparaît pendant le générique de fin ou dans les 20 dernières secondes. Avec **Enchaîner les épisodes**, un compte à rebours de 10 secondes démarre ; **Annuler** reste sur cet épisode, sous Windows, sur Mac et sur iPhone. Le mini-lecteur et l’image dans l’image suivent la même règle.
+
+Une scène après le générique fait partie de l’histoire : quand les chapitres du fichier la nomment (« Post-Credits »), Mira ne la passe jamais, et l’épisode suivant attend sa fin. {since 1.0.0}
 
 Après 3 épisodes de suite sans que rien ne soit touché (clavier, souris, trackpad, manette, ou l’écran sur iPhone), Mira ne lance pas le suivant : il s’arrête à la fin de l’épisode et demande **Tu regardes toujours ?**, pour qu’une nuit endormi devant une série ne marque pas dix épisodes comme vus. **Continuer** lance le suivant. Jamais dans une party. Pour l’éteindre : **Réglages → Lecture & sous-titres → Demander si tu regardes toujours**.
 

@@ -1,0 +1,3 @@
+- **What Mira supports, and its limits (wiki)**: a new page gives the versions of Windows, macOS, iOS and Jellyfin Mira works with, what it doesn't do, and what nobody has tried yet (an HDR screen, an amplifier, an iPad…).
+- **The wiki's tips are back (wiki)**: the “Tip” boxes were invisible, and the notes too pale. Also, a click on an episode's name plays it on Windows and Mac, as its page now says, and French pages no longer leave a “:” or a “»” alone at the start of a line.
+- **“Other devices” stays on screen (site)**: in a medium window, that link at the top of miracinema.app went past the edge.

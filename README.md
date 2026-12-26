@@ -83,7 +83,7 @@ Mira for iPhone is a native app with its own player (Picture in Picture, AirPlay
 | **Mac** with Apple silicon, macOS 15 or later | `Mira-x.y.z-mac-arm64.dmg` | Drag Mira to Applications, allow it once (it is not signed by Apple). Or with [Homebrew](https://github.com/sasou-web/homebrew-mira): `brew install --cask sasou-web/mira/mira`. [Guide](https://wiki.miracinema.app/mac/) |
 | **iPhone, iPad** (trial) | AltStore Classic, iOS 26 | The native app: library, search, its own player (Picture in Picture, AirPlay), sleep timer, Watch together and, away from home, Built-in Tailscale. Installed with your free Apple ID, refreshed each week by the server PC. [Guide](https://wiki.miracinema.app/iphone/) |
 
-Every file is in the [latest release](https://github.com/sasou-web/Mira/releases/latest). You need a Jellyfin 10.9 or later server (Mira’s extension for Jellyfin is tried on 10.9, 10.10, 12.1 and 12.4 at every change). Until the Windows files are signed, SmartScreen may show a warning: **More info → Run anyway** ([how to verify a download](https://wiki.miracinema.app/verify/): SHA-256, build attestation, VirusTotal). Mira then updates itself.
+Every file is in the [latest release](https://github.com/sasou-web/Mira/releases/latest). You need a Jellyfin 10.9 or later server (Mira’s extension for Jellyfin is tried on 10.9, 10.10, 10.11, 12.1 and 12.4 at every change). Until the Windows files are signed, SmartScreen may show a warning: **More info → Run anyway** ([how to verify a download](https://wiki.miracinema.app/verify/): SHA-256, build attestation, VirusTotal). Mira then updates itself.
 
 <details>
 <summary>The other Windows files</summary>
