@@ -41,8 +41,10 @@ public static class Updates
     public static bool Checking => _busy;
     /// <summary>The version waiting to be swapped in at the next quit.</summary>
     public static Version? ReadyVersion => _ready;
-    /// <summary>When GitHub last said this version is the latest.</summary>
+    /// <summary>When GitHub last said this version is the latest; null once it named a newer one.</summary>
     public static DateTimeOffset? UpToDateAt { get; private set; }
+    /// <summary>A newer version this Mira cannot put in place by itself (its folder, a build outside Mira.app): installed by hand.</summary>
+    public static Version? ByHand { get; private set; }
     /// <summary>The last search did not go through (network, GitHub, a release refused).</summary>
     public static bool SearchFailed { get; private set; }
     /// <summary>« Redémarrer et mettre à jour »: Mira quits, the new version takes its place and opens.</summary>
@@ -78,7 +80,7 @@ public static class Updates
             Delete(Path.Combine(folder, FailedName));
             foreach (var image in Images(folder)) Delete(image);
             // « Nouveautés » already says it, and what it brings.
-            if (!window.WhatsNewShown) window.Notice(L($"Mira est passée à la version {Current}.", $"Mira is now version {Current}."), tone: NoticeTone.Done);
+            window.WhenSeen(() => { if (!window.WhatsNewShown) window.Notice(L($"Mira est passée à la version {Current}.", $"Mira is now version {Current}."), tone: NoticeTone.Done); });
         }
         else if (!result.Installed)
         {
@@ -107,14 +109,15 @@ public static class Updates
             SearchFailed = false;
             if (offer is null)
             {
-                UpToDateAt = DateTimeOffset.Now;
+                UpToDateAt = DateTimeOffset.Now; ByHand = null;
                 if (asked) window.Notice(L($"Mira {Current} est à jour.", $"Mira {Current} is up to date."));
                 return;
             }
-            var version = offer.Version.ToString(3);
+            var version = offer.Version.ToString(3); UpToDateAt = null;
             // A build run outside Mira.app (dotnet run): there is nothing to replace, the release page says what is new.
             if (SystemLanguage.Bundle() is not { } bundle)
             {
+                ByHand = offer.Version;
                 Say(window, asked, L($"Mira {version} est disponible.", $"Mira {version} is available."), L("Télécharger", "Download"), () => Open(ReleaseFeed.ReleasePage(offer.Page) ?? new Uri(Releases)));
                 return;
             }
@@ -127,12 +130,13 @@ public static class Updates
             var problem = MacInstall.Problem(bundle);
             if (problem != MacInstallProblem.None || Failed(folder) == version)
             {
+                ByHand = offer.Version;
                 var why = problem != MacInstallProblem.None ? MacInstall.Text(problem) : L("Elle n’a pas pu s’installer seule la dernière fois : ouvre l’image disque et glisse Mira dans Applications.", "It couldn’t install by itself last time: open the disk image and drag Mira to Applications.");
                 Say(window, asked, L($"Mira {version} est téléchargée et vérifiée. ", $"Mira {version} is downloaded and checked. ") + why, L("Ouvrir l’image disque", "Open the disk image"), () => OpenFile(image));
                 return;
             }
             await Task.Run(() => Stage(folder, bundle, image, offer.Version));
-            _ready = offer.Version;
+            _ready = offer.Version; ByHand = null;
             Ready(window, offer.Version, asked);
         }
         catch (UpdateException ex)

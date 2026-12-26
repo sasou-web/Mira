@@ -58,15 +58,18 @@ public sealed partial class MainWindow
 
     internal static Control ShortcutLine(string[] keys, string text)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Margin = new Thickness(0, 0, 12, 9) };
+        // Its keys, then its text in what is left of the column, on two lines in a small window: never under the next column's.
+        var row = new DockPanel { Margin = new Thickness(0, 0, 12, 9) };
+        var caps = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(caps, Dock.Left); row.Children.Add(caps);
         foreach (var key in keys)
-            row.Children.Add(new Squircle
+            caps.Children.Add(new Squircle
             {
                 MinWidth = 28, Height = 26, Padding = new Thickness(8, 0), CornerRadius = Ui.RadiusSmall,
                 Background = Ui.Raised, BorderBrush = Ui.TrackPill, BorderThickness = new Thickness(1),
                 Child = new TextBlock { Text = key, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             });
-        row.Children.Add(new TextBlock { Text = text, FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5, 0, 0, 0), MaxWidth = 250 });
+        row.Children.Add(new TextBlock { Text = text, FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 0, 0, 0) });
         // VoiceOver reads the line as one: the keys, then what they do.
         Avalonia.Automation.AutomationProperties.SetName(row, string.Join(" ", keys) + L(" : ", ": ") + text);
         return row;

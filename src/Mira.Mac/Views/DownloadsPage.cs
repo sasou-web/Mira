@@ -1000,8 +1000,8 @@ public sealed partial class DownloadsPage : Page
             var poster = Thumb(title.ItemId, sub.Length > 0 && title.Ok && !adding, width, height, radius);
             if (adding || !title.Ok) poster.Opacity = 0.45;
             content.Children.Add(poster);
-            content.Children.Add(new TextBlock { Text = name, FontSize = width > 110 ? 14 : 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 9, 0, 0) });
-            if (sub.Length > 0) content.Children.Add(new TextBlock { Text = sub, FontSize = 12, Foreground = title.Ok ? Ui.Muted : WarningText, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) });
+            content.Children.Add(new ClampedText { Text = name, FontSize = width > 110 ? 14 : 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 9, 0, 0) });
+            if (sub.Length > 0) content.Children.Add(new ClampedText { Text = sub, FontSize = 12, Foreground = title.Ok ? Ui.Muted : WarningText, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) });
             var button = new Button
             {
                 Classes = { "quiet" }, Padding = new Thickness(0), Margin = new Thickness(0, 0, RemoteBoard.PosterGap, 16), Content = content, VerticalAlignment = VerticalAlignment.Top,

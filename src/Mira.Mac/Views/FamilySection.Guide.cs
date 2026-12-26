@@ -150,7 +150,7 @@ public sealed partial class FamilySection
         if (step == 1)
         {
             var copied = Note("");
-            var copy = Button(HomeGuide.Copy + " « " + HomeGuide.TagName + " »", () => _ = CopyTagAsync(), "quiet");
+            var copy = Button(HomeGuide.Copy + L($" « {HomeGuide.TagName} »", $" “{HomeGuide.TagName}”"), () => _ = CopyTagAsync(), "quiet");
             copy.Margin = new Thickness(32, 10, 0, 0); copy.HorizontalAlignment = HorizontalAlignment.Left;
             body.Children.Add(copy); body.Children.Add(copied);
             async Task CopyTagAsync()

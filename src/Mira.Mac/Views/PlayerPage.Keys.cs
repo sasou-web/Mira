@@ -75,7 +75,7 @@ public sealed partial class PlayerPage
             case Key.P: if (!_previous.IsVisible || !_previous.IsEnabled) return; if (!again) PlayPrevious(); break;
             case Key.E: if (!again) ToggleEpisodes(); break;
             case Key.I: if (!again) SetMini(!_mini); break;
-            case Key.X when _mini: if (!again) _ = _shell.StopPlaybackAsync(); break;
+            case Key.X when _mini && _pip is null: if (!again) _ = _shell.StopPlaybackAsync(); break;
             case Key.Escape when !_mini:
                 if (again) break;
                 // In couch mode, as on a TV: back to the title, the playback stopped.

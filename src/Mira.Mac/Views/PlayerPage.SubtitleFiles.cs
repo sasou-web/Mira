@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -18,6 +19,55 @@ public sealed partial class PlayerPage
 {
     private static (JellyfinClient Client, Task<bool> Allowed)? _subtitleDeletion;
     private readonly BesideSubtitles _besideSubtitles = new();
+    /// <summary>
+    /// The files loaded from this Mac for this playback (« Load a file… »): a stream opened again (after sleep, a cut,
+    /// another quality) knows nothing of them, and the subtitles went without a word. The one showing, and the one « C »
+    /// turns back on, read as the stream is opened again.
+    /// </summary>
+    private readonly List<string> _ownSubtitles = [];
+    private string? _ownShown, _ownBeforeOff;
+    /// <summary>The file of this Mac a track of the player shows; null for any other track.</summary>
+    private string? OwnSubtitle(MpvClient mpv, string? track)
+    {
+        if (_ownSubtitles.Count == 0 || track is null || ConvertedTracks.Off(track)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(mpv.Get("track-list") ?? "[]");
+            foreach (var line in doc.RootElement.EnumerateArray())
+                if (line.GetProperty("type").GetString() == "sub" && line.GetProperty("id").ToString() == track)
+                    return line.TryGetProperty("external-filename", out var file) && file.GetString() is { } path && _ownSubtitles.Contains(path) ? path : null;
+        }
+        catch (JsonException) { }
+        return null;
+    }
+    /// <summary>
+    /// Those files given to the player again on the stream just opened, the one that showed shown. Kept on Jellyfin since
+    /// (« Keep on Jellyfin ») and listed with this stream, Jellyfin's is taken: never the same file twice in the menu.
+    /// </summary>
+    private void AddOwnSubtitles(MediaItem item)
+    {
+        if (_mpv is not { } mpv) return;
+        foreach (var file in _ownSubtitles)
+        {
+            var kept = _subtitlesSent.GetValueOrDefault((item.Id, Path.GetFullPath(file)));
+            if (kept is not null && _converted is { } converted && converted.Stream.Source.MediaStreams.FirstOrDefault(s => s.IsExternal && s.Path == kept) is { } text && converted.Path(text.Index) is not null)
+            {
+                if (file == _ownShown) ShowConvertedText(text.Index);
+                if (file == _ownBeforeOff) _convertedBeforeOff = text.Index;
+                continue;
+            }
+            var track = kept is null || _converted is not null ? null : _besideSubtitles.Again(null, new ShownSubtitles("file", kept), null);
+            if (track is not null) { if (file == _ownShown) mpv.Set("sid", track); }
+            else
+            {
+                if (!mpv.TryCommand("sub-add", file, file == _ownShown ? "select" : "auto")) continue;
+                track = mpv.Get("track-list/count") is { } count && int.TryParse(count, out var tracks) ? mpv.Get($"track-list/{tracks - 1}/id") : null;
+                _besideSubtitles.Added(track, kept);
+            }
+            if (file == _ownBeforeOff) _subtitlesBeforeOff = track;
+        }
+        _ownShown = _ownBeforeOff = null;
+    }
     private bool _canDeleteSubtitles, _deletingSubtitle;
     /// <summary>The file « Delete this file? » is about, and why the last try failed; null without a question.</summary>
     private (string Path, string? Failed)? _subtitleAsk;
@@ -116,6 +166,7 @@ public sealed partial class PlayerPage
         // On a conversion, a file loaded here that showed is found again as Jellyfin's.
         var converted = _converted; var shown = converted?.Shown(sid); var loaded = shown is null ? _besideSubtitles.Of(sid) : null;
         var gone = _besideSubtitles.Forget(path);
+        if (_session.Item is { } item) _ownSubtitles.RemoveAll(file => _subtitlesSent.GetValueOrDefault((item.Id, Path.GetFullPath(file))) == path);
         foreach (var track in gone) mpv.TryCommand("sub-remove", track);
         if (_subtitlesBeforeOff is { } off && gone.Contains(off)) _subtitlesBeforeOff = null;
         if (converted is not null)

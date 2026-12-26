@@ -87,7 +87,7 @@ public sealed partial class PlayerPage
         _recovery.Reset(); _reloadTracks = null; _reopenTracks = null; _reopenText = null; _reopenChosen = false; _tracksDue = false; ResetQualityCeiling();
         _trackIds = default; _playingTracks = null; _startTracks = null; _fileOpen = false; _skipEnds = 0; _reloading = false; _recoveryLoad = false;
         // « C » turns back on this title's subtitles, never those of the one before.
-        _subtitlesBeforeOff = null; _convertedBeforeOff = null;
+        _subtitlesBeforeOff = null; _convertedBeforeOff = null; _ownSubtitles.Clear(); _ownShown = _ownBeforeOff = null;
         Awake();
     }
     /// <summary>The playback stops: Jellyfin's conversion with it (Jellyfin ends it on « stop » too, but later).</summary>
@@ -131,6 +131,9 @@ public sealed partial class PlayerPage
         var position = _loaded ? Reported(_mpv.Number("time-pos", _session.Position)) : _session.Position;
         // The tracks themselves on the same file; by language and name on another stream (ChooseStartTracksAsync).
         _reloadTracks = !stream.Converted && stream.Location == before.Location ? tracks : null;
+        // A file loaded from this Mac is in neither stream: given to the player again once it is open (AddOwnSubtitles).
+        if (!_tracksDue) (_ownShown, _ownBeforeOff) = (OwnSubtitle(_mpv, sid), OwnSubtitle(_mpv, _subtitlesBeforeOff));
+        if (chosen && (burn ?? text) is not null) _ownShown = null;
         if (_reloadTracks is null) _subtitlesBeforeOff = null;
         _reopenTracks = memory; _reopenText = text; _reopenChosen = chosen; _tracksDue = true;
         if (before.Converted && before.PlaySessionId != stream.PlaySessionId) _ = StopEncodingAsync(session.Client, before.PlaySessionId);
@@ -177,7 +180,7 @@ public sealed partial class PlayerPage
         {
             var memory = reopened ? _reopenTracks : _startTracks ?? await SeriesMemoryAsync(session, item);
             if (generation != _generation || !ReferenceEquals(converted, _converted)) return;
-            ShowConvertedText(reopened && _reopenText is { } chosen ? chosen >= 0 ? chosen : null : converted.StartText(memory, _shell.Settings.SubtitleLanguage));
+            ShowConvertedText(reopened && _ownShown is not null ? null : reopened && _reopenText is { } chosen ? chosen >= 0 ? chosen : null : converted.StartText(memory, _shell.Settings.SubtitleLanguage));
         }
         else if (reopened && _reloadTracks is var (audioBefore, subtitles, beforeOff) && _mpv is not null)
         {
@@ -201,6 +204,7 @@ public sealed partial class PlayerPage
         }
         else if (!reopened && generation == _generation) _mpv?.ChooseStartSubtitles(_shell.Settings.SubtitleLanguage, _forcedFiles);
         if (generation != _generation) return;
+        if (reopened) AddOwnSubtitles(item);
         if (reopened && _reopenChosen) RememberTracks();
         _reloadTracks = null; _reopenText = null; _reopenChosen = false; _tracksDue = false;
     }

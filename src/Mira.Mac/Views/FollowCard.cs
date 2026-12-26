@@ -57,7 +57,7 @@ public sealed class FollowCard : Grid
         RenderOptions.SetBitmapInterpolationMode(_blur, BitmapInterpolationMode.HighQuality);
         _picture = new Squircle { CornerRadius = Ui.RadiusCard, ClipToBounds = true, Background = Ui.Raised, Child = new Grid { ClipToBounds = true, Children = { _icon, _blur, _image, _bar, _ring } } };
         _name = new TextBlock { FontSize = 16, FontWeight = FontWeight.Bold, LineHeight = NameLine, TextTrimming = TextTrimming.CharacterEllipsis };
-        _line = new TextBlock { FontSize = 12, FontWeight = FontWeight.Normal, LineHeight = 17, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) };
+        _line = new ClampedText { FontSize = 12, FontWeight = FontWeight.Normal, LineHeight = 17, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) };
         // Room at its right for « ⋮ », shown or not: the name does not move under the pointer.
         var name = SlidingText.Wrap(_name); name.Margin = new Thickness(0, NameGap, MoreSize + 4, 0); name.HorizontalAlignment = HorizontalAlignment.Left;
         Card = new Button { Classes = { "card" }, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Top, Content = new StackPanel { Children = { _picture, name, _line } } };

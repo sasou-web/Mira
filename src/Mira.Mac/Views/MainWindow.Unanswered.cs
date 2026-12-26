@@ -98,8 +98,21 @@ public sealed partial class MainWindow
         if (session.Sync.PendingCount > 0) session.Sync.Wake();
         // Copies a cut left waiting go on (GPT-L06), as on Windows: nothing else wakes them.
         PumpOffline();
+        AskMissed(session);
         if (session.Connection.ServerId is null || session.Connection.ServerProof is null) _ = LearnServerIdAsync(session);
         SyncChanged();
+    }
+    /// <summary>
+    /// What the silence left out, asked again once Jellyfin answers: the pictures on screen that did not come (as Windows'
+    /// RetryMissedArtwork), and what is read once per account (its photo, what it may do with collections, the profile
+    /// menu's lines), which stayed missing until Mira was opened again.
+    /// </summary>
+    private void AskMissed(Session session)
+    {
+        Ui.RetryMissedImages();
+        if (_photoMissed) _ = ShowPhotoAsync();
+        if (_rightsMissed) { _rightsMissed = false; _ = LoadCollectionRightsAsync(session); }
+        if (_awayMissed) _ = ReadAwayAsync(again: true);
     }
     /// <summary>
     /// A page could not reach Jellyfin: what it had kept stays on screen. Said once as Jellyfin stops answering, not at each

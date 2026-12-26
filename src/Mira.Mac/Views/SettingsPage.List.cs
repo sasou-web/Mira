@@ -333,6 +333,7 @@ public sealed partial class SettingsPage
         Updates.ReadyVersion is { } version ? (L($"Mira {version.ToString(3)} est prête", $"Mira {version.ToString(3)} is ready"), Ui.Ink)
         : Updates.Checking ? (L("Recherche d’une nouvelle version…", "Looking for a new version…"), Ui.Faint)
         : Updates.SearchFailed ? (L("La recherche n’a pas abouti", "The check didn’t go through"), Ui.Warning)
+        : Updates.ByHand is { } newer ? (L($"Mira {newer.ToString(3)} est disponible", $"Mira {newer.ToString(3)} is available"), Ui.Ink)
         : Updates.UpToDateAt is { } time ? (L("À jour · vérifiée à ", "Up to date · checked at ") + Time(time), Ui.Success)
         : Shell.Settings.AutoUpdate ? (L("Mises à jour automatiques activées", "Automatic updates on"), Ui.Faint)
         : (L("Mises à jour automatiques coupées", "Automatic updates off"), Ui.Faint);

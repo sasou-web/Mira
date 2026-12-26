@@ -278,12 +278,12 @@ public sealed partial class SettingsPage : Page
         var body = new StackPanel { Spacing = 4 };
         var periods = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var year = false; var version = 0;
-        void Periods()
-        {
-            periods.Children.Clear();
-            periods.Children.Add(Ui.Action(L("Ce mois-ci", "This month"), null, year ? "" : "chip on", () => { if (year) { year = false; _ = LoadAsync(); } }));
-            periods.Children.Add(Ui.Action(L("Cette année", "This year"), null, year ? "chip on" : "", () => { if (!year) { year = true; _ = LoadAsync(); } }));
-        }
+        // The same two buttons from one period to the other: made again, they changed size and lost the keyboard.
+        Button month = null!, whole = null!;
+        month = Ui.Action(L("Ce mois-ci", "This month"), null, "chip on", () => { if (year) { year = false; _ = LoadAsync(); } });
+        whole = Ui.Action(L("Cette année", "This year"), null, "chip", () => { if (!year) { year = true; _ = LoadAsync(); } });
+        periods.Children.Add(month); periods.Children.Add(whole);
+        void Periods() { month.Classes.Set("on", !year); whole.Classes.Set("on", year); }
         async Task LoadAsync()
         {
             var mine = ++version; var period = year ? L("cette année", "this year") : L("ce mois-ci", "this month");

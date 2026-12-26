@@ -152,7 +152,7 @@ public sealed class GuestLinksSection
         _busy = true;
         try
         {
-            _link = await client.PartyAsync(fresh: true);
+            _link = await client.PartyAsync(fresh: true); _shell.PartyLinkChanged();
             _status.Text = L("Nouveau lien prêt : l’ancien ne marche plus.", "New link ready: the old one no longer works.");
         }
         catch (Exception ex) when (Errors.Expected(ex)) { _status.Text = Errors.Friendly(ex); }

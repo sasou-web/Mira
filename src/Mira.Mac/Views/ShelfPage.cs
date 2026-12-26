@@ -30,7 +30,7 @@ public sealed class ShelfPage : Page
     private readonly Image _backdrop = new() { Stretch = Stretch.UniformToFill, Opacity = 0 };
     private readonly Grid _header = new() { ClipToBounds = true };
     private readonly StackPanel _top = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(56 + MainWindow.RailWidth, 0, 56, 40) };
-    private readonly TextBlock _title = new() { FontSize = 44, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _title = new ClampedText { FontSize = 44, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _facts = new() { FontSize = 16, Foreground = Ui.Muted, Margin = new Thickness(0, 10, 0, 0), TextWrapping = TextWrapping.Wrap };
     private readonly ActionLine _actions = new() { Margin = new Thickness(0, 22, 0, 0) };
     private readonly Button _play = new() { Classes = { "primary" }, VerticalContentAlignment = VerticalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, CornerRadius = ActionLine.Corners, Height = ActionLine.Round, Padding = new Thickness(25, 0) };

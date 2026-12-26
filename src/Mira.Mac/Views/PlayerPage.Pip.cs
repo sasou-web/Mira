@@ -188,7 +188,7 @@ public sealed partial class PlayerPage
     private void UpdatePip()
     {
         if (_pip is not { } pip || _mpv is not { } mpv || _pipMoving) return;
-        if (_session.Item is { } item) pip.SetTitle(item.Type == "Episode" && _subtitle.Text is { Length: > 0 } episode ? $"{item.DisplayTitle} · {episode}" : item.DisplayTitle);
+        pip.SetTitle(MiniTitleText);
         pip.SetPaused(_session.Paused);
         pip.SetTime(_session.Position, _session.Duration, mpv.Number("demuxer-cache-time", 0));
         pip.SetMuted(mpv.Flag("mute") || _volume.Value <= 0);

@@ -22,13 +22,16 @@ public sealed partial class MainWindow
     /// <summary>Read once per sign-in and after each change.</summary>
     public async Task ShowPhotoAsync()
     {
+        _photoMissed = false;
         if (Session is not { } session) { SetPhoto(null); return; }
         byte[]? bytes;
         try { bytes = await session.Client.PhotoAsync(PhotoSide, session.Lifetime); }
-        catch (Exception ex) when (Errors.Expected(ex)) { return; }
+        catch (Exception ex) when (Errors.Expected(ex)) { if (ReferenceEquals(session, Session)) _photoMissed = true; return; }
         if (!ReferenceEquals(session, Session)) return;
         SetPhoto(bytes);
     }
+    /// <summary>It did not come, Jellyfin silent: asked again once it answers (<see cref="AskMissed"/>).</summary>
+    private bool _photoMissed;
     private void SetPhoto(byte[]? bytes)
     {
         Bitmap? bitmap = null;
