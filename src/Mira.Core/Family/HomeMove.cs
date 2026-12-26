@@ -122,7 +122,7 @@ public static class HomeMove
         };
         if (!ServerMove.Searchable(sought)) return null;
         // Asked through Tailscale, now silent: back home, maybe.
-        if (!HomeStart.SameServer(asked, home.Server) && await ServerMove.HomeAgainAsync(sought with { Server = asked, Home = home.Server }, handler, ct).ConfigureAwait(false) is { } back)
+        if (!HomeStart.SameServer(asked, home.Server) && await ServerMove.HomeAgainAsync(sought with { Server = asked, Home = home.Server }, handler, search, ct).ConfigureAwait(false) is { } back)
             return new(back.Server, false);
         return await ServerMove.FindAsync(sought, handler, search, own, tailnet, ct).ConfigureAwait(false) is { } found ? new(found.Server, found.Home is not null) : null;
     }

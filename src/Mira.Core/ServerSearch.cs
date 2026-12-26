@@ -103,7 +103,14 @@ public static class ServerSearch
     /// <paramref name="tailnetWait"/> when said (<see cref="TailnetWait"/>, Jellyfin looked for away from home).
     /// </summary>
     public static async Task<IReadOnlyList<Found>> FindAsync(IReadOnlyList<string> tailnet, HttpMessageHandler? handler = null,
-        Func<CancellationToken, Task<IReadOnlyList<Found>>>? home = null, CancellationToken ct = default, TimeSpan? tailnetWait = null)
+        Func<CancellationToken, Task<IReadOnlyList<Found>>>? home = null, CancellationToken ct = default, TimeSpan? tailnetWait = null) =>
+        Ranked(await EverywhereAsync(tailnet, handler, home, ct, tailnetWait).ConfigureAwait(false));
+    /// <summary>
+    /// The same search, every address of every server: <see cref="Ranked"/> keeps one a server, Tailscale's before the home
+    /// network's, which hid from <see cref="ServerMove"/> a server that answers at both.
+    /// </summary>
+    internal static async Task<IReadOnlyList<Found>> EverywhereAsync(IReadOnlyList<string> tailnet, HttpMessageHandler? handler,
+        Func<CancellationToken, Task<IReadOnlyList<Found>>>? home, CancellationToken ct, TimeSpan? tailnetWait = null)
     {
         var deviceWait = tailnet.Count > 0 && tailnetWait > Wait ? tailnetWait.Value : Wait;
         using var http = new HttpClient(handler ?? TailnetNetwork.Default.Handler, disposeHandler: false);
@@ -113,7 +120,7 @@ public static class ServerSearch
         // Each one stops by itself after its wait; one that would not (a stuck connection) is left behind, not waited for.
         try { await Task.WhenAll(asked).WaitAsync(deviceWait + TimeSpan.FromSeconds(1), ct).ConfigureAwait(false); }
         catch (TimeoutException) { }
-        return Ranked(asked.Where(x => x.IsCompletedSuccessfully).SelectMany(x => x.Result));
+        return asked.Where(x => x.IsCompletedSuccessfully).SelectMany(x => x.Result).ToList();
     }
     private static async Task<IReadOnlyList<Found>> AskAsync(HttpClient http, string address, Place where, CancellationToken ct, TimeSpan? wait = null)
     {

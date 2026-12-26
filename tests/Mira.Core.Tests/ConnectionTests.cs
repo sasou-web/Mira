@@ -452,6 +452,42 @@ internal static class ConnectionTests
             // Searched again less and less often, never through Tailscale for a party's guest.
             Assert(!ServerMove.Searchable(new Connection("http://192.168.1.42:8096/Mira/guest/", ProofUser, "Alex", "t", "d") { ServerId = id }) && !ServerMove.Searchable(connection with { ServerId = null }), "Guest or no id");
         });
+        await Test("Serveur qui change d’adresse : une nouvelle box, Tailscale qui répond aussi, et Mira revient quand même à la maison", async () =>
+        {
+            const string id = "0d07f480c3c54c588da1d5ba7c7a1662", old = "http://192.168.1.42:8096/", through = "http://100.88.12.34:8096/";
+            var connection = new Connection(old, ProofUser, "Alex", "t", "d") { ServerId = id, ServerProof = ProofKey };
+            Handler Answers(params string[] hosts) => new(request =>
+            {
+                var uri = request.RequestUri!;
+                Assert(request.Headers.Authorization is null, "Token sent to " + uri);
+                if (!hosts.Contains(uri.Host)) throw new HttpRequestException("refusé");
+                if (uri.AbsolutePath != "/Mira/proof") return Task.FromResult(JsonResponse(new { ServerName = "MAISON-PC", Version = "12.1.0", ProductName = "Jellyfin Server", Id = id }));
+                var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+                return Task.FromResult(JsonResponse(new { proof = ServerProof.Prove(ServerProof.Key(ProofSecret, query["user"]!), query["nonce"]!, uri.Authority) }));
+            });
+            Func<CancellationToken, Task<IReadOnlyList<ServerSearch.Found>>> Discovered(params string[] addresses) => _ => Task.FromResult<IReadOnlyList<ServerSearch.Found>>([.. addresses.Select(x => new ServerSearch.Found(x, "MAISON-PC", id, ServerSearch.Place.Home))]);
+            var here = new List<(IPAddress, int)> { (IPAddress.Parse("192.168.0.10"), 24) };
+            // A new box, 192.168.1.x now 192.168.0.x: Jellyfin found at home, although the tailnet's address of its PC answers too.
+            var found = await ServerMove.FindAsync(connection, Answers("192.168.0.12", "100.88.12.34"), Discovered("http://192.168.0.12:8096/"), here, ["100.88.12.34"]);
+            Assert(found is { Server: "http://192.168.0.12:8096/", Home: null, Origin: old }, "A new box, Tailscale on: " + found);
+            // Gone through Tailscale (away, or before this version): home again at the new address, without waiting for the old one.
+            var away = ServerMove.Away(connection, through);
+            Assert(ServerMove.Movable(away) && !ServerMove.Movable(away with { ServerProof = null }) && !ServerMove.Movable(away with { Home = "https://jellyfin.example.com/" }), "Movable through Tailscale");
+            var back = await ServerMove.HomeAgainAsync(away, Answers("192.168.0.12", "100.88.12.34"), Discovered("http://192.168.0.12:8096/"));
+            Assert(back is { Server: "http://192.168.0.12:8096/", Home: null, Origin: old } && back.Account == connection.Account, "Home again at the new address: " + back);
+            Assert(await ServerMove.HomeAgainAsync(away, Answers("192.168.1.42", "192.168.0.12"), Discovered("http://192.168.0.12:8096/")) is { Server: old, Home: null, Origin: null }, "The address known first");
+            // Never without its proof, nor another server's, nor while nothing at home answers.
+            Assert(await ServerMove.HomeAgainAsync(away with { ServerProof = Convert.ToBase64String(new byte[32]) }, Answers("192.168.0.12"), Discovered("http://192.168.0.12:8096/")) is null
+                && await ServerMove.HomeAgainAsync(away with { ServerId = "autre" }, Answers("192.168.0.12"), Discovered("http://192.168.0.12:8096/")) is null
+                && await ServerMove.HomeAgainAsync(away, Answers("100.88.12.34"), Discovered()) is null, "Taken home without its proof");
+            // Its address changed while Mira was away, Tailscale cut once back: by discovery, or address by address.
+            found = await ServerMove.FindAsync(away, Answers("192.168.1.57"), Discovered("http://192.168.1.57:8096/"), here, []);
+            Assert(found is { Server: "http://192.168.1.57:8096/", Home: null, Origin: old }, "Tailscale cut, at home: " + found);
+            found = await ServerMove.FindAsync(away, Answers("192.168.1.57"), Discovered(), [(IPAddress.Parse("192.168.1.10"), 24)], []);
+            Assert(found is { Server: "http://192.168.1.57:8096/", Home: null, Origin: old }, "Tailscale cut, address by address: " + found);
+            // Still away, Tailscale answering: it stays as it is.
+            Assert(await ServerMove.FindAsync(away, Answers("100.88.12.34"), Discovered(), [(IPAddress.Parse("10.20.0.7"), 24)], ["100.88.12.34"]) is null, "Moved while still away");
+        });
         await Test("Jellyfin lent ou absent : un rafraîchissement discret qui expire ne dit « Hors connexion » qu’après un changement de réseau sans réponse, ou s’il l’était déjà", async () =>
         {
             // Jellyfin's PC: whether it is reached at all, and whether its library answers in time (a scan under way).
