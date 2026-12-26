@@ -630,6 +630,90 @@ internal static class TorLinkTests
             await importer.ReclassifyAsync(film, MediaKind.Movie, libraries);
             Assert(All(libraries.Series!) == "Some Show/notes.txt" && All(libraries.Movies!).Split(" | ") is [var srt, var mkv] && srt.EndsWith(".en.srt") && mkv.EndsWith(".mkv"), $"Series → film: {All(libraries.Series!)} / {All(libraries.Movies!)}");
         });
+        await Test("TorLink : « Classer comme anime » (et le retour) laisse le titre dans ses collections, Jellyfin en faisant un autre titre", async () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-reclassify-collections"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data")); var downloads = Path.Combine(dir, "downloads");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, downloads, libraries.Movies!, libraries.Series!, libraries.Anime! }) Directory.CreateDirectory(folder);
+            System.IO.File.WriteAllText(state.ConfigFile, JsonSerializer.Serialize(new { downloadDir = downloads }));
+            var profile = Path.Combine(dir, "profile");
+            using var torlink = new TorLinkPlacement(state, new TorLinkImporter(profile)); var importer = torlink.Importer; torlink.Choose(libraries.Movies!, libraries.Series!, libraries.Anime!);
+            string show = new('a', 40), film = new('b', 40);
+            object Done(string id, string name, string source) { System.IO.File.WriteAllBytes(Path.Combine(downloads, name), new byte[20]); return new { id, name, source, sizeBytes = 20, dir = downloads, completedAt = importer.Baseline.AddSeconds(5).ToUnixTimeMilliseconds() }; }
+            System.IO.File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { Done(show, "Some.Show.S01E01.1080p.mkv", "eztv"), Done(film, "Other.Thing.S01E01.1080p.mkv", "eztv") }));
+            await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
+            Assert(importer.Find(show) is { State: TorLinkImportState.Imported, Kind: MediaKind.Series } && importer.Find(film) is { State: TorLinkImportState.Imported, Kind: MediaKind.Series }, $"Placed: {importer.Find(show)} / {importer.Find(film)}");
+
+            // Jellyfin, once it has read the library: a title's id follows its place, a title gone leaves its collections.
+            var members = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal) { ["c1"] = [], ["c2"] = [], ["other"] = [] };
+            var titles = new List<(string Id, string Folder, string Video, bool Film)>(); var refused = new Dictionary<string, HttpStatusCode>(); var added = new List<string>(); var down = false; var old = false;
+            string IdOf(string path) => (path.StartsWith(libraries.Anime!, StringComparison.Ordinal) ? "anime-" : path.StartsWith(libraries.Movies!, StringComparison.Ordinal) ? "film-" : "series-") + Path.GetFileName(path).Replace(" ", "");
+            void Read()
+            {
+                titles = [.. new[] { libraries.Movies!, libraries.Series!, libraries.Anime! }.SelectMany(root => Directory.EnumerateDirectories(root)).Select(x => (IdOf(x), x, Directory.EnumerateFiles(x, "*.mkv", SearchOption.AllDirectories).First(), x.StartsWith(libraries.Movies!, StringComparison.Ordinal)))];
+                foreach (var held in members.Values) held.RemoveWhere(x => titles.All(t => t.Id != x));
+            }
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
+            {
+                var uri = request.RequestUri!; var parts = uri.AbsolutePath.Trim('/').Split('/').Select(Uri.UnescapeDataString).ToArray();
+                HttpResponseMessage Say(HttpStatusCode status) => new(status);
+                if (down) throw new HttpRequestException("refused");
+                if (parts is ["Items", var id, "Collections"])
+                    return Task.FromResult(old || titles.All(x => x.Id != id) ? Say(HttpStatusCode.NotFound) : JsonResponse(new { Items = members.Where(x => x.Value.Contains(id)).Select(x => new { Id = x.Key, Name = x.Key, Type = "BoxSet" }) }));
+                if (parts is ["Collections", var collection, "Items"] && request.Method == HttpMethod.Post)
+                {
+                    if (refused.TryGetValue(collection, out var status)) return Task.FromResult(Say(status));
+                    var ids = Uri.UnescapeDataString(uri.Query.Split("ids=")[1]); members[collection].Add(ids); added.Add($"{collection}+{ids}"); return Task.FromResult(Say(HttpStatusCode.NoContent));
+                }
+                if (parts is ["Items"] && uri.Query.Contains("includeItemTypes=Series", StringComparison.Ordinal)) return Task.FromResult(JsonResponse(new { Items = titles.Where(x => !x.Film).Select(x => new { x.Id, Name = x.Id, Type = "Series", Path = x.Folder }) }));
+                if (parts is ["Items"]) return Task.FromResult(JsonResponse(new { Items = titles.Select(x => new { Id = x.Film ? x.Id : x.Id + "-e1", Path = x.Video, SeriesId = x.Film ? null : x.Id }) }));
+                return Task.FromResult(Say(HttpStatusCode.NoContent));
+            }));
+            async Task<bool> LookAsync() { await torlink.FindIndexedAsync(client, CancellationToken.None); return await torlink.KeepCollectionsAsync(client, CancellationToken.None); }
+            string In(string id) => string.Join(",", members.Where(x => x.Value.Contains(id)).Select(x => x.Key).Order(StringComparer.Ordinal));
+            Read(); await LookAsync();
+            Assert(importer.Find(show)?.JellyfinId == "series-SomeShow" && added.Count == 0, "Found: " + importer.Find(show)?.JellyfinId);
+            members["c1"].Add("series-SomeShow"); members["c2"].Add("series-SomeShow"); members["c2"].Add("series-OtherThing");
+
+            // To anime: nothing before Jellyfin has the title at its new place, then in both its collections again, once.
+            await torlink.ReclassifyAsync(show, MediaKind.Anime, client, CancellationToken.None);
+            Assert(!await LookAsync() && added.Count == 0, "Put back before Jellyfin has it: " + string.Join(" ", added));
+            Read(); Assert(In("series-SomeShow") == "" && In("anime-SomeShow") == "", "Jellyfin keeps the old title");
+            Assert(await LookAsync() && In("anime-SomeShow") == "c1,c2" && added.Count == 2, "To anime, in: « " + In("anime-SomeShow") + " »");
+            Assert(!await LookAsync() && added.Count == 2 && importer.Find(show)?.Collections is null, "Put back again and again: " + string.Join(" ", added));
+
+            // Back to series, Mira closed before Jellyfin had it. Jellyfin made the title again meanwhile: the id kept is no longer its own.
+            importer.MarkAvailable(show, "gone"); added.Clear();
+            await torlink.ReclassifyAsync(show, MediaKind.Series, client, CancellationToken.None);
+            Assert(new TorLinkImporter(profile).Find(show)?.Collections is { Count: 2 }, "Forgotten once Mira closes");
+            Read();
+            // Jellyfin restarts: tried again at the next look. A collection deleted, or this account may not: left at that.
+            refused["c1"] = HttpStatusCode.ServiceUnavailable; refused["c2"] = HttpStatusCode.Forbidden;
+            Assert(!await LookAsync() && importer.Find(show)?.Collections is ["c1"], "Restarting: " + string.Join(",", importer.Find(show)?.Collections ?? []));
+            down = true; Assert(!await LookAsync() && importer.Find(show)?.Collections is ["c1"], "No answer: given up"); down = false;
+            refused["c1"] = HttpStatusCode.NotFound;
+            Assert(!await LookAsync() && importer.Find(show)?.Collections is null && added.Count == 0, "A collection deleted is asked for again");
+            refused.Clear();
+
+            // Two moves before Jellyfin has read anything: what waits is kept.
+            members["c1"].Add("series-SomeShow");
+            await torlink.ReclassifyAsync(show, MediaKind.Anime, client, CancellationToken.None); await torlink.ReclassifyAsync(show, MediaKind.Series, client, CancellationToken.None);
+            members["c1"].Clear();
+            Assert(await LookAsync() && In("series-SomeShow") == "c1", "There and back at once: « " + In("series-SomeShow") + " »");
+
+            // A film taken for a show, and back.
+            foreach (var kind in new[] { MediaKind.Movie, MediaKind.Series })
+            {
+                await torlink.ReclassifyAsync(film, kind, client, CancellationToken.None);
+                Read(); await LookAsync();
+                Assert(importer.Find(film) is { JellyfinId: { } now } moved && moved.Kind == kind && In(now) == "c2", $"To {kind}, in: « {In(importer.Find(film)?.JellyfinId ?? "")} » {importer.Find(film)}");
+            }
+            // Jellyfin older than 12.1, or not answering: the title moves all the same.
+            old = true; await torlink.ReclassifyAsync(show, MediaKind.Anime, client, CancellationToken.None);
+            Assert(importer.Find(show) is { Kind: MediaKind.Anime, Collections: null }, "Older Jellyfin: " + importer.Find(show));
+            old = false; Read(); await LookAsync(); down = true; await torlink.ReclassifyAsync(show, MediaKind.Series, client, CancellationToken.None);
+            Assert(importer.Find(show) is { Kind: MediaKind.Series, Collections: null }, "Jellyfin not answering, the title stayed: " + importer.Find(show));
+        });
         await Test("TorLink : jamais une deuxième version d’un épisode ou d’un film déjà dans la bibliothèque, ses sous-titres non plus", async () =>
         {
             var dir = Path.Combine(testRoot, "torlink-owned");

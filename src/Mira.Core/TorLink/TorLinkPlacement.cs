@@ -1,3 +1,4 @@
+using System.Net;
 namespace Mira.Core;
 
 /// <summary>
@@ -10,7 +11,7 @@ public sealed class TorLinkPlacement : IDisposable
     private readonly HashSet<string> _requested = [], _announced = [];
     private FileSystemWatcher? _watcher;
     private (DateTime Stamp, long Length) _historyStamp;
-    private bool _busy, _again, _checking, _numbering, _extras, _presence;
+    private bool _busy, _again, _checking, _numbering, _extras, _presence, _collecting;
     private readonly Dictionary<string, DateTimeOffset> _numbersTried = new(StringComparer.OrdinalIgnoreCase);
     public TorLinkPlacement(TorLinkState state, TorLinkImporter importer) { State = state; Importer = importer; }
     public TorLinkState State { get; }
@@ -143,6 +144,54 @@ public sealed class TorLinkPlacement : IDisposable
         }
         catch (Exception ex) when (ExpectedErrors.Are(ex)) { }
         finally { _checking = false; }
+    }
+
+    /// <summary>
+    /// Titles « Classer comme… » moved, put back in the collections they were in (<see cref="TorLinkImportEntry.Collections"/>)
+    /// once Jellyfin has them at their new place, where it makes another title of each: the move took a show out of its
+    /// collection for good (Dell, 2026-12-26). A collection deleted meanwhile, or one this account may not change, is left at
+    /// that; Jellyfin restarting or not answering, it is tried again at the next look. True when a title was put back in one.
+    /// </summary>
+    public async Task<bool> KeepCollectionsAsync(JellyfinClient client, CancellationToken token)
+    {
+        if (_collecting || client.SessionOver) return false;
+        _collecting = true;
+        var changed = false;
+        try
+        {
+            foreach (var entry in Importer.Entries.Where(x => x is { Collections.Count: > 0, JellyfinId: not null } && DateTimeOffset.UtcNow - x.UpdatedAt < TimeSpan.FromHours(6)).Take(10).ToList())
+            {
+                var waiting = new List<string>();
+                foreach (var collection in entry.Collections!)
+                {
+                    try { await client.SetInCollectionAsync(collection, [entry.JellyfinId!], true, token); changed = true; }
+                    catch (Exception ex) when (ex is UserInputException or HttpRequestException { StatusCode: HttpStatusCode.NotFound or HttpStatusCode.BadRequest }) { }
+                    catch (Exception ex) when (ExpectedErrors.Are(ex) && !token.IsCancellationRequested) { waiting.Add(collection); }
+                }
+                if (waiting.Count < entry.Collections.Count) Importer.MarkCollected(entry.Id, entry.JellyfinId!, waiting);
+            }
+        }
+        catch (Exception ex) when (ExpectedErrors.Are(ex)) { }
+        finally { _collecting = false; }
+        return changed;
+    }
+
+    /// <summary>
+    /// The collections holding the title of <paramref name="entry"/> as Jellyfin has it now: the series whose folder holds its
+    /// files (Jellyfin may have made it again since), or the title of its video. None when Jellyfin cannot say (older than
+    /// 12.1) or does not answer: the title moves all the same.
+    /// </summary>
+    private static async Task<IReadOnlyList<string>> CollectionsOfAsync(JellyfinClient client, TorLinkImportEntry entry, CancellationToken token)
+    {
+        if (client.SessionOver || entry.Files.FirstOrDefault(f => f.Role == "video") is not { } video) return [];
+        try
+        {
+            var series = entry.Kind is MediaKind.Movie ? null
+                : AbsoluteNumbers.SeriesOf(video.Destination, (await client.SeriesFoldersAsync(token)).Items.Where(x => x.Path is { Length: > 0 }).Select(x => (x.Id, x.Path!)));
+            return (series ?? (await client.FindIndexedAsync([video.Destination], token)).GetValueOrDefault(video.Destination) ?? entry.JellyfinId) is { } id
+                && await client.CollectionsOfAsync(id, token) is { } collections ? [.. collections] : [];
+        }
+        catch (Exception ex) when (ExpectedErrors.Are(ex)) { return []; }
     }
 
     /// <summary>The titles placed looked for in the library again (<see cref="TorLinkImporter.CheckPresent"/>), on the thread pool.</summary>
@@ -294,13 +343,17 @@ public sealed class TorLinkPlacement : IDisposable
         }
     }
 
-    /// <summary>Moves a placed title to the library of <paramref name="kind"/>, and tells Jellyfin (when given) about both.</summary>
+    /// <summary>
+    /// Moves a placed title to the library of <paramref name="kind"/>, and tells Jellyfin (when given) about both; the
+    /// collections it is in are noted first, for the title Jellyfin makes of it there (<see cref="KeepCollectionsAsync"/>).
+    /// </summary>
     public async Task ReclassifyAsync(string id, MediaKind kind, JellyfinClient? client, CancellationToken token)
     {
         var libraries = Libraries; var importer = Importer;
         try
         {
-            var (entry, left) = await Task.Run(() => importer.ReclassifyAsync(id, kind, libraries, token), token);
+            var collections = client is not null && importer.Find(id) is { } placed && placed.Kind != kind ? await CollectionsOfAsync(client, placed, token) : [];
+            var (entry, left) = await Task.Run(() => importer.ReclassifyAsync(id, kind, libraries, token, collections), token);
             if (entry is { State: TorLinkImportState.Imported or TorLinkImportState.Partial } && client is not null
                 && await client.ReportMediaChangedAsync(entry.Folders, left, token)) importer.MarkNotified(entry.Id);
         }

@@ -57,6 +57,11 @@ public sealed record TorLinkImportEntry
     public string? Replaced { get; init; }
     /// <summary>Bonus videos still to place, a few at a time (<see cref="ExtrasBatches"/>); null when none.</summary>
     public HeldExtras? Extras { get; init; }
+    /// <summary>
+    /// The collections its title was in when « Classer comme… » moved it: Jellyfin makes another title of it at its new
+    /// place, put back in them once it has it (<see cref="TorLinkPlacement.KeepCollectionsAsync"/>). Null when none waits.
+    /// </summary>
+    public IReadOnlyList<string>? Collections { get; init; }
 }
 
 public sealed class TorLinkImportLog
@@ -491,8 +496,9 @@ public sealed class TorLinkImporter
     }
 
     /// <summary>Moves an imported download to another kind of library (film, series, anime), keeping its files.</summary>
+    /// <param name="collections">The collections its title is in, to put it back in (<see cref="TorLinkImportEntry.Collections"/>), with those an earlier move still waits for.</param>
     /// <returns>The entry and the library folders it left, to report to Jellyfin.</returns>
-    public async Task<(TorLinkImportEntry? Entry, IReadOnlyList<string> Left)> ReclassifyAsync(string id, MediaKind kind, MediaLibraries libraries, CancellationToken ct = default)
+    public async Task<(TorLinkImportEntry? Entry, IReadOnlyList<string> Left)> ReclassifyAsync(string id, MediaKind kind, MediaLibraries libraries, CancellationToken ct = default, IReadOnlyList<string>? collections = null)
     {
         await _gate.WaitAsync(ct);
         try
@@ -544,7 +550,13 @@ public sealed class TorLinkImporter
                     Notified = false,
                     UpdatedAt = DateTimeOffset.UtcNow
                 }
-                : Outcome(entry, plan, result, stayed, ImportMode.Move) with { Method = entry.Method, MovedOut = entry.MovedOut, ForcedKind = kind };
+                : Outcome(entry, plan, result, stayed, ImportMode.Move) with
+                {
+                    Method = entry.Method,
+                    MovedOut = entry.MovedOut,
+                    ForcedKind = kind,
+                    Collections = (entry.Collections ?? []).Union(collections ?? [], StringComparer.OrdinalIgnoreCase).ToList() is { Count: > 0 } kept ? kept : null
+                };
             Update(updated);
             return (updated, entry.Folders.Where(x => !Directory.Exists(x) || !updated.Folders.Contains(x, StringComparer.OrdinalIgnoreCase)).ToList());
         }
@@ -595,6 +607,8 @@ public sealed class TorLinkImporter
     }
     public void MarkSeedPaused(IEnumerable<string> ids) { foreach (var id in ids) Change(id, x => x with { SeedPaused = true }); }
     public void MarkAvailable(string id, string jellyfinId) => Change(id, x => x with { JellyfinId = jellyfinId });
+    /// <summary>The title <paramref name="jellyfinId"/> is back in its collections, but for <paramref name="waiting"/>. Moved again meanwhile: its new title waits for them all.</summary>
+    public void MarkCollected(string id, string jellyfinId, IReadOnlyList<string> waiting) => Change(id, x => x.JellyfinId == jellyfinId ? x with { Collections = waiting.Count > 0 ? waiting : null } : x);
     public void MarkNumbersChecked(string id) => Change(id, x => x with { NumbersChecked = true });
     /// <summary>Files renamed to their season's numbers: the entry lists them where they now are.</summary>
     public void MarkRenumbered(string id, IReadOnlyList<(string From, string To)> renames)
