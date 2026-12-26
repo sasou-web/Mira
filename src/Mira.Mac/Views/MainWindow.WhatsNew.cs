@@ -85,7 +85,7 @@ public sealed partial class MainWindow
         {
             Settings.SeenVersion = current.ToString(3);
             // Not written now (a full disk): the opening goes on, and quitting Mira writes it again.
-            try { Profile.SaveSettings(Settings); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            Profile.SaveSettings(Settings);
         }
         if (screen == StartupScreen.WhatsNew) ShowWhatsNew(WhatsNew.Recent(current));
     }

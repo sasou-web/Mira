@@ -167,6 +167,7 @@ public sealed partial class MainWindow : Window
         // Before anything shows, and before the settings: each text is written in Mira's language as it is built, and the
         // defaults of a new profile (the audio and subtitle languages) follow it.
         Args = args; Profile = profile; SystemLanguage.Apply(profile.ChosenLanguage());
+        profile.SettingsNotSaved += () => Dispatcher.UIThread.Post(() => Notice(SettingsNotSavedText, tone: NoticeTone.Error));
         Settings = profile.LoadSettings(); Settings.Discord.Upgrade(); Spoilers.On = Settings.HideSpoilers;
         Group = new WatchGroup(this);
         Group.Changed += () => { ShowGroupRail(); Player?.RefreshMenus(); Player?.ShowGroup(); if (Current is DetailPage detail) detail.ShowTogether(); else if (Current is HomePage home) home.GroupChanged(); PartyGroupChanged(); };
@@ -1438,6 +1439,8 @@ public sealed partial class MainWindow : Window
             if (_homeNode is { } homeNode) await AttemptAsync(async () => await homeNode.DisposeAsync());
         }
     }
+    internal static string SettingsNotSavedText => L("Tes réglages n’ont pas pu être enregistrés : le disque est plein, ou Mira n’a pas le droit d’écrire dans son dossier. Mira réessaiera en se fermant.",
+        "Your settings couldn’t be saved: the disk is full, or Mira isn’t allowed to write in its folder. Mira will try again when it closes.");
     private void Attempt(Action step) { try { step(); } catch (Exception ex) { ErrorLog.Append(Profile.DirectoryPath, ex); } }
     private async Task AttemptAsync(Func<Task> step) { try { await step(); } catch (Exception ex) { ErrorLog.Append(Profile.DirectoryPath, ex); } }
 

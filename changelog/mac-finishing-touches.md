@@ -13,5 +13,6 @@
 - **Escape closes a party's question (Mac)**: opened from a friend's link, it could only be closed with its button.
 - **The menu bar follows you (Mac)**: on the sign-in page, Settings, Keyboard Shortcuts and the pages looked available and did nothing. They are grayed out until you are in.
 - **“Up to date” only when you are (Mac)**: Settings said so in green while a version was waiting for you to install it by hand.
+- **A full disk no longer gets in the way (Mac)**: a film stopped with the disk full closed only halfway. It closes, and Mira tells you your settings couldn't be saved. If macOS refuses Mira its folder, Mira says so when it opens instead of closing without a word.
 - **Small windows, small things (Mac)**: the keyboard shortcuts no longer run over each other, Discover's buttons stay in their card, the cast's portraits line up, “This month” and “This year” keep their place in your recap, Home without its big picture no longer starts stuck to the top, and the bottom of the letters shows again in the player's keyboard help.
 - **VoiceOver says the right thing (Mac)**: in the menu of a favorite show, “Remove show from favorites” was read “Add show to favorites”.

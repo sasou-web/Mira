@@ -300,8 +300,7 @@ public sealed partial class PlayerPage
     {
         if (StreamQuality.Known(_shell.Settings.Quality) == quality) return;
         _shell.Settings.Quality = quality; ResetQualityCeiling();
-        try { _shell.Profile.SaveSettings(_shell.Settings); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        _shell.Profile.SaveSettings(_shell.Settings);
         ShowControls();
         // A stream already being opened again (the connection back) takes the new quality.
         if (_recovering) return;

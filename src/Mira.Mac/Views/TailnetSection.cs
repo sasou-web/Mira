@@ -47,8 +47,7 @@ public sealed class TailnetSection
         var hide = Ui.Action(TailnetText.HideOutage, null, "", () =>
         {
             _settings.TailnetOutageHidden = true;
-            try { shell.Profile.SaveSettings(_settings); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            shell.Profile.SaveSettings(_settings);
             Render();
         });
         _outageButtons = new WrapPanel { Children = { copyOutage, policy, hide } };

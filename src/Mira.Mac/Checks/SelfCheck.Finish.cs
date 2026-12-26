@@ -34,6 +34,7 @@ public static partial class SelfCheck
             await OwnSubtitlesAsync(window, mock, check);
             await CardInFrontAsync(window, mock, check);
             await SettingsFinishAsync(window, output, check, capture);
+            await DiskRefusedAsync(window, output, check, capture);
             await SignedOutAsync(window, mock, check);
         }
         finally { mock.Instead = null; mock.Rewrite = null; mock.Late = null; }
@@ -92,7 +93,8 @@ public static partial class SelfCheck
         await window.RefreshPagesAsync(fromServer: true);
         check(before > 1 && await Until(() => Missing().Count == 0, 8), what + "les images manquées reviennent dès qu’il répond, sans quitter la page", $"{before} sans image, puis {Missing().Count}");
         capture(window, output, "29-finish-pictures-back");
-        mock.Rewrite = (_, json) => Fresh(json).Replace("Les heures bleues", "Les heures d’or");
+        var held = page.PickUpForCheck?.Name ?? "?";
+        mock.Rewrite = (_, json) => Fresh(json).Replace(held, "Les heures d’or");
         await window.RefreshPagesAsync(fromServer: true); await Task.Delay(600);
         check(page.PickUpForCheck?.Name == "Les heures d’or" && page.GetVisualDescendants().OfType<TextBlock>().Count(x => x.IsEffectivelyVisible && x.Text == "Les heures d’or") > 1, "films : le titre à reprendre, renommé sur Jellyfin, change de nom", Texts());
         mock.Rewrite = null; await window.RefreshPagesAsync(fromServer: true);
@@ -344,6 +346,30 @@ public static partial class SelfCheck
         check(gone, "mémoire : les réglages fermés et les comptes quittés sont libérés", $"{Alive(pages)} réglages sur {pages.Count}, {Alive(sessions)} comptes sur {sessions.Count} encore là");
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static void Note(List<WeakReference> seen, object? thing) => seen.Add(new(thing));
+    }
+
+    /// <summary>The disk refuses Mira's settings (full, no right to write): a film still ends whole, and it is said once.</summary>
+    private static async Task DiskRefusedAsync(MainWindow window, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        // A folder where the file being written goes: refused to anyone, the checks' administrator on Linux too.
+        var refused = Path.Combine(window.Profile.DirectoryPath, "settings.json.tmp");
+        window.HideNotice();
+        await window.PlayAsync(await window.Session!.Client.ItemAsync("movie-2"), fromStart: true); await Until(() => window.Player is { IsFileLoaded: true }, 20);
+        Directory.CreateDirectory(refused); string? trouble = null; var again = "";
+        try
+        {
+            try { await window.StopPlaybackAsync(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { trouble = ex.GetType().Name; }
+            await Until(() => window.NoticeText is not null, 3); var said = window.NoticeText ?? "rien";
+            check(trouble is null && window.Player is null && said == MainWindow.SettingsNotSavedText, "disque plein : le film se ferme en entier, Mira dit que les réglages ne sont pas enregistrés", $"{trouble ?? "sans erreur"}, « {said} »");
+            window.HideNotice(); window.Profile.SaveSettings(window.Settings); await Task.Delay(300); again = window.NoticeText ?? "";
+        }
+        finally { Directory.Delete(refused); }
+        check(again.Length == 0 && window.Profile.SaveSettings(window.Settings), "disque plein : dit une seule fois, puis enregistré dès qu’il y a de la place", again);
+
+        var start = new StartRefused("/Users/alex/Library/Application Support/Mira"); start.Show(); await Task.Delay(500);
+        capture(start, output, "29-finish-start-refused");
+        check(start.GetVisualDescendants().OfType<Button>().Any(x => x.IsFocused) && start.Bounds.Height is > 150 and < 400, "dossier de Mira refusé : une fenêtre le dit, « Quitter » sous le clavier", $"{start.Bounds.Width:0} × {start.Bounds.Height:0}");
+        start.Close();
     }
 
     /// <summary>Signing out while Jellyfin is silent or Home still loads, the menu bar with no library, and what is read of an account as it opens.</summary>
