@@ -129,7 +129,7 @@ code { font: 600 0.85em/1.5 ui-monospace, 'Cascadia Mono', Menlo, Consolas, mono
 #stage > #hero { z-index: 6; inset: auto var(--pad) calc(60 * var(--u) + var(--low)); display: flex; align-items: flex-end; justify-content: space-between; gap: calc(48 * var(--u)); }
 h1 { font-size: calc(116 * var(--u)); line-height: 0.98; letter-spacing: -0.035em; white-space: nowrap; }
 .more { max-width: calc(500 * var(--u)); padding-bottom: calc(10 * var(--u)); }
-.actions { display: flex; align-items: center; gap: calc(26 * var(--u)); margin-top: calc(26 * var(--u)); white-space: nowrap; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: max(8px, calc(14 * var(--u))) calc(26 * var(--u)); margin-top: calc(26 * var(--u)); white-space: nowrap; }
 .quiet { font-weight: 700; text-decoration: underline 2px #8a8a8a; text-underline-offset: 0.3em; transition: text-decoration-color 160ms; }
 .quiet:hover { text-decoration-color: #ffffff; }
 

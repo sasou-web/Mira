@@ -10,7 +10,7 @@ import { extname, join, normalize } from 'node:path';
 
 const { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright');
 const [folder = 'dist/site', ...asked] = process.argv.slice(2);
-const sizes = (asked.length ? asked : ['1990x1130', '1440x900', '1200x609', '1024x768', '844x390', '820x1180', '430x932', '402x800-90', '390x745-81', '390x844', '375x620-67', '360x700-56'])
+const sizes = (asked.length ? asked : ['1990x1130', '1440x900', '1200x609', '1024x768', '768x700', '683x620', '844x390', '820x1180', '430x932', '402x800-90', '390x745-81', '390x844', '375x620-67', '360x700-56'])
   .map(size => size.split(/[x-]/).map(Number));
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2' };
 const server = createServer(async (request, response) => {
@@ -85,6 +85,12 @@ function touching() {
   }
   const wide = document.documentElement.scrollWidth - innerWidth;
   if (wide > 0) found['the page and its window'] = { from: 0, to: length, by: wide };
+  // The page clips what goes past its edge instead of scrolling: the opening's buttons are measured one by one.
+  hold(0, clock += 0.6);
+  for (const link of document.querySelectorAll('#hero a')) {
+    const past = Math.round(link.getBoundingClientRect().right - width);
+    if (seen(link) && link.offsetWidth && past > 0) found[`“${link.textContent.trim()}” and the edge of the window`] = { from: 0, to: 0, by: past };
+  }
   return Object.entries(found).map(([pair, { from, to, by }]) => `${pair}, ${from.toFixed(2)} to ${to.toFixed(2)}, ${by}px`);
 }
 
@@ -92,7 +98,8 @@ const browser = await chromium.launch();
 let failed = false;
 await Promise.all(['/', '/fr/'].map(async language => {
   for (const [width, height, low = 0] of sizes) {
-    const page = await browser.newPage({ viewport: { width, height } });
+    // As a PC: the longest button, and the link to the other devices beside it.
+    const page = await browser.newPage({ viewport: { width, height }, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' });
     const problems = [];
     if (low) await page.addInitScript(hidden => document.addEventListener('readystatechange', () => document.documentElement.style.setProperty('--low', `${hidden}px`)), low);
     page.on('pageerror', error => problems.push(error.message));
