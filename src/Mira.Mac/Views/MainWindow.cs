@@ -167,6 +167,7 @@ public sealed partial class MainWindow : Window
         // Before anything shows, and before the settings: each text is written in Mira's language as it is built, and the
         // defaults of a new profile (the audio and subtitle languages) follow it.
         Args = args; Profile = profile; SystemLanguage.Apply(profile.ChosenLanguage());
+        profile.SettingsNotSaved += () => Dispatcher.UIThread.Post(() => Notice(SettingsNotSavedText, tone: NoticeTone.Error));
         Settings = profile.LoadSettings(); Settings.Discord.Upgrade(); Spoilers.On = Settings.HideSpoilers;
         Group = new WatchGroup(this);
         Group.Changed += () => { ShowGroupRail(); Player?.RefreshMenus(); Player?.ShowGroup(); if (Current is DetailPage detail) detail.ShowTogether(); else if (Current is HomePage home) home.GroupChanged(); PartyGroupChanged(); };
@@ -382,7 +383,8 @@ public sealed partial class MainWindow : Window
     /// <summary>No account open any more: none of its pages under what shows instead.</summary>
     private void DropPages() { _history.Clear(); _forward.Clear(); _kept.Clear(); Host(null); }
     /// <summary>Opens the library of a signed-in account.</summary>
-    public async Task ActivateAsync(Connection connection, HttpMessageHandler? handler = null)
+    /// <param name="onOpened">Called once its session is open, before Home has loaded: another profile may be chosen from then on.</param>
+    public async Task ActivateAsync(Connection connection, HttpMessageHandler? handler = null, Action? onOpened = null)
     {
         // What plays is the profile's being left: stopped before its session goes, or its place was written to the one that
         // opens (B2-1). The page under it goes too: not read again, the other profile would wait for Jellyfin.
@@ -407,7 +409,7 @@ public sealed partial class MainWindow : Window
         }
         // Another account, a sign-out or a party asked for meanwhile: this one is closed again, never shown over it.
         if (turn != _sessionTurn || Session is not null) { await made.DisposeAsync(); return; }
-        Session = made;
+        Session = made; onOpened?.Invoke();
         // Its own languages and intros, before any page shows or anything is compared with its Jellyfin: the ones here may
         // be another profile's (AccountChoices.Open).
         if (AccountChoices.Open(Settings, connection.UserId, made.KeptChoices)) Attempt(() => Profile.SaveSettings(Settings));
@@ -438,7 +440,7 @@ public sealed partial class MainWindow : Window
         }
         FollowSession(Session);
         _avatar.Text = connection.UserName.Length > 0 ? connection.UserName[..1].ToUpperInvariant() : "?";
-        SetPhoto(null); _ = ShowPhotoAsync();
+        SetPhoto(null); _photoMissed = false; _ = ShowPhotoAsync();
         // A friend's page (an invite, or waiting to be let in) stays over the library that opens under it.
         var friend = Family is { Shown: FamilyView.Stage.Friend } shown ? shown : null;
         HideStarting(); _overlay.Children.Clear(); _rail.IsVisible = friend is null;
@@ -447,8 +449,10 @@ public sealed partial class MainWindow : Window
         _ = OfferDownloadsAsync(Session);
         // Through Tailscale when Mira last closed: home again, maybe (full quality).
         if (connection.Home is not null) _ = ComeHomeAsync();
-        CollectionRights = TitleCollections.Rights.None;
+        CollectionRights = TitleCollections.Rights.None; _rightsMissed = false;
         _ = LoadCollectionRightsAsync(Session);
+        // Who this account is for the profile menu, before it is first opened: its lines for an administrator were missing then.
+        _ = ReadAwayAsync();
         _ = LoadOfflineAsync(Session);
         _ = KeepExtensionCurrentAsync(Session);
         _ = WatchExtensionAsync(Session);
@@ -457,7 +461,9 @@ public sealed partial class MainWindow : Window
         var home = new HomePage(this);
         _kept["home"] = home;
         await ShowPageAsync(home, root: true, fresh: true);
-        if (Session.Store.DamagedCopy is not null) Notice(L("Le cache local de ce compte était illisible : il a été recréé.", "This account’s local cache couldn’t be read: it was created again."));
+        // Signed out, or another profile chosen, while Home was loading: nothing below is for the account open now.
+        if (!ReferenceEquals(made, Session)) return;
+        if (made.Store.DamagedCopy is not null) Notice(L("Le cache local de ce compte était illisible : il a été recréé.", "This account’s local cache couldn’t be read: it was created again."));
         // Opened from a mira:// link before this account was: asked now.
         if (_invite is not null) _ = OfferInviteAsync();
         ChoicesChanged();
@@ -695,7 +701,7 @@ public sealed partial class MainWindow : Window
     {
         await StopPlaybackAsync();
         Group.Gone();
-        var session = Session; Session = null; SetPhoto(null);
+        var session = Session; Session = null; SetPhoto(null); ForgetUnanswered(); ForgetAway();
         var profile = _home is not null && session is not null && Mira.Core.Family.HomeStart.IsProfileSession(session.Connection);
         if (session is not null) await KeepChoicesAsync(session);
         // Off this Mac first, so that quitting while Jellyfin is asked leaves no session saved; the keychain may ask the
@@ -729,7 +735,7 @@ public sealed partial class MainWindow : Window
     {
         ++_sessionTurn;
         Group.Gone(); _listening = false; StopEpisodeNotices();
-        ForgetOfflineState(); ForgetUnanswered(); ForgetAnimeLists(); ForgetExtensionNotices();
+        ForgetOfflineState(); ForgetUnanswered(); ForgetAway(); ForgetAnimeLists(); ForgetExtensionNotices();
         if (Session is { } session) { Session = null; await KeepChoicesAsync(session); await session.DisposeAsync(); }
     }
 
@@ -741,7 +747,8 @@ public sealed partial class MainWindow : Window
     private void NavigateRoot(string key)
     {
         if (Session is null || InParty) return;
-        if (Watching) return;
+        // Neither under the player nor under « Who's watching? » or a party's card: the page would change unseen.
+        if (Watching || Family is not null || PartyAsks) return;
         // Réglages: a window over the page shown, never a page of its own (MainWindow.Sheet.cs).
         if (key == "settings") { OpenSheet(); return; }
         _underSheet = null; SheetBackdrop = null;
@@ -839,7 +846,12 @@ public sealed partial class MainWindow : Window
     /// <summary>One step back: the player first, then the previous page.</summary>
     public bool Back()
     {
+        // A card over everything (« Identify… », a collection, a question): it goes first, as with Escape; one at work stays.
+        if (CurrentSheet is { } card) { if (!card.Busy) CloseSheet(card); return true; }
         if (Player is { IsMini: false } player) { player.SetMini(true); return true; }
+        // « Who's watching? », a PIN, a link's card over the library: what Escape does there, never the page under it.
+        if (Family is not null) { FamilyEscape(); return true; }
+        if (PartyAsks) { if (!InParty && !_partyBusy) PartySecondary(); return true; }
         // Réglages and Aide's window: what is typed in its search goes first, then the window, back to the page under it.
         if (Current is SettingsPage sheet) { if (!sheet.ClearSearch()) CloseSettingsWindow(); return true; }
         // A title's whole summary (« Le carton »): back to its page.
@@ -1196,7 +1208,9 @@ public sealed partial class MainWindow : Window
             menu.Items.Add(entry);
             if (!series.IsCompleted) _ = series.ContinueWith(_ => Dispatcher.UIThread.Post(() =>
             {
-                entry.Header = ContinueWatching.FavoriteLabel(true, Kept());
+                var label = ContinueWatching.FavoriteLabel(true, Kept());
+                // Its name too, which VoiceOver reads (Ui.Entry): « Remove… » was still said « Add… ».
+                entry.Header = label; Avalonia.Automation.AutomationProperties.SetName(entry, label);
                 entry.Icon = new Icon(Kept() ? "minus" : "heart", 17) { Foreground = Ui.TextSecondary };
             }), TaskScheduler.Default);
         }
@@ -1298,8 +1312,10 @@ public sealed partial class MainWindow : Window
     private async Task LoadCollectionRightsAsync(Session session)
     {
         try { var rights = await session.Client.CollectionRightsAsync(); if (ReferenceEquals(session, Session)) CollectionRights = rights; }
-        catch (Exception ex) when (Errors.Expected(ex)) { }
+        catch (Exception ex) when (Errors.Expected(ex)) { if (ReferenceEquals(session, Session)) _rightsMissed = true; }
     }
+    /// <summary>Not known, Jellyfin silent as the account opened: asked again once it answers (<see cref="AskMissed"/>).</summary>
+    private bool _rightsMissed;
     /// <summary>« Ajouter à une collection… »: the collections ticked, a new one named.</summary>
     public async Task CollectAsync(MediaItem item)
     {
@@ -1368,7 +1384,8 @@ public sealed partial class MainWindow : Window
         if (command && RailKey(e.Key) is { } rail) { GoFromMenu(rail); e.Handled = true; return; }
         // I brings the mini-player back over the window, as on Windows; never while typing.
         // X closes it, as on Windows: a key of its own, one Escape too many on the way back would stop the film.
-        if (e.Key is Key.I or Key.X && e.KeyModifiers == KeyModifiers.None && Player is { IsMini: true } mini && e.Source is not TextBox) { if (e.Key == Key.I) mini.SetMini(false); else _ = StopPlaybackAsync(); e.Handled = true; }
+        // Not the small window of picture in picture, which I brings back: X in the library would stop a film seen elsewhere.
+        if (e.Key is Key.I or Key.X && e.KeyModifiers == KeyModifiers.None && Player is { IsMini: true } mini && (e.Key == Key.I || mini.Pip is null) && e.Source is not TextBox) { if (e.Key == Key.I) mini.SetMini(false); else _ = StopPlaybackAsync(); e.Handled = true; }
     }
     private bool _closing, _started;
     /// <summary>From the first close request: the window is hidden and the session is being closed.</summary>
@@ -1422,6 +1439,8 @@ public sealed partial class MainWindow : Window
             if (_homeNode is { } homeNode) await AttemptAsync(async () => await homeNode.DisposeAsync());
         }
     }
+    internal static string SettingsNotSavedText => L("Tes réglages n’ont pas pu être enregistrés : le disque est plein, ou Mira n’a pas le droit d’écrire dans son dossier. Mira réessaiera en se fermant.",
+        "Your settings couldn’t be saved: the disk is full, or Mira isn’t allowed to write in its folder. Mira will try again when it closes.");
     private void Attempt(Action step) { try { step(); } catch (Exception ex) { ErrorLog.Append(Profile.DirectoryPath, ex); } }
     private async Task AttemptAsync(Func<Task> step) { try { await step(); } catch (Exception ex) { ErrorLog.Append(Profile.DirectoryPath, ex); } }
 

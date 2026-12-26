@@ -37,7 +37,15 @@ public partial class App : Application
             var checks = args.Any(x => x is "--self-check" or "--tailnet-check" or "--gallery" or "--smooth-check" or "--start-check");
             var tokens = OperatingSystem.IsMacOS() && !checks ? new KeychainVault(new Keychain(), data ?? Profile.DefaultDirectory()) : null;
             Views.Menus.Watch();
-            var profile = new Profile(data, tokens);
+            Profile profile;
+            // Mira's folder refused (another account's, a disk that is full or read only): said in a window, never a Mira that
+            // does not open without a word.
+            try { profile = new Profile(data, tokens); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                SystemLanguage.Apply(null);
+                desktop.MainWindow = new Views.StartRefused(data ?? Profile.DefaultDirectory()); base.OnFrameworkInitializationCompleted(); return;
+            }
             Playback.MpvPlayer.Fonts = new Core.SubtitleFonts(Path.Combine(profile.DirectoryPath, "subtitle-fonts"), Views.SubtitleSample.Open);
             // What went wrong last time (a freeze, an end on an error), said once the start is done: taken before the
             // watchdog starts, which could otherwise say this start's own freeze as last time's. Never in the checks.

@@ -288,6 +288,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Surprise me on the Mac (from the version after 0.9.28): the same as Windows: the wall, the draw, Space, N with Undo, the earlier draws, Under 2 hr, Esc back to the page
 - [ ] Reminders and the keyboard’s place on the Mac (from the version after 0.9.33): a new version ready while “What’s new”, Settings or a film is open: said only once back on the library; ⇥ along the genres of Movies: each one whole; “Watch now”: ⇥ to “Just download it”, the ring stays there while the text changes
 - [ ] X closes the mini player (on the Mac, from the version after 0.9.33; seen on Windows): a film shrunk with I, move in the library with the keyboard, X: the film stops, the outline stays on the same card; an x typed in Search closes nothing
+- [ ] The Mac's small defects before 1.0 (from the version after 0.9.35; never seen on a real Mac): Mira left open for a day, Settings opened many times: its memory in Activity Monitor goes back down; signed out, “Settings…” and the pages of the menu bar are gray; two fingers back over “Read more” close it, the page stays; a subtitle file loaded from the Mac is still there after the Mac slept; a party's link opened during a film: the film shrinks, the question shows; Mira updated while in the Dock: “What's new” shows as its window comes back
 
 ## Watch together 👥
 - [ ] Your party by the link (Funnel): Sam joins from Windows without an account

@@ -120,7 +120,7 @@ public sealed partial class PlayerPage
                 Child = new Icon("check", 11) { Foreground = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
             });
         var art = new Squircle { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = thumb };
-        var title = new TextBlock { FontSize = 14, LineHeight = 19, MaxLines = 2, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = playing ? FontWeight.Bold : FontWeight.SemiBold, Foreground = playing ? Ui.Ink : Ui.TextBody };
+        var title = new ClampedText { FontSize = 14, LineHeight = 19, MaxLines = 2, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = playing ? FontWeight.Bold : FontWeight.SemiBold, Foreground = playing ? Ui.Ink : Ui.TextBody };
         title.Inlines = [];
         if (episode.IndexNumber is { } number) { title.Inlines.Add(new Run(number.ToString(Culture)) { Foreground = Ui.Faint }); title.Inlines.Add(new Run("  ")); }
         title.Inlines.Add(new Run(episode.Name));

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -35,20 +36,20 @@ public sealed partial class MainWindow
         // only where its rail entry shows (an administrator, the extension on the server).
         var downloads = Item(L("Téléchargements", "Downloads"), new KeyGesture(Key.D5, command), () => GoFromMenu("downloads"));
         var downloadsEntry = _railButtons["downloads"];
-        downloads.IsEnabled = downloadsEntry.IsVisible;
-        downloadsEntry.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) downloads.IsEnabled = downloadsEntry.IsVisible; };
+        downloadsEntry.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) EnableMenu(); };
         // ⌘P as Ctrl+P on Windows: the home's profiles (MainWindow.Family.cs), only on a Mac in a home.
         var profiles = Item(L("Changer de profil…", "Switch Profile…"), new KeyGesture(Key.P, command), () => FamilyShortcut());
+        NativeMenuItem Page(NativeMenuItem item) { _accountItems.Add(item); return item; }
         var go = Menu(L("Aller", "Go"),
             Pressing(L("Précédent", "Back"), [new KeyGesture(Key.OemOpenBrackets, command)]),
             Pressing(L("Suivant", "Forward"), [new KeyGesture(Key.OemCloseBrackets, command)]),
             null,
-            Item(L("Accueil", "Home"), new KeyGesture(Key.D1, command), () => GoFromMenu("home")),
-            Item(L("Rechercher", "Search"), null, () => GoFromMenu("search")),
-            Item(L("Films", "Movies"), new KeyGesture(Key.D2, command), () => GoFromMenu("Movie")),
-            Item(L("Séries", "Shows"), new KeyGesture(Key.D3, command), () => GoFromMenu("Series")),
-            Item(L("Toute la bibliothèque", "Whole library"), new KeyGesture(Key.D4, command), () => GoFromMenu("library")),
-            Item(L("Sur ce Mac", "On this Mac"), null, () => GoFromMenu("offline")),
+            Page(Item(L("Accueil", "Home"), new KeyGesture(Key.D1, command), () => GoFromMenu("home"))),
+            Page(Item(L("Rechercher", "Search"), null, () => GoFromMenu("search"))),
+            Page(Item(L("Films", "Movies"), new KeyGesture(Key.D2, command), () => GoFromMenu("Movie"))),
+            Page(Item(L("Séries", "Shows"), new KeyGesture(Key.D3, command), () => GoFromMenu("Series"))),
+            Page(Item(L("Toute la bibliothèque", "Whole library"), new KeyGesture(Key.D4, command), () => GoFromMenu("library"))),
+            Page(Item(L("Sur ce Mac", "On this Mac"), null, () => GoFromMenu("offline"))),
             downloads,
             null,
             profiles);
@@ -62,11 +63,28 @@ public sealed partial class MainWindow
         // The menu macOS names Help (it adds its search field to it): the guide, the shortcuts, a report for a problem.
         var help = Menu(L("Aide", "Help"),
             Item(L("Guide de Mira pour Mac", "Mira for Mac Guide"), null, () => Updates.Open(Guide)),
-            Item(L("Raccourcis clavier", "Keyboard Shortcuts"), new KeyGesture(Key.OemQuestion, command), () => { Reopen(); OpenSheet("keys"); }),
+            Page(Item(L("Raccourcis clavier", "Keyboard Shortcuts"), new KeyGesture(Key.OemQuestion, command), () => { Reopen(); OpenSheet("keys"); })),
             Item(L("Nouveautés de Mira", "What’s New in Mira"), null, () => { Reopen(); ShowWhatsNew(Mira.Core.WhatsNew.Recent(Updates.Current)); }),
             null,
             Item(L("Exporter un rapport…", "Export a Report…"), null, () => { Reopen(); _ = ExportReportAsync(); }));
         NativeMenu.SetMenu(this, new NativeMenu { Items = { edit, view, go, window, help } });
+        // « Settings… », in the menu that bears Mira's name (App.axaml).
+        if (Application.Current is { } app && NativeMenu.GetMenu(app)?.Items.OfType<NativeMenuItem>().FirstOrDefault(x => x.Gesture?.Key == Key.OemComma) is { } settings) _accountItems.Add(settings);
+        _downloadsItem = downloads;
+        _rail.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) EnableMenu(); };
+        EnableMenu();
+    }
+    /// <summary>The menu bar's items that open a page of the account, « Settings… » and the shortcuts' page among them.</summary>
+    private readonly List<NativeMenuItem> _accountItems = [];
+    private NativeMenuItem? _downloadsItem;
+    /// <summary>
+    /// Greyed while there is no library to go to (the sign-in, « Who's watching? », a party's guest), as a Mac app does:
+    /// they stayed black and did nothing. The rail shows exactly then.
+    /// </summary>
+    private void EnableMenu()
+    {
+        foreach (var item in _accountItems) item.IsEnabled = _rail.IsVisible;
+        if (_downloadsItem is { } downloads) downloads.IsEnabled = _rail.IsVisible && _railButtons["downloads"].IsVisible;
     }
     /// <summary>The Mac page of wiki.miracinema.app, in Mira's language: opened in the browser, never by Mira itself.</summary>
     public static Uri Guide => new(IsFrench ? "https://wiki.miracinema.app/fr/mac/" : "https://wiki.miracinema.app/mac/");
@@ -105,7 +123,7 @@ public sealed partial class MainWindow
     {
         // The window closed into the Dock: it comes back with the page, as the Help items do.
         Reopen();
-        if (CurrentSheet is not null) return;
+        if (Covered) return;
         if (key == "downloads" && !_railButtons[key].IsVisible) return;
         if (Player is { IsMini: false } player) player.SetMini(true);
         NavigateRoot(key);

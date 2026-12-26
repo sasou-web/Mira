@@ -331,6 +331,7 @@ public sealed class Profile
         {
             var settings = JsonSerializer.Deserialize<PlayerSettings>(File.ReadAllText(path), Json.Options) ?? new();
             // Written by 0.9.34 or before: the languages and the intros in it are the account's that was signed in then.
+            FillMissing(settings);
             if (settings.ChoicesOf.Length == 0) settings.ChoicesOf = KeptSession()?.UserId ?? "";
             return settings;
         }
@@ -342,12 +343,36 @@ public sealed class Profile
             return new();
         }
     }
-    public void SaveSettings(PlayerSettings settings)
+    /// <summary>« null » where Mira always writes a text or a list (a file edited by hand): the usual value, or Mira closed at each start.</summary>
+    private static void FillMissing(PlayerSettings settings)
     {
-        // Unreadable and not copied at loading (no rights on it, a full disk): copied now if it can be, before being replaced.
-        if (_keepBeforeSave) KeepUnreadableSettings();
-        Write("settings.json", JsonSerializer.SerializeToUtf8Bytes(settings, Json.Options)); _keepBeforeSave = false;
+        var usual = new PlayerSettings();
+        foreach (var choice in typeof(PlayerSettings).GetProperties())
+            if (choice is { CanRead: true, CanWrite: true } && choice.GetValue(settings) is null) choice.SetValue(settings, choice.GetValue(usual));
     }
+    /// <summary>
+    /// False when the disk refused them (full, no right to write in Mira's folder), as Windows' TrySaveSettings: what asked
+    /// for it goes on, the choice holds until Mira closes and the next save writes it. Thrown, it stopped half way whatever
+    /// was being done, the return from a film to its page first.
+    /// </summary>
+    public bool SaveSettings(PlayerSettings settings)
+    {
+        try
+        {
+            // Unreadable and not copied at loading (no rights on it, a full disk): copied now if it can be, before being replaced.
+            if (_keepBeforeSave) KeepUnreadableSettings();
+            Write("settings.json", JsonSerializer.SerializeToUtf8Bytes(settings, Json.Options)); _keepBeforeSave = _notSaved = false;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (!_notSaved) { _notSaved = true; SettingsNotSaved?.Invoke(); }
+            return false;
+        }
+    }
+    /// <summary>The settings could not be written: said once, until they are again.</summary>
+    public event Action? SettingsNotSaved;
+    private bool _notSaved;
     private void KeepUnreadableSettings()
     {
         var path = Path.Combine(DirectoryPath, "settings.json");

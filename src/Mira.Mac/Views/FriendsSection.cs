@@ -114,7 +114,7 @@ public sealed class FriendsSection
     private void ShowForm()
     {
         _body.Children.Clear(); _status.Text = ""; Made = null; _guide = null;
-        var name = new TextBox { Width = 260, MaxLength = 64, Watermark = L("Son prénom", "Their name") };
+        var name = new TextBox { Width = 260, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = 64, Watermark = L("Son prénom", "Their name") };
         Avalonia.Automation.AutomationProperties.SetName(name, L("Prénom de ton ami", "Your friend’s name"));
         var libraries = new StackPanel { Spacing = 2 };
         var checks = new List<(CheckBox Box, string Id)>();

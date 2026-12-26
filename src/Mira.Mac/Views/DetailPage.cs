@@ -208,7 +208,7 @@ public sealed partial class DetailPage : Page
         if (Shell.Session is not { } session) return;
         if (Unseen) { await ReadUnseenAsync(session); return; }
         if (!opening) session.Forget();
-        var started = DateTimeOffset.UtcNow;
+        var started = DateTimeOffset.UtcNow; var turn = ++_reads;
         var series = _item.Type == "Series";
         var reading = session.ItemAsync(_item.Id);
         var episodes = series ? ReadEpisodesAsync(session, _item.Id) : null;
@@ -217,7 +217,7 @@ public sealed partial class DetailPage : Page
         if (episodes is not null && await Task.WhenAny(reading, episodes) == episodes && !reading.IsCompleted)
         {
             applied = true;
-            if (ApplyEpisodes(episodes.Result)) { FillSeasons(); RenderEpisodes(); }
+            if (ApplyEpisodes(episodes.Result, turn)) { FillSeasons(); RenderEpisodes(); }
         }
         MediaItem full;
         try { full = await reading; }
@@ -229,7 +229,9 @@ public sealed partial class DetailPage : Page
         }
         Shell.Reached(started);
         await Task.Run(() => Errors.TryCache(() => session.Store.ApplyLocalProgress([full])));
-        _item = full; _detailsRead = true;
+        // Asked before the one shown and answered after it: older, it would put « Watched » back to what it was.
+        if (turn < _itemRead) return;
+        _itemRead = turn; _item = full; _detailsRead = true;
         if (!_artStarted)
         {
             // Its BlurHash under the picture from its details when the card had none (a bare series, a title identified again).
@@ -238,11 +240,15 @@ public sealed partial class DetailPage : Page
             _logoPending = _logoPending && _item.ImageTags.ContainsKey("Logo");
             _ = LoadArtAsync(session);
         }
-        // Its details name a logo the card did not.
-        else if (_logo is null && !_logoPending && _item.ImageTags.ContainsKey("Logo")) _ = LoadLogoAsync(session);
+        else
+        {
+            if (_backdropMissed) { _backdropMissed = false; _ = LoadBackdropAsync(session); }
+            // Its details name a logo the card did not.
+            if (_logo is null && !_logoPending && _item.ImageTags.ContainsKey("Logo")) _ = LoadLogoAsync(session);
+        }
         // Its rows (collection, studio, bonus, similar) asked now, beside a series' episodes still coming.
         _ = LoadSimilarAsync(session);
-        if (episodes is not null && !applied) ApplyEpisodes(await episodes);
+        if (episodes is not null && !applied) ApplyEpisodes(await episodes, turn);
         RenderTop(); RenderBody(session);
         _ = LoadSizeAsync(session);
         if (series) { _ = LoadFollowAsync(session); _ = LoadMissingAsync(session); }
@@ -269,18 +275,21 @@ public sealed partial class DetailPage : Page
     /// « Réessayer » in their place, the rest of the page complete (M4: an empty page under the picture). Read before:
     /// the page keeps them as they were. True when they were taken.
     /// </summary>
-    private bool ApplyEpisodes(EpisodesRead read)
+    private bool ApplyEpisodes(EpisodesRead read, int turn)
     {
+        if (turn < _episodesTurn) return false;
         if (read.Error is { } ex)
         {
             if (!_episodesRead) _episodesError = ex;
             Shell.Unreached(ex);
             return false;
         }
-        _allEpisodes = read.Episodes; _next = read.Next; _episodesRead = true; _episodesError = null; _episodesSaid = read.Said;
+        _episodesTurn = turn; _allEpisodes = read.Episodes; _next = read.Next; _episodesRead = true; _episodesError = null; _episodesSaid = read.Said;
         if (_next is not null) _next = _allEpisodes.FirstOrDefault(x => x.Id == _next.Id) ?? _next;
         return true;
     }
+    /// <summary>The page's readings, counted; the one whose details and whose episodes show: an older one never replaces it.</summary>
+    private int _reads, _itemRead, _episodesTurn;
     /// <summary>The episodes as Jellyfin gave them, everything a tile shows included, in a few bytes: their JSON's hash.</summary>
     private static string Said(List<MediaItem> items) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(items)));
     /// <summary>The episodes read (<see cref="Said"/>), and what the section showed when last drawn (<see cref="EpisodesSignature"/>).</summary>
@@ -417,6 +426,7 @@ public sealed partial class DetailPage : Page
         if (_logoPending) _ = ShowTitleLaterAsync();
         await Task.WhenAll(LoadBackdropAsync(session), LoadLogoAsync(session));
     }
+    private bool _backdropMissed;
     private async Task LoadBackdropAsync(Session session)
     {
         var request = session.Images.BackdropAsync(_item, Images.PageBackdropWidth, ownPage: true);
@@ -429,7 +439,13 @@ public sealed partial class DetailPage : Page
             await Task.WhenAny(request, preview);
             if (!request.IsCompleted && await preview is { } small && !request.IsCompleted) { _backdrop.Source = small; _backdrop.Opacity = 1; }
         }
-        if (await request is not { } art) return;
+        if (await request is not { } art)
+        {
+            // Did not come (Jellyfin away a moment): asked again with the page, once it answers.
+            _backdropMissed = Artwork.Backdrop(_item, ownPage: true).ItemId.Length > 0;
+            return;
+        }
+        _backdropMissed = false;
         var fade = _backdrop.Transitions;
         if (ready) _backdrop.Transitions = null;
         _backdrop.Source = art; _backdrop.Opacity = 1;
@@ -466,8 +482,8 @@ public sealed partial class DetailPage : Page
         if (_logo is { } logo)
         {
             // A film's: 112 × 640 at most (92 × 520 on a short window), as on Windows.
-            // A film's logo too dark for its black veils: its nearly black parts lightened, their colour kept (as on Windows).
-            var image = new Image { Source = Film && DarkLogo(logo) ? LiftedLogo(logo) : logo, MaxWidth = !Film || _short ? 520 : 640, MaxHeight = Series ? _place?.Logo ?? SeriesFront.LogoUsual : !Film ? 160 : _short ? 92 : 112, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Margin = Film || Series ? new Thickness(0) : new Thickness(0, 2, 0, 4) };
+            // A logo too dark for the page's black veils: its nearly black parts lightened, their colour kept, whatever the title.
+            var image = new Image { Source = Readable(logo), MaxWidth = !Film || _short ? 520 : 640, MaxHeight = Series ? _place?.Logo ?? SeriesFront.LogoUsual : !Film ? 160 : _short ? 92 : 112, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Margin = Film || Series ? new Thickness(0) : new Thickness(0, 2, 0, 4) };
             Avalonia.Automation.AutomationProperties.SetName(image, _item.DisplayTitle);
             Avalonia.Automation.AutomationProperties.SetHeadingLevel(image, 1);
             return image;
@@ -556,7 +572,7 @@ public sealed partial class DetailPage : Page
         _summaryText = summary; RenderAside(summary, none);
         if (Film && _column) { _measureOverview = null; return; }
         var lines = Film ? 2 : OverviewLines;
-        var overview = new TextBlock { Text = summary, FontSize = 16, LineHeight = 26, Foreground = none && !_detailsRead ? Brushes.Transparent : Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Left, MaxLines = lines, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(1, 16, 0, 0) };
+        var overview = new ClampedText { Text = summary, FontSize = 16, LineHeight = 26, Foreground = none && !_detailsRead ? Brushes.Transparent : Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Left, MaxLines = lines, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(1, 16, 0, 0) };
         add(overview); OpensSummary(overview);
         // « Lire la suite » only when the three lines cut it, measured at the width it has (as the iPhone's ClampedText):
         // a short summary in two paragraphs was cut without one, a long one that fit got one that changed nothing.
@@ -1080,19 +1096,22 @@ public sealed partial class DetailPage : Page
     private static Control Links(IEnumerable<(string Name, string Tip, Action? Open)> links)
     {
         var panel = new WrapPanel { ItemSpacing = 4, LineSpacing = 6 };
-        var list = links.ToList();
+        var list = links.ToList(); var names = new List<(Control Name, double Dot)>();
+        // A name longer than its column ends with « … », the dot after it kept on its line: it went on under the next column.
+        panel.SizeChanged += (_, e) => { if (e.WidthChanged) foreach (var (name, dot) in names) name.MaxWidth = Math.Max(1, e.NewSize.Width - dot); };
         for (var i = 0; i < list.Count; i++)
         {
             var (text, tip, open) = list[i]; var last = i == list.Count - 1;
             Control name;
             if (open is not null)
             {
-                var link = new Button { Content = text, Classes = { "link" }, FontSize = 14, Foreground = Ui.TextSecondary };
+                var link = new Button { Content = new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis }, [Avalonia.Automation.AutomationProperties.NameProperty] = text, Classes = { "link" }, FontSize = 14, Foreground = Ui.TextSecondary };
                 ToolTip.SetTip(link, tip);
                 link.Click += (_, _) => open();
                 name = link;
             }
-            else name = new TextBlock { Text = text, FontSize = 14, Foreground = Ui.TextSecondary };
+            else name = new TextBlock { Text = text, FontSize = 14, Foreground = Ui.TextSecondary, TextTrimming = TextTrimming.CharacterEllipsis };
+            names.Add((name, last ? 0 : 20));
             panel.Children.Add(last ? name : Ui.Row(0, name, new TextBlock { Text = "·", FontSize = 14, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0) }));
         }
         return panel;
@@ -1493,7 +1512,7 @@ public sealed partial class DetailPage : Page
         root.Children.Add(meta); _episodeMeta[episode.Id] = (meta, episode);
         var overview = hidden ? Spoilers.HiddenSummary : OverviewText.Plain(episode.Overview, flat: true);
         if (overview.Length > 0)
-            root.Children.Add(new TextBlock { Text = overview, FontSize = 13, FontStyle = hidden ? FontStyle.Italic : FontStyle.Normal, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.WordEllipsis, LineHeight = 19, Margin = new Thickness(0, 6, 0, 0) });
+            root.Children.Add(new ClampedText { Text = overview, FontSize = 13, FontStyle = hidden ? FontStyle.Italic : FontStyle.Normal, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.WordEllipsis, LineHeight = 19, Margin = new Thickness(0, 6, 0, 0) });
         // « Sur ce Mac », « 42 % », « En attente »: a copy kept on this Mac.
         if (Shell.CopyState(episode.Id) is { } kept) root.Children.Add(new TextBlock { Text = kept, FontSize = 12, Foreground = Ui.Brush("#DCDCDC"), Margin = new Thickness(0, 6, 0, 0) });
         var button = SlidingText.Zone(new Button { Content = root, Classes = { "card" }, VerticalContentAlignment = VerticalAlignment.Top, Tag = episode });

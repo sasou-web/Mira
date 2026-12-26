@@ -96,10 +96,22 @@ public sealed partial class PlayerPage
         _frame.BorderThickness = new Thickness(mini ? 1 : 0); _frame.BorderBrush = Ui.Brush("#30FFFFFF");
         if (mini) { PlaceMini(); ShiftMini(0, 0); RenderTransform = _miniShift; _dock.Arrive(_dockClock.Elapsed); StartDock(); }
         else { _dockTimer.Stop(); Width = Height = double.NaN; Margin = default; HorizontalAlignment = HorizontalAlignment.Stretch; VerticalAlignment = VerticalAlignment.Stretch; }
-        _miniTitle.Text = _session.Item is { } item ? item.Type == "Episode" ? $"{item.DisplayTitle} · {_subtitle.Text}" : item.DisplayTitle : "";
+        ShowMiniTitle();
         Cursor = Cursor.Default;
         ShowGroup(); UpdateSkip(); ShowControls();
         _shell.MiniChanged(this);
+    }
+    private bool _episodeShown;
+    /// <summary>For the self-check: the name the mini-player shows.</summary>
+    internal string MiniTitleText => _miniTitle.Text ?? "";
+    /// <summary>
+    /// The mini-player's and the small window's name: the player's own, said again with each title it opens (the next
+    /// episode, the film after its trailer). Reduced before Jellyfin said which one opens: the name asked for.
+    /// </summary>
+    private void ShowMiniTitle(MediaItem? shown = null)
+    {
+        if (shown is not null) _episodeShown = shown.Type == "Episode";
+        _miniTitle.Text = _title.Text is not { Length: > 0 } title ? _lightsTitle.Text ?? "" : _episodeShown && _subtitle.Text is { Length: > 0 } episode ? $"{title} · {episode}" : title;
     }
     /// <summary>Against the right edge, clear of the title bar, at the height it was left at.</summary>
     private void PlaceMini()

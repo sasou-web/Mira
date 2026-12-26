@@ -65,7 +65,7 @@ public sealed partial class DetailPage
     private void AddSeriesWords(Action<Control> add)
     {
         _tagline = _item.Taglines?.Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0) is { } said
-            ? new TextBlock { Text = said, FontSize = 18, LineHeight = 25, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.WordEllipsis, MaxWidth = SeriesFront.TextWidth, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(1, 12, 0, 0) }
+            ? new ClampedText { Text = said, FontSize = 18, LineHeight = 25, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.WordEllipsis, MaxWidth = SeriesFront.TextWidth, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(1, 12, 0, 0) }
             : null;
         if (_tagline is not null) add(_tagline);
         var facts = SeriesFront.Facts(_item);

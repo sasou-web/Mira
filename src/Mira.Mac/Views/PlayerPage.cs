@@ -119,9 +119,10 @@ public sealed partial class PlayerPage : UserControl
     {
         _shell = shell;
         _root.Children.Add(_videoHost);
-        _root.Children.Add(_spinner);
-        // Over the spinner: the title's picture and its name say it (PlayerPage.HouseLights.cs).
         BuildLights();
+        // Over the black between two titles, where a group's next one is waited for; hidden while a title's picture and its
+        // name say it (DimLights).
+        _root.Children.Add(_spinner);
         _root.Children.Add(StatusPill());
 
         // Top: back to the library only; the title sits in the bottom bar, as on Windows.
@@ -366,7 +367,7 @@ public sealed partial class PlayerPage : UserControl
             _skips.Film = film;
             var shown = film ?? _parts?.Title ?? item;
             _title.Text = shown.DisplayTitle; _subtitle.Text = film is not null ? Trailers.Playing : _parts is { } parts ? parts.Subtitle(item.Id) : PlayerText.Subtitle(item);
-            TellTitle(shown, _title.Text, _subtitle.Text);
+            TellTitle(shown, _title.Text, _subtitle.Text); ShowMiniTitle(shown);
             TellLights(shown, film is not null ? Trailers.Playing : _parts?.Title.Type == "Movie" ? _parts.Label(item.Id) : null);
             _next.IsEnabled = false; ShowEpisodeButtons(_parts?.Title ?? item);
 
@@ -549,7 +550,7 @@ public sealed partial class PlayerPage : UserControl
     public async Task StopAsync(bool completed = false)
     {
         if (_stopped) return;
-        _stopped = true; var generation = ++_generation; ForgetStream(); CloseMenus();
+        _stopped = true; var generation = ++_generation; ForgetStream(); CloseMenus(); HideSmallSkips();
         _tick.Stop(); _hide.Stop(); _click.Stop(); _groupSeekSoon.Stop(); _groupPlaySoon.Stop(); Cursor = Cursor.Default;
         SleepGuard.Set(false);
         var session = _shell.Session;
@@ -1300,8 +1301,13 @@ public sealed partial class PlayerPage : UserControl
             Title = L("Choisir un fichier de sous-titres", "Choose a subtitle file"), AllowMultiple = false,
             FileTypeFilter = [new FilePickerFileType(L("Sous-titres", "Subtitles")) { Patterns = ["*.srt", "*.ass", "*.ssa", "*.vtt", "*.sub"] }]
         });
-        if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+        if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) await LoadSubtitleAsync(path);
+    }
+    /// <summary>The file chosen on this Mac, shown at once and for all of this playback (<see cref="_ownSubtitles"/>).</summary>
+    internal async Task LoadSubtitleAsync(string path)
+    {
         if (_mpv?.TryCommand("sub-add", path, "select") != true) { _shell.Notice(L("Ce fichier de sous-titres n’a pas pu être chargé.", "This subtitle file couldn’t be loaded.")); return; }
+        if (!_ownSubtitles.Contains(path)) _ownSubtitles.Add(path);
         await KeepLoadedSubtitleAsync(path);
     }
     /// <summary>
@@ -1371,7 +1377,7 @@ public sealed partial class PlayerPage : UserControl
                 if (generation != _generation) return;
                 _episodes = episodes;
                 _skips.Next = lastPart ? EpisodePages.After(episodes, episode.Id) : null;
-                _subtitle.Text = parts?.Subtitle(item.Id, episodes) ?? PlayerText.Subtitle(item, episodes);
+                _subtitle.Text = parts?.Subtitle(item.Id, episodes) ?? PlayerText.Subtitle(item, episodes); ShowMiniTitle();
             }
             // Without Jellyfin: the next episode kept on this Mac, if there is one.
             catch (Exception ex) when (Errors.Expected(ex)) { if (lastPart) _skips.Next ??= OfflineCopies.NextEpisode(_shell.OfflineCopiesKept, episode)?.Item; }
@@ -1444,6 +1450,12 @@ public sealed partial class PlayerPage : UserControl
         // Just above the bar's title and time while they are shown, near the bottom edge otherwise (as on Windows).
         var lift = _controlsShown && _bottom.Bounds.Height > 0 ? Math.Max(36, _bottom.Bounds.Height - _bottom.Padding.Top + 16) : 36;
         if (lift != _skipLift) { _skipLift = lift; _skipHost.Margin = new Thickness(0, 0, 36, lift); }
+    }
+    /// <summary>The small pill goes with the title it was about: « Next episode · 1 » stayed while the next one opened, its cross acting on that one.</summary>
+    private void HideSmallSkips()
+    {
+        _miniSkip.Update(false, "", "", false);
+        _pip?.SetSkip(false, "", "", false);
     }
     private void Skip()
     {

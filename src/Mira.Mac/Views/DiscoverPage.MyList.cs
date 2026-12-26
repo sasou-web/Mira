@@ -241,9 +241,9 @@ public sealed partial class DiscoverPage
         var (root, image, words) = ListTile(new Thickness(32, 0, 32, 32));
         root.Height = Lead; words.MaxWidth = 640; words.HorizontalAlignment = HorizontalAlignment.Left;
         words.Children.Add(Ui.Row(8, new Icon("play", 13) { Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center }, Kicker(AnimeText.UpNext(card))));
-        words.Children.Add(new TextBlock { Text = card.Title.Name, FontSize = 48, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 12, 0, 12) });
+        words.Children.Add(new ClampedText { Text = card.Title.Name, FontSize = 48, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 12, 0, 12) });
         words.Children.Add(new TextBlock { Text = AnimeText.LeadFacts(card, page.Format, DateTimeOffset.Now), FontSize = 14, Foreground = Ui.TextSecondary, TextTrimming = TextTrimming.CharacterEllipsis });
-        var overview = new TextBlock { FontSize = 16, LineHeight = 24, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 12, 0, 0), MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left, IsVisible = false };
+        var overview = new ClampedText { FontSize = 16, LineHeight = 24, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 12, 0, 0), MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left, IsVisible = false };
         words.Children.Add(overview);
         var actions = new WrapPanel { Margin = new Thickness(0, 24, 0, -8) };
         MediaItem? next = null;

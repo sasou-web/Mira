@@ -69,8 +69,15 @@ public sealed partial class MainWindow
         return true;
     }
 
-    /// <summary>On opening: the main points of what this profile has not seen yet, once; a new profile gets nothing.</summary>
-    private void ShowStartupScreen()
+    /// <summary>
+    /// On opening: the main points of what this profile has not seen yet, once; a new profile gets nothing. Opened again by
+    /// an update while its window was in the Dock (--in-dock): once the window comes back, never spent on a hidden one.
+    /// </summary>
+    private void ShowStartupScreen() => WhenSeen(ShowStartupScreenNow);
+    private Action? _whenSeen;
+    /// <summary><paramref name="act"/> now that the window can be seen, or as it comes back.</summary>
+    internal void WhenSeen(Action act) { if (Away) _whenSeen += act; else act(); }
+    private void ShowStartupScreenNow()
     {
         var current = Updates.Current;
         var screen = WhatsNew.Decide(Settings.SeenVersion, current, knownProfile: !Profile.IsNew);
@@ -78,7 +85,7 @@ public sealed partial class MainWindow
         {
             Settings.SeenVersion = current.ToString(3);
             // Not written now (a full disk): the opening goes on, and quitting Mira writes it again.
-            try { Profile.SaveSettings(Settings); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            Profile.SaveSettings(Settings);
         }
         if (screen == StartupScreen.WhatsNew) ShowWhatsNew(WhatsNew.Recent(current));
     }

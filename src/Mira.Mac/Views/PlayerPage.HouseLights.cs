@@ -34,7 +34,7 @@ public sealed partial class PlayerPage
     private readonly Border _lightsBlack = new() { Background = Brushes.Black }, _dark = new() { Background = Brushes.Black, Opacity = 0, IsHitTestVisible = false };
     private readonly Canvas _lightsStage = new();
     private readonly Image _lightsPicture = new() { Stretch = Stretch.Fill, RenderTransformOrigin = RelativePoint.TopLeft };
-    private readonly TextBlock _lightsTitle = new() { FontSize = 60, LineHeight = 64, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _lightsTitle = new ClampedText { FontSize = 60, LineHeight = 64, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _lightsSubtitle = new() { FontSize = 18, FontWeight = FontWeight.Bold, Foreground = Ui.TextSecondary, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 0) };
     private readonly Border _lightsRunner = new() { Width = HouseLights.Runner, CornerRadius = new CornerRadius(1), Background = Ui.Ink, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Border _lightsLine = new() { Width = HouseLights.Track, Height = 2, CornerRadius = new CornerRadius(1), ClipToBounds = true, Background = Ui.Hairline, Margin = new Thickness(0, 24, 0, 0) };

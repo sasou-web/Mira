@@ -186,10 +186,10 @@ public sealed partial class HomePage : Page
         var latest = client.BrowseAsync(limit: Math.Max(LatestPage, _latestShown), everyTitle: true);
         // The rows read only their titles, one more than shown (« See all »): Jellyfin counts nothing for them (counted: false).
         var favorites = client.BrowseAsync(Catalog.FavoriteTypes, favorites: true, limit: RowShown + 1, everyTitle: true, counted: false);
-        var libraries = TryAsync(() => client.LibrariesAsync());
+        var libraries = RowAsync("libraries", () => client.LibrariesAsync());
         // The collections only while their row is shown.
         var collections = HomeLayout.Rows(Shell.Settings.HomeRows, []).Any(x => x.Key == HomeLayout.Collections && x.Shown)
-            ? TryAsync(() => client.CollectionsAsync(RowShown)) : Task.FromResult<List<MediaItem>?>(null);
+            ? RowAsync(HomeLayout.Collections, () => client.CollectionsAsync(RowShown)) : Task.FromResult<List<MediaItem>?>(null);
         try { await Task.WhenAll(resume, next, latest, favorites, libraries, collections, played); }
         // Jellyfin not answering: said by the window (Unreached); the arc does not turn on forever.
         catch { if (version == _refreshes) _loading.IsVisible = false; throw; }
@@ -197,8 +197,8 @@ public sealed partial class HomePage : Page
         // « Nouveau dans Animes »: only the libraries whose row is shown are asked.
         var views = libraries.Result ?? [];
         var wanted = HomeLayout.Rows(Shell.Settings.HomeRows, views).Where(x => x.Shown && x.LibraryId is not null).Select(x => x.LibraryId!).ToList();
-        var lists = await Task.WhenAll(wanted.Select(id => TryAsync(() => client.BrowseAsync(parentId: id, limit: RowShown + 1, everyTitle: true, counted: false))));
-        var shelves = wanted.Zip(lists).ToDictionary(x => x.First, x => x.Second?.Items ?? []);
+        var lists = await Task.WhenAll(wanted.Select(id => RowAsync(id, async () => (await client.BrowseAsync(parentId: id, limit: RowShown + 1, everyTitle: true, counted: false)).Items)));
+        var shelves = wanted.Zip(lists).ToDictionary(x => x.First, x => x.Second ?? []);
         if (collections.Result is { } found) shelves[HomeLayout.Collections] = found;
         var seasons = Artwork.Seasons(resume.Result.Items.Concat(next.Result.Items)).ToList();
         var thumbs = seasons.Count > 0 ? await TryAsync(() => client.SeasonThumbsAsync(seasons)) ?? [] : [];
@@ -230,6 +230,18 @@ public sealed partial class HomePage : Page
     /// </summary>
     private Action SeeAll(HomeLayout.Row row) => () => _ = Shell.NavigateAsync(new BrowsePage(Shell, BrowseKind.All, library: row.LibraryId,
         favorites: row.Key == HomeLayout.Favorites, collections: row.Key == HomeLayout.Collections));
+    /// <summary>
+    /// A row's titles, or the list of libraries. No answer in time, or an error of Jellyfin's (5xx): what the row last showed
+    /// stays, it went without a word until the next reading while Jellyfin was busy. Refused (a library removed, or no
+    /// longer this account's): empty, the row goes.
+    /// </summary>
+    private async Task<List<T>?> RowAsync<T>(string key, Func<Task<List<T>>> load) where T : class
+    {
+        try { var read = await load(); _read[key] = read; return read; }
+        catch (Exception ex) when (MainWindow.NoAnswer(ex) || ex is HttpRequestException { StatusCode: >= System.Net.HttpStatusCode.InternalServerError }) { return _read.GetValueOrDefault(key) as List<T>; }
+        catch (Exception ex) when (Errors.Expected(ex)) { _read.Remove(key); return null; }
+    }
+    private readonly Dictionary<string, object> _read = [];
     private static async Task<T?> TryAsync<T>(Func<Task<T>> load) where T : class
     {
         try { return await load(); } catch (Exception ex) when (Errors.Expected(ex)) { return null; }
@@ -401,7 +413,10 @@ public sealed partial class HomePage : Page
         var open = Shell.Session is null ? null : Together.HomeGroup(_groups, Shell.Group.Active ? Shell.Group.Group?.GroupId : null, me);
         // The chip goes with the keyboard on it (« Rejoindre », pressed): the banner's first button takes it.
         if (open is null && _groupJoin.Classes.Contains(":focus-visible")) { _groupKeys.Begin(Environment.TickCount64); FocusHero("hero play"); }
+        var shown = _groupChip.IsVisible;
         _groupChip.IsVisible = open is not null;
+        // Without a banner, the chip stands over the rows, which leave it their room.
+        if (shown != _groupChip.IsVisible) PlaceFront();
         _groupShown = open?.GroupId;
         if (open is null) return;
         var chip = GroupChips.Home(open, me);
@@ -502,7 +517,7 @@ public sealed partial class HomePage : Page
         _ = LoadHeroArtAsync(session, item, version);
 
         // Its own line height: a tighter one cuts the letters that go below the line (« g », « p »).
-        _heroLogo = null; _heroName = new TextBlock { Text = item.DisplayTitle, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Effect = Ui.ShadowText, Margin = new Thickness(0, -6, 0, HomeFront.UnderName - 6) };
+        _heroLogo = null; _heroName = new ClampedText { Text = item.DisplayTitle, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Effect = Ui.ShadowText, Margin = new Thickness(0, -6, 0, HomeFront.UnderName - 6) };
         _heroFacts = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, LineHeight = HomeFront.FactsLine, Height = HomeFront.FactsLine, Foreground = Ui.TextBody, Effect = Ui.ShadowText, Margin = new Thickness(0, 0, 0, HomeFront.UnderFacts) };
         SizeHeroName(); _heroText.Children.Add(_heroName); _heroText.Children.Add(_heroFacts);
         var resume = item.Resumable;
@@ -558,7 +573,7 @@ public sealed partial class HomePage : Page
         _heroTint.Color = tint;
         var logo = await session.Images.LogoAsync(item);
         if (version != _heroVersion || logo is null || _heroText.Children.FirstOrDefault() is not TextBlock title) return;
-        _heroText.Children[0] = _heroLogo = new Image { Source = logo, MaxHeight = _place.Logo, MaxWidth = HomeFront.LogoWidth, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 0, HomeFront.UnderName) };
+        _heroText.Children[0] = _heroLogo = new Image { Source = DetailPage.Readable(logo), MaxHeight = _place.Logo, MaxWidth = HomeFront.LogoWidth, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 0, HomeFront.UnderName) };
         Avalonia.Automation.AutomationProperties.SetName(_heroText.Children[0], title.Text ?? "");
     }
 }
