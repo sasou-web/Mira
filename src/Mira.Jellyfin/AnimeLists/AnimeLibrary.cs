@@ -57,11 +57,16 @@ public sealed class AnimeLibrary(AnimeStore store, AnimeMap? map, Func<string, C
     }
 
     /// <summary>Every place of the library this anime may be: linked by hand first, then by the table.</summary>
-    private IEnumerable<Spot> Spots(string site, int anime)
+    private IEnumerable<Spot> Spots(string site, int anime, int? episodes = null)
     {
         foreach (var (key, chosen) in store.Links(site, anime))
             foreach (var x in Keyed(key))
-                yield return new(x, AnimeKey.Season(key), place => place >= chosen.From && (chosen.Count <= 0 || place < chosen.From + chosen.Count) ? place - chosen.From + 1 : null);
+            {
+                var from = AnimeKey.Season(key) is { } linked ? store.From(key, chosen, AnimeSeen.OfSeries(x, linked, 1, map).Sources, map) : 1;
+                // As a tick is (AnimeKeeper.Placed): an anime over before that is this season alone.
+                if (episodes is > 0 && from > episodes) from = 1;
+                yield return new(x, AnimeKey.Season(key), place => place >= from && (chosen.Count <= 0 || place < from + chosen.Count) ? place - from + 1 : null);
+            }
         if (site == AnimeSites.AniList) foreach (var film in _filmByAniList[anime]) yield return new(film, null, _ => 1);
         if (map is null) yield break;
         foreach (var source in map.Sources(site, anime))
@@ -88,8 +93,10 @@ public sealed class AnimeLibrary(AnimeStore store, AnimeMap? map, Func<string, C
     /// <summary>Reads the seasons these anime are in, a few at a time: what <see cref="Place"/> then answers from.</summary>
     public async Task SeasonsAsync(string user, string site, IEnumerable<int> anime, CancellationToken ct)
     {
-        var wanted = anime.Distinct().SelectMany(x => Spots(site, x)).Where(x => x.Season is not null).Select(x => (x.Work.Id, x.Season!.Value)).Distinct().Where(x => !_episodes.ContainsKey(x)).ToList();
-        await Parallel.ForEachAsync(wanted, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (x, token) => await EpisodesAsync(user, x.Id, x.Value, token).ConfigureAwait(false)).ConfigureAwait(false);
+        var wanted = anime.Distinct().SelectMany(x => Spots(site, x)).Where(x => x.Season is not null).Select(x => (x.Work, Season: x.Season!.Value)).DistinctBy(x => (x.Work.Id, x.Season)).Where(x => !_episodes.ContainsKey((x.Work.Id, x.Season))).ToList();
+        await Parallel.ForEachAsync(wanted, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (x, token) =>
+            // A season linked by hand may have got episodes since.
+            store.Counted(AnimeKey.Of(x.Work.Tvdb, x.Work.Tmdb, x.Work.Id, x.Work.Order, x.Season), await CountAsync(user, x.Work.Id, x.Season, token).ConfigureAwait(false))).ConfigureAwait(false);
     }
 
     private async Task<IReadOnlyDictionary<int, string>> EpisodesAsync(string user, string series, int season, CancellationToken ct)
@@ -114,7 +121,7 @@ public sealed class AnimeLibrary(AnimeStore store, AnimeMap? map, Func<string, C
     {
         var next = (entry?.Status == AnimeStatus.Completed ? 0 : entry?.Progress ?? 0) + 1;
         AnimeCard? here = null;
-        foreach (var spot in Spots(title.Site, title.Id))
+        foreach (var spot in Spots(title.Site, title.Id, title.Episodes))
         {
             if (spot.Season is not { } season)
             {

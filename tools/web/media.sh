@@ -38,6 +38,14 @@ for e in 1 2; do
   q -f lavfi -i testsrc=duration=8:size=640x360:rate=24 -f lavfi -i "sine=frequency=$((500 + e * 100)):duration=8" \
     -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -shortest "$ROOT/Séries/Courte HLS/Season 01/Courte HLS S01E0$e.mkv"
 done
+# A dubbed release's track: only its signs and songs, not marked as forced, just named so. German subtitles are still to be
+# found (check.mjs, « sous-titres automatiques »).
+signs="$(mktemp -d)"
+printf '1\n00:00:01,000 --> 00:00:03,000\nBAHNHOF\n' > "$signs/signs.srt"
+q -i "$ROOT/Séries/Courte HLS/Season 01/Courte HLS S01E02.mkv" -i "$signs/signs.srt" -map 0 -map 1 -c copy -c:s srt \
+  -metadata:s:s:0 language=ger -metadata:s:s:0 title='Signs & Songs' -disposition:s:0 0 "$signs/signs.mkv"
+mv "$signs/signs.mkv" "$ROOT/Séries/Courte HLS/Season 01/Courte HLS S01E02.mkv"
+rm -rf "$signs"
 # Bonus videos as Jellyfin finds them: an extras folder (no kind) and a named one (« Coulisses »), for a film and a series.
 extra() {
   mkdir -p "$(dirname "$1")"

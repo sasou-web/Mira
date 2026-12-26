@@ -467,6 +467,34 @@ await part('party', async () => {
   await call('POST', 'SyncPlay/Leave', { token: host });
 });
 
+// The picture of a party's page: an episode of a series without a poster shows its own picture, a title without any shows
+// Mira's logo, never a broken picture.
+await part('image de la party', async () => {
+  const code = (await call('GET', 'Mira/party', { token: host })).json?.code;
+  const series = (await items('includeItemTypes=Series&searchTerm=Courte Web'))[0];
+  const episode = (await call('GET', `Shows/${series?.Id}/Episodes?userId=${me.Id}`, { token: host })).json?.Items?.[0];
+  // What the page says, and what is there: Mira's logo, or a picture of the title.
+  const shown = async () => {
+    const page = await call('GET', `Mira/party/${code}`);
+    const src = /<figure class="party-now">\s*<img src="([^"]*)"/.exec(page.text)?.[1] ?? '', card = /<meta property="og:image" content="([^"]*)"/.exec(page.text)?.[1] ?? '';
+    const picture = await fetch(new URL(src, `${base}/`)), bytes = (await picture.arrayBuffer()).byteLength;
+    return { watching: /data-watching="([^"]*)"/.exec(page.text)?.[1], logo: src.includes('/img/apple-touch-icon.png'), same: card.endsWith(src), status: picture.status, type: picture.headers.get('content-type') ?? '', bytes };
+  };
+  await call('POST', 'Sessions/Playing', { token: host, body: { ItemId: episode?.Id, CanSeek: true, PlayMethod: 'DirectPlay' } });
+  try {
+    const own = await shown();
+    const removed = (await call('DELETE', `Items/${episode?.Id}/Images/Primary`, { token: host })).status;
+    const none = await shown(), kept = await fetch(`${base}/Mira/party/${code}/image`);
+    check('party : l’image de la page, celle de l’épisode quand sa série n’a pas d’affiche, le logo de Mira quand il n’y a rien',
+      !series?.ImageTags?.Primary && !!own.watching && own.status === 200 && own.type.startsWith('image/') && !own.logo && own.same
+        && removed === 204 && none.status === 200 && none.logo && none.same && kept.status === 200 && kept.headers.get('content-type') === 'image/png',
+      `série ${series?.ImageTags?.Primary ? 'avec' : 'sans'} affiche ; ${JSON.stringify(own)} ; image retirée ${removed} : ${JSON.stringify(none)}, à la même adresse ${kept.status}`);
+  } finally {
+    await call('POST', 'Sessions/Playing/Stopped', { token: host, body: { ItemId: episode?.Id } });
+    await call('POST', `Items/${episode?.Id}/Refresh?metadataRefreshMode=Default&imageRefreshMode=FullRefresh&replaceAllImages=true`, { token: host });
+  }
+});
+
 // Which Mira each one of the group runs: a member who is no administrator, and a party's guest through the gateway, read
 // the app and version of their own group's members; the guest's version is its app's, never the extension's, even after
 // a request that says none (a stream, asked by its address alone).
@@ -783,6 +811,9 @@ await part('sous-titres automatiques', async () => {
     // title by title in its journal, without spending another download on it, never throw (night audit E1). Titles of
     // the backlog are asked for once only: none waits after.
     const journalOf = async () => (await call('GET', 'Mira/subtitles', { token: host })).json?.journal ?? [];
+    const failures = async () => { const count = new Map(); for (const x of await journalOf()) if (x.kind === 'failed') count.set(x.itemId, (count.get(x.itemId) ?? 0) + 1); return [...count.values()]; };
+    // Asked for again as soon as a few have failed (each waits two minutes first): what the last check of this part looks at.
+    if (!olderJellyfin && await until(async () => (await failures()).length >= 3, 180)) await call('POST', 'Mira/subtitles/library', { token: host });
     const done = await until(async () => new Set((await journalOf()).map((x) => x.itemId)).size >= titles.length, 240);
     const journal = await journalOf();
     const waiting = (await call('GET', 'Mira/subtitles', { token: host })).json?.waiting;
@@ -810,6 +841,13 @@ await part('sous-titres automatiques', async () => {
     check('sous-titres automatiques : le compte OpenSubtitles connecté une seule fois pour toute la bibliothèque',
       fake.seen.downloads.length > 1 && fake.seen.logins.length === 1 && fake.seen.tokens.size === 1 && fake.seen.tokens.has('Bearer mira-check-token-1'),
       `${fake.seen.logins.length} connexions pour ${fake.seen.downloads.length} téléchargements ; jetons ${[...fake.seen.tokens].join(', ')}`);
+    // A subtitle Jellyfin could not write is not there: the title is searched again when it is asked for again, not let go
+    // as one that has its subtitles (B8-7).
+    if (!olderJellyfin) {
+      const twice = async () => (await failures()).filter((x) => x > 1).length;
+      const again = await until(async () => await twice() >= 3, 180);
+      check('sous-titres automatiques : un sous-titre pas écrit est cherché de nouveau quand on le redemande', !!again, `${await twice()} titres essayés deux fois`);
+    }
   } finally {
     await call('PUT', 'Mira/subtitles/settings', { token: host, body: { enabled: before?.enabled ?? false, languages: before?.languages ?? [], openSubtitles: { username: '', password: '' } } });
     await fake.stop();
@@ -887,6 +925,14 @@ await part('listes d’anime', async () => {
 
     const auto = await lists('PUT', 'link', { itemId: series.Id, season: 2, episode: 1, auto: true }), back = (await lists('GET', `title/${series.Id}?season=2`)).json;
     check('listes d’anime : « Let Mira choose » rend la saison à la table', auto.status === 204 && back?.sites?.[0]?.title?.id === 102 && back.chosen === false, JSON.stringify(back).slice(0, 200));
+
+    // Two seasons that are one anime (24 episodes), the second one linked first: once the first is linked too, the second goes on after it.
+    const links = [];
+    for (const season of [2, 1]) links.push((await lists('PUT', 'link', { itemId: series.Id, season, episode: 1, anilist: 105, none: false, move: false })).status);
+    await played(episodes[2].Id, false); await played(episodes[2].Id);
+    const goesOn = await until(() => fake.state.anilist.get(105)?.progress === 3, 45);
+    check('listes d’anime : la saison 2 reliée avant la 1 compte quand même après elle', links.every((x) => x === 204) && !!goesOn, `${links} ; ${JSON.stringify(fake.state.anilist.get(105))}`);
+    for (const season of [1, 2]) await lists('PUT', 'link', { itemId: series.Id, season, episode: 1, auto: true });
 
     const friend = await signIn(friendName, friendPassword, 'check-friend-lists');
     const theirs = friend ? (await lists('GET', '', undefined, friend)).json : null, refused = friend ? await lists('PUT', 'mal/client', { value: 'abc' }, friend) : null;

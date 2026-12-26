@@ -175,6 +175,7 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
                 // Nothing expected for this title (a file no reader takes, an error of Jellyfin's): it counts as a try. Left
                 // where it is, it would come first again at each tick, and no title behind it would ever be searched.
                 _logger.LogError(ex, "Mira: automatic subtitles for {Item}", wait.ItemId);
+                if (Guid.TryParse(wait.ItemId, out var id) && SubtitleLanguages.Two(wait.Language) is { } two) MiraSubtitleProvider.Forget(id, two);
                 Plugin.SubtitleJournal.Add(new SubtitleJournalEntry(DateTimeOffset.UtcNow, wait.ItemId, Name(wait), wait.Language, "failed", Detail: Unwrap(ex).Message));
                 Queue.Retry(wait.ItemId, wait.Language);
                 outcome = Outcome.Searched;
@@ -314,7 +315,9 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
             catch (Exception ex) when (writing && Unwrap(ex) is IOException or UnauthorizedAccessException && !ct.IsCancellationRequested)
             {
                 // Jellyfin 12 no longer falls back to its own folder when the media folder is read-only (Docker :ro, a NAS):
-                // every other candidate would fail the same way and spend a download of the day. Tried again later.
+                // every other candidate would fail the same way and spend a download of the day. Tried again later: fetched, but
+                // not there, or the next try would find the title already done.
+                MiraSubtitleProvider.Forget(video.Id, two);
                 var cause = Unwrap(ex).Message;
                 _logger.LogWarning("Mira: subtitles for {Name} not written by Jellyfin: {Message}", name, cause);
                 Plugin.SubtitleJournal.Add(new SubtitleJournalEntry(DateTimeOffset.UtcNow, wait.ItemId, name, wait.Language, "failed", candidate.Source, candidate.ReleaseName, score.Score,
@@ -325,6 +328,7 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
             catch (Exception ex) when (ex is SubtitleSourceException or InvalidOperationException or HttpRequestException or IOException or TaskCanceledException && !ct.IsCancellationRequested)
             {
                 // A file set aside by the check is already in the journal (FetchCheckedAsync); the next candidate is tried.
+                MiraSubtitleProvider.Forget(video.Id, two);
                 _logger.LogWarning("Mira: subtitles for {Name} not kept: {Message}", name, ex.Message);
                 if (ex is not InvalidOperationException)
                     Plugin.SubtitleJournal.Add(new SubtitleJournalEntry(DateTimeOffset.UtcNow, wait.ItemId, name, wait.Language, "failed", candidate.Source, candidate.ReleaseName, score.Score, ex.Message));
@@ -358,10 +362,11 @@ public sealed class SubtitleAutomation : IHostedService, IDisposable
             .Select(other => other.Id.ToString("N"));
 
     /// <summary>
-    /// Whether the title already has subtitles in this language, not only forced ones: in the file itself, beside it,
-    /// in Jellyfin's data, or just given by « Mira ».
+    /// Whether the title already has subtitles in this language, not only forced ones nor a track of its signs and songs
+    /// (a dubbed anime's, not always marked as forced): in the file itself, beside it, in Jellyfin's data, or just given
+    /// by « Mira ».
     /// </summary>
     private bool Has(Video video, string two) =>
         MiraSubtitleProvider.AlreadyHas(video, two)
-        || _provider.Streams(video.Id).Any(s => s.Type == MediaStreamType.Subtitle && !s.IsForced && SubtitleLanguages.Of(s.Language) == two);
+        || _provider.Streams(video.Id).Any(s => s.Type == MediaStreamType.Subtitle && !s.IsForced && !SubtitleAlign.SignsOnly(s.Title) && SubtitleLanguages.Of(s.Language) == two);
 }

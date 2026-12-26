@@ -295,7 +295,7 @@ public sealed class AnimeKeeper(AnimeStore store, Func<string, AnimeSiteApi> api
     /// <summary>The episode on a site: linked by hand, else by the table when it leaves no doubt, else through the other site's number.</summary>
     public AnimeEpisode? Resolve(string site, AnimeSeen seen)
     {
-        if (store.Link(seen.Key) is { } chosen) return chosen.None || chosen.Of(site) is not { } id ? null : new(id, seen.Episode + chosen.From - 1);
+        if (store.Link(seen.Key) is { } chosen) return chosen.None || chosen.Of(site) is not { } id ? null : new(id, seen.Episode + store.From(seen.Key, chosen, seen.Sources, Map) - 1);
         if (Map is not { } map) return null;
         if (map.Episode(site, seen.Sources, seen.Episode) is { } sure) return sure;
         var other = site == AnimeSites.Mal ? AnimeSites.AniList : AnimeSites.Mal;
@@ -317,6 +317,7 @@ public sealed class AnimeKeeper(AnimeStore store, Func<string, AnimeSiteApi> api
         // The table not read yet: kept aside, looked at again when it is.
         if (Map is null && store.Link(seen.Key) is null) { if (seen.Anime) Doubt(user, seen); return false; }
         if (store.Link(seen.Key)?.None == true) return false;
+        store.Counted(seen.Key, seen.Episode);
         var found = sites.Select(site => (Site: site, At: Resolve(site, seen))).Where(x => x.At is not null).ToList();
         if (found.Count == 0) { if (seen.Anime) Doubt(user, seen); return false; }
         store.Change(user, p =>
@@ -375,7 +376,7 @@ public sealed class AnimeKeeper(AnimeStore store, Func<string, AnimeSiteApi> api
             var written = await AskAsync<(AnimeTitle Title, AnimeEntry? Before, AnimeEntry After)?>(user, tick.Site, async (a, token, _) =>
             {
                 // No such anime there any more, or nothing to change: done all the same.
-                if (await a.GetAsync(token, tick.Anime, ct).ConfigureAwait(false) is not { } found || AnimeRules.Tick(found.Entry, tick.Episode, found.Title.Episodes) is not { } next) return null;
+                if (await a.GetAsync(token, tick.Anime, ct).ConfigureAwait(false) is not { } found || AnimeRules.Tick(found.Entry, Placed(tick, found.Title.Episodes), found.Title.Episodes) is not { } next) return null;
                 if (found.Entry is null && keepPrivate) next = next with { Private = true };
                 if (next.Status == AnimeStatus.Completed) next = next with { Finished = DateOnly.FromDateTime(now().LocalDateTime) };
                 return (found.Title, found.Entry, await a.SaveAsync(token, tick.Anime, next, CancellationToken.None).ConfigureAwait(false));
@@ -402,6 +403,12 @@ public sealed class AnimeKeeper(AnimeStore store, Func<string, AnimeSiteApi> api
             return false;
         }
     }
+
+    /// <summary>
+    /// An anime over before a season linked to it would start is that season alone: the one before was taken for it by
+    /// mistake. Counted after it, the first episode would make it Completed.
+    /// </summary>
+    private int Placed(AnimePending tick, int? episodes) => episodes is > 0 and var last && tick.Seen > 0 && tick.Episode - tick.Seen >= last && store.Link(tick.Key) is not null ? tick.Seen : tick.Episode;
 
     /// <summary>A line of the journal: the same season ticked lately, or by the other site, goes on with it.</summary>
     private void Write(AnimeProfile p, string kind, string key, string name, int from, int to, int seen, params AnimeChange[] changes)

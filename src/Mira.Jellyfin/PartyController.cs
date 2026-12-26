@@ -134,7 +134,9 @@ public sealed class PartyController : ControllerBase
         }
 
         var origin = Origin();
-        var image = party is not null && watching is not null ? $"{origin}/Mira/party/{party.Code}/image" : $"{origin}/Mira/v/{files.Revision}/img/apple-touch-icon.png";
+        // Its picture when Jellyfin has one, else Mira's logo: a show Jellyfin did not recognize has no poster.
+        var pictured = party is not null && watching is not null && await PictureAsync(watching, cancellationToken).ConfigureAwait(false) is not null;
+        var image = pictured ? $"{origin}/Mira/party/{party!.Code}/image" : $"{origin}/Mira/v/{files.Revision}/{Logo}";
         var html = PartyPage.Render(Encoding.UTF8.GetString(file.Content), new Dictionary<string, string?>
         {
             ["title"] = party is null ? "Mira" : PartyPage.Title,
@@ -155,40 +157,74 @@ public sealed class PartyController : ControllerBase
         return Content(html, "text/html; charset=utf-8");
     }
 
-    /// <summary>The poster of what the host is watching, for the card; 404 when they watch nothing.</summary>
+    /// <summary>
+    /// The poster of what the host is watching, for the card; Mira's logo when it has none, or when they stopped since the
+    /// page was read (a chat app asks for it a moment later); 404 for a party that is over.
+    /// </summary>
     [HttpGet("{code}/image")]
     [AllowAnonymous]
     public async Task<IActionResult> Image(string code, CancellationToken cancellationToken)
     {
-        if (await LiveAsync(Invites.Party(code), cancellationToken).ConfigureAwait(false) is not { } party || await WatchingAsync(party, cancellationToken).ConfigureAwait(false) is not { } watching)
+        if (await LiveAsync(Invites.Party(code), cancellationToken).ConfigureAwait(false) is not { } party)
         {
             return NotFound();
         }
 
+        var watching = await WatchingAsync(party, cancellationToken).ConfigureAwait(false);
+        var picture = watching is null ? null : await PictureAsync(watching, cancellationToken).ConfigureAwait(false);
+        if (picture is null && WebFiles.Current.TryGet(Logo, out var logo))
+        {
+            picture = (logo.Content, logo.ContentType);
+        }
+
+        if (picture is not var (bytes, type))
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "public, max-age=300";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(bytes, type);
+    }
+
+    /// <summary>Mira's logo among the extension's pages.</summary>
+    private const string Logo = "img/apple-touch-icon.png";
+
+    /// <summary>
+    /// The picture of what is being watched, from Jellyfin: the show's poster, else the episode's own; null when it has
+    /// neither, or when Jellyfin takes too long to draw it (the page never waits for a picture).
+    /// </summary>
+    private async Task<(byte[] Bytes, string Type)?> PictureAsync(PartyPage.Watching watching, CancellationToken cancellationToken)
+    {
         using var client = _clients.CreateClient();
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(5));
         foreach (var root in Roots())
         {
             try
             {
-                using var response = await client.GetAsync(new Uri($"{root}Items/{watching.ImageItemId}/Images/Primary?maxWidth=600&quality=85"), cancellationToken).ConfigureAwait(false);
-                var type = response.Content.Headers.ContentType?.MediaType;
-                if (!response.IsSuccessStatusCode || type is null || !type.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                foreach (var item in new[] { watching.ImageItemId, watching.Otherwise }.OfType<string>())
                 {
-                    return NotFound();
+                    using var response = await client.GetAsync(new Uri($"{root}Items/{item}/Images/Primary?maxWidth=600&quality=85"), limit.Token).ConfigureAwait(false);
+                    if (response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType is { } type && type.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return (await response.Content.ReadAsByteArrayAsync(limit.Token).ConfigureAwait(false), type);
+                    }
                 }
 
-                var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-                Response.Headers.CacheControl = "public, max-age=300";
-                Response.Headers.XContentTypeOptions = "nosniff";
-                return File(bytes, type);
+                return null;
             }
             catch (HttpRequestException)
             {
                 // Not listening there: the next address.
             }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return null;
+            }
         }
 
-        return NotFound();
+        return null;
     }
 
     /// <summary>
