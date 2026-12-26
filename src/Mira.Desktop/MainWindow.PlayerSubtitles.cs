@@ -133,15 +133,27 @@ public partial class MainWindow
     private async Task<bool> PlayKeptSubtitleAsync(JellyfinClient client, string itemId, string sourceId, MediaStream subtitle, int generation)
     {
         if (_mpv is not { } mpv) return false;
+        await ReadTracksAgainAsync(client, itemId, sourceId, generation);
+        if (generation != _playGeneration || _mpv is null) return false;
         mpv.SetAuthorization(client.AuthorizationHeader);
         // A request to Jellyfin: the window does not wait for it (MpvClient.CommandAsync).
-        if (!await mpv.CommandAsync("sub-add", client.SubtitleUri(itemId, sourceId, subtitle).AbsoluteUri, "select", subtitle.AddedTitle, subtitle.Language ?? "")) return false;
+        var address = client.SubtitleUri(itemId, sourceId, subtitle).AbsoluteUri;
+        if (!await mpv.CommandAsync("sub-add", address, "select", subtitle.AddedTitle, subtitle.Language ?? "")) return false;
         if (generation != _playGeneration || _mpv is null) return false;
-        _besideSubtitles.Added(mpv.Get("sid"), subtitle.Path);
+        var track = ConvertedTracks.IdOf(mpv.Get("track-list"), address) ?? mpv.Get("sid");
+        _besideSubtitles.Added(track, subtitle.Path); ShownFromServer(subtitle.Path, track);
         RememberTracks();
         return true;
     }
 
+    /// <summary>On a conversion, a file Jellyfin has just listed is one of its tracks: the one mpv shows already, never a second row for it.</summary>
+    private void ShownFromServer(string? path, string? track)
+    {
+        if (_converted is not { } converted || path is null || track is null || ConvertedTracks.Off(track)
+            || converted.Stream.Source.MediaStreams.FirstOrDefault(s => s.IsExternal && s.Path == path) is not { } stream) return;
+        converted.Added(stream.Index, track);
+        if (_mpv?.Get("sid") == track) _textChosen = stream.Index;
+    }
     /// <summary>
     /// After « Charger un fichier… »: with « Garder sur Jellyfin » on (<see cref="PlayerSettings.KeepLoadedSubtitles"/>), for
     /// an account allowed to and a format Jellyfin keeps, the file is sent at once, then looked for in Jellyfin's list;
@@ -155,7 +167,17 @@ public partial class MainWindow
         var sent = (item.Id, Path.GetFullPath(file));
         // The file just loaded, while this title plays: its row gets its bin once Jellyfin lists the file.
         var generation = _playGeneration;
-        void Listed(string? path) { if (generation == _playGeneration) _besideSubtitles.OnServer(file, path); }
+        void Listed(string? path)
+        {
+            if (generation != _playGeneration) return;
+            _besideSubtitles.OnServer(file, path);
+            if (path is not null) _ = ListedAsync(path);
+        }
+        async Task ListedAsync(string path)
+        {
+            await ReadTracksAgainAsync(client, item.Id, _session.Source?.Id, generation);
+            if (generation == _playGeneration) ShownFromServer(path, _besideSubtitles.TrackOf(path));
+        }
         if (!_subtitlesSent.TryAdd(sent, null)) { Listed(_subtitlesSent[sent]); return; }
         var sourceId = _session.Source?.Id;
         try
