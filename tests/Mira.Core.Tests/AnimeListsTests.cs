@@ -33,7 +33,8 @@ internal static class AnimeListsTests
          "tvdb_show:424536:s1":{"anilist:154587":{"1-28":"1-28"},"mal:52991":{"1-28":"1-28"}},
          "tvdb_show:70000:s4":{"anilist:900001":{"1-12":"1-12"},"anilist:900002":{"13-16":"1-4"},"mal:800001":{"1-12":"1-12"}},
          "tvdb_show:70000:s5":{"anilist:900003":{"1-2":"1|2"}},
-         "tvdb_show:70000:s6":{"anilist:900005":{"1-":"25-"},"anilist:900006":{"3":"1"}}}
+         "tvdb_show:70000:s6":{"anilist:900005":{"1-":"25-"},"anilist:900006":{"3":"1"}},
+         "tvdb_show:70001:s1":{"anilist:900024":{"1-12":"1-12"}}}
         """;
 
     private static AnimeMap Map()
@@ -403,6 +404,55 @@ internal static class AnimeListsTests
             Assert(keeper.State(User, false).Unsure.Count == 0, "« It’s not in this list »: never asked again");
         });
 
+        await Test("Listes d’anime : saison qui continue le même anime : elle commence après celles d’avant, quel que soit l’ordre où on les relie", async () =>
+        {
+            static AnimeSeen Season(int season, int episode, int series = 102261) => new($"tvdb:{series}:s{season}", "item", "Monogatari", season, episode, [AnimeMap.Tvdb(series, season)]);
+            AnimeChosen Long(int count) => new() { AniList = 900036, Count = count };
+            async Task<int> Ticked(AnimeKeeper keeper, FakeLists sites, AnimeSeen seen, int anime = 900036) { keeper.Finished(User, seen); await keeper.FlushAsync(default); return sites.AniList.TryGetValue(anime, out var entry) ? entry.Progress : 0; }
+
+            var (keeper, sites, clock, file) = New(); await Connect(keeper, AnimeSites.AniList);
+            await keeper.LinkAsync(User, Season(2, 1), Long(12), false, default);
+            await keeper.LinkAsync(User, Season(1, 1), Long(12), false, default);
+            Assert(await Ticked(keeper, sites, Season(2, 1)) == 13, "Season 2 linked before season 1: " + sites.AniList[900036].Progress);
+            Assert(await Ticked(Open(file, sites, clock), sites, Season(2, 2)) == 14, "The same after a restart: " + sites.AniList[900036].Progress);
+
+            (keeper, sites, _, _) = New(); await Connect(keeper, AnimeSites.AniList);
+            await keeper.LinkAsync(User, Season(1, 1), Long(5), false, default);
+            await keeper.LinkAsync(User, Season(2, 1), Long(12), false, default);
+            Assert(await Ticked(keeper, sites, Season(1, 12)) == 12 && await Ticked(keeper, sites, Season(2, 1)) == 13, "Season 1 had 5 episodes when it was linked: " + sites.AniList[900036].Progress);
+            keeper.Store.SetLink(Season(1, 1).Key, new() { AniList = 900001, Count = 12 });
+            Assert(keeper.Resolve(AnimeSites.AniList, Season(2, 1)) == new AnimeEpisode(900036, 1), "Season 1 is another anime after all: season 2 starts it");
+
+            (keeper, sites, _, _) = New(); await Connect(keeper, AnimeSites.AniList);
+            await keeper.LinkAsync(User, Season(2, 1, 70001), new() { AniList = 900024, Count = 12 }, false, default);
+            Assert(await Ticked(keeper, sites, Season(2, 1, 70001), 900024) == 13, "Season 1 known by the table, season 2 alone linked: " + sites.AniList[900024].Progress);
+            await keeper.LinkAsync(User, Season(1, 1, 70001), new() { None = true }, false, default);
+            Assert(keeper.Resolve(AnimeSites.AniList, Season(2, 1, 70001)) == new AnimeEpisode(900024, 1), "« It’s not in this list »: the table no longer speaks for season 1");
+
+            // The table took season 1 for this anime, too short for both: season 2 is all of it, and its first episode does not complete it.
+            (keeper, sites, _, _) = New(); await Connect(keeper, AnimeSites.AniList);
+            await keeper.LinkAsync(User, Frieren(1) with { Key = "tvdb:424536:s2", Season = 2, Sources = [AnimeMap.Tvdb(424536, 2)] }, new() { AniList = 154587, Count = 10 }, false, default);
+            Assert(await Ticked(keeper, sites, Frieren(1) with { Key = "tvdb:424536:s2", Season = 2, Sources = [AnimeMap.Tvdb(424536, 2)] }, 154587) == 1 && sites.AniList[154587].Status == "CURRENT", "Not completed by its first episode: " + sites.AniList[154587]);
+        });
+
+        await Test("Listes d’anime : « Ma liste » : l’épisode suivant dans une saison reliée à la main, avec ce qui y est arrivé depuis", async () =>
+        {
+            var store = new AnimeStore(null);
+            store.SetLink("tvdb:102261:s2", new() { AniList = 900036, Count = 3 });
+            store.SetLink("tvdb:102261:s1", new() { AniList = 900036, Count = 5 });
+            // 12 episodes in each season now.
+            var library = new AnimeLibrary(store, Map(), (path, _) => Task.FromResult<JsonElement?>(JsonSerializer.SerializeToElement(new
+            {
+                Items = path.StartsWith("Items?", StringComparison.Ordinal)
+                    ? new object[] { new { Id = "abc", Name = "Monogatari", Type = "Series", ProviderIds = new { Tvdb = "102261" } } }
+                    : [.. Enumerable.Range(1, 12).Select(x => new { Id = "e" + x, ParentIndexNumber = path.Contains("season=2", StringComparison.Ordinal) ? 2 : 1, IndexNumber = x })],
+            })));
+            await library.ReadAsync(User, default);
+            await library.SeasonsAsync(User, AnimeSites.AniList, [900036], default);
+            AnimeCard Next(int seen) => library.Place(Title(900036, episodes: 36), new(AnimeStatus.Watching, seen));
+            Assert(Next(5) is { Season: 1, Episode: 6, PlayId: "e6" } && Next(12) is { Season: 2, Episode: 1 } && Next(23) is { Season: 2, Episode: 12 } && Next(24) is { PlayId: null }, $"After 5: {Next(5)}; after 12: {Next(12)}; after 23: {Next(23)}");
+        });
+
         await Test("Listes d’anime : mauvais anime relié : ce que Mira y a coché passe sur le bon", async () =>
         {
             var (keeper, sites, _, _) = New();
@@ -506,7 +556,7 @@ internal static class AnimeListsTests
         private string? _challenge;
 
         private static string Name(int id) => id is 154587 or 52991 ? "Frieren" : "Anime " + id;
-        private static int Episodes(int id) => id is 154587 or 52991 ? 28 : 12;
+        private static int Episodes(int id) => id switch { 154587 or 52991 => 28, 900024 => 24, 900036 => 36, _ => 12 };
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {

@@ -49,6 +49,8 @@ a { color: inherit; }
 .party-now { display: flex; align-items: center; gap: 16px; margin: 4px 0; padding: 12px; width: 100%; box-sizing: border-box; border-radius: var(--r-m); background: var(--surface); text-align: left; }
 .party[data-watching=""] .party-now { display: none; }
 .party-now img { width: 60px; height: 90px; object-fit: cover; border-radius: var(--r-s); background: var(--raised); flex: none; }
+/* Mira's logo, for a title without a picture: whole, not cut to a poster. */
+.party-now img[src*="/img/"] { height: 60px; }
 .party-now figcaption { display: grid; gap: 4px; min-width: 0; }
 .party-now span { color: var(--muted); font-size: 13px; }
 .party-now strong { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }

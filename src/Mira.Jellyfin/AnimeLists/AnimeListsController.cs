@@ -146,7 +146,11 @@ public sealed class AnimeListsController : ControllerBase
             || await SeenAsync(keeper, user, link.ItemId, link.Season, link.Episode, cancellationToken).ConfigureAwait(false) is not { } seen) throw new InvalidOperationException("Nothing to link");
         // « Let Mira choose »: the table's own answer again.
         if (link.Auto) { keeper.Store.RemoveLink(seen.Key); return null; }
-        var count = seen.Season is { } season ? await Library(keeper).CountAsync(user, seen.ItemId, season, cancellationToken).ConfigureAwait(false) : 1;
+        var library = Library(keeper);
+        var count = seen.Season is { } season ? await library.CountAsync(user, seen.ItemId, season, cancellationToken).ConfigureAwait(false) : 1;
+        // This season starts after the earlier ones linked to the same anime, which may have got episodes since.
+        for (var earlier = 1; earlier < seen.Season; earlier++)
+            if (keeper.Store.Link(AnimeKey.Other(seen.Key, earlier)) is { None: false }) keeper.Store.Counted(AnimeKey.Other(seen.Key, earlier), await library.CountAsync(user, seen.ItemId, earlier, cancellationToken).ConfigureAwait(false));
         await keeper.LinkAsync(user, seen, new() { AniList = link.None ? null : link.Anilist, Mal = link.None ? null : link.Mal, None = link.None, Count = count }, link.Move, cancellationToken).ConfigureAwait(false);
         _lists.Wake();
         return null;

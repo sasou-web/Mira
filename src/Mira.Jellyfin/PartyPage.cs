@@ -11,8 +11,11 @@ namespace Mira.Jellyfin;
 /// </summary>
 public static class PartyPage
 {
-    /// <summary>What the host is watching: the title as the card says it, and the item whose poster it shows.</summary>
-    public sealed record Watching(string Title, string ImageItemId);
+    /// <summary>
+    /// What the host is watching: the title as the card says it, and the item whose poster it shows, else
+    /// <paramref name="Otherwise"/>, the episode itself when its show has none.
+    /// </summary>
+    public sealed record Watching(string Title, string ImageItemId, string? Otherwise = null);
 
     /// <summary>The page's title, as the card shows it.</summary>
     public const string Title = "Join the Mira party";
@@ -53,7 +56,7 @@ public static class PartyPage
 
     /// <summary>
     /// What a host is watching, from Jellyfin's sessions (a JSON array): the first of theirs with a title, paused or
-    /// not. An episode is « Show · S1 E3 », with the show's poster.
+    /// not. An episode is « Show · S1 E3 », with the show's poster, else its own picture.
     /// </summary>
     public static Watching? WatchingOf(JsonNode? sessions, string hostId)
     {
@@ -75,7 +78,7 @@ public static class PartyPage
                 var season = Number(item["ParentIndexNumber"]);
                 var episode = Number(item["IndexNumber"]);
                 var code = season is null || episode is null ? "" : $" · S{season} E{episode}";
-                return new(series + code, Text(item["SeriesId"]) ?? id);
+                return Text(item["SeriesId"]) is { } show ? new(series + code, show, id) : new(series + code, id);
             }
 
             return name.Length == 0 ? null : new(name, id);

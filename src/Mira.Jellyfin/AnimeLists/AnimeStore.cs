@@ -85,17 +85,18 @@ public sealed class AnimeProfile
 }
 
 /// <summary>
-/// The anime a season is, chosen by hand: for everyone on this server, and for both sites. <see cref="From"/>: which of
-/// the anime's episodes the season's first one is (a season that goes on in the same anime). <see cref="None"/>: « It's not in this list ».
+/// The anime a season is, chosen by hand: for everyone on this server, and for both sites. <see cref="Count"/>: how many
+/// episodes the season has, by its last number; it only grows (<see cref="AnimeStore.Counted"/>). <see cref="None"/>: « It's not in this list ».
 /// </summary>
 public sealed class AnimeChosen
 {
     [JsonPropertyName("anilist")] public int? AniList { get; set; }
     public int? Mal { get; set; }
-    public int From { get; set; } = 1;
     public int Count { get; set; }
     public bool None { get; set; }
     public int? Of(string site) => site == AnimeSites.Mal ? Mal : AniList;
+    /// <summary>Whether two seasons were linked to the same anime: one site's number is enough, the other may be unknown.</summary>
+    public bool Same(AnimeChosen other) => !None && !other.None && AnimeSites.All.Any(site => Of(site) is { } id && other.Of(site) == id);
 }
 
 /// <summary>
@@ -168,21 +169,39 @@ public sealed class AnimeStore
     /// <summary>The seasons linked by hand to this anime, with their keys (what finds them in the library).</summary>
     public IReadOnlyList<(string Key, AnimeChosen Chosen)> Links(string site, int anime) { lock (_gate) return [.. _kept.Links.Where(x => !x.Value.None && x.Value.Of(site) == anime).Select(x => (x.Key, x.Value))]; }
 
+    /// <summary>Links a season by hand.</summary>
+    public void SetLink(string key, AnimeChosen chosen) { lock (_gate) { _kept.Links[key] = chosen; Save(); } }
+
+    /// <summary>How many episodes a season linked by hand is now seen to have: more than when it was linked, the next season starts later.</summary>
+    public void Counted(string key, int count) { lock (_gate) if (_kept.Links.TryGetValue(key, out var chosen) && !chosen.None && count > chosen.Count) { chosen.Count = count; Save(); } }
+
     /// <summary>
-    /// Links a season by hand. In an anime longer than the season, it starts after the seasons of the same series already
-    /// linked to it (« Kabukimonogatari » after « Nekomonogatari Shiro », both in « Monogatari Second Season »).
+    /// Which of the anime's episodes the first one of a season linked by hand is. In an anime longer than the season, it goes
+    /// on after the earlier seasons of the same series, linked by hand to it or found in it by the table (« Kabukimonogatari »
+    /// after « Nekomonogatari Shiro », both in « Monogatari Second Season »). Never kept: those may be linked, corrected or
+    /// completed after this one. <paramref name="sources"/>: this season's own, for the table.
     /// </summary>
-    public AnimeChosen SetLink(string key, AnimeChosen chosen)
+    public int From(string key, AnimeChosen chosen, IReadOnlyCollection<string> sources, AnimeMap? map)
     {
-        lock (_gate)
+        if (chosen.None || AnimeKey.Season(key) is not { } season) return 1;
+        var reached = 0;
+        for (var earlier = 1; earlier < season; earlier++)
         {
-            if (AnimeKey.Season(key) is { } season && !chosen.None)
-                chosen.From = 1 + _kept.Links.Where(x => x.Key != key && AnimeKey.Season(x.Key) is { } other && other < season && AnimeKey.Series(x.Key) == AnimeKey.Series(key) && !x.Value.None
-                    && ((chosen.AniList is { } a && x.Value.AniList == a) || (chosen.Mal is { } m && x.Value.Mal == m))).Sum(x => x.Value.Count);
-            _kept.Links[key] = chosen;
-            Save();
-            return chosen;
+            // Linked to another anime, or to none: the table no longer speaks for it.
+            if (Link(AnimeKey.Other(key, earlier)) is { } linked) reached += chosen.Same(linked) ? linked.Count : 0;
+            else if (map is not null) reached = Math.Max(reached, AnimeSites.All.Max(site => chosen.Of(site) is { } anime ? Reached(map, site, anime, [.. sources.Select(x => AnimeKey.Other(x, earlier))]) : 0));
         }
+        return reached + 1;
+    }
+
+    /// <summary>The last episode of the anime a season brings to, by the table; 0 when it is not in it, or has no known end.</summary>
+    private static int Reached(AnimeMap map, string site, int anime, string[] sources)
+    {
+        const int endless = 2000;
+        if (!map.Sources(site, anime).Any(sources.Contains)) return 0;
+        var (last, episode) = (0, 1);
+        for (; episode <= endless && map.Episode(site, sources, episode) is { } at; episode++) if (at.Anime == anime) last = Math.Max(last, at.Episode);
+        return episode > endless ? 0 : last;
     }
 
     public void RemoveLink(string key) { lock (_gate) if (_kept.Links.Remove(key)) Save(); }
@@ -212,4 +231,6 @@ public static class AnimeKey
 
     public static int? Season(string key) => key.LastIndexOf(":s", StringComparison.Ordinal) is > 0 and var at && int.TryParse(key.AsSpan(at + 2), out var season) ? season : null;
     public static string Series(string key) => key.LastIndexOf(":s", StringComparison.Ordinal) is > 0 and var at ? key[..at] : key;
+    /// <summary>Another season of the same series: of its key, or of a source of the table (« tvdb_show:102261:s5 »), written alike.</summary>
+    public static string Other(string key, int season) => Series(key) + ":s" + season.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }

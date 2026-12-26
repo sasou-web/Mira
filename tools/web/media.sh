@@ -98,7 +98,8 @@ for e in 1 2; do
 done
 rm -f "$meta"
 # An anime the way they come: H.264 and Japanese sound in Matroska, its subtitles inside it. ASS in French (the
-# dialogue, by default), ASS signs in French (forced), SRT in English, SRT with no language. Jellyfin never converts
+# dialogue, by default), ASS signs in French (forced), SRT in English, SRT with no language, ASS signs in German not
+# marked forced, only named so (« Signs & Songs »: German subtitles are still to be found). Jellyfin never converts
 # ASS by profile: Mira asks for it as WebVTT, beside the video or in the HLS stream of Apple's player. Lines at 5-8 s
 # and 35-38 s, in the first and the second 30 s subtitle segment of Jellyfin's HLS stream. No -shortest here: the
 # shortest stream would be the signs, 3 s long.
@@ -117,11 +118,11 @@ ass '0:00:01.00,0:00:03.00,Default,,0,0,0,,PANNEAU' > "$TMP/signs.ass"
 printf '1\n00:00:05,000 --> 00:00:08,000\nFive seconds\n\n2\n00:00:35,000 --> 00:00:38,000\nThirty-five\n' > "$TMP/english.srt"
 printf '1\n00:00:10,000 --> 00:00:12,000\nSans langue\n' > "$TMP/unknown.srt"
 q -f lavfi -i testsrc2=duration=45:size=640x360:rate=24 -f lavfi -i sine=frequency=660:duration=45 \
-  -i "$TMP/dialogue.ass" -i "$TMP/signs.ass" -i "$TMP/english.srt" -i "$TMP/unknown.srt" \
-  -map 0:v -map 1:a -map 2 -map 3 -map 4 -map 5 -metadata:s:a:0 language=jpn \
-  -metadata:s:s:0 language=fre -metadata:s:s:1 language=fre -metadata:s:s:2 language=eng \
-  -disposition:s:0 default -disposition:s:1 forced -disposition:s:2 0 -disposition:s:3 0 \
-  -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -c:s:0 copy -c:s:1 copy -c:s:2 srt -c:s:3 srt -t 45 "$SIGNS/Signes Test (2022).mkv"
+  -i "$TMP/dialogue.ass" -i "$TMP/signs.ass" -i "$TMP/english.srt" -i "$TMP/unknown.srt" -i "$TMP/signs.ass" \
+  -map 0:v -map 1:a -map 2 -map 3 -map 4 -map 5 -map 6 -metadata:s:a:0 language=jpn \
+  -metadata:s:s:0 language=fre -metadata:s:s:1 language=fre -metadata:s:s:2 language=eng -metadata:s:s:4 language=ger -metadata:s:s:4 title='Signs & Songs' \
+  -disposition:s:0 default -disposition:s:1 forced -disposition:s:2 0 -disposition:s:3 0 -disposition:s:4 0 \
+  -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -c:s:0 copy -c:s:1 copy -c:s:2 srt -c:s:3 srt -c:s:4 copy -t 45 "$SIGNS/Signes Test (2022).mkv"
 rm -rf "$TMP"
 
 # Files Jellyfin sends to Apple's player in ways it may refuse: the video copied out of an MP4 (Jellyfin lists 6 s
