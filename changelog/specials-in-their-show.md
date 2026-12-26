@@ -1,0 +1,3 @@
+- **Specials in their show (Windows)**: an OVA or a special you download joins the show you already have, under the number its release gives, so it gets the right title and picture. It used to make a second page for the show, with the titles of other episodes.
+- **Releases with two titles (Windows)**: “Kusuriya no Hitorigoto | The Apothecary Diaries” joins the show you have under either name, instead of a new folder named after both.
+- **Subtitles beside the episodes (Windows)**: files such as “Show - 02.en.ass” now go with their episode.

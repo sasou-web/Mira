@@ -125,7 +125,8 @@ public static partial class MediaPlanner
             Grouped = ReleaseName.HasGroupPrefix(torrentName),
             // One title of a franchise: its folder's name is the title whole (« Monogatari Series Second Season »), its
             // episodes its first season (« Bakemonogatari 01 - Hitagi Crab »).
-            PackSeason = target?.Season ?? (franchise ? 1 : ReleaseName.Season(torrentName)),
+            Code = target is null && !franchise ? ReleaseName.Code(torrentName) : null,
+            PackSeason = target?.Season ?? (franchise ? 1 : ReleaseName.Code(torrentName)?.Season ?? ReleaseName.Season(torrentName)),
             Show = franchise ? torrentName : ReleaseName.Show(torrentName).Title,
             Target = target,
             Franchise = franchise,
@@ -148,6 +149,11 @@ public static partial class MediaPlanner
             || forced is null && (ReleaseName.HasEpisodeSpan(torrentName) && !(mains.Count > 1 && Films(mains, several)) || Sequence(mains, several)
                 // « Queen.of.Tears.E05 », « Planet.Earth.01of11 »: no film is named so.
                 || mains.All(v => ReleaseName.SaysEpisode(Path.GetFileName(v.RelativePath))));
+        // As many files as the release says episodes, numbered in a row: they are those, in their order. More files than that:
+        // their own numbers.
+        if (context.Code is { } code && mains.Select(v => BareNumber(v, context)).OfType<EpisodeNumber>().Select(x => x.Episode).Order().ToList() is { Count: > 0 } bare
+            && (code.LastEpisode ?? code.Episode) - code.Episode + 1 is var length && bare.Count >= length)
+            context.FirstNumber = bare.Count > length ? code.Episode : bare.Count == mains.Count && bare.SequenceEqual(Enumerable.Range(bare[0], length)) ? bare[0] : null;
         // « monk.101 », « monk.102 » in « Monk.S01 »: season 1's episodes 1 and 2, as old season packs number them.
         // Not when the name gives the episodes' own numbers past 100 (« Naruto Season 1 (101-110) »).
         context.Compact = mains.Count > 1 && ReleaseName.EpisodeSpanStart(torrentName) is not >= 100 && mains.Select(v => EpisodeOf(v, context, single)).ToList() is var compact
@@ -184,6 +190,10 @@ public static partial class MediaPlanner
         public List<string> Notes { get; } = notes;
         public bool AnimeSource, TvSource, Grouped, AbsoluteAllowed;
         public int? PackSeason;
+        /// <summary>The season and episodes the release says in full (<see cref="ReleaseName.Code"/>).</summary>
+        public EpisodeNumber? Code;
+        /// <summary>The number its files give the first of them, when they hold them all (« - 01 » for « S00E08-E09 »).</summary>
+        public int? FirstNumber;
         /// <summary>The show's title in the torrent's name.</summary>
         public string Show = "";
         public IReadOnlyList<KnownShow> Known = [];
@@ -319,10 +329,8 @@ public static partial class MediaPlanner
     {
         if (context.Target is { } target && file == context.Main) return new(target.Season, target.Episode);
         var name = Path.GetFileName(file.RelativePath);
-        // The season of the file's folder inside the pack ("Season 03", "Specials", "Show.S03.1080p" in a complete pack), or
-        // the pack's own season.
         var folder = Path.GetFileName(Path.GetDirectoryName(file.RelativePath) ?? "") ?? "";
-        var season = ReleaseName.InSpecialsFolder(file.RelativePath) ? 0 : ReleaseName.SeasonOfFolder(folder) ?? ReleaseName.Season(folder) ?? context.PackSeason;
+        var season = SeasonAround(file, folder, context);
         // The season known, a number alone is the episode's: "Show - 05", or the number the file starts with ("05 - Title").
         var episode = ReleaseName.Episode(name, context.AbsoluteAllowed || season is not null)
             ?? (season is not null ? ReleaseName.LeadingEpisode(name, context.Show) : null)
@@ -332,7 +340,36 @@ public static partial class MediaPlanner
             ?? ((ReleaseName.SeasonOfFolder(folder) ?? (context.Parts ? season ?? 1 : null)) is { } partSeason && PartOf(name) is { } part ? new EpisodeNumber(partSeason, part) : null);
         if (episode is not { Absolute: true }) return episode;
         if (season is not { } value) return episode;
+        if (context.Code is { } code && code.Season == value) return InRelease(episode, code, context.FirstNumber);
         return context.Compact && episode.Episode / 100 == value ? new EpisodeNumber(value, episode.Episode % 100) : episode with { Season = value, Absolute = false };
+    }
+
+    /// <summary>
+    /// The season of the file's folder inside the pack ("Season 03", "Specials", "Show.S03.1080p" in a complete pack), or the
+    /// pack's own season.
+    /// </summary>
+    private static int? SeasonAround(SourceFile file, string folder, Context context) => ReleaseName.InSpecialsFolder(file.RelativePath) ? 0
+        : ReleaseName.SeasonOfFolder(folder) ?? ReleaseName.Code(folder)?.Season ?? ReleaseName.Season(folder) ?? context.PackSeason;
+
+    /// <summary>The number a file gives without any season (« Show - 01 », « 01 - Title »); null when it says one, or none.</summary>
+    private static EpisodeNumber? BareNumber(SourceFile file, Context context)
+    {
+        var name = Path.GetFileName(file.RelativePath);
+        return (ReleaseName.Episode(name, allowAbsolute: true) ?? ReleaseName.LeadingEpisode(name, context.Show)) is { Absolute: true } bare ? bare : null;
+    }
+
+    /// <summary>
+    /// A file's own number (« Show - 01 ») among the episodes its release says (« S00E08-E09 », TheTVDB's order, which Jellyfin
+    /// reads): in its place among them when they are all there (<paramref name="first"/>: the first one's number), else the
+    /// number itself when it is one of theirs, else its place from 1. Ogsas, 2026-12-26: S00E08-E09 placed as S00E01-E02,
+    /// under the titles of two others.
+    /// </summary>
+    private static EpisodeNumber InRelease(EpisodeNumber bare, EpisodeNumber code, int? first)
+    {
+        var last = code.LastEpisode ?? code.Episode;
+        var from = first ?? (bare.Episode >= code.Episode && bare.Episode <= last || bare.Episode < 1 || bare.Episode > last - code.Episode + 1 ? code.Episode : 1);
+        var number = bare.Episode - from + code.Episode;
+        return number < 1 ? bare with { Season = code.Season } : bare with { Season = code.Season, Episode = number, LastEpisode = bare.LastEpisode - bare.Episode + number };
     }
 
     /// <summary>
@@ -361,7 +398,7 @@ public static partial class MediaPlanner
         if (context.Target is not null && file == context.Main) return null;
         var name = Path.GetFileName(file.RelativePath);
         var folder = Path.GetFileName(Path.GetDirectoryName(file.RelativePath) ?? "") ?? "";
-        var season = ReleaseName.InSpecialsFolder(file.RelativePath) ? 0 : ReleaseName.SeasonOfFolder(folder) ?? ReleaseName.Season(folder) ?? context.PackSeason;
+        var season = SeasonAround(file, folder, context);
         var allowed = context.AbsoluteAllowed || season is not null;
         var half = ReleaseName.HalfEpisode(name, allowed)
             ?? (single && ReleaseName.Episode(name, allowed) is null ? ReleaseName.HalfEpisode(context.TorrentName, allowed) : null);
@@ -523,6 +560,10 @@ public static partial class MediaPlanner
         var seriesFolder = string.Equals(context.Libraries.Series, context.Libraries.Anime, StringComparison.OrdinalIgnoreCase) ? null : Find(context.Libraries.Series);
         // No folder under this name: a show placed before under it, or one of the other names this release gives.
         var alias = animeFolder is null && seriesFolder is null ? KnownAs(context, title) : null;
+        // Nothing but specials, under a title of their own (« Haikyu!! Land vs. Air »): their show's, already there.
+        var joined = animeFolder is null && seriesFolder is null && alias is null && !context.Franchise && (context.PackSeason == 0
+            || videos.Where(v => !IsBonus(v)).Select(v => EpisodeOf(v, context, single)).ToList() is { Count: > 0 } mains && mains.All(x => x is { Season: 0 })) ? ShowOfSpecials(context, title) : null;
+        alias ??= joined;
         if (alias is not null)
         {
             if (forced is null || context.Libraries.RootFor(forced.Value) is { } forcedRoot && SameFolder(forcedRoot, alias.Root))
@@ -578,6 +619,7 @@ public static partial class MediaPlanner
             : L("Choisis le dossier Séries de Jellyfin dans Réglages → Serveur → Téléchargements.", "Choose Jellyfin’s Shows folder in Settings → Server → Downloads."));
         var show = context.Target?.Folder ?? Find(root) ?? (alias is not null && SameFolder(alias.Root, root) ? alias.Folder : null) ?? ReleaseName.SafeName(year is null ? title : $"{title} ({year})");
         var showPath = Path.Combine(root, show);
+        if (joined is not null && SameFolder(alias?.Root, root)) AfterHeldSpecials(context, videos, showPath);
         var seasons = ExistingFolders(showPath);
         string SeasonFolder(int season) => seasons.FirstOrDefault(x => ReleaseName.SeasonOfFolder(x) == season) ?? (season == 0 ? "Season 00" : SeasonName(seasons, season));
 
@@ -707,9 +749,48 @@ public static partial class MediaPlanner
             if (context.Known.FirstOrDefault(x => x.Key == key) is { } known) return known;
         foreach (var name in ReleaseName.AlternateTitles(context.TorrentName))
             foreach (var root in new[] { context.Libraries.Anime, context.Libraries.Series }.OfType<string>())
-                if (FindFolder(root, name, null) is { } folder) return new(ReleaseName.Key(name), root, folder, null);
+                if (FindFolder(root, name, null, loose: true) is { } folder) return new(ReleaseName.Key(name), root, folder, null);
         return null;
     }
+
+    /// <summary>
+    /// The show already there that these specials are of, by the start of their title: « Haikyu!! Land vs. Air » and « Haikyuu!!:
+    /// Riku vs. Kuu » are Haikyu!!'s, « Shingeki no Kyojin - Lost Girls » Shingeki no Kyojin's. Only where a sign closes the
+    /// show's name: « Naruto Shippuden » is another show than « Naruto ». The longest name first.
+    /// </summary>
+    private static KnownShow? ShowOfSpecials(Context context, string title)
+    {
+        foreach (var name in ReleaseName.AlternateTitles(context.TorrentName).Prepend(title))
+            foreach (var end in ShowNameEnd().Matches(name).Reverse())
+            {
+                var show = name[..end.Index]; var key = ReleaseName.Key(show);
+                if (key.Length == 0) continue;
+                foreach (var root in new[] { context.Libraries.Anime, context.Libraries.Series }.OfType<string>())
+                    if (FindFolder(root, show, null, loose: true) is { } folder) return new(key, root, folder, null);
+                if (context.Known.FirstOrDefault(x => x.Key == key) is { } known) return known with { Season = null };
+            }
+        return null;
+    }
+
+    /// <summary>
+    /// Specials joined to their show by its name alone, numbered by their group (« Shingeki no Kyojin - Lost Girls - 01 »): after
+    /// the ones already there when one of them has that number, never taken for it. Placed by an earlier attempt (one of the files
+    /// there, same size): where that one put them.
+    /// </summary>
+    private static void AfterHeldSpecials(Context context, List<SourceFile> videos, string showPath)
+    {
+        var theirs = videos.Where(v => !IsBonus(v)).Select(v => (File: v, Number: BareNumber(v, context))).Where(x => x.Number is not null).ToList();
+        if (context.Code is not null || theirs.Count == 0) return;
+        var held = HeldEpisodes(showPath).Where(x => x.Key.Season == 0).ToDictionary(x => x.Key.Episode, x => x.Value);
+        var (first, last) = (theirs.Min(x => x.Number!.Episode), theirs.Max(x => x.Number!.LastEpisode ?? x.Number!.Episode));
+        var earlier = theirs.SelectMany(x => held.Where(h => h.Value.Any(p => new FileInfo(p) is { Exists: true } file && file.Length == x.File.Length)).Select(h => (int?)(h.Key - x.Number!.Episode + first))).FirstOrDefault(x => x > 0);
+        if (earlier is null && !theirs.Any(x => held.ContainsKey(x.Number!.Episode))) return;
+        var start = earlier ?? held.Keys.Max() + 1;
+        context.Code = new(0, start, start + last - first);
+        context.FirstNumber = first;
+    }
+    [System.Text.RegularExpressions.GeneratedRegex(@"\s*[:–—]\s+|\s+-\s+|(?<=[!?…])\s+")]
+    private static partial System.Text.RegularExpressions.Regex ShowNameEnd();
 
     private static bool SameFolder(string? a, string? b) =>
         a is not null && b is not null && string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
