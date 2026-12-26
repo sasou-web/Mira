@@ -115,7 +115,11 @@ public partial class MainWindow
             chaos.Rate = 0; step = "well again"; if (SettingsOverlay.Visibility == Visibility.Visible) await CloseSettingsAnimatedAsync(); await CloseDetailsAsync(); await Task.Delay(1500);
             log.WriteLine($"END signed in {_client is not null} sign-in screen {LoginOverlay.Visibility}");
             await GoToPageAsync("Movie"); if (!await Until(() => _catalog.View == "Movie" && _catalog.Items.Count > 0 && PosterCards.Children.Count > 0, 15)) Say("STUCK", $"Films stay empty once Jellyfin answers again: view {_catalog.View}, {_catalog.Items.Count} titles, loading {_catalog.Loading}, sign-in {LoginOverlay.Visibility}");
-            await GoToPageAsync("home"); if (!await Until(() => _catalog.View == "home" && PosterCards.Children.Count > 0, 15)) Say("STUCK", $"Home stays empty once Jellyfin answers again: view {_catalog.View}, loading {_catalog.Loading}, sign-in {LoginOverlay.Visibility}");
+            // Home: its banner and rows first; its grid lies under them, and its cards are made only once the page is scrolled there.
+            await GoToPageAsync("home");
+            if (!await Until(() => _catalog.View == "home" && !_catalog.Loading && _catalog.Items.Count > 0 && Hero.Visibility == Visibility.Visible && ResumeCards.Children.Count > 0, 15)) Say("STUCK", $"Home stays empty once Jellyfin answers again: view {_catalog.View}, {_catalog.Items.Count} titles, loading {_catalog.Loading}, banner {Hero.Visibility}, {ResumeCards.Children.Count} to continue, sign-in {LoginOverlay.Visibility}");
+            LibraryScroll.ScrollToEnd(); if (!await Until(() => PosterCards.Children.Count > 0, 10)) Say("STUCK", $"Home's grid has no card at its end: {_catalog.Items.Count} titles, grid {PosterCards.Visibility}");
+            log.WriteLine($"HOME {_catalog.Items.Count} titles, {ResumeCards.Children.Count} to continue, {PosterCards.Children.Count} cards at the end");
         }
         catch (Exception ex) { Say("FAIL", ex); }
         going = false; GC.Collect(); GC.WaitForPendingFinalizers(); await Task.Delay(300);
