@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using Mira.Core;
 
 namespace Mira.Mac.Services;
 
@@ -89,15 +90,8 @@ public sealed class KeychainVault(ITokenStore keychain, string account) : IToken
         lock (_lock)
         {
             if (_items is not { Count: > 0 } items) return false;
-            var temporary = _handOver + ".tmp";
-            try
-            {
-                var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
-                if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-                using (var stream = new FileStream(temporary, options)) JsonSerializer.Serialize(stream, items);
-                File.Move(temporary, _handOver, overwrite: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Forget(temporary); return false; }
+            try { WholeFile.Write(_handOver, JsonSerializer.SerializeToUtf8Bytes(items), mode: UnixFileMode.UserRead | UnixFileMode.UserWrite); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
             // Left there, it would only make macOS ask: the file is the newest copy now, read first at the next launch.
             keychain.Delete(account);
             return true;

@@ -33,6 +33,7 @@ public static partial class SelfCheck
             await TitleWhileBusyAsync(window, mock, output, check, capture);
             await MiniBetweenTitlesAsync(window, mock, output, check, capture);
             await OwnSubtitlesAsync(window, mock, check);
+            await LivePlaceAsync(window, mock, check);
             await CardInFrontAsync(window, mock, check);
             await SettingsFinishAsync(window, output, check, capture);
             await GenreNamesAsync(window, mock, output, check, capture);
@@ -302,6 +303,34 @@ public static partial class SelfCheck
             check(woke && hidden is null && Shown() == file, what + "cachés par C, ils le restent, puis C les remet", $"au réveil « {hidden ?? "aucun"} », C : « {Shown() ?? "aucun"} »");
         }
         finally { mock.StreamOverHttp = false; window.Settings.KeepLoadedSubtitles = keep; await window.StopPlaybackAsync(); File.Delete(file); }
+    }
+
+    /// <summary>« Watch now » closed on the way, then asked again: where it was left, unless it was deleted.</summary>
+    private static async Task LivePlaceAsync(MainWindow window, MockJellyfin mock, Action<bool, string, string> check)
+    {
+        const string what = "« Watch now » fermé en route : ";
+        using var streams = await Task.Run(() => StreamServer.TryStart(mock));
+        if (streams is null) { check(false, what + "le Jellyfin du contrôle sert ses vidéos", $"{StreamServer.Prefix} déjà pris"); return; }
+        try
+        {
+            mock.Live = new("live-1", Mira.Core.TorLink.LivePhase.Ready, 80, 20, 4_000_000, 12, 9_000_000_000, 7_200_000_000, null, "1080p", 1, 1, null, Edge: 7_200_000_000);
+            async Task<double> StartAsync(bool leave)
+            {
+                _ = window.WatchNowAsync(new Mira.Core.TorLink.WatchNowTarget("Brume basse", 2024, false));
+                if (!await Until(() => window.Player is { IsFileLoaded: true, Live: not null }, 30)) return -1;
+                await Task.Delay(800); var at = window.Player!.Engine!.Number("time-pos", -1);
+                if (leave) { window.Player.Engine.Set("time-pos", "60"); await Task.Delay(800); }
+                await window.StopPlaybackAsync(); await Task.Delay(300);
+                return at;
+            }
+            var first = await StartAsync(leave: true); var again = await StartAsync(leave: false);
+            check(first is >= 0 and < 5 && again is > 45 and < 65, what + "redemandé, il repart où il en était", $"la première fois {first:0.0} s, ensuite {again:0.0} s");
+            var delete = window.NoticeAction == Mira.Core.TorLink.WatchNow.StopAndDelete;
+            window.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => x.Content as string == Mira.Core.TorLink.WatchNow.StopAndDelete && x.IsEffectivelyVisible)?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Task.Delay(500); var anew = await StartAsync(leave: false);
+            check(delete && anew is >= 0 and < 5, what + "supprimé puis redemandé, il part du début", $"message {delete}, ensuite {anew:0.0} s");
+        }
+        finally { mock.Live = null; await window.StopPlaybackAsync(); window.HideNotice(); }
     }
 
     /// <summary>A question open over a page: « Back » (⌘[, the mouse, the trackpad) closes it, and Settings do not open behind it.</summary>

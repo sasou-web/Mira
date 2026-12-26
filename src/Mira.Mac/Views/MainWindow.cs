@@ -413,6 +413,7 @@ public sealed partial class MainWindow : Window
         // Its own languages and intros, before any page shows or anything is compared with its Jellyfin: the ones here may
         // be another profile's (AccountChoices.Open).
         if (AccountChoices.Open(Settings, connection.UserId, made.KeptChoices)) Attempt(() => Profile.SaveSettings(Settings));
+        if (_livesOf != connection.UserId) { _livesOf = connection.UserId; _lives.ForgetPlaces(); }
         // Whatever was asked was refused to the session: looked into at once, once for the requests of one click. Not while a film plays, or opens: it goes on, and what follows it finds the session over.
         made.Client.SessionRefused += () => Dispatcher.UIThread.Post(() =>
         {

@@ -171,6 +171,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Subtitles during a conversion (Mac, from version 1.0): a film with several text subtitles in the video, a low quality in the player; choose another language in the first seconds: the language on screen is the one ticked in the menu
 - [ ] An anime with a “Signs & Songs” track before the full one (Windows, then Mac, from the version after 0.9.34): its first start shows the full subtitles, and no two lines of the audio and subtitles menu read the same
 - [ ] Subtitles of a converted movie (Windows, from 1.0.0): a large film from the server, a lower quality, then two languages picked quickly one after the other while they are still on their way: the last one picked is on screen, and each one of the menu shows its own language
+- [ ] A film still downloading, closed on the way (Mac, from 1.0.0): “Watch now”, watch two minutes, close, open it again from its card: it goes on from there; “Stop and delete”, then the same film again: it starts from the beginning
 - [ ] Your own subtitle file (Windows, from 1.0.0): “Load a file…”, another quality, then the PC put to sleep and woken: the same file still shows
 - [ ] Away from home, its sign-in expired (Windows, from 1.0.0): Built-in Tailscale signed out by Tailscale itself after its time: Settings → Away from home no longer says “Ready”
 - [ ] Files after a power cut (Windows, from 1.0.0; on a PC that may be cut, never the server in use): a setting changed, the power cut within the second: Mira opens with its settings and its account
