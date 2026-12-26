@@ -443,7 +443,7 @@ internal static class GuestTests
                   { "UserId": "{{Dashed}}" },
                   { "UserId": "{{Item}}", "NowPlayingItem": { "Id": "{{Source}}", "Type": "Episode", "Name": "Welcome", "SeriesName": "Arcane", "SeriesId": "{{Dashed}}", "ParentIndexNumber": 1, "IndexNumber": 3 } } ]
                 """);
-            Assert(PartyPage.WatchingOf(sessions, Dashed) == new PartyPage.Watching("Arcane · S1 E3", Dashed), $"An episode: {PartyPage.WatchingOf(sessions, Dashed)}");
+            Assert(PartyPage.WatchingOf(sessions, Dashed) == new PartyPage.Watching("Arcane · S1 E3", Dashed, Source), $"An episode, its show's poster, else its own picture: {PartyPage.WatchingOf(sessions, Dashed)}");
             Assert(PartyPage.WatchingOf(sessions, Source) == new PartyPage.Watching("Other", Item) && PartyPage.WatchingOf(sessions, "nobody") is null && PartyPage.WatchingOf(null, Item) is null, "A film, nothing");
             Assert(PartyPage.Description("ogsas", null) == "ogsas invites you to watch together in Mira."
                 && PartyPage.Description("ogsas", new("Dune", Item)) == "ogsas is watching Dune. Join in Mira.", "The card's line");
