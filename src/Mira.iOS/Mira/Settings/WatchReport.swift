@@ -71,14 +71,8 @@ enum WatchReport {
         return summary
     }
 
-    /// « 45 min », « 3 h », « 12 h 05 ».
-    static func time(_ minutes: Int) -> String {
-        let m = max(0, minutes)
-        if m < 60 { return String(localized: "\(m) min") }
-        if m % 60 == 0 { return String(localized: "\(m / 60) h") }
-        let rest = m % 60 < 10 ? "0\(m % 60)" : "\(m % 60)"
-        return String(localized: "\(m / 60) h \(rest)")
-    }
+    /// « 45 min », « 3 h », « 12 h 05 »; « 3 hr », « 12 hr 5 min » in English.
+    static func time(_ minutes: Int) -> String { ItemText.duration(minutes: max(0, minutes)) }
 }
 
 extension JellyfinClient {

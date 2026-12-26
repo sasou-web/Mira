@@ -101,7 +101,7 @@ struct DiscoverTests {
         let drama = [try film("d1", tmdb: 11, genres: ["Drame"], []), try film("d2", tmdb: 12, genres: ["Drame", "Crime"], [])]
         #expect(Discovery.topGenre(drama)?.id == 18 && Discovery.topGenre(drama)?.name == Discovery.words("Drame", "Drama"))
         #expect(Discovery.genreName(10765, "x") == Discovery.words("Science-Fiction & Fantastique", "Sci-Fi & Fantasy") && Discovery.genreName(4242, "Kids") == "Kids")
-        #expect(Discovery.duration(120) == Discovery.words("2 h 00", "2 hr") && Discovery.duration(125) == Discovery.words("2 h 05", "2 hr 5 min") && Discovery.duration(59) == "59 min")
+        #expect(ItemText.duration(minutes: 120) == Discovery.words("2 h", "2 hr") && ItemText.duration(minutes: 125) == Discovery.words("2 h 05", "2 hr 5 min") && ItemText.duration(minutes: 59) == "59 min")
         #expect(Discovery.latin("Pedro Almodóvar") && Discovery.latin("Bong Joon-ho") && !Discovery.latin("梅津泰臣") && !Discovery.latin("Хабенский"))
         #expect(Discovery.personName("Hayao Miyazaki", nil) == "Hayao Miyazaki" && Discovery.personName("梅津泰臣", nil) == "梅津泰臣")
         #expect(Discovery.personName("梅津泰臣", ["name": "Yasuomi Umetsu"]) == "Yasuomi Umetsu")

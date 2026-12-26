@@ -64,6 +64,8 @@ actor Way {
     private var proof: Proof?
     private var known: [URL] = []
     private var route: WayPlan.Route?
+    /// The bases of the ways taken to this server since it was chosen: a request found cut left on one of them.
+    private var taken: [URL] = []
     private var resolving: Task<WayPlan.Route?, Never>?
     /// Bumped by each search: what an older one finds afterwards is dropped.
     private var generation = 0
@@ -137,6 +139,7 @@ actor Way {
         resolving?.cancel()
         resolving = nil
         route = nil
+        taken = []
         searchedAt = .distantPast
         later?.cancel()
         later = nil
@@ -214,18 +217,26 @@ actor Way {
 
     /// A request on `url` (as it left, on its way) found it cut: another way is looked for, once every 3 s at most
     /// (`Timing.afterLost`).
-    /// True when another way was found, to send the request again there.
+    /// True when another way is taken, to send the request again there: also when another request of the same page found
+    /// the cut first, whether the search is still going on (waited for) or already over.
     @discardableResult
     func lost(_ url: URL) async -> Bool {
         adopt()
-        guard let failed = route, url.absoluteString.hasPrefix(failed.base.absoluteString) else { return false }
-        if Date().timeIntervalSince(searchedAt) < timing.afterLost {
+        guard let server, let left = taken.first(where: { WayPlan.map(url, from: $0, to: $0) != nil }) else { return false }
+        if let route, WayPlan.same(route.base, left) {
             // Just looked for: the way found then stands.
-            return false
+            if Date().timeIntervalSince(searchedAt) < timing.afterLost { return false }
+            again(keep: false)
         }
-        again(keep: false)
-        guard let next = await resolving?.value else { return false }
-        return next != failed
+        var current = route
+        // A newer search may have replaced the one waited for (see `map`).
+        for _ in 0..<3 where current == nil {
+            guard let search = resolving else { break }
+            current = await search.value ?? route
+            guard self.server == server else { return false }
+        }
+        guard let current else { return false }
+        return !WayPlan.same(current.base, left)
     }
 
     /// The base of a Tailscale address through Built-in Tailscale's relay, when it is connected (the sign-in screen
@@ -326,6 +337,7 @@ actor Way {
             retries = 0
             learn(found.route.address, found.local)
             if found.route != route { route = found.route }
+            if !taken.contains(where: { WayPlan.same($0, found.route.base) }) { taken.append(found.route.base) }
             publish(found.route, hint: nil)
         } else {
             route = nil

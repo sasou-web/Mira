@@ -293,7 +293,7 @@ final class Family {
     /// A home link opened in Mira (mira://home#…, from its page): the home's card, its password asked.
     func openLink(_ text: String) {
         guard let link = HomeLink.read(text) else {
-            if shown { said = HomeText.linkBroken } else if app?.session != nil { app?.together.notice = HomeText.linkBroken } else { app?.notice = HomeText.linkBroken }
+            if shown { said = HomeText.linkBroken } else { app?.say(HomeText.linkBroken) }
             return
         }
         // Already in this home: its hall, and this link's card once it says this iPhone is no longer in it.
@@ -352,12 +352,8 @@ final class Family {
         // The profile's session ended with the home, on the server.
         if let session = app.session, session.deviceId?.hasPrefix(Self.devicePrefix) == true { app.refused(session.token, atOnce: true) }
         let text = HomeText.turnedOffSignIn(home.name)
-        if app.session == nil {
-            app.notice = text
-            app.followServer()
-        } else {
-            app.together.notice = text
-        }
+        app.say(text)
+        if app.session == nil { app.followServer() }
     }
 
     /// Out of the home (removed, its password changed): the password again, where it was.
@@ -446,7 +442,7 @@ final class Family {
             app.signOut()
             app.notice = text
         } else {
-            app.together.notice = text
+            app.say(text)
             app.followServer()
         }
     }

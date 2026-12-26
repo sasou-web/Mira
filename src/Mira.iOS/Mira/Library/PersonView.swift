@@ -168,6 +168,8 @@ struct PersonView: View {
     @State private var total: Int?
     @State private var loading = false
     @State private var failure: Error?
+    /// The next page failed: said under the grid with Try again (never asked again by itself), as « See all ».
+    @State private var moreFailed = false
     /// On screen: a playback reads the grid again at once; under another page, when it shows again (`stale`).
     @State private var shown = false
     @State private var stale = false
@@ -301,21 +303,16 @@ struct PersonView: View {
                 .padding(.horizontal, 16)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("person.titles")
-                if loading { ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20) }
+                if loading {
+                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
+                } else if moreFailed {
+                    MoreFailure(id: "person") { await more(again: true) }
+                }
             }
         } else if loading || (total == nil && failure == nil) {
             LoadingGrid(count: columns.count, width: columns.width, rows: 2).padding(.top, 8)
         } else if let failure {
-            EmptyState(symbol: "wifi.exclamationmark", title: Text("Jellyfin isn’t answering"), text: Text(Messages.text(failure))) {
-                Button {
-                    Task {
-                        await Way.shared.retry()
-                        await load()
-                    }
-                } label: { Text("Try again").font(MiraFont.headline).padding(.horizontal, 8) }
-                    .buttonStyle(.glass)
-            }
-            .frame(maxWidth: .infinity)
+            PageFailure(error: failure) { await load() }.frame(maxWidth: .infinity)
         } else {
             EmptyState(symbol: "film.stack", title: Text("No titles here"), text: Text("None of their movies or shows is in your library."))
                 .frame(maxWidth: .infinity)
@@ -334,6 +331,7 @@ struct PersonView: View {
             items = page.items ?? []
             total = page.totalRecordCount ?? items.count
             failure = nil
+            moreFailed = false
         } catch JellyfinError.unauthorized {
         } catch is CancellationError {
         } catch {
@@ -355,12 +353,18 @@ struct PersonView: View {
         total = page.totalRecordCount ?? items.count
     }
 
-    private func more() async {
-        guard let client = app.client, !loading, let total, items.count < total else { return }
+    private func more(again: Bool = false) async {
+        guard let client = app.client, !loading, moreFailed == again, let total, items.count < total else { return }
         loading = true
         defer { loading = false }
-        guard let page = try? await client.browse(query, start: items.count) else { return }
-        let known = Set(items.map(\.id))
-        items += (page.items ?? []).filter { !known.contains($0.id) }
+        do {
+            let page = try await client.browse(query, start: items.count)
+            let known = Set(items.map(\.id))
+            items += (page.items ?? []).filter { !known.contains($0.id) }
+            moreFailed = false
+        } catch is CancellationError {
+        } catch {
+            moreFailed = true
+        }
     }
 }

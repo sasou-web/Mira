@@ -66,7 +66,13 @@ struct TitleActions: View {
         let target = item
         item.userData = data
         touched += 1
-        Task { await app.set(target, played: played, favorite: favorite) }
+        Task {
+            // Jellyfin silent, or it refused: back to what it keeps, as the banner's heart.
+            if await app.set(target, played: played, favorite: favorite) || item.id != target.id { return }
+            var kept = item.userData ?? UserData()
+            kept.undo(to: target.userData, played: played != nil, favorite: favorite != nil)
+            item.userData = kept
+        }
     }
 }
 

@@ -14,6 +14,8 @@ struct EpisodeList: View {
     var round = 0
     /// Told once the season's episodes are on screen, or that there are none to show: the series' size waits for it.
     var episodesShown: (() -> Void)?
+    /// Told the seasons as Jellyfin gives them: the page counts them (ItemText.seasons).
+    var seasonsRead: (([Item]) -> Void)?
     /// Told which season shows, and the episode to come in it: the page's « My list » line is about that season.
     var seasonShown: ((AnimeAsk?) -> Void)?
     @Environment(AppModel.self) private var app
@@ -312,6 +314,7 @@ struct EpisodeList: View {
             seasons = try await client.seasons(series.id)
             unread.remove(.seasons)
             seasonsLoaded = true
+            seasonsRead?(seasons)
             // The season unchanged and already read (the page shown again): `.task(id: season)` reads it again, once
             // (audit I1-2).
             if !chooseSeason(), season.map({ loaded[$0] == nil }) ?? true { await loadEpisodes() }

@@ -291,14 +291,12 @@ enum RemoteLines {
         return .days(Int((n / 86400).rounded(.toNearestOrAwayFromZero)))
     }
 
-    /// « less than a minute », « 12 min », « 1h 05m », « 3 days ».
+    /// « less than a minute », « 12 min », « 1 hr 5 min », « 3 days ».
     static func remaining(_ seconds: Double) -> String {
         switch left(seconds) {
         case .underMinute: return String(localized: "less than a minute")
-        case let .minutes(m): return String(localized: "\(m) min")
-        case let .hours(h, m):
-            let mm = m < 10 ? "0\(m)" : "\(m)"
-            return String(localized: "\(h)h \(mm)m")
+        case let .minutes(m): return ItemText.duration(minutes: m)
+        case let .hours(h, m): return ItemText.duration(minutes: h * 60 + m)
         case let .days(d): return String(localized: "\(d) days")
         }
     }

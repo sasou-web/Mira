@@ -12,7 +12,7 @@ struct LibraryView: View {
     @State private var items: [Item] = []
     /// The query whose titles the grid holds (nil: none yet, or they were for a query that failed since).
     @State private var shownQuery: BrowseQuery?
-    /// The filters' options asked (once: Movies and Shows live as long as the account).
+    /// The filters' options all answered (asked once: Movies and Shows live as long as the account).
     @State private var optionsAsked = false
     /// The server « Discover » was asked about.
     @State private var discoverAsked: URL?
@@ -138,7 +138,9 @@ struct LibraryView: View {
         }
         // A way to Jellyfin found again: what failed is asked again.
         .onChange(of: app.way) { _, way in
-            if way != nil, failure != nil { Task { await reload() } }
+            guard way != nil else { return }
+            if failure != nil { Task { await reload() } }
+            if !optionsAsked { Task { await loadOptions() } }
         }
         .task { await loadOptions() }
         .task(id: app.client?.server) {
@@ -345,38 +347,12 @@ struct LibraryView: View {
             if loading {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
             } else if moreFailed {
-                VStack(spacing: 10) {
-                    Label("The next titles couldn’t be loaded", systemImage: "wifi.exclamationmark")
-                        .font(MiraFont.callout)
-                        .foregroundStyle(Palette.muted)
-                        .multilineTextAlignment(.center)
-                    Button {
-                        Task {
-                            await Way.shared.retry()
-                            await more()
-                        }
-                    } label: { Text("Try again").font(MiraFont.headline).padding(.horizontal, 8) }
-                        .buttonStyle(.glass)
-                        .accessibilityIdentifier("library.more.retry")
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 20)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("library.more.failed")
+                MoreFailure(id: "library") { await more() }
             }
         } else if loading {
             LoadingGrid(count: columns.count, width: columns.width).padding(.top, 8)
         } else if let failure {
-            EmptyState(symbol: "wifi.exclamationmark", title: Text("Jellyfin isn’t answering"), text: Text(Messages.text(failure))) {
-                Button {
-                    Task {
-                        await Way.shared.retry()
-                        await reload()
-                    }
-                } label: { Text("Try again").font(MiraFont.headline).padding(.horizontal, 8) }
-                    .buttonStyle(.glass)
-            }
-            .frame(maxWidth: .infinity)
+            PageFailure(error: failure) { await reload() }.frame(maxWidth: .infinity)
         } else if total == 0 {
             if query.filtered {
                 EmptyState(symbol: "line.3.horizontal.decrease.circle", title: Text("No titles with these filters"), text: Text("Remove a filter to see more."))
@@ -558,15 +534,17 @@ struct LibraryView: View {
         async let foundYears = try? client.years(types)
         async let version = client.serverVersion()
         let series = kind == .shows
-        let found = await views
-        // Asked again at the next appearance only when Jellyfin did not answer.
-        optionsAsked = found != nil
-        libraries = found?.filter { Library.holds($0.kind, series: series) } ?? []
-        genres = (await foundGenres) ?? []
-        years = (await foundYears) ?? []
-        let jellyfin = await version
-        languages = LibraryFilters.languagesSupported(jellyfin)
-        files = LibraryFilters.filesSupported(jellyfin, types: types)
+        let (found, ofGenres, ofYears, jellyfin) = await (views, foundGenres, foundYears, version)
+        // What Jellyfin did not answer keeps what was known, and is asked again when the page shows again or a way to
+        // Jellyfin comes back (an empty Genre or Year stayed for the whole session before, B3-5).
+        if let found { libraries = found.filter { Library.holds($0.kind, series: series) } }
+        if let ofGenres { genres = ofGenres }
+        if let ofYears { years = ofYears }
+        if let jellyfin {
+            languages = LibraryFilters.languagesSupported(jellyfin)
+            files = LibraryFilters.filesSupported(jellyfin, types: types)
+        }
+        optionsAsked = found != nil && ofGenres != nil && ofYears != nil && jellyfin != nil
     }
 
     /// « 4K », « HD », « SD » on the chip; the list says what HD is.
