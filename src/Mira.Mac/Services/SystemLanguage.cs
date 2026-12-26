@@ -21,13 +21,21 @@ public static partial class SystemLanguage
     [LibraryImport(CoreFoundation)][return: MarshalAs(UnmanagedType.U1)] private static partial bool CFStringGetCString(IntPtr text, byte[] buffer, nint size, uint encoding);
     [LibraryImport(CoreFoundation)] private static partial void CFRelease(IntPtr value);
 
-    /// <summary>Sets Mira's language from the one chosen in its settings and the Mac's, before any window shows.</summary>
-    public static void Apply(string? chosen)
+    /// <summary>The Mac's own region, before Mira's takes its place in this process (<see cref="Apply"/> comes twice when Mira's folder is refused).</summary>
+    private static readonly CultureInfo Region = CultureInfo.CurrentCulture, MacLanguage = CultureInfo.CurrentUICulture;
+    /// <summary>
+    /// Sets Mira's language from the one chosen in its settings and the Mac's, before any window shows. What is written and
+    /// compared without naming a culture follows Mira's too, as on Windows: on a Mac set to Arabic, Persian, Swedish or
+    /// Turkish, an English Mira dated its report by another calendar and took « Intégrale avec chansons » for signs only.
+    /// </summary>
+    /// <param name="region">Another region than this Mac's, for the self-check.</param>
+    public static void Apply(string? chosen, CultureInfo? region = null)
     {
         var preferred = Preferred();
         // The Mac's own language, for the tracks' order of a device that never chose (TrackLanguages).
         TrackLanguages.UseDevice(preferred);
-        Lang.Use(Lang.Resolve(chosen, null, preferred), CultureInfo.CurrentCulture);
+        Lang.Use(Lang.Resolve(chosen, null, preferred), region ?? Region);
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = Lang.Culture;
     }
 
     /// <summary>The first of the Mac's preferred languages (« fr-FR », « en-GB »…); elsewhere, or unreadable, .NET's own.</summary>
@@ -38,7 +46,7 @@ public static partial class SystemLanguage
             try { return CultureInfo.GetCultureInfo(tag); }
             catch (CultureNotFoundException) { }
         }
-        return CultureInfo.CurrentUICulture;
+        return MacLanguage;
     }
 
     /// <summary>Mira.app when Mira runs from it (not from a build folder): the bundle macOS opens again.</summary>

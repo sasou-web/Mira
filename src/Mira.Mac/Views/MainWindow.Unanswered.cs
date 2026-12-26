@@ -220,10 +220,11 @@ public sealed partial class MainWindow
     /// <summary>
     /// Every 45 s while Jellyfin's WebSocket is closed (every 5 min while it is open), as on Windows: the page shown asked
     /// again, never while something plays, Mira away or behind another window, nor during the checks (their timing is theirs).
+    /// « Offline », a window in sight behind another app tries again too: it stayed so on a second screen, Jellyfin back.
     /// </summary>
     private async Task FallbackRefreshAsync()
     {
-        if (Session is null || InParty || Player is not null || !IsActive || Away || IsCheckRun) return;
+        if (Session is null || InParty || Player is not null || !IsActive && !_offlineShown || Away || IsCheckRun) return;
         if (!Cadence.RefreshDue(_listening, _lastRefresh, DateTimeOffset.UtcNow, _offlineShown)) return;
         if (_offlineShown) await RetryJellyfinAsync(saysStill: false);
         else await RefreshPagesAsync(fromServer: true);
