@@ -764,7 +764,7 @@ const server = http.createServer(async (req, res) => {
   }
   const tile = /^\/Videos\/([0-9a-f]+)\/Trickplay\/(\d+)\/(\d+)\.jpg$/.exec(path);
   if (tile) {
-    if (!(req.headers.authorization ?? '').includes(`Token="${TOKEN}"`)) return send(res, 401, undefined);
+    if (!(req.headers.authorization ?? '').includes(`Token="${guest ? guestToken() : TOKEN}"`)) return send(res, 401, undefined);
     const file = new URL(`${tile[2]}/${tile[3]}.jpg`, trickplayUrl);
     if (!trickplay || tile[1] !== films[0].Id || !existsSync(file)) return send(res, 404, undefined);
     res.writeHead(200, { 'Content-Type': 'image/jpeg' });

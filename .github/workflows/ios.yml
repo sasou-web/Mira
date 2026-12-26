@@ -199,7 +199,7 @@ jobs:
           status=0
           TEST_RUNNER_MIRA_TS_CONTROL=http://127.0.0.1:18090 \
           xcodebuild test -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -destination "id=$UDID" -resultBundlePath .artifacts/tests.xcresult \
-            -retry-tests-on-failure -test-iterations 2 -skip-testing:MiraUITests/RecetteTests \
+            -retry-tests-on-failure -test-iterations 2 -skip-testing:MiraUITests/RecetteTests -skip-testing:MiraUITests/BreaksTests \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$VERSION" > .artifacts/tests.log 2>&1 || status=$?
           grep -E "error:|Test Case .* (passed|failed|skipped)|✔|✘|Executed|\*\* TEST|MIRA-OPENING" .artifacts/tests.log | tail -120 || true
           [ $status -eq 0 ] || tail -60 .artifacts/tests.log
@@ -386,7 +386,8 @@ jobs:
   recette:
     # The iPhone steps of the short recette that the simulator plays instead of a person (MiraUITests/RecetteTests,
     # tools/recette): beside the build's tests, on a simulator of its own, so that neither waits for the other. Its
-    # report says, step by step, what passed and what is left for a real iPhone (tools/recette/steps.json).
+    # report says, step by step, what passed and what is left for a real iPhone (tools/recette/steps.json). BreaksTests
+    # (breaks, groups, a party left) with it, which the build has no time left for.
     if: ${{ !inputs.quick && inputs.release == '' && !github.event.pull_request.draft }}
     runs-on: macos-26
     timeout-minutes: 60
@@ -449,7 +450,7 @@ jobs:
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:18097/System/Info/Public > /dev/null && break; sleep 0.5; done
           status=0
           xcodebuild test -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -destination "id=$UDID" -resultBundlePath .artifacts/recette.xcresult \
-            -retry-tests-on-failure -test-iterations 2 -only-testing:MiraUITests/RecetteTests > .artifacts/recette.log 2>&1 || status=$?
+            -retry-tests-on-failure -test-iterations 2 -only-testing:MiraUITests/RecetteTests -only-testing:MiraUITests/BreaksTests > .artifacts/recette.log 2>&1 || status=$?
           grep -E "error:|Test Case .* (passed|failed|skipped)|\*\* TEST|MIRA-RECETTE" .artifacts/recette.log | tail -120 || true
           # The steps of the tests that failed, each with its time: the end of the log is only the last test's.
           [ $status -eq 0 ] || { awk '/^Test Case .* started/ { n = 0 } { step[n++] = $0 } /^Test Case .* failed/ { for (i = (n > 250 ? n - 250 : 0); i < n; i++) print step[i]; n = 0 }' .artifacts/recette.log
@@ -467,7 +468,7 @@ jobs:
           for test in json.load(open(os.path.join(root, "manifest.json"))):
               for attachment in test.get("attachments", []):
                   name = attachment.get("suggestedHumanReadableName", "").split("_")[0]
-                  if re.fullmatch(r"I[0-9]{1,2}-[a-z0-9-]+", name) and attachment["exportedFileName"].endswith(".png"):
+                  if re.fullmatch(r"[IB][0-9]{1,2}-[a-z0-9-]+", name) and attachment["exportedFileName"].endswith(".png"):
                       shutil.copy(os.path.join(root, attachment["exportedFileName"]), os.path.join(".artifacts/screens", name + ".png"))
           EOF
           ls .artifacts/screens
