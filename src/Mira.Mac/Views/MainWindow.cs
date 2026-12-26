@@ -915,13 +915,15 @@ public sealed partial class MainWindow : Window
         menu.PlacementTarget = _groupRail; menu.Placement = PlacementMode.RightEdgeAlignedBottom; menu.HorizontalOffset = 8;
         return menu;
     }
-    public void Open(MediaItem item)
+    public void Open(MediaItem item) => Open(item, searched: false);
+    /// <param name="searched">Chosen in Search: an episode's tile is tagged and brought into view; from anywhere else, its series opens at the top, at its season, as on Windows.</param>
+    public void Open(MediaItem item, bool searched)
     {
         // A collection plays nothing by itself: its page (« L'étagère »), its titles in their watch order.
         if (item.Type == "BoxSet") { _ = NavigateAsync(new ShelfPage(this, item)); return; }
         var opening = ++_opens;
         // An episode opens its series' page, at its season.
-        if (item.Type == "Episode" && item.SeriesId is { } seriesId) { _ = OpenSeriesAsync(item, seriesId, opening); return; }
+        if (item.Type == "Episode" && item.SeriesId is { } seriesId) { _ = OpenSeriesAsync(item, seriesId, opening, searched); return; }
         _ = NavigateAsync(new DetailPage(this, item));
     }
     private int _opens;
@@ -932,7 +934,7 @@ public sealed partial class MainWindow : Window
     /// from the first frame, never black with its name in text and « No summary available » (audit 2026-11-19, M5). Not
     /// answered within a moment, the page opens bare and reads them itself.
     /// </summary>
-    private async Task OpenSeriesAsync(MediaItem episode, string seriesId, int opening)
+    private async Task OpenSeriesAsync(MediaItem episode, string seriesId, int opening, bool searched)
     {
         var series = new MediaItem { Id = seriesId, Name = episode.SeriesName ?? episode.Name, Type = "Series" };
         if (Session is { } session)
@@ -943,7 +945,7 @@ public sealed partial class MainWindow : Window
         }
         // Another title chosen meanwhile: that one opens, not this one after it.
         if (opening != _opens) return;
-        await NavigateAsync(new DetailPage(this, series, episode));
+        await NavigateAsync(new DetailPage(this, series, episode, searched));
     }
     /// <summary>A person's titles: <paramref name="director"/> says what they did, null when it is not known (found by a search).</summary>
     public void OpenPerson(PersonInfo person, bool? director) => _ = NavigateAsync(new BrowsePage(this, BrowseKind.All, person, director));
@@ -978,6 +980,7 @@ public sealed partial class MainWindow : Window
         var player = new PlayerPage(this);
         player.DimLights(item);
         Player = player;
+        LeaveHallForPlayer();
         // A friend's party keeps its card under the player, in sight again when it closes.
         foreach (var shown in _overlay.Children.Where(child => !ReferenceEquals(child, _party)).ToList()) _overlay.Children.Remove(shown);
         _overlay.Children.Add(player);
@@ -1024,7 +1027,10 @@ public sealed partial class MainWindow : Window
         Profile.SaveSettings(Settings);
         if (!browsing) Focus();
         _ = FollowAnimeAfterPlaybackAsync();
-        if (refresh) await RefreshPagesAsync();
+        if (!refresh) return;
+        // Come home with the film open (a lid opened again): the home address is asked for now. Not from a group, which would be left.
+        if (!_closing && !Group.Active) _ = ComeHomeAsync();
+        await RefreshPagesAsync();
     }
     // —— Pointer ——
     private IPointer? _mouse;

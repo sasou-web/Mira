@@ -53,6 +53,8 @@ public sealed partial class BrowsePage : Page
     private readonly TextBlock _count = new() { FontSize = 12, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
     /// <summary>The search, as on Windows: 760 wide at most, its magnifier at the left, × to clear it at the right.</summary>
     private readonly TextBox _search = new() { Watermark = L("Un film, une série, un acteur, un studio…", "A movie, a show, an actor, a studio…"), FontSize = 16, Height = 52, Padding = new Thickness(44, 14, 44, 14), VerticalContentAlignment = VerticalAlignment.Center };
+    /// <summary>Every name Jellyfin keeps a genre of the list under (« Comédie|Comedy »), by its line in Mira's language (<see cref="GenreGroups"/>).</summary>
+    private readonly Dictionary<string, string> _genreNames = new(StringComparer.CurrentCultureIgnoreCase);
     private readonly ComboBox _genre = new(), _year = new(), _state = new(), _sort = new(), _library = new();
     /// <summary>The sort of each line of <see cref="_sort"/> (« » = the page's default).</summary>
     private List<string> _sorts = [];
@@ -170,7 +172,11 @@ public sealed partial class BrowsePage : Page
         FillChoices(serverVersion: null);
         // Opened on a genre (a title page's): chosen before anything is asked, so the grid's first request already has it
         // (the genres come with the other choices, together with the grid, and keep it).
-        if (genre is not null) { _genre.Items.Add(L("Tous", "All")); _genre.Items.Add(genre); _genre.SelectedIndex = 1; }
+        if (genre is not null)
+        {
+            var opened = GenreGroups.Of(genre, shell.Session?.Genres ?? []); _genreNames[opened.Label] = opened.Value;
+            _genre.Items.Add(L("Tous", "All")); _genre.Items.Add(opened.Label); _genre.SelectedIndex = 1;
+        }
         foreach (var (box, name) in new[] { (_library, L("Bibliothèque", "Library")), (_genre, L("Genre", "Genre")), (_year, L("Année", "Year")), (_state, L("Progression", "Progress")), (_sort, L("Trier par", "Sort by")),
             (_quality, L("Image", "Picture")), (_rating, L("Note", "Rating")), (_audio, L("Langue audio", "Audio language")), (_subtitles, L("Sous-titres", "Subtitles")) })
         {
@@ -332,7 +338,7 @@ public sealed partial class BrowsePage : Page
     /// <summary>The types asked (Catalog.Asked): Your library with Favorites has the collections made favourites too.</summary>
     private string Asked(string search) { _shelving.Favorites = _favoritesOnly; return Library is null ? _shelving.Asked(search) : Types; }
     private CatalogQuery Query => new(
-        Genre: _genre.SelectedIndex > 0 ? _genre.SelectedItem as string : null,
+        Genre: _genre.SelectedIndex > 0 && _genre.SelectedItem is string genre ? _genreNames.GetValueOrDefault(genre, genre) : null,
         Year: _year.SelectedIndex > 0 && int.TryParse(_year.SelectedItem as string, out var year) ? year : null,
         Played: _state.SelectedIndex switch { 1 => false, 2 => true, _ => null },
         Sort: _sort.SelectedIndex > 0 && _sort.SelectedIndex < _sorts.Count ? _sorts[_sort.SelectedIndex] : _saga is not null ? "saga" : _studio is not null ? "year" : _collections ? "title" : "recent",
@@ -498,17 +504,24 @@ public sealed partial class BrowsePage : Page
             if (!ReferenceEquals(Shell.Session, session)) return;
             // The genre and the year chosen (or the genre the page opened on) stay chosen, in the list even if Jellyfin no
             // longer names them: the grid on screen is filtered on them.
-            var genreKept = _genre.SelectedIndex > 0 ? _genre.SelectedItem as string : null;
+            var (genreKept, namesKept) = (_genre.SelectedIndex > 0 ? _genre.SelectedItem as string : null, Query.Genre);
             var yearKept = _year.SelectedIndex > 0 ? _year.SelectedItem as string : null;
             _filling = true;
-            _genre.Items.Clear(); _year.Items.Clear();
-            _genre.Items.Add(L("Tous", "All")); foreach (var genre in filters.Genres.Select(x => x.Trim()).Distinct(StringComparer.CurrentCultureIgnoreCase)) _genre.Items.Add(genre);
+            _genre.Items.Clear(); _year.Items.Clear(); _genreNames.Clear();
+            _genre.Items.Add(L("Tous", "All")); session.Genres.UnionWith(filters.Genres);
+            // One line per label, as on Windows: a library read in French and in English has « Comédie » and « Comedy ».
+            foreach (var same in GenreGroups.FromNames(filters.Genres).GroupBy(x => x.Label, StringComparer.CurrentCultureIgnoreCase))
+            {
+                _genre.Items.Add(same.Key); _genreNames[same.Key] = string.Join('|', same.SelectMany(x => x.Value.Split('|')).Distinct(StringComparer.Ordinal));
+            }
             _year.Items.Add(L("Toutes", "All")); foreach (var year in filters.Years.OrderDescending()) _year.Items.Add(year.ToString());
             _genre.SelectedIndex = 0; _year.SelectedIndex = 0;
-            if (genreKept is not null) { if (!_genre.Items.Contains(genreKept)) _genre.Items.Add(genreKept); _genre.SelectedItem = genreKept; }
+            if (genreKept is not null) { if (_genreNames.TryAdd(genreKept, namesKept!)) _genre.Items.Add(genreKept); _genre.SelectedItem = genreKept; }
             if (yearKept is not null) { if (!_year.Items.Contains(yearKept)) _year.Items.Add(yearKept); _year.SelectedItem = yearKept; }
             _filling = false;
             BuildGenreChips();
+            // Opened from a title's page under the one name it had: its other names are known now, with the titles under them.
+            if (genreKept is not null && Query.Genre != namesKept) _ = ReloadAsync();
         }
         catch (Exception ex) when (Errors.Expected(ex)) { _filling = false; loaded = false; }
         try { var known = await version; if (ReferenceEquals(Shell.Session, session)) FillChoices(known); }

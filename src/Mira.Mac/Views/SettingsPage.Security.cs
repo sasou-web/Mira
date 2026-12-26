@@ -67,7 +67,9 @@ public sealed partial class SettingsPage
             SettingBanner(bad ? "warning" : "check", bad ? Ui.Warning : Ui.Success, SecurityText.Headline(issues.Count), bad ? SecurityText.Summary(issues) : SecurityText.Good(report), bad
                 ? SettingAction(SecurityText.FixAll, () => _ = FixAllAsync(), "primary")
                 : SettingAction(SecurityText.CheckAgain, () => _ = Shell.ReadSecurityAsync(again: true))),
-            report.Known ? null : SettingBody(SettingNote(SecurityText.Unknown)));
+            report.Known ? null : SettingBody(SettingNote(SecurityText.Unknown)),
+            // « Check again » that Jellyfin did not answer: said, over what was read before.
+            Shell.SecurityProblem.Length == 0 ? null : SettingBody(SettingNote(Shell.SecurityProblem, problem: true)));
 
         var weak = report.Accounts.Count(x => x.Weak);
         var signOutAll = report.Devices.All(x => x.This) ? null : SettingAction(SecurityText.SignOutAll, () => _ = SignOutOthersAsync(), "quiet");

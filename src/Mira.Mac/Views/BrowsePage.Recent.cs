@@ -42,7 +42,7 @@ public sealed partial class BrowsePage
         KeepRecent(RecentSearches.Add(RecentList(), text));
     }
     /// <summary>A result of the search opened: its words kept first.</summary>
-    private void OpenFound(MediaItem item) { RememberSearch(); Shell.Open(item); }
+    private void OpenFound(MediaItem item) { RememberSearch(); Shell.Open(item, searched: _kind == BrowseKind.Search); }
 
     /// <summary>Under the field: a clock and « Recent searches », then the chips, then « Clear »; the next line under the first chip.</summary>
     private Control RecentRow()

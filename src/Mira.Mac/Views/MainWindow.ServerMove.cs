@@ -49,14 +49,19 @@ public sealed partial class MainWindow
         finally { _moveSearching = false; }
     }
 
-    /// <summary>Through Tailscale for now: back at the home address once it answers (full quality). Never while something plays.</summary>
+    /// <summary>For the self-check: what answers at the home address, instead of asking the network.</summary>
+    internal Func<Connection, Task<Connection?>>? HomeForCheck { get; set; }
+    /// <summary>
+    /// Through Tailscale for now: back at the home address once it answers (full quality). Never while something plays: asked
+    /// again when it closes (<see cref="CloseOverlayPlayerAsync"/>), the way home done with a film open.
+    /// </summary>
     internal async Task ComeHomeAsync()
     {
-        if (InParty || Player is not null || IsCheckRun || _handler is not null || _moveSearching || Session is not { Connection.Home: not null } session) return;
+        if (InParty || Player is not null || HomeForCheck is null && (IsCheckRun || _handler is not null) || _moveSearching || Session is not { Connection.Home: not null } session) return;
         _moveSearching = true;
         try
         {
-            var back = await ServerMove.HomeAgainAsync(session.Connection, ct: session.Lifetime);
+            var back = HomeForCheck is { } check ? await check(session.Connection) : await ServerMove.HomeAgainAsync(session.Connection, ct: session.Lifetime);
             if (back is null || !ReferenceEquals(session, Session) || Player is not null || InParty) return;
             await OpenMovedAsync(session.Connection, back);
         }

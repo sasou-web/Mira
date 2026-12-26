@@ -57,6 +57,7 @@ public sealed partial class DetailPage
         return true;
     }
 
+    internal (Task Asked, Func<bool> Open) SyncSeasonForCheck() => (OpenSeasonSyncAsync(), () => _packFlyout is not null);
     private async Task OpenSeasonSyncAsync()
     {
         if ((_seasons.SelectedItem as ComboBoxItem)?.Tag is not EpisodePage { Absent: false } page || Shell.Session is not { } session) return;
@@ -66,7 +67,9 @@ public sealed partial class DetailPage
         if (episodes.Count == 0) return;
         IReadOnlyDictionary<string, IReadOnlyList<KeptSubtitleSync>>? kept;
         try { kept = await session.Client.KeptSubtitleSyncAsync([.. episodes.Select(x => x.Id)], session.Lifetime); }
-        catch (Exception ex) when (Errors.Expected(ex)) { Shell.Notice(Errors.Friendly(ex), tone: NoticeTone.Error); return; }
+        catch (Exception ex) when (Errors.Expected(ex)) { if (Shell.Current == this) Shell.Notice(Errors.Friendly(ex), tone: NoticeTone.Error); return; }
+        // Back pressed while Jellyfin answered: neither its menu nor a word over the page shown now.
+        if (Shell.Current != this) return;
         if (kept is null) { Shell.Notice(SubtitleSyncText.NeedsExtension, tone: NoticeTone.Error); return; }
         if (Shell.Session != session || (_seasons.SelectedItem as ComboBoxItem)?.Tag is not EpisodePage { } still || still.Season != page.Season) return;
         if (Shell.KnownSeasonSync(_item.Id, page.Season) is { } started) { OpenSeasonSyncMenu(started); return; }

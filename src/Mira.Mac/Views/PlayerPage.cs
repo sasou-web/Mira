@@ -407,7 +407,11 @@ public sealed partial class PlayerPage : UserControl
             else
             {
                 _shell.NotAnswered(ex);
-                if (_shell.Tailnet.Says(session.Connection.Server, ex) is { } said) await FailAsync(said.Text, item, said.Action, said.Act);
+                // Kept on this Mac, its file gone since (a disk unplugged, thrown away) and Jellyfin out of reach: the file is what to look at.
+                if (MainWindow.NoAnswer(ex) && _shell.CopyOf(item.Id) is { Complete: true } && _shell.KeptCopy(item.Id) is null)
+                    await FailAsync(L("Ce titre était gardé sur ce Mac, mais son fichier n’y est plus, et Jellyfin ne répond pas. Rebranche le disque où il est gardé, ou réessaie quand Jellyfin répondra.",
+                        "This title was kept on this Mac, but its file is gone and Jellyfin isn’t answering. Plug in the disk it’s kept on, or try again once Jellyfin answers."), item);
+                else if (_shell.Tailnet.Says(session.Connection.Server, ex) is { } said) await FailAsync(said.Text, item, said.Action, said.Act);
                 else await FailAsync(started + Errors.Friendly(ex), item);
             }
             return true;
@@ -758,6 +762,7 @@ public sealed partial class PlayerPage : UserControl
         try
         {
             mpv.Poll(); ShowGroup();
+            LetScreenSleep();
             // The video on its way to or from the small window, paused for that moment: never a pause for the group.
             if (_mpv is null || !_loaded || _stopped || _pipMoving) return;
             ShowBuffering(mpv); WatchStall(); WatchSlowConnection(); KeepTracks(mpv);

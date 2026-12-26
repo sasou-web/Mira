@@ -147,6 +147,16 @@ public sealed partial class MainWindow
         if (Session is not null && Login is null && !InParty) _rail.IsVisible = true;
     }
 
+    /// <summary>
+    /// A film started from elsewhere (« Play on… », a link) over « Who's watching? »: opened from the library, it is closed
+    /// as by Escape, or the rail it hid never came back.
+    /// </summary>
+    private void LeaveHallForPlayer()
+    {
+        if (_family is null || !_overlay.Children.Contains(_family)) return;
+        _pinFromMenu = false; HideFamily();
+    }
+
     /// <summary>This Mac is in a home: « Changer de profil » of « Compte » opens its « Qui regarde ? ».</summary>
     internal bool InHome => _home is not null;
     internal void SwitchProfile() { CloseSettingsWindow(); ShowHall(); _ = RefreshHallAsync(); }
@@ -682,6 +692,7 @@ public sealed partial class MainWindow
     /// <summary>The join card for a server found on this network, as the sign-in's search offers it.</summary>
     internal Task OfferHomeForCheckAsync(string server, string name, string id) => OfferHomeAsync(new ServerSearch.Found(server, name, id, ServerSearch.Place.Home));
     /// <summary>« Who's watching? » as at Mira's start, the profiles read again.</summary>
+    internal bool RailForCheck => _rail.IsVisible;
     internal void HallForCheck() { ShowHall(); _ = RefreshHallAsync(); }
     /// <summary>For the self-check: its home as one joined by a link (or not), at this address, without a node yet; nothing saved.</summary>
     internal void HomeByLinkForCheck(bool on, string? server = null) { if (_home is { } home) _home = home with { ThroughTailnet = on, Server = server ?? home.Server }; }
