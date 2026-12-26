@@ -1,0 +1,7 @@
+- **“Skip intro” only over an intro (Windows, Mac)**: a chapter of the story named “Opening Night”, “Ed Gets a Job” or “A Happy Ending” was taken for the opening or the credits. Mira now tells them apart.
+- **Discover knows what you watch (Windows, Mac)**: with a library full of science fiction series, it could suggest comedies instead. Genres that Jellyfin writes in several ways now count as one.
+- **“Ends at” right on the night the clocks change (Windows, Mac)**: it was an hour off for a film watched through it.
+- **A subtitle search that stopped says why (Windows, Mac)**: “Nothing found in 30 days” also showed a minute after a single search. It now says that nothing was reliable enough.
+- **Summaries in Japanese, Chinese or Thai cut where they should be (Windows, Mac)**: on a show's page, “Read more” came after a summary that ran over the rest of the page.
+- **A film's summary readable in a small window (Mac)**: over a light picture, the end of its lines was lost in it. A soft shadow now comes under the words when they need it.
+- **Better French (Windows, Mac)**: “Code d'Alex” instead of “Code de Alex”, and “sortis le 27 mai 2022” for a season that came out in one day.

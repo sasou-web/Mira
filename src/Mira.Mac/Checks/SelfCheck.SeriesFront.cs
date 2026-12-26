@@ -100,6 +100,19 @@ public static partial class SelfCheck
                 window.Open(new MediaItem { Id = "card-film", Name = "The Lanterns of the Northern Road", Type = "Movie" });
                 if (!await Until(() => window.Current is DetailPage { Film: true, DetailsRead: true }, 15) || window.Current is not DetailPage film) { longs.Add("le film ne s’ouvre pas"); continue; }
                 await Task.Delay(1200); await SummaryCardAsync(window, film, "film", false, longs, () => capture(window, output, "31-summary-card-film-" + name));
+                if (name != "small") continue;
+                // Too narrow for its right column: the summary over the middle of the picture, whose shade is dosed for a white
+                // one (its end had 1.2:1), and not drawn where the picture is dark enough.
+                List<string> pale = []; var left = film.FilmLeftForCheck;
+                film.ShowBackdropForCheck(Plain(960, 540, Colors.White)); await Task.Delay(900 + Motion.Banner);
+                if (left.Facts is TextBlock facts && left.Summary is { } words && left.Shade is { } shade)
+                {
+                    var over = ContrastOf(left.Words, facts, words); if (over < 4.5) pale.Add($"sur une image blanche, le résumé a {over:0.0}:1 (ombre à {shade.Opacity:0.00})");
+                    capture(window, output, "31-film-narrow-white");
+                    film.ShowBackdropForCheck(Plain(960, 540, Color.FromRgb(0x18, 0x18, 0x18))); await Task.Delay(900 + Motion.Banner); if (shade.Opacity > 0) pale.Add($"sur une image sombre, l’ombre est à {shade.Opacity:0.00}");
+                    check(pale.Count == 0, "fiche d’un film étroite : son résumé se lit sur une image blanche", pale.Count == 0 ? $"{over:0.0}:1" : string.Join(" ; ", pale));
+                }
+                else check(false, "fiche d’un film étroite : son résumé se lit sur une image blanche", "pas de résumé sous les infos");
             }
             check(longs.Count == 0, "résumé entier, « le carton » : un très long, un film", string.Join(" ; ", longs));
 
@@ -162,12 +175,16 @@ public static partial class SelfCheck
         // The least contrast (all but one point in a hundred) of the facts' grey over what is drawn under them, their words taken away.
         double Contrast(DetailPage page)
         {
-            var front = page.FrontForCheck; front.Words.Opacity = 0; var pixels = WindowPixels(window); front.Words.Opacity = 1; var across = (int)window.Bounds.Width;
-            var from = front.Facts.TranslatePoint(default, window)!.Value; var to = front.Summary.TranslatePoint(new Point(front.Summary.Bounds.Width, front.Summary.Bounds.Height), window)!.Value;
+            var front = page.FrontForCheck; return ContrastOf(front.Words, front.Facts, front.Summary);
+        }
+        double ContrastOf(Control words, TextBlock facts, Control summary)
+        {
+            words.Opacity = 0; var pixels = WindowPixels(window); words.Opacity = 1; var across = (int)window.Bounds.Width;
+            var from = facts.TranslatePoint(default, window)!.Value; var to = summary.TranslatePoint(new Point(summary.Bounds.Width, summary.Bounds.Height), window)!.Value;
             static double Light(double r, double g, double b) { static double Line(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4); return .2126 * Line(r) + .7152 * Line(g) + .0722 * Line(b); }
             var under = new List<double>();
             for (var y = (int)from.Y; y < (int)to.Y; y++) for (var x = (int)from.X; x < (int)to.X; x++) { var i = 4 * (y * across + x); under.Add(Light(pixels[i + 2] / 255d, pixels[i + 1] / 255d, pixels[i] / 255d)); }
-            under.Sort(); var grey = ((ISolidColorBrush)front.Facts.Foreground!).Color;
+            under.Sort(); var grey = ((ISolidColorBrush)facts.Foreground!).Color;
             return (Light(grey.R / 255d, grey.G / 255d, grey.B / 255d) + .05) / (under[(int)(.99 * (under.Count - 1))] + .05);
         }
     }

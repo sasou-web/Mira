@@ -136,7 +136,7 @@ public sealed partial class DetailPage : Page
         FollowSummaryCard();
         _aside.SizeChanged += (_, e) => { if (e.HeightChanged) MeasureShade(); };
         FollowFilmClock(); FollowAnimeLists();
-        _top.SizeChanged += (_, e) => { if (e.HeightChanged) SizeHero(); if (e.WidthChanged) _measureOverview?.Invoke(); };
+        _top.SizeChanged += (_, e) => { if (e.HeightChanged) SizeHero(); if (e.WidthChanged) _measureOverview?.Invoke(); if (e.HeightChanged && Film && !_column) MeasureShade(); };
         _seasons.SelectionChanged += (_, _) => { if (!_filling) { RenderEpisodes(); ShowOffline(); } };
         _episodes.SizeChanged += (_, e) =>
         {
@@ -1050,7 +1050,7 @@ public sealed partial class DetailPage : Page
             () => Shell.OpenGenre(genre, _item.Type))))));
         if (_item.DirectorPeople.Length > 0) left.Children.Add(Fact(L("RÉALISATION", "DIRECTED BY"), People(_item.DirectorPeople, director: true)));
         var studios = _item.Studios.Where(x => x.Name.Trim().Length > 0).Take(3).ToList();
-        if (studios.Count > 0) right.Children.Add(Fact("STUDIO", Links(studios.Select(studio => (studio.Name, L($"Les titres de {studio.Name} dans ta bibliothèque", $"Titles from {studio.Name} in your library"),
+        if (studios.Count > 0) right.Children.Add(Fact("STUDIO", Links(studios.Select(studio => (studio.Name, L($"Les titres {Elision.De(studio.Name)} dans ta bibliothèque", $"Titles from {studio.Name} in your library"),
             studio.Id is { Length: > 0 } ? () => Shell.OpenStudio(studio) : (Action?)null)))));
         // A series' seasons, picture and size, which stood among its facts on the first screen.
         if (Series) { (_copyText.Parent as Panel)?.Children.Remove(_copyText); right.Children.Add(_copyRow = Fact(SeriesFront.CopyLabel, _copyText)); ShowSeriesCopy(); }

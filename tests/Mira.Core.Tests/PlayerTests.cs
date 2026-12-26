@@ -1572,7 +1572,7 @@ internal static class PlayerTests
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
             using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "chapters.json")));
             static string? Text(JsonElement value) => value.ValueKind == JsonValueKind.Null ? null : value.GetString();
-            foreach (var row in fixture.RootElement.GetProperty("titles").EnumerateArray())
+            foreach (var row in fixture.RootElement.GetProperty("titles").EnumerateArray().Concat(fixture.RootElement.GetProperty("stories").EnumerateArray()))
             {
                 var kind = PlaybackMarkers.Classify(Text(row[0]))?.ToString();
                 Assert(kind == Text(row[1]), $"« {Text(row[0])} » : {kind ?? "rien"} au lieu de {Text(row[1]) ?? "rien"}");
@@ -1592,6 +1592,9 @@ internal static class PlayerTests
                 Assert(found.SequenceEqual(Segments(episode.GetProperty("passages"))), "Passages : " + string.Join(", ", found));
                 if (server.Count == 0) Assert(PlaybackMarkers.FromChapters(chapters, duration).SequenceEqual(found), "Chapters alone: " + string.Join(", ", found));
             }
+            // An episode whose last chapter is « A Happy Ending », 11 minutes before its end: the next episode started 10 s into it.
+            List<ChapterMark> story = [new(0, "Opening Scene"), new(300, "The Letter"), new(1900, "A Happy Ending")];
+            Assert(PlaybackMarkers.FromChapters(story, 2600).Count == 0 && PlaybackMarkers.Offer([], 1905, 2600, hasNext: true, story) is null, "A story's last chapter taken for the credits");
             return Task.CompletedTask;
         });
         await Test("Passer les intros et les récaps : une fois chacun, jamais les endings ni les aperçus", () =>

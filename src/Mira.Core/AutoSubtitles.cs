@@ -40,7 +40,8 @@ public static class AutoSubtitles
         {
             "kept" => [L("Gardés", "Kept"), entry.Source, score, Aligned(entry)],
             "none" => [L("Rien d’assez sûr pour l’instant : nouvel essai plus tard", "Nothing reliable enough yet: trying again later"), best, detail],
-            "given-up" => [L("Rien trouvé en 30 jours : Mira n’en cherche plus", "Nothing found in 30 days: Mira stopped looking"), best, detail],
+            // No length of time: 30 days for a title that just arrived, one search for one already there (« Search those too »).
+            "given-up" => [L("Rien d’assez sûr : Mira n’en cherche plus", "Nothing reliable enough: Mira stopped looking"), best, detail],
             "rejected" => [L("Écartés", "Set aside"), entry.Source, score, detail],
             "failed" => [entry.Source is { Length: > 0 } failed ? L($"Échec chez {failed}", $"{failed} failed") : L("Échec", "Failed"), detail],
             "quota" => [entry.Source is { Length: > 0 } spent ? L($"Quota épuisé chez {spent} : Mira attend sa remise à zéro", $"{spent} quota used up: Mira waits for it to reset") : L("Quota épuisé : Mira attend sa remise à zéro", "Quota used up: Mira waits for it to reset")],

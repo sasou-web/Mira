@@ -136,9 +136,23 @@ public static class Magazine
 
     // TMDB numbers series' genres apart where they differ from films' (« Action & Adventure », « Sci-Fi & Fantasy »).
     private static readonly Dictionary<int, int> ShowGenres = new() { [28] = 10759, [12] = 10759, [878] = 10765, [14] = 10765, [10752] = 10768 };
-    /// <summary>The genre of most of the library's series, as TMDB numbers series' genres; null when none is known.</summary>
+    // The genres only series have, by the names TMDB and TheTVDB give them, without case nor accents (GenreGroups.Key).
+    private static readonly Dictionary<string, int> ShowNames = new(StringComparer.Ordinal)
+    {
+        ["actionadventure"] = 10759, ["actionaventure"] = 10759, ["scififantasy"] = 10765, ["sciencefictionfantasy"] = 10765, ["sciencefictionfantastique"] = 10765, ["sciencefiction"] = 10765,
+        ["warpolitics"] = 10768, ["guerrepolitique"] = 10768, ["kids"] = 10762, ["enfants"] = 10762, ["news"] = 10763, ["actualites"] = 10763,
+        ["reality"] = 10764, ["telerealite"] = 10764, ["soap"] = 10766, ["feuilleton"] = 10766, ["talk"] = 10767, ["talkshow"] = 10767,
+    };
+    /// <summary>TMDB's number, among series' genres, of one named by Jellyfin (« Sci-Fi & Fantasy », « Science Fiction », « Fantasy »: the same one); null when unknown.</summary>
+    public static int? ShowGenreId(string name) =>
+        ShowNames.TryGetValue(GenreGroups.Key(name), out var id) ? id : Discovery.GenreId(name) is { } film ? ShowGenres.GetValueOrDefault(film, film) : null;
+    /// <summary>
+    /// The genre of most of the library's series, as TMDB numbers series' genres; null when none is known. Each genre brought
+    /// to that number first, then counted once per series: eight « Sci-Fi & Fantasy » lost to three comedies.
+    /// </summary>
     public static (string Name, int Id)? TopShowGenre(IEnumerable<MediaItem> series) =>
-        Discovery.TopGenre(series) is { } genre ? ShowGenres.TryGetValue(genre.Id, out var id) ? (Discovery.GenreName(id, genre.Name), id) : genre : null;
+        series.SelectMany(x => x.Genres.Select(name => (Name: name, Id: ShowGenreId(name))).Where(g => g.Id is not null).DistinctBy(g => g.Id))
+            .GroupBy(g => g.Id!.Value).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => ((string, int)?)(Discovery.GenreName(g.Key, g.First().Name), g.Key)).FirstOrDefault();
 
     /// <summary>Whether the library has anime: a series or a film Jellyfin files under « Anime », or animated series.</summary>
     public static bool HasAnime(IEnumerable<MediaItem> items) =>
@@ -172,10 +186,10 @@ public static class Magazine
         _ => L("Tout", "All"),
     };
     public static string PickKicker => L("LE CHOIX DE LA SEMAINE", "THIS WEEK’S PICK");
-    public static string By(DiscoverPerson person) => person.Director ? L($"De {person.Name}", $"By {person.Name}") : L($"Avec {person.Name}", $"With {person.Name}");
+    public static string By(DiscoverPerson person) => person.Director ? L(Elision.De(person.Name, start: true), $"By {person.Name}") : L($"Avec {person.Name}", $"With {person.Name}");
     public static string Because(string name) => L($"Parce que tu as regardé {name}", $"Because you watched {name}");
     public static string PartOf(string saga) => L($"Dans la saga {saga}", $"Part of {saga}");
-    public static string NextIn(string saga) => L($"La suite de {saga}", $"Next in {saga}");
+    public static string NextIn(string saga) => L($"La suite {Elision.De(saga)}", $"Next in {saga}");
     public static string InCinemas => L("Au cinéma", "In cinemas");
     public static string TrendingWhy => L("Le plus regardé cette semaine", "Most watched this week");
     public static string SagaKicker => L("UNE SAGA À COMPLÉTER", "A SAGA TO COMPLETE");

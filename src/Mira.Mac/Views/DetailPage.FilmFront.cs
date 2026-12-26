@@ -26,6 +26,10 @@ public sealed partial class DetailPage
     /// <summary>Lower than <see cref="FilmFront.ShortHeight"/>: a smaller logo, title and tagline.</summary>
     private bool _short;
     private Border? _shade;
+    /// <summary>A film's shade under its facts and its summary, when the page is too narrow for the right column (<see cref="FilmLeftShade"/>).</summary>
+    private Border? _leftShade;
+    /// <summary>A film's line of facts, the top of what <see cref="_leftShade"/> keeps readable.</summary>
+    private Control? _filmFacts;
     private Rectangle? _grain;
     private readonly StackPanel _aside = new()
     {
@@ -52,6 +56,13 @@ public sealed partial class DetailPage
             Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Banner) }],
         };
         _veils.Children.Add(_shade);
+        _leftShade = new Border
+        {
+            Width = FilmLeftShade.Width, Height = FilmLeftShade.Height, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, IsVisible = false, Opacity = 0,
+            Background = new RadialGradientBrush { RadiusX = RelativeScalar.Parse("50%"), RadiusY = RelativeScalar.Parse("50%"), GradientStops = Stops(FilmLeftShade.Veil) },
+            Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Banner) }],
+        };
+        _veils.Children.Add(_leftShade);
         _veils.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = Stops(FilmFront.VerticalVeil) }, IsHitTestVisible = false });
         AddGrain();
     }
@@ -109,7 +120,7 @@ public sealed partial class DetailPage
         if (facts.Length is { } length) { Dot(); line.Inlines!.Add(new Run(length)); }
         if (facts.Rating is { } rating) { Dot(); line.Inlines!.Add(new Run("★ " + rating)); }
         if (facts.Age is { } age) { Dot(); line.Inlines!.Add(new InlineUIContainer(FactTag(age, default)) { BaselineAlignment = BaselineAlignment.Center }); }
-        add(line);
+        add(line); _filmFacts = line;
     }
     /// <summary>A small outlined tag (« FR-12 », « 4K », « 5.1 »), as Windows'.</summary>
     private static Border FactTag(string text, Thickness margin) => new()
@@ -126,7 +137,7 @@ public sealed partial class DetailPage
     {
         _aside.Children.Clear();
         _aside.IsVisible = Film && _column;
-        if (Film && _shade is not null) _shade.IsVisible = _aside.IsVisible;
+        if (Film && _shade is not null && _leftShade is not null) (_shade.IsVisible, _leftShade.IsVisible) = (_aside.IsVisible, !_aside.IsVisible);
         if (!_aside.IsVisible) return;
         const int lines = 4;
         var overview = new ClampedText { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 16, LineHeight = 26, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = lines, TextTrimming = TextTrimming.WordEllipsis };
@@ -244,8 +255,11 @@ public sealed partial class DetailPage
     private (byte[] Bgra, int Width, int Height)? _measuredPixels;
     private void ApplyShade()
     {
-        if (_shade is null || (Series ? _place is null : !Film || !_aside.IsVisible) || _backdrop.Source is not Bitmap picture || _header.Bounds.Width < 1) return;
-        var strength = Series ? SeriesFront.ShadeLeast : FilmFront.DefaultStrength;
+        if (_shade is null || (Series ? _place is null : !Film) || _backdrop.Source is not Bitmap picture || _header.Bounds.Width < 1) return;
+        // A narrow film page: its summary is on the left, and so is its shade, over the buttons.
+        var narrow = Film && !_aside.IsVisible;
+        if (narrow && (_leftShade is null || _filmFacts is null || _line is null)) return;
+        var strength = Series ? SeriesFront.ShadeLeast : narrow ? 0 : FilmFront.DefaultStrength;
         try
         {
             if (!ReferenceEquals(picture, _measured) || _measuredPixels is null)
@@ -256,11 +270,14 @@ public sealed partial class DetailPage
             double heroWidth = _header.Bounds.Width, heroHeight = _header.Bounds.Height;
             var aside = _aside.Bounds.Height > 0 ? _aside.Bounds.Height : 320;
             double right = heroWidth - FilmFront.AsideMargin, bottom = heroHeight - FilmFront.AsideMargin;
-            strength = Series && _place is { } place
+            double left = _top.Margin.Left, facts = narrow ? _top.Bounds.Y + _filmFacts!.Bounds.Y : 0, buttons = narrow ? _top.Bounds.Y + _line!.Bounds.Y : 0;
+            if (narrow) _leftShade!.Margin = new Thickness(FilmLeftShade.Left(left), FilmLeftShade.Top(buttons), 0, 0);
+            strength = narrow ? FilmLeftShade.Strength(bgra, w, h, heroWidth, heroHeight, left, facts, buttons - _line!.Margin.Top, buttons)
+                : Series && _place is { } place
                 ? SeriesFront.Strength(bgra, w, h, heroWidth, heroHeight, _top.Margin.Left, _words.Top, _words.Bottom, place.Buttons, middle: true)
                 : FilmFront.Strength(bgra, w, h, heroWidth, heroHeight, right - FilmFront.AsideWidth, bottom - aside, right, bottom);
         }
         catch (Exception error) when (error is InvalidOperationException or NotSupportedException or ArgumentException) { }
-        _shade.Opacity = strength;
+        (narrow ? _leftShade! : _shade).Opacity = strength;
     }
 }

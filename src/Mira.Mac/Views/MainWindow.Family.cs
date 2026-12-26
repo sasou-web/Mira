@@ -464,7 +464,7 @@ public sealed partial class MainWindow
         if (_home is not { } home) return;
         _pinProfile = profile;
         RevealFamily().ShowPin(HomeText.PinOf(profile.Name), ProfileFace(home, profile, 96),
-            L($"Oublié ? Demande à l’administrateur de {home.Name}.", $"Forgot it? Ask {home.Name}’s administrator."), error);
+            L($"Oublié ? Demande à l’administrateur {Elision.De(home.Name)}.", $"Forgot it? Ask {home.Name}’s administrator."), error);
     }
 
     private void PinBack()
@@ -628,7 +628,7 @@ public sealed partial class MainWindow
     {
         if (_home is not { } home || _familyBusy) return;
         if (!await ConfirmAsync(HomeText.LeaveAsked, home.ThroughTailnet
-                ? L($"Pour revenir, il faudra le mot de passe du foyer et un nouveau lien de {home.Name}.", $"To come back, you’ll need the home’s password and a new link from {home.Name}.")
+                ? L($"Pour revenir, il faudra le mot de passe du foyer et un nouveau lien {Elision.De(home.Name)}.", $"To come back, you’ll need the home’s password and a new link from {home.Name}.")
                 : L("Pour revenir, il faudra le mot de passe du foyer.", "To come back, you’ll need the home’s password."), HomeText.Leave, L("Annuler", "Cancel"))) return;
         _familyBusy = true;
         try

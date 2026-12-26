@@ -776,6 +776,10 @@ internal static class LibraryTests
             Assert(PlayerTime.Position(13 * 60 + 42, 40 * 60 + 12, false) == "13:42" && PlayerTime.Position(13 * 60 + 42, 40 * 60 + 12, true) == "\u221226:30"
                 && PlayerTime.Position(10, 0, true) == "0:10", "Time: " + PlayerTime.Position(13 * 60 + 42, 40 * 60 + 12, true));
             var evening = new DateTime(2026, 11, 14, 22, 14, 48);
+            // The nights the clocks change in Paris: 1:30 and an hour and a half later is 4:00 in March, 2:00 in October.
+            var paris = TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris"); var length = TimeSpan.FromMinutes(90);
+            Assert(PlayerTime.Later(new DateTime(2026, 3, 29, 1, 30, 0), length, paris).TimeOfDay == TimeSpan.FromHours(4) && PlayerTime.Later(new DateTime(2026, 10, 25, 1, 30, 0), length, paris).TimeOfDay == TimeSpan.FromHours(2)
+                && PlayerTime.Later(new DateTime(2026, 12, 31, 23, 30, 0), length, paris) == new DateTime(2027, 1, 1, 1, 0, 0) && PlayerTime.Later(new DateTime(2026, 12, 26, 1, 30, 0), length).TimeOfDay == TimeSpan.FromHours(3), "The night the clocks change");
             Assert(PlayerTime.EndsAt(13 * 60 + 42, 40 * 60 + 12, 1, evening) == "Fin à 22 h 41" && PlayerTime.EndsAt(0, 3600, 2, evening) == "Fin à 22 h 44"
                 && PlayerTime.EndsAt(0, 0, 1, evening) is null && PlayerTime.EndsAt(0, double.NaN, 1, evening) is null, "Ends: " + PlayerTime.EndsAt(13 * 60 + 42, 40 * 60 + 12, 1, evening));
             Assert(PlayerTime.Line("Partie A", "Fin à 22 h 41") == "Partie A · Fin à 22 h 41" && PlayerTime.Line(null, "Fin à 22 h 41") == "Fin à 22 h 41" && PlayerTime.Line("", null) == "", "Line");
@@ -1973,6 +1977,14 @@ internal static class LibraryTests
                 };
                 Assert(text == row[2].GetString(), $"{text} ≠ {row[2].GetString()}");
             }
+            // A season out at once: « du 27 mai 2022 » alone read as cut short.
+            MediaItem Out(int n, int year, int month, int day) => new() { Type = "Episode", ParentIndexNumber = 4, IndexNumber = n, LocationType = "Virtual", PremiereDate = new DateTimeOffset(year, month, day, 0, 0, 0, TimeSpan.Zero) };
+            MediaItem[] atOnce = [.. Enumerable.Range(1, 8).Select(n => Out(n, 2022, 5, 27))], coming = [Out(2, 2037, 1, 15), Out(3, 2037, 1, 15)];
+            Assert(EpisodeShelf.SeasonText(atOnce, today).StartsWith("8 épisodes, sortis le 27 mai 2022. ", StringComparison.Ordinal) && EpisodeShelf.MissingText(atOnce, today).EndsWith(" · sortis le 27 mai 2022", StringComparison.Ordinal)
+                && EpisodeShelf.LaterText(coming, today) == "É2–3 · à venir · le 15 janv. 2037", EpisodeShelf.SeasonText(atOnce, today) + " / " + EpisodeShelf.LaterText(coming, today));
+            var spoken = Lang.Code; Lang.Use(Lang.English);
+            try { Assert(EpisodeShelf.Aired(atOnce, today) == "aired May 27, 2022" && EpisodeShelf.When(coming, today) == "Jan 15, 2037", EpisodeShelf.Aired(atOnce, today)); }
+            finally { Lang.Use(spoken); }
             // An episode missing between two slices of a long season (E101 between « 1–100 » and « 102–201 ») shows at the
             // end of the first, once.
             MediaItem Held(int n) => new() { Id = $"h{n}", Type = "Episode", ParentIndexNumber = 1, IndexNumber = n };
