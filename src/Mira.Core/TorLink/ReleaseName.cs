@@ -260,8 +260,7 @@ public static partial class ReleaseName
     {
         var text = Readable(name, out var group);
         var m = SeasonEpisode().Match(text);
-        // « S01E05-E03 » says no second episode.
-        if (m.Success) return new(Number(m, "s"), Number(m, "e"), OptionalNumber(m, "e2") is { } last && last > Number(m, "e") ? last : null);
+        if (m.Success) return new(Number(m, "s"), Number(m, "e"), Ending(m));
         m = WordsEpisode().Match(text);
         if (m.Success) return new(Number(m, "s"), Number(m, "e"));
         m = CrossEpisode().Match(text);
@@ -275,8 +274,11 @@ public static partial class ReleaseName
         // "Show - 2014" is a year, not episode 2014.
         if (m.Groups["e"].Length == 4 && Year().IsMatch(m.Groups["e"].Value)) return null;
         var season = Season(text[..m.Index]);
-        return new(season ?? 1, episode, OptionalNumber(m, "e2"), season is null);
+        return new(season ?? 1, episode, Ending(m), season is null);
     }
+
+    /// <summary>The last of the episodes a file holds; « S01E05-E03 », « 5-01 » say no second one.</summary>
+    private static int? Ending(Match m) => OptionalNumber(m, "e2") is { } last && last > Number(m, "e") ? last : null;
 
     /// <summary>
     /// The name says an episode without its season, in a way no film does: « Show.E05 », « Show.01of11 ». Read by
@@ -307,17 +309,34 @@ public static partial class ReleaseName
     /// </summary>
     public static EpisodeNumber? LeadingEpisode(string fileName, string show)
     {
+        var m = LeadingNumber().Match(AfterTitle(Readable(fileName, out _), show));
+        return m.Success ? new(1, Number(m, "e"), Ending(m), Absolute: true) : null;
+    }
+
+    /// <summary>
+    /// The two numbers a file gives with a dash and nothing else (« 5-01 - Title », « Show - 5-01 »): two episodes in one
+    /// file, or a season and its episode, which only the pack's other files tell (<see cref="MediaPlanner"/>). Null for any other name.
+    /// </summary>
+    public static (int First, int Second)? DashedNumbers(string fileName, string show)
+    {
         var text = Readable(fileName, out _);
+        if (SeasonEpisode().IsMatch(text) || WordsEpisode().IsMatch(text) || CrossEpisode().IsMatch(text)) return null;
+        var m = LeadingNumber().Match(AfterTitle(text, show));
+        if (!m.Success) m = AbsoluteEpisode().Match(text);
+        return m.Success && OptionalNumber(m, "e2") is { } second ? (Number(m, "e"), second) : null;
+    }
+
+    /// <summary>What a file's name says once the show's title is taken off its start.</summary>
+    private static string AfterTitle(string text, string show)
+    {
         var title = Key(show);
         var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         for (var i = 1; title.Length > 0 && i <= words.Length; i++)
         {
             if (Key(string.Join(' ', words[..i])) != title) continue;
-            text = string.Join(' ', words[i..]);
-            break;
+            return string.Join(' ', words[i..]);
         }
-        var m = LeadingNumber().Match(text);
-        return m.Success ? new(1, Number(m, "e"), OptionalNumber(m, "e2"), Absolute: true) : null;
+        return text;
     }
 
     /// <summary>Season of a pack ("Show - S01", "Season 2", "2nd Season"); null when absent or ambiguous (multi-season packs).</summary>

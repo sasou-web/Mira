@@ -15,7 +15,8 @@ public sealed class FileHeldException(string file, Exception? cause = null)
 }
 
 /// <summary>
-/// The files the extension keeps beside the plugins' settings (the home, the guests' links, the series followed…), read.
+/// The files the extension keeps beside the plugins' settings (the home, the guests' links, the series followed…), read;
+/// those Mira for Windows keeps in its profile too (the downloads sorted, « Watch now »'s, the files checked).
 /// One held for an instant is waited for; one still held is said (<see cref="FileHeldException"/>), never taken for a
 /// damaged or an empty one: whoever reads it must then keep nothing and write nothing (<see cref="ReadOnce{T}"/>).
 /// </summary>
@@ -24,11 +25,11 @@ public static class ServerFile
     /// <summary>How long a held file is waited for.</summary>
     public static TimeSpan Patience { get; set; } = TimeSpan.FromSeconds(2);
 
-    /// <summary>The text of the file; null when there is none.</summary>
-    public static string? Read(string? file)
+    /// <summary>The text of the file; null when there is none. <paramref name="patience"/>: how long a held one is waited for (<see cref="Patience"/>).</summary>
+    public static string? Read(string? file, TimeSpan? patience = null)
     {
         if (file is null) return null;
-        var until = Environment.TickCount64 + (long)Patience.TotalMilliseconds;
+        var until = Environment.TickCount64 + (long)(patience ?? Patience).TotalMilliseconds;
         while (true)
         {
             try { return File.ReadAllText(file, Encoding.UTF8); }

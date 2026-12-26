@@ -79,6 +79,9 @@ internal static class BoardTests
                 new("4", "Arcane · S02E07", "", null, true), new("5", "Le Col · S01E01", "", "c1", true), new("6", "arcane · S02E04", "", "e4", true)]);
             Assert(shelf.Select(x => x.Title).SequenceEqual(["Arcane · 3 épisodes", "Flow", "Arcane · S02E07", "Le Col · S01E01"]) && shelf[0].ItemId == "e6",
                 "Rangés : une affiche par série, à la place de son épisode le plus récent ; celui que Jellyfin ajoute encore à part : " + string.Join(" | ", shelf.Select(x => x.Title)));
+            // Two seasons placed at once, whatever language their PC wrote them in, and a double episode: their episodes, not their lines.
+            var packs = RemoteBoard.Shelf([new("1", "Arcane · 9 episodes", "", "s2", true), new("2", "Arcane · 9 épisodes", "", "s1", true), new("3", "Arcane · S03E01-E02", "", "e1", true), new("4", "Le Col · 6 episodes", "", "c", true), new("5", "Flow · 2 · Extra", "", "f", true)]);
+            Assert(packs.Select(x => x.Title).SequenceEqual(["Arcane · 20 épisodes", "Le Col · 6 episodes", "Flow · 2 · Extra"]), "Saisons entières : " + string.Join(" | ", packs.Select(x => x.Title)));
             var present = RemoteBoard.Present([new("1", "Flow", "", "f", true), new("2", "Monogatari Series", "", "m", true), new("3", "Nimona", "", null, true), new("4", "Le Col", "", null, false)], new HashSet<string>(["M"], StringComparer.OrdinalIgnoreCase));
             Assert(present.Select(x => x.Title).SequenceEqual(["Flow", "Nimona", "Le Col"]), "Rangés : un titre que Jellyfin ne trouve plus quitte la liste, ceux sans titre encore restent : " + string.Join(" | ", present.Select(x => x.Title)));
             Assert(RemoteBoard.Latest([new("1", "Flow", "", null, true), new("2", "Nimona", "", null, true), new("3", "Arcane · S02E05", "", null, true), new("4", "Le Col", "", null, true)]) == "Flow, Nimona, Arcane · S02E05…", "Derniers rangés.");
