@@ -41,12 +41,12 @@
     { "order": "", "first": null, "japaneseFirst": false }
   ],
   "french": [
-    { "audio": "jpn,ja,fre,fra,fr,eng,en", "subtitles": "fre,fra,fr,eng,en", "french": true },
-    { "audio": "jpn,ja,eng,en,fre,fra,fr", "subtitles": "eng,en,fre,fra,fr", "french": false },
-    { "audio": "jpn,ja,ger,deu,de,eng,en", "subtitles": "ger,deu,de,eng,en", "french": false },
-    { "audio": "jpn,ja,eng,en", "subtitles": "fre,fra,fr,eng,en", "french": true },
-    { "audio": "fre,fra,fr,eng,en", "subtitles": "eng,en,fre,fra,fr", "french": true },
-    { "audio": "jpn,xyz,fre", "subtitles": "eng", "french": true },
-    { "audio": "jpn,ja", "subtitles": "eng,en,fre,fra,fr", "french": false }
+    { "audio": "jpn,ja,fre,fra,fr,eng,en", "subtitles": "fre,fra,fr,eng,en", "spoken": ["ja", "fr", "en"], "french": true },
+    { "audio": "jpn,ja,eng,en,fre,fra,fr", "subtitles": "eng,en,fre,fra,fr", "spoken": ["ja", "en", "fr"], "french": false },
+    { "audio": "jpn,ja,ger,deu,de,eng,en", "subtitles": "ger,deu,de,eng,en", "spoken": ["ja", "de", "en"], "french": false },
+    { "audio": "jpn,ja,eng,en", "subtitles": "fre,fra,fr,eng,en", "spoken": ["ja", "en"], "french": true },
+    { "audio": "fre,fra,fr,eng,en", "subtitles": "eng,en,fre,fra,fr", "spoken": ["fr", "en"], "french": true },
+    { "audio": "jpn,xyz,fre", "subtitles": "eng", "spoken": ["ja", "fr"], "french": true },
+    { "audio": "jpn,ja", "subtitles": "eng,en,fre,fra,fr", "spoken": ["ja"], "french": false }
   ]
 }

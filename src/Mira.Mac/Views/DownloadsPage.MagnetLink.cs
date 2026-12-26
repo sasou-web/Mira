@@ -205,7 +205,7 @@ public sealed partial class DownloadsPage
         if (_session is not { } session || link.Name is not { Length: > 0 } name || link.LookedFor == name) return;
         link.LookedFor = name;
         var ct = link.Life.Token;
-        var group = ReleaseRanking.Group([new RelayHit(link.Hash, name, 0, 0, 0, "", null)], Shell.Settings.PrefersFrench).FirstOrDefault();
+        var group = ReleaseRanking.Group([new RelayHit(link.Hash, name, 0, 0, 0, "", null)], Shell.Settings.PrefersFrench, spoken: Shell.Settings.SpokenLanguages).FirstOrDefault();
         if (group is null) return;
         try
         {

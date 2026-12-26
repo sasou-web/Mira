@@ -56,6 +56,16 @@ enum TrackLanguages {
         return first(audio) == "fr" || first(subtitles) == "fr" || split(audio).isEmpty && split(subtitles).isEmpty && start == "fr"
     }
 
+    /// The languages listened in (Spoken of Core): those of the audio order, or the first language of a device that never
+    /// chose. A dub alone in any other is never put forward (Releases.foreign).
+    static func spoken(_ audio: String?) -> [String] {
+        let codes = split(audio)
+        guard !codes.isEmpty else { return [start] }
+        var languages: [String] = []
+        for case let language? in codes.map({ two($0) }) where !languages.contains(language) { languages.append(language) }
+        return languages
+    }
+
     /// Whether a Japanese track goes before the others (an anime's original language).
     static func japaneseFirst(_ order: String?) -> Bool { two(split(order).first) == "ja" }
 

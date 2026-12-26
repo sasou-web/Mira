@@ -103,6 +103,10 @@ internal static class SeriesFollowingTests
             // The same language as before, the sources, the size.
             var dub = new[] { Hit(43, "The.Bear.S01E13.FRENCH.1080p.WEB.h264-FW", seeders: 400, category: "tv"), Hit(44, "The.Bear.S01E13.720p.WEB.h264-ETHEL", category: "tv") };
             Assert(SeriesFollowing.Choose(Work(), show, [], dub, null, french: false).Picks.Single().Name == dub[1].Item2.Name && SeriesFollowing.Choose(Work(), show, [], dub, null, french: true).Picks.Single().Name == dub[0].Item2.Name, "A French dub last for tracks in another language");
+            // A dub alone in a language not listened in is never taken by itself, the first time included; the person's own is.
+            var hindi = new[] { Hit(45, "The.Bear.S01E13.1080p.BluRay.Hindi.Dubbed.x264", seeders: 40, category: "tv") }; var both = new[] { hindi[0], Hit(46, "The.Bear.S01E13.1080p.WEB.h264-ETHEL", category: "tv") };
+            Assert(SeriesFollowing.Choose(Work(), show, [], hindi, null, french: false) is { Picks.Count: 0, Note: { Kind: "held", Reason: "language" } } && SeriesFollowing.Choose(Work(), show, [], both, null, french: false).Picks.Single().Name == both[1].Item2.Name
+                && SeriesFollowing.Choose(Work(), show, [], hindi, null, french: false, spoken: ["hi", "en"]).Picks.Count == 1 && SeriesFollowing.Choose(Work(), show, [], hindi, new FollowRelease(null, ["HINDI"], null), french: false).Picks.Count == 1, "A Hindi dub alone");
             var french = SeriesFollowing.Choose(Work(), show, [], [Hit(40, "The.Bear.S01E13.FRENCH.1080p.WEB.h264-FW", category: "tv")], new FollowRelease(null, ["VOSTFR"], null), french: true);
             Assert(french.Picks.Count == 0 && french.Note == new FollowNote("held", "S01E13", "language"), $"Language: {french.Note}");
             Assert(SeriesFollowing.Choose(Work(), show, [], [Hit(41, "The.Bear.S01E13.1080p.WEB.h264-ETHEL", seeders: 1, category: "tv")], null, french: true).Note == new FollowNote("held", "S01E13", "health"), "Too few sources");

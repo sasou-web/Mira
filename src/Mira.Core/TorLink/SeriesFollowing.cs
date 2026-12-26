@@ -90,10 +90,11 @@ public static partial class SeriesFollowing
     /// The releases to take among the results of a check (<paramref name="hits"/>, with the search that found each), what
     /// to say of it, the names learned and the latest episode the library has. <paramref name="names"/>: other names of the
     /// series known on the PC of Jellyfin (<see cref="FromJournal"/>); <paramref name="prefer"/>: the release taken last;
-    /// <paramref name="expected"/>: the episodes TheTVDB says are out (<see cref="FollowSchedule.Out"/>), when known.
+    /// <paramref name="expected"/>: the episodes TheTVDB says are out (<see cref="FollowSchedule.Out"/>), when known;
+    /// <paramref name="spoken"/>: the languages listened in, a dub alone in any other never taken by itself.
     /// </summary>
     public static FollowCheck Choose(WorkFollow follow, FollowedSeries series, IEnumerable<string> names, IReadOnlyList<(string Category, AgentHit Hit)> hits, FollowRelease? prefer, bool french,
-        IReadOnlySet<FollowEpisode>? expected = null)
+        IReadOnlySet<FollowEpisode>? expected = null, IReadOnlyCollection<string>? spoken = null)
     {
         var library = Latest(series.Owned);
         var latestLibrary = Latest([library, follow.Latest]);
@@ -144,7 +145,7 @@ public static partial class SeriesFollowing
             // Both readings possible (« Show - 9 » after S02E03, five episodes in season 1: S02E09 or S02E04): the one TheTVDB says is out.
             if (mapped.Count == 2 && expected is not null && mapped.Where(expected.Contains).ToList() is [var aired]) mapped = [aired];
             if (mapped is not [var episode] || taken.Contains(episode) || refused.Contains(hash) || release.Source == "cam") continue;
-            candidates.Add((episode, new RankedRelease(hit, release, candidates.Count, ReleaseRanking.Score(hit, release, french, category)), found));
+            candidates.Add((episode, new RankedRelease(hit, release, candidates.Count, ReleaseRanking.Score(hit, release, french, category, spoken)), found));
         }
 
         // Over three times the usual size of an episode: a season in one file, or a mistake.
@@ -158,7 +159,7 @@ public static partial class SeriesFollowing
             {
                 var reason = entry.Hit.Size > limit ? "size"
                     : ReleaseRanking.ReportsHealth(entry.Hit.Source) && entry.Hit.Seeders < MinSeeders ? "health"
-                    : !SameLanguage(entry.Release.Languages, prefer?.Languages) ? "language" : null;
+                    : !SameLanguage(entry.Release.Languages, prefer?.Languages) || ReleaseRanking.Foreign(entry.Release, spoken) && prefer?.Languages?.Intersect(entry.Release.Languages).Any() != true ? "language" : null;
                 if (reason is null) fit.Add((entry, found)); else held.Add((byEpisode.Key, Label(byEpisode.Key), reason));
             }
             var best = fit.OrderByDescending(x => prefer?.Group is { } group && string.Equals(x.Entry.Release.Group, group, StringComparison.OrdinalIgnoreCase))

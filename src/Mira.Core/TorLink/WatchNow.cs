@@ -255,7 +255,7 @@ public static class WatchNow
     /// season (numbered without a season: only in the first season), or a pack of its season. The search itself and what
     /// is done with the choice (watched now, or simply downloaded) are the app's.
     /// </summary>
-    public static List<RankedRelease> Choose(WatchNowTarget target, IEnumerable<RelayHit> hits, bool french)
+    public static List<RankedRelease> Choose(WatchNowTarget target, IEnumerable<RelayHit> hits, bool french, IReadOnlyCollection<string>? spoken = null)
     {
         var keys = new[] { target.Title, target.OriginalTitle }.Select(ReleaseRanking.TitleKey).Where(x => x.Length > 0).ToHashSet();
         var category = target.Anime ? "anime" : target.Series ? "tv" : "movies";
@@ -282,7 +282,7 @@ public static class WatchNow
                 if (release.Episode != episode || release.LastEpisode is { } last && last != episode || release.Half is not null) continue;
                 if (release.Season is { } season ? season != (target.Season ?? 1) : (target.Season ?? 1) != 1) continue;
             }
-            fitting.Add(new RankedRelease(hit, release, order++, ReleaseRanking.Score(hit, release, french, hit.Category ?? category)));
+            fitting.Add(new RankedRelease(hit, release, order++, ReleaseRanking.Score(hit, release, french, hit.Category ?? category, spoken)));
         }
         return Candidates(fitting, category, target.Series ? target.Episode : null, target.RuntimeTicks);
     }

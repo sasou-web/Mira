@@ -233,7 +233,7 @@ public partial class MainWindow
         if (_client is not { } client || _demo || link.Name is not { Length: > 0 } name || link.LookedFor == name) return;
         link.LookedFor = name;
         var ct = link.Life.Token;
-        var group = ReleaseRanking.Group([new RelayHit(link.Hash, name, 0, 0, 0, "", null)], _settings.PrefersFrench).FirstOrDefault();
+        var group = ReleaseRanking.Group([new RelayHit(link.Hash, name, 0, 0, 0, "", null)], _settings.PrefersFrench, spoken: _settings.SpokenLanguages).FirstOrDefault();
         if (group is null) return;
         try
         {

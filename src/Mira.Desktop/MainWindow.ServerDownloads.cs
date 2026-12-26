@@ -462,16 +462,16 @@ public partial class MainWindow
         // « Chercher une meilleure version »: only this title, in a better picture than its file.
         if (_upgrade is { } upgrade)
         {
-            var better = TitleUpgrade.Candidates(upgrade, hits);
+            var better = TitleUpgrade.Candidates(upgrade, hits, _settings.SpokenLanguages);
             ServerSearchStatus.Text = better.Count == 0
                 ? L($"Aucune version meilleure que l’actuelle ({TitleUpgrade.Line(TitleUpgrade.Current(upgrade))}) parmi les {hits.Count} résultats pour « {query} ». Réessaie plus tard, ou avec un autre nom.",
                     $"No version better than the current one ({TitleUpgrade.Line(TitleUpgrade.Current(upgrade))}) among the {hits.Count} results for “{query}”. Try again later, or with another name.")
                 : L($"{Count(better.Count, "version meilleure", "versions meilleures", "better version", "better versions")} que l’actuelle, la meilleure en premier.", $"{Count(better.Count, "version meilleure", "versions meilleures", "better version", "better versions")} than the current one, the best first.");
-            foreach (var group in ReleaseRanking.Group(better, _settings.PrefersFrench)) ServerResults.Children.Add(ServerGroupView(searchId, group));
+            foreach (var group in ReleaseRanking.Group(better, _settings.PrefersFrench, spoken: _settings.SpokenLanguages)) ServerResults.Children.Add(ServerGroupView(searchId, group));
             return;
         }
         if (hits.Count == 0) { ServerSearchStatus.Text = L($"Aucun résultat pour « {query} » dans les films, les séries et les animes. Essaie un autre titre.", $"No results for “{query}” in movies, shows and anime. Try another title."); return; }
-        var groups = ReleaseRanking.Group(hits, _settings.PrefersFrench);
+        var groups = ReleaseRanking.Group(hits, _settings.PrefersFrench, spoken: _settings.SpokenLanguages);
         var (versions, titles) = (Count(hits.Count, "version", "versions", "version", "versions"), Count(groups.Count, "titre", "titres", "title", "titles"));
         ServerSearchStatus.Text = L($"{versions} pour « {query} », regroupées en {titles}. La meilleure de chacun en premier.", $"{versions} for “{query}”, grouped into {titles}. The best of each comes first.");
         var views = groups.Select(group => (Group: group, View: ServerGroupView(searchId, group))).ToList();

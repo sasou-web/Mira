@@ -62,6 +62,39 @@ public static partial class ReleaseRanking
     private static readonly Dictionary<string, int> FrenchScore = new() { ["MULTI"] = 8, ["VFF"] = 5, ["VFQ"] = 5, ["VF"] = 5, ["VOSTFR"] = 3 };
     private static readonly Dictionary<string, int> OtherScore = new() { ["MULTI"] = 0, ["VFF"] = -40, ["VFQ"] = -40, ["VF"] = -40, ["VOSTFR"] = -20 };
 
+    /// <summary>
+    /// The other languages a release may be dubbed in: what the page says of it, the code Settings knows it by, the words of
+    /// a name that say so. The first pattern is sure anywhere; the second is also a word of titles (« S02E03.The.Italian »),
+    /// and counts only before a tag. Never subtitles (« Sub ITA »). The same on the iPhone (Releases.dubs).
+    /// </summary>
+    private static readonly (string Label, string Two, string Sure, string Word)[] Dubs =
+    [
+        ("HINDI", "hi", "hindi|hin", ""), ("TAMIL", "ta", "tamil", ""), ("TELUGU", "te", "telugu", ""), ("RUSSIAN", "ru", "rus", "russian"),
+        ("GERMAN", "de", "ger|deutsch", "german"), ("ITALIAN", "it", "ita", "italian"), ("SPANISH", "es", "castellano|latino|español|espanol", "spanish"),
+        ("POLISH", "pl", "pldub|lektor", "polish"), ("PORTUGUESE", "pt", "dublado", "portuguese"), ("UKRAINIAN", "uk", "ukr", "ukrainian"),
+        ("TURKISH", "tr", "", "turkish"), ("CZECH", "cs", "", "czech"), ("HUNGARIAN", "hu", "", "hungarian"), ("DUTCH", "nl", "", "dutch"),
+    ];
+    /// <summary>The original version is there too: « German.DL », « iTA.ENG », « Dual Audio »; or only the subtitles are in other languages.</summary>
+    private const string WithOriginal = "(?<!web[-. ])dl|dual|multi|vo|ov|(?:eng|english|jpn|jap|japanese|kor|korean|chi|chinese)(?![-. ]?subs?)|multi[-. ]?subs?|multiple[-. ]subtitles?";
+    private const string BeforeTag = @"(?=[-. \])]*(?:$|[\[(+/&]|(?:dl|dub|dubbed|audio|dual|aac|e?-?ac-?3|ddp?|dts|truehd|\d{3,4}[pi]|4k|uhd|hdr|blu-?ray|bd|bdrip|brrip|bdremux|remux|web|web-?dl|web-?rip|hdrip|hdtv|dvd|dvdrip|x26[45]|h[. ]?26[45]|hevc|av1|xvid|complete|proper|repack)(?![a-z])))";
+    private const string Subtitled = "[-. ]?sub(?:s|bed|titles?)?(?![a-z])";
+    /// <summary>The only language a release is dubbed in, when its name says one and not the original version; null otherwise.</summary>
+    private static string? DubAlone(string lower)
+    {
+        foreach (var (label, _, sure, word) in Dubs)
+        {
+            var words = new[] { sure, word.Length > 0 ? $"(?<!the[. ])(?:{word}){BeforeTag}" : "" }.Where(x => x.Length > 0);
+            if (Has(lower, $"(?<!subs?[-. ])(?:{string.Join('|', words)})(?!{Subtitled})")) return Has(lower, WithOriginal) ? null : label;
+        }
+        return null;
+    }
+    /// <summary>
+    /// A dub alone in a language that is neither French nor one of <paramref name="spoken"/>, the languages the person listens
+    /// in (<see cref="PlayerSettings.SpokenLanguages"/>): never put forward, nor taken by itself for a show followed (B7-9).
+    /// </summary>
+    public static bool Foreign(ReleaseInfo release, IReadOnlyCollection<string>? spoken) =>
+        Dubs.FirstOrDefault(x => release.Languages.Contains(x.Label)) is { Two: { } two } && spoken?.Contains(two) != true;
+
     // Words a title never goes past: the first of them ends it.
     private static readonly HashSet<string> Tags = new("""
         4k 8k uhd hdr hdr10 hdr10+ hdr10plus dv dovi hlg sdr bluray blu-ray bdrip brrip bdremux remux bd bdmv
@@ -357,6 +390,7 @@ public static partial class ReleaseRanking
         if (Has(lower, "vfq")) languages.Add("VFQ");
         if (!languages.Any(x => x is "VFF" or "VFQ") && Has(lower, "french|vfi|vf")) languages.Add("VF");
         if (Has(lower, "vostfr|subfrench")) languages.Add("VOSTFR");
+        if (languages.Count == 0 && DubAlone(lower) is { } dub) languages.Add(dub);
 
         return new(title, year, alternate, season, episode, lastEpisode, absolute, pack, resolution, source, codec, Has(lower, "10-?bits?|hi10p?|main10"),
             vision ? (hdr is null ? "DV" : $"DV {hdr}") : hdr, languages, group, Has(lower, "repack|proper|rerip"), lead.Success, half, pack && season is null && episode is null ? seasons : null);
@@ -404,12 +438,14 @@ public static partial class ReleaseRanking
 
     /// <summary>
     /// How good a result is for us, the higher the better. <paramref name="french"/>: the tracks are wanted in French
-    /// (<see cref="PlayerSettings.PrefersFrench"/>); otherwise a French dub never goes before the original version.
+    /// (<see cref="PlayerSettings.PrefersFrench"/>); otherwise a French dub never goes before the original version. Nor does
+    /// one in any other language, but for those of <paramref name="spoken"/> (<see cref="Foreign"/>).
     /// </summary>
-    public static int Score(RelayHit hit, ReleaseInfo release, bool french, string? category = null)
+    public static int Score(RelayHit hit, ReleaseInfo release, bool french, string? category = null, IReadOnlyCollection<string>? spoken = null)
     {
         var score = (release.Resolution is { } r && ResolutionScore.TryGetValue(r, out var rs) ? rs : 12) + (release.Source is { } s ? SourceScore[s] : 5);
         score += release.Languages.Select(x => (french ? FrenchScore : OtherScore).GetValueOrDefault(x)).DefaultIfEmpty(0).Max();
+        if (Foreign(release, spoken)) score -= 40;
         if (release.Repack) score += 1;
         if (release.Codec == "AV1") score -= 2;
         if (release.Codec == "XviD") score -= 4;
@@ -476,9 +512,9 @@ public static partial class ReleaseRanking
     /// and year of the search for films. A film whose name gives no year is the film of that name when only one year has it.
     /// Titles whose best release no one shares come last.
     /// </summary>
-    public static List<ReleaseGroup> Group(IEnumerable<RelayHit> hits, bool french, string? category = null)
+    public static List<ReleaseGroup> Group(IEnumerable<RelayHit> hits, bool french, string? category = null, IReadOnlyCollection<string>? spoken = null)
     {
-        var entries = hits.Select((hit, order) => { var release = Parse(hit.Name); return new RankedRelease(hit, release, order, Score(hit, release, french, category)); }).ToList();
+        var entries = hits.Select((hit, order) => { var release = Parse(hit.Name); return new RankedRelease(hit, release, order, Score(hit, release, french, category, spoken)); }).ToList();
         var names = new Dictionary<string, string>();
         foreach (var entry in entries)
         {

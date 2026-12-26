@@ -188,7 +188,9 @@ internal static class LanguageTests
             {
                 var settings = new PlayerSettings { AudioLanguage = row!["audio"]!.GetValue<string>(), SubtitleLanguage = row["subtitles"]!.GetValue<string>() };
                 Assert(settings.PrefersFrench == row["french"]!.GetValue<bool>(), $"In French: « {settings.AudioLanguage} », « {settings.SubtitleLanguage} »");
+                Assert(settings.SpokenLanguages.SequenceEqual(row["spoken"]!.AsArray().Select(x => x!.GetValue<string>())), $"Listened in: « {settings.AudioLanguage} »: {string.Join(",", settings.SpokenLanguages)}");
             }
+            Assert(new PlayerSettings { AudioLanguage = "" }.SpokenLanguages is ["fr"], "No order: Mira's language");
             Assert(new PlayerSettings { AudioLanguage = "", SubtitleLanguage = "" }.PrefersFrench, "Both orders emptied: Mira's language, French here");
             Assert(!TrackLanguages.IsSubtitleChoice("eng,en") && !TrackLanguages.IsAudioChoice("jpn,ja,ger,deu,de"), "An order no choice writes stays custom on Windows");
             // A German Windows in English: German first, then English; the order of an English device unchanged.

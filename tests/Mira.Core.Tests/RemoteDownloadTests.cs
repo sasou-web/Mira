@@ -68,7 +68,8 @@ internal static class RemoteDownloadTests
             foreach (var search in fixture.RootElement.GetProperty("ranked").EnumerateArray())
             {
                 var hits = search.GetProperty("hits").EnumerateArray().Select(x => new RelayHit(x[0].GetString()!, x[1].GetString()!, x[2].GetInt64(), x[3].GetInt32(), 0, x[4].GetString()!, null, x.GetArrayLength() > 5 ? x[5].GetString() : null)).ToList();
-                var found = ReleaseRanking.Group(hits, !search.TryGetProperty("french", out var french) || french.GetBoolean(), search.GetProperty("category").GetString()).Select(g => $"{g.Title} | {g.Label} | {g.Best.Hit.Id} | {string.Join(",", g.Others.Select(x => x.Hit.Id))}{(g.Category is { } kind ? " | " + kind : "")}");
+                var found = ReleaseRanking.Group(hits, !search.TryGetProperty("french", out var french) || french.GetBoolean(), search.GetProperty("category").GetString(),
+                    search.TryGetProperty("spoken", out var spoken) ? [.. spoken.EnumerateArray().Select(x => x.GetString()!)] : null).Select(g => $"{g.Title} | {g.Label} | {g.Best.Hit.Id} | {string.Join(",", g.Others.Select(x => x.Hit.Id))}{(g.Category is { } kind ? " | " + kind : "")}");
                 var expected = search.GetProperty("groups").EnumerateArray().Select(g => $"{g[0].GetString()} | {g[1].GetString()} | {g[2].GetString()} | {string.Join(",", g[3].EnumerateArray().Select(x => x.GetString()))}{(g.GetArrayLength() > 4 ? " | " + g[4].GetString() : "")}");
                 Assert(found.SequenceEqual(expected), "Groups: " + string.Join(" ; ", found));
             }
