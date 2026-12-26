@@ -2684,6 +2684,39 @@ internal static class LibraryTests
             }
             Assert(OfflineCopies.Erase([root, other], connection) && OfflineCopies.List([root, other], connection).Count == 0 && !Directory.Exists(OfflineCopies.AccountFolder(root, connection)), "Erased with the account");
         });
+        await Test("Sur ce PC : « vu » et favori changés dans Mira restent sur la copie, page relue ou Mira relancée (B1-7)", () =>
+        {
+            var root = Path.Combine(testRoot, "offline-marks"); var connection = new Connection("http://nas:8096/", "user-1", "Alice", "token", "device-1");
+            static MediaSource File(string id) => new() { Id = id, Container = "mkv", Size = 100 };
+            MediaItem Episode(int number) => new() { Id = "e" + number, Name = "Episode " + number, Type = "Episode", SeriesId = "show", ParentIndexNumber = 1, IndexNumber = number, UserData = new() { PlaybackPositionTicks = number * 1000 } };
+            var film = OfflineCopies.Plan(root, connection, new MediaItem { Id = "film", Name = "Dune", Type = "Movie", PartCount = 2, UserData = new() { PlaybackPositionTicks = 5000 } }, File("src"), DateTimeOffset.UnixEpoch,
+                [(new MediaItem { Id = "film-2", Name = "Dune", Type = "Video", UserData = new() { PlaybackPositionTicks = 700 } }, File("src-2"))]);
+            foreach (var number in new[] { 1, 2 }) OfflineCopies.Plan(root, connection, Episode(number), File("f" + number), DateTimeOffset.UnixEpoch);
+            var copies = OfflineCopies.List([root], connection); Assert(copies.Count == 3, "Three titles kept: " + copies.Count);
+            string State(IEnumerable<OfflineCopy> list) => string.Join(" ", list.OrderBy(x => x.Item.Id).SelectMany(x => x.Parts.Prepend(x)).Select(x => $"{x.Item.Id}:{(x.Item.UserData.Played ? "seen" : "new")}@{x.Item.UserData.PlaybackPositionTicks}{(x.Item.UserData.IsFavorite ? "*" : "")}"));
+
+            OfflineCopies.Mark(copies, "film", played: true); OfflineCopies.Mark(copies, "e2", favorite: true);
+            const string first = "e1:new@1000 e2:new@2000* film:seen@0 film-2:seen@0";
+            Assert(State(copies) == first, "The page open now: " + State(copies));
+            Assert(State(OfflineCopies.List([root], connection)) == first, "Read again: " + State(OfflineCopies.List([root], connection)));
+            // A whole series marked: every episode kept, its heart only on itself.
+            OfflineCopies.Mark(copies, "show", played: true, favorite: true); OfflineCopies.Mark(copies, "film", played: false); OfflineCopies.Mark(copies, "other", played: true);
+            const string second = "e1:seen@0 e2:seen@0* film:new@0 film-2:new@0";
+            Assert(State(copies) == second && State(OfflineCopies.List([root], connection)) == second, $"The series: {State(copies)} | {State(OfflineCopies.List([root], connection))}");
+            // The rest of the manifest is the disk's: a copy finished since the list was read stays finished.
+            var folder = copies.Single(x => x.Item.Id == "e1").Folder;
+            System.IO.File.WriteAllBytes(Path.Combine(folder, "video.mkv"), new byte[100]); OfflineCopies.Save(OfflineCopies.Read(folder)! with { Complete = true });
+            OfflineCopies.Mark(copies, "e1", played: false);
+            Assert(OfflineCopies.Read(folder) is { Complete: true, Item.UserData.Played: false }, "Finished meanwhile: not fetched again");
+            // The one on its way writes its manifest when it ends: with the mark made meanwhile.
+            var coming = OfflineCopies.Read(copies.Single(x => x.Item.Id == "film").Folder)!; var ending = coming with { Complete = true };
+            OfflineCopies.Mark([coming], "film", favorite: true); OfflineCopies.Save(ending);
+            Assert(OfflineCopies.Read(coming.Folder) is { Item.UserData.IsFavorite: true }, "Marked while it was coming");
+            // Its folder gone (a drive unplugged): the page still follows, nothing thrown.
+            Directory.Delete(film.Folder, recursive: true); OfflineCopies.Mark(copies, "film", played: true);
+            Assert(copies.Single(x => x.Item.Id == "film").Item.UserData.Played && !Directory.Exists(film.Folder), "Drive unplugged");
+            return Task.CompletedTask;
+        });
         await Test("Place libre : celle du disque du dossier lui-même, disque monté dans un dossier compris (« /Volumes/Disque », lecteur monté dans C:\\…), jamais celle de la racine du chemin", () =>
         {
             var notYet = Path.Combine(testRoot, "free-space", "pas", "encore");

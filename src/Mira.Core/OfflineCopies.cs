@@ -133,9 +133,41 @@ public static class OfflineCopies
     public static void Save(OfflineCopy copy)
     {
         var path = Path.Combine(copy.Folder, Manifest); var temporary = path + ".tmp";
-        System.IO.File.WriteAllText(temporary, JsonSerializer.Serialize(copy, Options));
-        System.IO.File.Move(temporary, path, overwrite: true);
+        lock (Manifests)
+        {
+            System.IO.File.WriteAllText(temporary, JsonSerializer.Serialize(copy, Options));
+            System.IO.File.Move(temporary, path, overwrite: true);
+        }
     }
+    /// <summary>
+    /// « Watched » (from the start next time) or a favourite changed in Mira, kept with the copies too: their details date from
+    /// when they were kept, and the page drawn from them undid the mark at once (B1-7). <paramref name="copies"/>: the app's
+    /// own list, which follows at once, then the manifests. <paramref name="id"/>: a title, or a series for its episodes
+    /// watched. Null leaves it. Writes on the disk: not from the interface's thread.
+    /// </summary>
+    public static void Mark(IEnumerable<OfflineCopy> copies, string id, bool? played = null, bool? favorite = null)
+    {
+        foreach (var copy in copies.ToList())
+        {
+            var own = copy.Item.Id == id;
+            if (!own && (played is null || copy.Item.SeriesId != id)) continue;
+            // The files of a title in several parts are watched with it.
+            foreach (var file in copy.Parts.Prepend(copy))
+            {
+                Put(file);
+                lock (Manifests)
+                    try { if (ReadOne(file.Folder) is { } read) { Put(read); Save(read); } }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            void Put(OfflineCopy file)
+            {
+                if (played is { } seen) { file.Item.UserData.Played = seen; file.Item.UserData.PlaybackPositionTicks = 0; }
+                if (own && favorite is { } liked) file.Item.UserData.IsFavorite = liked;
+            }
+        }
+    }
+    /// <summary>One manifest written at a time: a copy ending while it is marked must not lose its end, nor the mark.</summary>
+    private static readonly Lock Manifests = new();
     /// <summary>
     /// Removes a copy and its folder. False when a file is still in use (playing, or open in another program): the copy then
     /// still reads (<see cref="Read"/>), to be listed and removed later.
