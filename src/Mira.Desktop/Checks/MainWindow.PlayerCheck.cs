@@ -14,6 +14,7 @@ public partial class MainWindow
     // Explicit integration fixture; only synthetic local media, a separate profile, and demo mode.
     private async Task RunPlayerCheckAsync()
     {
+        if (Environment.GetEnvironmentVariable("MIRA_SOAK") == "night") { await RunNightAsync(); return; }
         var index = Array.IndexOf(_args, "--player-check"); var output = Path.GetFullPath(_args[index + 1]); Directory.CreateDirectory(output);
         var checks = new List<string>();
         void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); checks.Add("PASS " + message); }
