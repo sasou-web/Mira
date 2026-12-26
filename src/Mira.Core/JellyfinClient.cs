@@ -801,7 +801,14 @@ public sealed partial class JellyfinClient : IDisposable
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return (SubtitleDeleted.Refused, streams);
         if (response.StatusCode == HttpStatusCode.InternalServerError) return (SubtitleDeleted.NotDeleted, streams);
         await CheckAsync(response);
-        return (SubtitleDeleted.Deleted, BesideSubtitles.Without(streams, file));
+        return (SubtitleDeleted.Deleted, await SinceAsync() ?? BesideSubtitles.Without(streams, file));
+        // Jellyfin answers once it has read the title again: its own numbers, which one file gone does not always lower
+        // (pictures in two files, .idx and .sub: the other is listed in its place). Worked out only when it cannot be read.
+        async Task<IReadOnlyList<MediaStream>?> SinceAsync()
+        {
+            try { return await StreamsAsync(itemId, sourceId, ct) is { Count: > 0 } now && !now.Any(s => s.IsExternal && s.Path == path) ? now : null; }
+            catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException or JsonException) { return null; }
+        }
     }
     /// <summary>The subtitle extensions installed on Jellyfin (« Open Subtitles »); empty without one, or for an account that may not use them.</summary>
     public async Task<IReadOnlyList<string>> SubtitleProvidersAsync(CancellationToken ct = default)
@@ -888,6 +895,12 @@ public sealed partial class JellyfinClient : IDisposable
     /// <summary>The address mpv reads a title's subtitle file from (with <see cref="AuthorizationHeader"/>), in its own format.</summary>
     public Uri SubtitleUri(string itemId, string sourceId, MediaStream subtitle) => new(_http.BaseAddress!,
         $"Videos/{Uri.EscapeDataString(itemId)}/{Uri.EscapeDataString(sourceId)}/Subtitles/{subtitle.Index}/0/Stream.{JellyfinSubtitles.Extension(subtitle.Codec)}");
+    /// <summary>Whether Jellyfin serves the file at <paramref name="path"/>, its content left unread.</summary>
+    internal async Task<bool> ServesAsync(string path, CancellationToken ct)
+    {
+        try { using var response = await _http.GetAsync(ServerUri(path), HttpCompletionOption.ResponseHeadersRead, ct); return response.IsSuccessStatusCode; }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException) { return false; }
+    }
     /// <summary>A title's streams as Jellyfin lists them now: those of <paramref name="sourceId"/>, else of its own file (<see cref="MediaSource.Own"/>).</summary>
     public async Task<IReadOnlyList<MediaStream>> StreamsAsync(string itemId, string? sourceId, CancellationToken ct = default)
     {

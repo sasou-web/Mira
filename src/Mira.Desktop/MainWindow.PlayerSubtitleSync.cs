@@ -91,9 +91,14 @@ public partial class MainWindow
         SubtitleDelayReset.Content = DelayLabel(mpv.Number("sub-delay"));
     }
 
-    /// <summary>Where Jellyfin serves the file on screen now: another file deleted moved its number, and the address mpv read it from is another track's.</summary>
-    private Uri? BesideAddress(MpvClient mpv) => _client is { } client && _session is { Item: { } item, Source: { } source } && _besideSubtitles.Of(mpv.Get("current-tracks/sub/id")) is { } path
-        && source.MediaStreams.FirstOrDefault(s => s.IsExternal && s.Path == path) is { } stream ? client.SubtitleUri(item.Id, source.Id, stream) : null;
+    /// <summary>Where Jellyfin serves the file on screen now: another file added or deleted moved its number, and the address mpv read it from is another track's.</summary>
+    private Uri? BesideAddress(MpvClient mpv)
+    {
+        if (_client is not { } client || _session is not { Item: { } item, Source: { } source }) return null;
+        var track = mpv.Get("current-tracks/sub/id");
+        if (_converted is { Stream.Burned: null } converted && converted.Shown(track) is { } index && converted.Path(index) is { } own) return client.ServerUri(own);
+        return _besideSubtitles.Of(track) is { } path && source.MediaStreams.FirstOrDefault(s => s.IsExternal && s.Path == path) is { } stream ? client.SubtitleUri(item.Id, source.Id, stream) : null;
+    }
     /// <summary>A subtitle file deleted from Jellyfin: what « Sync the season » kept, under the numbers the tracks have now.</summary>
     private void RenumberKeptSync(IReadOnlyList<MediaStream> before, IReadOnlyList<MediaStream> now)
     {

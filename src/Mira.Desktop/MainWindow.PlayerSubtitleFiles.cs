@@ -105,6 +105,32 @@ public partial class MainWindow
         if (details.IsVisible) Accessible.Say(details); else SaySubtitle(failed, 8, true, generation);
     }
     /// <summary>
+    /// The title's tracks as Jellyfin numbers them <paramref name="now"/>, a subtitle file added or deleted beside it: each
+    /// one known here by its number takes the new one (the menu, « C », the timings kept), else another language's comes.
+    /// </summary>
+    private void RenumberTracks(IReadOnlyList<MediaStream> now)
+    {
+        var before = _session.Source?.MediaStreams ?? [];
+        int? Now(int? index) => index is { } known ? BesideSubtitles.IndexNow(before, now, known) : null;
+        _convertedBeforeOff = Now(_convertedBeforeOff); RenumberKeptSync(before, now);
+        if (_converted is { } converted && _session.Item is { } item)
+        {
+            _textChosen = Now(_textChosen); _converted = converted.Renumbered(item.Id, now); _stream = _converted.Stream; now = _stream.Source.MediaStreams;
+        }
+        _session.Renumbered(now);
+    }
+    /// <summary>
+    /// A subtitle file just kept on Jellyfin: listed first, it moved the number of every other track. Read again rather
+    /// than worked out; not read (Jellyfin out of reach), the numbers stay those of the stream opened.
+    /// </summary>
+    private async Task ReadTracksAgainAsync(JellyfinClient client, string itemId, string? sourceId, int generation)
+    {
+        IReadOnlyList<MediaStream> now;
+        try { now = await client.StreamsAsync(itemId, sourceId, _connectionLifetime.Token); }
+        catch (Exception e) when (IsExpected(e)) { return; }
+        if (generation == _playGeneration && _mpv is not null && !_recovering && now.Count > 0) RenumberTracks(now);
+    }
+    /// <summary>
     /// The file is gone from Jellyfin (<paramref name="now"/>: its tracks since, each after it one number lower): its track
     /// goes from the player, the subtitles off when it was the one showing. A conversion is opened again where it is: Jellyfin
     /// reads its audio track by the number in its address, which is another track's now.
@@ -118,19 +144,20 @@ public partial class MainWindow
         var gone = _besideSubtitles.Forget(path);
         foreach (var track in gone) mpv.TryCommand("sub-remove", track);
         if (_subtitlesBeforeOff is { } off && gone.Contains(off)) _subtitlesBeforeOff = null;
+        int? Now(int? index) => index is { } known ? BesideSubtitles.IndexNow(before, now, known) : null;
+        // The timing « Sync the season » gave that file goes with it, before the tracks change number.
+        var closed = shown is { } seen && Now(seen) is null; if (closed) mpv.Set("sid", "no");
+        if (closed || sid is not null && gone.Contains(sid)) ApplyKeptSync();
+        RenumberTracks(now);
         if (converted is not null)
         {
             _subtitleAsk = null; PlayerOptionsPopup.IsOpen = false;
             if (_recovering || !_loaded) return;
-            int? Now(int? index) => index is { } known ? BesideSubtitles.IndexNow(before, now, known) : null;
             var text = shown is { } index && !converted.IsPicture(index) ? Now(index) : loaded is null ? null : now.FirstOrDefault(s => s.IsExternal && s.Path == loaded)?.Index;
             try { await ReopenStreamAsync(audio: Now(converted.Stream.Audio), burn: Now(converted.Stream.Burned) ?? -1, text: text ?? (_besideSubtitles.Shown(sid).File is null ? -1 : null), always: true); }
             catch (Exception ex) when (IsExpected(ex)) { EndReopenLoading(); ShowPlayerStatus(Friendly(ex), 6); }
             return;
         }
-        // The timing « Sync the season » gave that file goes with it, before the tracks change number.
-        if (sid is not null && gone.Contains(sid)) ApplyKeptSync();
-        _session.Renumbered(now); RenumberKeptSync(before, now);
         if (!PlayerOptionsPopup.IsOpen || TracksMenu.Visibility != Visibility.Visible && SubtitleLookMenu.Visibility != Visibility.Visible && SubtitleSearchMenu.Visibility != Visibility.Visible) return;
         // Under « Look » or the search too, gone to while Jellyfin deleted it: their way back only shows the list again.
         _menuBuilding = true;
