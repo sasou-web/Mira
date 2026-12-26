@@ -453,11 +453,13 @@ public sealed partial class BrowsePage : Page
     public override async Task RefreshAsync()
     {
         // Opened while Jellyfin was silent (Mira opened at sign-in before it, the network still down): its libraries,
-        // genres and languages once it answers again.
-        await Task.WhenAll(_choicesLoaded ? Task.CompletedTask : LoadChoicesAsync(), ReloadAsync(keep: true), LoadPickUpAsync());
+        // genres and languages once it answers again. And again once Jellyfin said its library changed.
+        await Task.WhenAll(_choicesLoaded && _choicesAt == Shell.Session?.LibraryChanges ? Task.CompletedTask : LoadChoicesAsync(), ReloadAsync(keep: true), LoadPickUpAsync());
     }
     /// <summary>The libraries, genres, years and languages Jellyfin offers this page (false until it answered them all).</summary>
     private bool _choicesLoaded;
+    /// <summary>The library's changes known as they were asked (<see cref="Session.LibraryChanges"/>).</summary>
+    private int _choicesAt;
     /// <summary>The choices being asked (a refresh may ask again while the first answer comes).</summary>
     private int _choicesPending;
     /// <summary>For the self-check: the libraries, genres and years still being asked for.</summary>
@@ -472,6 +474,7 @@ public sealed partial class BrowsePage : Page
     private async Task LoadChoicesAsync(Session session)
     {
         // Asked together, and with the grid.
+        var at = session.LibraryChanges;
         var libraries = session.Client.LibrariesAsync();
         // The genres and years of this page's titles only: a series' genre on Films gave an empty page.
         var options = session.Client.FiltersAsync(_kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", _ => "Movie,Series" });
@@ -489,10 +492,15 @@ public sealed partial class BrowsePage : Page
             if (!ReferenceEquals(Shell.Session, session)) return;
             // The library chosen meanwhile stays chosen; gone from Jellyfin, the list goes back to all of them.
             var kept = Library is { } id && _saga is null ? id : null;
+            // The same as before: left as it is, its list may be open.
+            var same = _library.ItemCount > 0 && _openedLibrary is null && found.Select(x => (x.Id, x.Name)).SequenceEqual(_libraries.Select(x => (x.Id, x.Name)));
             _libraries = found; _openedLibrary = null;
             _filling = true;
-            _library.Items.Clear(); _library.Items.Add(L("Toutes les bibliothèques", "All libraries")); foreach (var library in _libraries) _library.Items.Add(library.Name);
-            _library.SelectedIndex = kept is null ? 0 : _libraries.FindIndex(x => x.Id == kept) + 1;
+            if (!same)
+            {
+                _library.Items.Clear(); _library.Items.Add(L("Toutes les bibliothèques", "All libraries")); foreach (var library in _libraries) _library.Items.Add(library.Name);
+                _library.SelectedIndex = kept is null ? 0 : _libraries.FindIndex(x => x.Id == kept) + 1;
+            }
             _libraryField.IsVisible = _person is null && _saga is null && _studio is null && !_collections && _libraries.Count > 1;
             _filling = false;
             if (kept is not null && _library.SelectedIndex == 0) { ShowTools(); _ = ReloadAsync(); }
@@ -506,27 +514,34 @@ public sealed partial class BrowsePage : Page
             // longer names them: the grid on screen is filtered on them.
             var (genreKept, namesKept) = (_genre.SelectedIndex > 0 ? _genre.SelectedItem as string : null, Query.Genre);
             var yearKept = _year.SelectedIndex > 0 ? _year.SelectedItem as string : null;
-            _filling = true;
-            _genre.Items.Clear(); _year.Items.Clear(); _genreNames.Clear();
-            _genre.Items.Add(L("Tous", "All")); session.Genres.UnionWith(filters.Genres);
+            session.Genres.UnionWith(filters.Genres);
             // One line per label, as on Windows: a library read in French and in English has « Comédie » and « Comedy ».
+            List<string> genres = [L("Tous", "All")], years = [L("Toutes", "All"), .. filters.Years.OrderDescending().Select(x => x.ToString())];
+            _genreNames.Clear();
             foreach (var same in GenreGroups.FromNames(filters.Genres).GroupBy(x => x.Label, StringComparer.CurrentCultureIgnoreCase))
             {
-                _genre.Items.Add(same.Key); _genreNames[same.Key] = string.Join('|', same.SelectMany(x => x.Value.Split('|')).Distinct(StringComparer.Ordinal));
+                genres.Add(same.Key); _genreNames[same.Key] = string.Join('|', same.SelectMany(x => x.Value.Split('|')).Distinct(StringComparer.Ordinal));
             }
-            _year.Items.Add(L("Toutes", "All")); foreach (var year in filters.Years.OrderDescending()) _year.Items.Add(year.ToString());
-            _genre.SelectedIndex = 0; _year.SelectedIndex = 0;
-            if (genreKept is not null) { if (_genreNames.TryAdd(genreKept, namesKept!)) _genre.Items.Add(genreKept); _genre.SelectedItem = genreKept; }
-            if (yearKept is not null) { if (!_year.Items.Contains(yearKept)) _year.Items.Add(yearKept); _year.SelectedItem = yearKept; }
-            _filling = false;
-            BuildGenreChips();
+            if (genreKept is not null && _genreNames.TryAdd(genreKept, namesKept!)) genres.Add(genreKept);
+            if (yearKept is not null && !years.Contains(yearKept)) years.Add(yearKept);
+            // The same as before: left as they are, their list may be open and a chip under the keyboard.
+            if (!_genre.Items.OfType<string>().SequenceEqual(genres) || !_year.Items.OfType<string>().SequenceEqual(years))
+            {
+                _filling = true;
+                _genre.Items.Clear(); _year.Items.Clear();
+                foreach (var genre in genres) _genre.Items.Add(genre);
+                foreach (var year in years) _year.Items.Add(year);
+                _genre.SelectedIndex = genreKept is null ? 0 : Math.Max(0, genres.FindIndex(x => string.Equals(x, genreKept, StringComparison.CurrentCultureIgnoreCase))); _year.SelectedIndex = yearKept is null ? 0 : years.IndexOf(yearKept);
+                _filling = false;
+                BuildGenreChips();
+            }
             // Opened from a title's page under the one name it had: its other names are known now, with the titles under them.
             if (genreKept is not null && Query.Genre != namesKept) _ = ReloadAsync();
         }
         catch (Exception ex) when (Errors.Expected(ex)) { _filling = false; loaded = false; }
         try { var known = await version; if (ReferenceEquals(Shell.Session, session)) FillChoices(known); }
         catch (Exception ex) when (Errors.Expected(ex)) { loaded = false; }
-        _choicesLoaded = loaded && ReferenceEquals(Shell.Session, session);
+        _choicesLoaded = loaded && ReferenceEquals(Shell.Session, session); _choicesAt = at;
     }
 
     /// <summary>Chips shown before « Plus de genres », which opens the filters at Genre (ChipGenres on Windows).</summary>

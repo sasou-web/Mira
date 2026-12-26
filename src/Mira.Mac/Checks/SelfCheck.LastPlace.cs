@@ -61,6 +61,12 @@ public static partial class SelfCheck
                 var told = window.Player?.FailureText ?? "rien";
                 check(told.Contains(Lang.L("gardé sur ce Mac", "kept on this Mac")), "« Sur ce Mac » : le fichier parti et Jellyfin muet, le lecteur parle du fichier", told);
                 mock.Unreachable = false; await window.StopPlaybackAsync(); File.Move(copy.VideoPath + ".away", copy.VideoPath); await window.RetryForCheck();
+                // « Watched » from its menu there: the mark stays, in the copy too, which draws the page without Jellyfin.
+                window.Go("offline"); await Until(() => Card() is not null, 5);
+                mock.Places["movie-3"] = (0, true, DateTimeOffset.UtcNow);
+                if (Card() is { } seen) await window.SetPlayedAsync(seen, true);
+                var marked = await Until(() => Card() is { UserData.Played: true }, 5); var kept = OfflineCopies.Read(copy.Folder);
+                check(marked && kept is { Item.UserData: { Played: true, PlaybackPositionTicks: 0 } }, what + "« Vu » choisi depuis « Sur ce Mac » y reste", $"affiché {marked}, copie {kept?.Item.UserData.Played}");
                 await window.ForgetOfflineAsync([copy]);
             }
             else check(false, what + "un film gardé sur ce Mac", window.NoticeText ?? "");

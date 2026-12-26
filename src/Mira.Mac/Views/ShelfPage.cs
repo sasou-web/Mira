@@ -309,7 +309,7 @@ public sealed class ShelfPage : Page
         if (_watchedBusy || _titles.Count == 0) return; _watchedBusy = true;
         var played = !_titles.All(CollectionShelf.Watched);
         // One request for all its titles: Jellyfin marks each one of a collection (UserPlayedItems on a BoxSet, checked on 12.1).
-        try { ShowState(_watched, "watched", played, "", ""); await Shell.SetPlayedAsync(_box, played); ShowWatched(_titles); }
+        try { ShowState(_watched, "watched", played, "", ""); await Shell.SetPlayedAsync(_box, played, _titles); ShowWatched(_titles); }
         finally { _watchedBusy = false; }
     }
     private void MoreMenu(Button button)

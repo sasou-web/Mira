@@ -154,6 +154,7 @@ public sealed class MoveSection
             end.Children.Add(Note(L($"Créés sans mot de passe connu : {string.Join(", ", result.Created)}. Donne-leur un mot de passe dans Sécurité, une fois connecté à {toName}.", $"Made with a password nobody knows: {string.Join(", ", result.Created)}. Give them one in Security, once signed in to {toName}."), top: 0));
         if (result.Failed.Count > 0)
             end.Children.Add(Note(L($"Pas emportés : {string.Join(", ", result.Failed)} ({toName} a refusé de créer ces comptes).", $"Not carried: {string.Join(", ", result.Failed)} ({toName} refused to make these accounts)."), problem: true, top: 8));
+        if (ServerMigration.UnseenLine(result, toName) is { } unseen) end.Children.Add(Note(unseen, top: 8));
         await _shell.CardAsync(L($"Tout est sur {toName}", $"Everything is on {toName}"),
             L($"{Count(result.Accounts, "compte", "comptes", "account", "accounts")}, {Count(result.Titles, "titre mis à jour", "titres mis à jour", "title updated", "titles updated")}, {Count(result.Collections, "collection", "collections", "collection", "collections")}. Ce serveur n’a pas changé.",
               $"{Count(result.Accounts, "compte", "comptes", "account", "accounts")}, {Count(result.Titles, "titre mis à jour", "titres mis à jour", "title updated", "titles updated")}, {Count(result.Collections, "collection", "collections", "collection", "collections")}. This server is unchanged."),
