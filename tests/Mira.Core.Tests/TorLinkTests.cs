@@ -1253,6 +1253,83 @@ internal static class TorLinkTests
             Directory.CreateDirectory(Path.GetDirectoryName(better)!); File.WriteAllBytes(better, new byte[3]);
             Assert(In(libraries) == true, "A better version there");
         });
+        await Test("TorLink : un titre supprimé pendant que ses bonus arrivent n’en reçoit plus, et ne retient pas ceux des autres", async () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-gone-extras"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));
+            var downloads = Path.Combine(dir, "downloads"); var films = Path.Combine(dir, "FILMS"); var profile = Path.Combine(dir, "profile");
+            foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, films }) Directory.CreateDirectory(folder);
+            File.WriteAllText(state.ConfigFile, JsonSerializer.Serialize(new { downloadDir = downloads }));
+            using var torlink = new TorLinkPlacement(state, new TorLinkImporter(profile)); var importer = torlink.Importer;
+            var names = new[] { "Other.Film.2006.1080p", "Third.Film.2007.1080p", "Big.Film.2005.1080p" }; string Id(int n) => new((char)('a' + n), 40);
+            string Folder(int n) => Path.Combine(films, new[] { "Other Film (2006)", "Third Film (2007)", "Big Film (2005)" }[n]);
+            int Extras(int n) => Directory.Exists(Path.Combine(Folder(n), "Extras")) ? Directory.GetFiles(Path.Combine(Folder(n), "Extras")).Length : 0;
+            for (var n = 0; n < 3; n++)
+            {
+                Directory.CreateDirectory(Path.Combine(downloads, names[n], "Extras")); File.WriteAllBytes(Path.Combine(downloads, names[n], names[n] + ".mkv"), new byte[100]);
+                for (var i = 1; i <= 9; i++) File.WriteAllBytes(Path.Combine(downloads, names[n], "Extras", $"Making of {i}.mkv"), new byte[10]);
+            }
+            File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(names.Select((name, n) => new { id = Id(n), name, source = "yts", sizeBytes = 190, dir = downloads, completedAt = importer.Baseline.AddSeconds(5 + n).ToUnixTimeMilliseconds() })));
+            await importer.ProcessAsync(state, new MediaLibraries(films, null, null), ImportMode.Share, automatic: true);
+            for (var n = 0; n < 3; n++) { Assert(Extras(n) == 4 && importer.Find(Id(n))!.Extras!.Operations.Count == 5, "First batch of " + names[n]); importer.MarkAvailable(Id(n), "film" + n); }
+
+            // Jellyfin no longer has the one deleted, nor the third under the id Mira knows (it made it again): 404 for both.
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request => Task.FromResult(request.RequestUri!.AbsolutePath == "/Items/film0/SpecialFeatures"
+                ? JsonResponse(Directory.GetFiles(Path.Combine(Folder(0), "Extras")).Select(x => new { Id = x, Type = "Video", Path = x }).ToList()) : new HttpResponseMessage(HttpStatusCode.NotFound))));
+            Directory.Delete(Folder(2), true);
+            // Deleted a moment ago, not noticed yet: its next extras would have made its folder again.
+            Assert(await importer.PlaceHeldAsync(Id(2)) is null && !Directory.Exists(Folder(2)) && importer.Find(Id(2)) is { Gone: true, Extras: null }, "Extras alone in the folder of a deleted film: " + importer.Find(Id(2)));
+
+            Directory.Delete(Folder(1), true); await torlink.CheckPresentAsync(CancellationToken.None);
+            Assert(importer.Find(Id(1)) is { Gone: true, Extras: null, Message: null }, "Its extras forgotten: " + importer.Find(Id(1)));
+            for (var i = 0; i < 3; i++) await torlink.ExtrasAsync(client, CancellationToken.None);
+            Assert(Extras(0) == 9 && importer.Find(Id(0)) is { Extras: null, Message: null } && !Directory.Exists(Folder(1)) && !Directory.Exists(Folder(2)), $"The others' extras go on: {Extras(0)} of 9");
+        });
+        await Test("TorLink : des bonus que Jellyfin ne trouve pas (titre refait sous un autre numéro) suivent quand même après dix minutes", async () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-extras-404"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));
+            var downloads = Path.Combine(dir, "downloads"); var films = Path.Combine(dir, "FILMS"); var profile = Path.Combine(dir, "profile"); var release = Path.Combine(downloads, "Big.Film.2005.1080p"); var id = new string('e', 40);
+            foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, films, Path.Combine(release, "Extras") }) Directory.CreateDirectory(folder);
+            File.WriteAllText(state.ConfigFile, JsonSerializer.Serialize(new { downloadDir = downloads }));
+            File.WriteAllBytes(Path.Combine(release, "Big.Film.2005.1080p.mkv"), new byte[100]); for (var i = 1; i <= 6; i++) File.WriteAllBytes(Path.Combine(release, "Extras", $"Making of {i}.mkv"), new byte[10]);
+            var first = new TorLinkImporter(profile);
+            File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { new { id, name = "Big.Film.2005.1080p", source = "yts", sizeBytes = 160, dir = downloads, completedAt = first.Baseline.AddSeconds(5).ToUnixTimeMilliseconds() } }));
+            await first.ProcessAsync(state, new MediaLibraries(films, null, null), ImportMode.Share, automatic: true); first.MarkAvailable(id, "old-id");
+            int Placed() => Directory.GetFiles(Path.Combine(films, "Big Film (2005)", "Extras")).Length;
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound))));
+            using (var torlink = new TorLinkPlacement(state, first)) { await torlink.ExtrasAsync(client, CancellationToken.None); Assert(Placed() == 4, "Not before: " + Placed()); }
+            // Eleven minutes later, as the journal tells it.
+            var journal = Path.Combine(profile, "torlink-imports.json"); var log = JsonNode.Parse(File.ReadAllText(journal))!;
+            log["Entries"]![0]!["Extras"]!["At"] = JsonSerializer.SerializeToNode(DateTimeOffset.UtcNow.AddMinutes(-11)); File.WriteAllText(journal, log.ToJsonString());
+            using (var torlink = new TorLinkPlacement(state, new TorLinkImporter(profile))) { await torlink.ExtrasAsync(client, CancellationToken.None); Assert(Placed() == 6, "Kept waiting for good: " + Placed()); }
+        });
+        await Test("TorLink : un titre supprimé n’est jamais rangé de nouveau tout seul, et « Réessayer » dit ce qui se passe", async () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-gone-retry"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));
+            var downloads = Path.Combine(dir, "downloads"); var films = Path.Combine(dir, "FILMS"); var profile = Path.Combine(dir, "profile"); var id = new string('c', 40);
+            foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, downloads, films }) Directory.CreateDirectory(folder);
+            File.WriteAllText(state.ConfigFile, JsonSerializer.Serialize(new { downloadDir = downloads })); var download = Path.Combine(downloads, "Big.Film.2005.1080p.mkv"); File.WriteAllBytes(download, new byte[10]);
+            var first = new TorLinkImporter(profile); var libraries = new MediaLibraries(films, null, null); var title = Path.Combine(films, "Big Film (2005)");
+            File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { new { id, name = "Big.Film.2005.1080p.mkv", source = "yts", sizeBytes = 10, dir = downloads, completedAt = first.Baseline.AddSeconds(5).ToUnixTimeMilliseconds() } }));
+            await first.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
+            // Sorted in part (a file in use), to try again at a time now past, as the journal tells it; then deleted.
+            var journal = Path.Combine(profile, "torlink-imports.json"); var log = JsonNode.Parse(File.ReadAllText(journal))!; var kept = log["Entries"]![0]!;
+            kept["State"] = JsonSerializer.SerializeToNode(TorLinkImportState.Partial, Json.Options); kept["Attempts"] = 1; kept["RetryAt"] = JsonSerializer.SerializeToNode(DateTimeOffset.UtcNow.AddMinutes(-1)); File.WriteAllText(journal, log.ToJsonString());
+            var importer = new TorLinkImporter(profile); using var torlink = new TorLinkPlacement(state, importer); TorLinkImportEntry Now() => importer.Find(id)!;
+            Assert(Now().State == TorLinkImportState.Partial && TorLinkImporter.RetryDue(Now(), DateTimeOffset.UtcNow) && TorLinkImporter.NeedsFiles(Now()), "Due while it is there: " + Now());
+            Directory.Delete(title, true); await torlink.CheckPresentAsync(CancellationToken.None);
+            Assert(Now().Gone && !TorLinkImporter.RetryDue(Now(), DateTimeOffset.UtcNow) && !TorLinkImporter.NeedsFiles(Now()), "Deleted, still due: " + Now());
+            await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
+            Assert(!Directory.Exists(title), "A film deleted came back by itself");
+
+            // « Try again », its download deleted too: the line says it waits for the files, not that they left the library.
+            File.Delete(download); await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true, requested: [id]);
+            Assert(Now() is { Gone: false, State: TorLinkImportState.Waiting } && TorLinkPlacement.StatusOf(Now()) != "fichier parti de la bibliothèque", "Said: " + TorLinkPlacement.StatusOf(Now()));
+            // Another episode of a pack deleted since, asked for: sorted by itself once it is there.
+            File.WriteAllBytes(download, new byte[10]); await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true, requested: [id]);
+            Directory.Delete(title, true); await torlink.CheckPresentAsync(CancellationToken.None); Assert(Now().Gone, "Deleted again");
+            importer.Reopen(id);
+            Assert(!Now().Gone && TorLinkImporter.RetryDue(Now(), DateTimeOffset.UtcNow), "Asked for: " + Now());
+        });
         await Test("TorLink : le journal des titres rangés tenu par un autre programme au démarrage : rien d’oublié, rien d’écrit, repris dès qu’il se lit (B4-10)", async () =>
         {
             var dir = Path.Combine(testRoot, "torlink-journal-held"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));

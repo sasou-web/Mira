@@ -159,9 +159,9 @@ public sealed class TorLinkImporter
         4 => TimeSpan.FromMinutes(30),
         _ => TimeSpan.FromHours(2)
     };
-    /// <summary>An entry Mira tries again by itself once <see cref="TorLinkImportEntry.RetryAt"/> has come (without one: at once, as before).</summary>
+    /// <summary>An entry Mira tries again by itself once <see cref="TorLinkImportEntry.RetryAt"/> has come (without one: at once, as before). Never a title deleted since.</summary>
     public static bool RetryDue(TorLinkImportEntry entry, DateTimeOffset now) =>
-        entry.Attempts < MaxAttempts && (entry.RetryAt is null ? entry.State is TorLinkImportState.Waiting : entry.State is TorLinkImportState.Waiting or TorLinkImportState.Partial or TorLinkImportState.Failed && entry.RetryAt <= now);
+        !entry.Gone && entry.Attempts < MaxAttempts && (entry.RetryAt is null ? entry.State is TorLinkImportState.Waiting : entry.State is TorLinkImportState.Waiting or TorLinkImportState.Partial or TorLinkImportState.Failed && entry.RetryAt <= now);
     /// <summary>Blocked by a library folder that was missing (a drive unplugged) and is there again: tried again at once.</summary>
     public static bool RootBack(TorLinkImportEntry entry)
     {
@@ -170,8 +170,8 @@ public sealed class TorLinkImporter
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
     }
     /// <summary>Its download's files are still wanted: waiting for them, or a new attempt planned.</summary>
-    public static bool NeedsFiles(TorLinkImportEntry entry) =>
-        entry.State is TorLinkImportState.Waiting or TorLinkImportState.Importing || entry.RetryAt is not null && entry.State is TorLinkImportState.Partial or TorLinkImportState.Failed && entry.Attempts < MaxAttempts;
+    public static bool NeedsFiles(TorLinkImportEntry entry) => !entry.Gone &&
+        (entry.State is TorLinkImportState.Waiting or TorLinkImportState.Importing || entry.RetryAt is not null && entry.State is TorLinkImportState.Partial or TorLinkImportState.Failed && entry.Attempts < MaxAttempts);
     private const int MaxEntries = 500, MaxExpected = 200, MaxReplacements = 100;
     /// <summary>An old file open this many times in a row, <see cref="RetryEvery"/> apart, is given up: about an hour.</summary>
     private const int MaxBusy = 30;
@@ -286,7 +286,7 @@ public sealed class TorLinkImporter
     public void Reopen(string id)
     {
         if (Find(id) is { State: not TorLinkImportState.Importing } entry && Replacement(id) is null)
-            Update(entry with { State = TorLinkImportState.Waiting, Attempts = 0, RetryAt = null, SeedPaused = false, Notified = false, NumbersChecked = false, Message = L("Un autre épisode arrive.", "Another episode is on its way."), UpdatedAt = DateTimeOffset.UtcNow });
+            Update(entry with { State = TorLinkImportState.Waiting, Attempts = 0, RetryAt = null, SeedPaused = false, Notified = false, NumbersChecked = false, Gone = false, Message = L("Un autre épisode arrive.", "Another episode is on its way."), UpdatedAt = DateTimeOffset.UtcNow });
     }
 
     /// <summary>Automatic imports restart from now (used when the option is switched back on).</summary>
@@ -348,7 +348,8 @@ public sealed class TorLinkImporter
     private async Task ImportAsync(TorLinkCompletion completion, TorLinkImportEntry? previous, IDownloadSource state, MediaLibraries libraries, ImportMode mode, ImportTarget? target, CancellationToken ct)
     {
         var entry = previous ?? new TorLinkImportEntry { Id = completion.Id, Name = completion.Name, Source = completion.Source, CompletedAt = completion.CompletedAt };
-        entry = entry with { State = TorLinkImportState.Importing, Message = null, RetryAt = null, UpdatedAt = DateTimeOffset.UtcNow };
+        // Deleted since, then asked for again: what comes of it is said, not that it left the library.
+        entry = entry with { State = TorLinkImportState.Importing, Message = null, RetryAt = null, Gone = false, UpdatedAt = DateTimeOffset.UtcNow };
         Update(entry);
         // Files an earlier attempt already placed stay tracked; a move took them out of TorLink's folder.
         var tracked = await Task.Run(() => entry.Files.Where(f => File.Exists(f.Destination)).ToList(), ct);
@@ -633,15 +634,18 @@ public sealed class TorLinkImporter
     }
     /// <summary>
     /// The latest entries placed looked for in the library again (<see cref="Present"/>): one deleted since is marked
-    /// <see cref="TorLinkImportEntry.Gone"/>, one restored from the Recycle Bin no longer is. Only the journal changes.
+    /// <see cref="TorLinkImportEntry.Gone"/>, its extras still to come forgotten; one restored from the Recycle Bin no
+    /// longer is. Only the journal changes.
     /// </summary>
     public void CheckPresent(MediaLibraries? libraries = null)
     {
         foreach (var entry in Entries.Take(60))
             // Placed again meanwhile: its new outcome stands.
-            if (Present(entry, libraries) is { } present && present == entry.Gone && Find(entry.Id) is { } now && now.State == entry.State && now.UpdatedAt == entry.UpdatedAt)
-                Change(entry.Id, x => x with { Gone = !present });
+            if (Present(entry, libraries) is { } present && (present == entry.Gone || !present && entry.Extras is not null) && Find(entry.Id) is { } now && now.State == entry.State && now.UpdatedAt == entry.UpdatedAt)
+                Change(entry.Id, x => present ? x with { Gone = false } : Left(x));
     }
+    /// <summary>Deleted from the library: its extras held back would make its folder again, with nothing else in it.</summary>
+    private static TorLinkImportEntry Left(TorLinkImportEntry entry) => entry with { Gone = true, Extras = null, Message = entry.Extras is null ? entry.Message : null };
 
     public void MarkNotified(string id) => Change(id, x => x with { Notified = true });
     /// <summary>
@@ -805,6 +809,8 @@ public sealed class TorLinkImporter
         try
         {
             if (Find(id) is not { Extras: { } held } entry) return null;
+            // Deleted meanwhile, before anything noticed.
+            if (Present(entry) == false) { Update(Left(entry)); return null; }
             var batch = ExtrasBatches.Next(held.Operations);
             // Within the library and the title folders the import chose: never anywhere else.
             var plan = new ImportPlan(entry.Kind ?? MediaKind.Movie, entry.Title, entry.LibraryRoot, entry.Folders, batch, [], OtherRoots: entry.Folders);
