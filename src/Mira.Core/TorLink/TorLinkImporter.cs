@@ -318,12 +318,31 @@ public sealed class TorLinkImporter
                     ? automatic && completion.CompletedAt >= baseline || target is not null
                     : RetryDue(entry, DateTimeOffset.UtcNow) || entry.State is TorLinkImportState.Blocked && (!Equals(libraries, _blockedWith) || RootBack(entry)));
                 if (!due) continue;
-                await ImportAsync(completion, entry, state, libraries, mode, target, ct);
+                try { await ImportAsync(completion, entry, state, libraries, mode, target, ct); }
+                // An error nobody foresaw stayed « Importing » for good, and the downloads after it waited (S-C1).
+                catch (Exception ex) when (ex is not OperationCanceledException) { Unforeseen(completion, ex); }
                 processed++;
             }
             return processed;
         }
         finally { _gate.Release(); }
+    }
+
+    /// <summary>A download whose sorting failed in a way nobody foresaw: written to errors.log, said, tried again when a file or a disk was the cause.</summary>
+    private void Unforeseen(TorLinkCompletion completion, Exception error)
+    {
+        ErrorLog.Append(Path.GetDirectoryName(_path)!, error);
+        if (Find(completion.Id) is not { } entry) return;
+        var attempts = entry.Attempts + 1; var again = error is IOException or UnauthorizedAccessException && attempts < MaxAttempts;
+        var message = L($"Mira n’a pas réussi à ranger ce téléchargement. Ses fichiers sont toujours dans le dossier de {Where(completion)}.", $"Mira couldn’t sort this download. Its files are still in {Where(completion)}’s folder.");
+        Update(entry with
+        {
+            State = TorLinkImportState.Failed,
+            Attempts = attempts,
+            RetryAt = again ? DateTimeOffset.UtcNow + RetryDelay(attempts) : null,
+            UpdatedAt = DateTimeOffset.UtcNow,
+            Message = again ? message + " · " + RetryHint(RetryDelay(attempts)) : message
+        });
     }
 
     private async Task ImportAsync(TorLinkCompletion completion, TorLinkImportEntry? previous, IDownloadSource state, MediaLibraries libraries, ImportMode mode, ImportTarget? target, CancellationToken ct)
