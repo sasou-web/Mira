@@ -169,6 +169,10 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] The place reached on the iPhone (Windows, then Mac, from the version after 0.9.34): open a film's page and leave it there; watch ten minutes of it on the iPhone, close it: the page says the iPhone's place within a few seconds, and Play goes from there. The same with a film kept “On this PC”, from its page
 - [ ] The same subtitles after sleep (Windows, then Mac, from the version after 0.9.34): a film with several subtitle files, the second language chosen; the computer asleep a minute, then woken: the film goes on with that language
 - [ ] An anime with a “Signs & Songs” track before the full one (Windows, then Mac, from the version after 0.9.34): its first start shows the full subtitles, and no two lines of the audio and subtitles menu read the same
+- [ ] Subtitles of a converted movie (Windows, from 1.0.0): a large film from the server, a lower quality, then two languages picked quickly one after the other while they are still on their way: the last one picked is on screen, and each one of the menu shows its own language
+- [ ] Your own subtitle file (Windows, from 1.0.0): “Load a file…”, another quality, then the PC put to sleep and woken: the same file still shows
+- [ ] Away from home, its sign-in expired (Windows, from 1.0.0): Built-in Tailscale signed out by Tailscale itself after its time: Settings → Away from home no longer says “Ready”
+- [ ] Files after a power cut (Windows, from 1.0.0; on a PC that may be cut, never the server in use): a setting changed, the power cut within the second: Mira opens with its settings and its account
 
 ## iPhone 📱
 - [ ] Small fixes of the bug hunt (from the version after 0.9.35; never tried on a real iPhone): Search, long press on a result → Mark as watched: its tick shows at once; a collection and Settings → Family scrolled to the end: the last row is clear of the tabs; a show opened with Jellyfin’s PC asleep, then awake → Try again: its episodes come too; a friend’s party over, their new link opened: Join; in a home, a profile open → I have my own account: the sign-in screen, never the profile’s library
