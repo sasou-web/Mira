@@ -122,7 +122,7 @@ public partial class MainWindow : Window
             if (WindowState == WindowState.Minimized) _images?.ReleaseMemory();
             ShownAgain();
         };
-        IsVisibleChanged += (_, _) => ShownAgain();
+        IsVisibleChanged += (_, _) => { if (!IsVisible) _shownForLink = false; ShownAgain(); };
         // The grid's shape from its width (PosterLayout), its cards for the rows near the screen once it is laid out.
         PosterCards.Shape = PosterLayout; PosterCards.ShapeChanged += GridShapeChanged;
         PosterCards.IsVisibleChanged += (_, _) => { GridShapeChanged(); ScheduleVisibleArtwork(); };
@@ -171,21 +171,31 @@ public partial class MainWindow : Window
     private void FitToScreen()
     {
         if (ValidationRun) return;
-        var size = _settings.WindowWidth > 0 && _settings.WindowHeight > 0 ? new ScreenFit.Extent(_settings.WindowWidth, _settings.WindowHeight) : new(Width, Height);
-        var remembered = _settings.WindowX is { } x && _settings.WindowY is { } y ? (x, y) : ((double X, double Y)?)null;
-        if (ScreenFit.Place(size, new(MinWidth, MinHeight), Screens.All(), remembered, Screens.Pointer()) is not { } placement) return;
-        var fit = placement.Fit;
-        (MinWidth, MinHeight, Width, Height) = (fit.Minimum.Width, fit.Minimum.Height, fit.Size.Width, fit.Size.Height);
+        // Started at sign-in: by the clock, the window off every screen and out of the taskbar, placed when first shown (MainWindow.SignIn.cs).
+        if (AtSignIn)
+        {
+            (_placeLater, WindowStartupLocation, ShowActivated, ShowInTaskbar, Left, Top) = (true, WindowStartupLocation.Manual, false, false, -30000, -30000);
+            return;
+        }
+        if (TakePlace() is not { } placement) return;
         // Placed in device pixels once the window exists, before it shows. Maximized afterwards: WPF applies it on showing,
         // on the screen the window is then on (set before, the window would be created maximized wherever Windows puts it).
         WindowStartupLocation = WindowStartupLocation.Manual;
-        // Started at sign-in: by the clock, the window off every screen and out of the taskbar, placed when first shown (MainWindow.SignIn.cs).
-        if (AtSignIn) { (_placementLater, ShowActivated, ShowInTaskbar, Left, Top) = (placement, false, false, -30000, -30000); return; }
         SourceInitialized += (_, _) =>
         {
             Screens.Move(new System.Windows.Interop.WindowInteropHelper(this).Handle, placement.Window);
             if (_settings.WindowMaximized) WindowState = WindowState.Maximized;
         };
+    }
+    /// <summary>The window's size and place on the screens of this moment, its size taken; null when Windows lists no screen.</summary>
+    private ScreenFit.Placement? TakePlace()
+    {
+        var size = _settings.WindowWidth > 0 && _settings.WindowHeight > 0 ? new ScreenFit.Extent(_settings.WindowWidth, _settings.WindowHeight) : new(Width, Height);
+        var remembered = _settings.WindowX is { } x && _settings.WindowY is { } y ? (x, y) : ((double X, double Y)?)null;
+        if (ScreenFit.Place(size, new(MinWidth, MinHeight), Screens.All(), remembered, Screens.Pointer()) is not { } placement) return null;
+        var fit = placement.Fit;
+        (MinWidth, MinHeight, Width, Height) = (fit.Minimum.Width, fit.Minimum.Height, fit.Size.Width, fit.Size.Height);
+        return placement;
     }
     /// <summary>Where the window was last seen neither maximized, minimized nor fullscreen (device pixels).</summary>
     private (double X, double Y)? _normalCorner;
@@ -197,7 +207,7 @@ public partial class MainWindow : Window
     /// <summary>The window as the person left it; fullscreen and the mini-player are passing states, not a size to reopen at.</summary>
     private void RememberWindow()
     {
-        if (ValidationRun || _fullscreen || _couchScreen || _miniPlayer || _placementLater is not null) return;
+        if (ValidationRun || _fullscreen || _couchScreen || _miniPlayer || _placeLater) return;
         var maximized = WindowState == WindowState.Maximized || WindowState == WindowState.Minimized && _lastVisibleState == WindowState.Maximized;
         var bounds = WindowState == WindowState.Normal ? new Size(ActualWidth, ActualHeight) : RestoreBounds.Size;
         // Maximized or minimized, RestoreBounds is the size it returns to.
@@ -451,7 +461,7 @@ public partial class MainWindow : Window
         {
             if (ct.IsCancellationRequested) return;
             var reopened = open && !_listening && _lastRefresh != DateTimeOffset.MinValue; _listening = open;
-            if (reopened) { Changed(); RejoinGroup(client); }
+            if (reopened) { LibraryChanged(); Changed(); RejoinGroup(client); }
             if (open) _silence.Answered();
             // Jellyfin answers again (its socket open): « Offline » goes now, not at the next refresh that reaches it, which
             // could be 5 min away (Dell, 2026-12-09, after Jellyfin restarted). The page follows with the refresh above, or
@@ -462,7 +472,8 @@ public partial class MainWindow : Window
         });
         void SyncPlay(string type, JsonElement data) => Dispatcher.BeginInvoke(() => { if (!ct.IsCancellationRequested) GroupMessage(client, type, data); });
         void Steered(RemoteCommand command) => Dispatcher.BeginInvoke(() => { if (!ct.IsCancellationRequested) Remote(client, command); });
-        try { await client.ListenAsync(() => Dispatcher.BeginInvoke(Changed), ct, Listening, SyncPlay, steered ? Steered : null); }
+        void Library() => Dispatcher.BeginInvoke(() => { if (!ct.IsCancellationRequested) LibraryChanged(); });
+        try { await client.ListenAsync(() => Dispatcher.BeginInvoke(Changed), ct, Listening, SyncPlay, steered ? Steered : null, Library); }
         catch (OperationCanceledException) { }
     }
     private bool _liftingOffline;

@@ -17,6 +17,8 @@ Sur le PC Windows qui gardera tes vidéos, à l’écran de connexion de Mira, c
 2. **Nom d’utilisateur** et **mot de passe** : ils deviennent le compte administrateur de Jellyfin.
 3. **Installer**. Mira télécharge l’installateur officiel de Jellyfin sur `repo.jellyfin.org`, vérifie son SHA-256 avec celui que publie Jellyfin, et le lance. Windows demande une autorisation, une fois : Jellyfin s’installe pour tout le PC, comme un service qui démarre avec Windows.
 
+Choisis un dossier hors de OneDrive : tes films partiraient en ligne et le rempliraient. Mira n’en propose jamais un dedans, et le refuse. {since 1.0.0}
+
 Mira remplit ensuite l’assistant de premier démarrage de Jellyfin : ton compte administrateur, trois bibliothèques (Films, Séries, Animes), accès depuis Internet désactivé. Puis il te connecte.
 
 > [!TIP]
@@ -56,7 +58,7 @@ Sur le PC où tourne Jellyfin, connecté avec le compte administrateur de Jellyf
 
 Avec un Mac (Mira 0.9.6 ou plus), connecté avec le compte administrateur de Jellyfin : **Réglages → Serveur → Jellyfin → Installer**. Mira vérifie d’abord la signature de l’extension, puis Jellyfin redémarre quelques secondes, seulement quand personne ne regarde.
 
-Elle suit ensuite chaque nouvelle version de Mira quand tu ouvres Mira avec ce compte. {since 0.9.35}
+Elle suit ensuite chaque nouvelle version de Mira quand tu ouvres Mira avec ce compte.
 
 Sinon, pour ajouter l’extension de Mira depuis la page web de Jellyfin :
 

@@ -16,7 +16,7 @@ public partial class App : Application
     private MainWindow? _window;
     private InterfaceWatchdog? _watchdog;
     // Also read by the activation pipe's thread.
-    private volatile bool _shown, _activationPending;
+    private volatile bool _shown, _activationPending, _leaving;
     /// <summary>A mira:// link given to a launch while this one was starting: opened once the window is there.</summary>
     private volatile string? _pendingLink;
     internal static string ShellAppId { get; private set; } = WindowsIdentity.AppId;
@@ -42,6 +42,8 @@ public partial class App : Application
 #endif
         // The downloaded version replacing the old files: no window, no profile, no single-instance lock.
         if (args.FirstOrDefault() == "--apply-update") { Shutdown(UpdateApplier.Run(args)); return; }
+        // Run by the uninstaller, before it removes this file.
+        if (args.FirstOrDefault() == Leaving.Argument) { Shutdown(BeforeUninstall.Run()); return; }
         if (args.Contains("--register-windows"))
         {
             WindowsIdentity.SetProcessIdentity(WindowsIdentity.AppId);
@@ -92,9 +94,9 @@ public partial class App : Application
         for (var attempt = 0; ; attempt++)
         {
             // The files of this copy are being replaced by an update, or its installer runs: wait rather than start half-replaced.
-            if (!WaitForUpdate(directory, installed, TimeSpan.FromSeconds(byTheClock ? 120 : 30)))
+            if (!WaitForUpdate(directory, installed, TimeSpan.FromSeconds(byTheClock ? 120 : 30), out var ending))
             {
-                if (byTheClock) { Shutdown(); return; }
+                if (byTheClock || ending) { Shutdown(); return; }
                 MessageBox.Show(L("Mira est en cours de mise à jour. Relance-le dans un instant.", "Mira is being updated. Open it again in a moment."), "Mira"); Shutdown(); return;
             }
             // An update of this folder cut short (power loss): its previous files come back and Mira starts again on them.
@@ -115,7 +117,7 @@ public partial class App : Application
             Shutdown(); return;
         }
         // Listening from now on: a launch while this one starts is answered « starting » instead of « déjà ouvert ».
-        _activation = new InstanceActivation(key, Activate);
+        _activation = new InstanceActivation(key, Activate, Leave);
         // --windows-check: the whole failure, stack included, for the harness that reads its output folder.
         bool CheckFailed(Exception exception)
         {
@@ -175,6 +177,8 @@ public partial class App : Application
 #if MIRA_VALIDATION
             if (args.Contains("--ui-audit")) window.KeepUnderEverything();
 #endif
+            // Uninstalled while it was starting.
+            if (_leaving) { window.LeaveForGood(); return; }
             // Launched again while this one was starting: brought forward now that it is there.
             if (_activationPending) window.RestoreFromWindows();
             if ((link ?? _pendingLink) is { } opened) window.OpenLink(opened);
@@ -204,16 +208,25 @@ public partial class App : Application
         Dispatcher.BeginInvoke(() => { window.RestoreFromWindows(); if (link is not null) window.OpenLink(link); });
         return ActivationAnswer.Shown;
     }
+    /// <summary>Mira's uninstaller is running (the pipe's thread): Mira ends, now or once its window is there.</summary>
+    private void Leave()
+    {
+        _leaving = true;
+        if (_shown && _window is { } window) Dispatcher.BeginInvoke(window.LeaveForGood);
+    }
     /// <summary>
     /// Waits while this copy is being updated, or its installer runs, with a small window that says so (instead of a
     /// launch that seems to do nothing for up to 30 s) and without blocking the UI thread. False when it still runs
-    /// after <paramref name="timeout"/>, or when the window is closed.
+    /// after <paramref name="timeout"/>, or when the window is closed. <paramref name="ending"/>: Windows closed the
+    /// session, or Setup closed Mira, while it waited: nothing opens nor is said any more.
     /// </summary>
-    private bool WaitForUpdate(string directory, bool installed, TimeSpan timeout)
+    private bool WaitForUpdate(string directory, bool installed, TimeSpan timeout, out bool ending)
     {
+        ending = false;
         if (!UpdateLock.Busy(directory, installed)) return true;
         // Closing the waiting window must not end Mira as its last window.
-        var mode = ShutdownMode; ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var mode = ShutdownMode;
+        if (!TrySetShutdownMode(ShutdownMode.OnExplicitShutdown)) { ending = true; return false; }
         var frame = new System.Windows.Threading.DispatcherFrame(); var idle = false; var waiting = true;
         var window = new Window
         {
@@ -229,8 +242,17 @@ public partial class App : Application
             window.Show();
             if (waiting) System.Windows.Threading.Dispatcher.PushFrame(frame);
         }
-        finally { if (window.IsVisible) window.Close(); ShutdownMode = mode; }
-        return idle;
+        finally { if (window.IsVisible) window.Close(); ending = !TrySetShutdownMode(mode); }
+        return idle && !ending;
+    }
+    /// <summary>
+    /// False once the application is shutting down, where WPF refuses the change with an exception: thrown while Mira waited
+    /// for an update as the session closed, it ended Mira on an error (Dell, 2026-12-01).
+    /// </summary>
+    private bool TrySetShutdownMode(ShutdownMode mode)
+    {
+        try { ShutdownMode = mode; return true; }
+        catch (InvalidOperationException) { return false; }
     }
     /// <summary>
     /// Mira's language, before any window: the one chosen in its settings, else the one chosen when installing it (Inno

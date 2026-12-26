@@ -97,9 +97,9 @@ public partial class MainWindow
                 File.Move(path + ".tmp", path, overwrite: true);
             }, ct);
             // Beside the backups' copies: where the person keeps what must outlive this PC's drives.
-            if (_settings.JellyfinBackupFolder is { Length: > 0 } copies && Directory.Exists(copies))
+            if (_settings.JellyfinBackupFolder is { Length: > 0 } copies)
             {
-                try { await Task.Run(() => File.WriteAllText(Path.Combine(copies, RescueCatalog.FileName), text), ct); }
+                try { await Task.Run(() => { if (Directory.Exists(copies)) File.WriteAllText(Path.Combine(copies, RescueCatalog.FileName), text); }, ct); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
             _rescueCatalog = catalog;
@@ -244,6 +244,43 @@ public partial class MainWindow
         JellyfinHereRow.Visibility = Visibility.Visible;
     }
 
+    /// <summary>The copies' folder last found on Jellyfin's own disk; null for another disk, or while it is being read.</summary>
+    private string? _copiesBesideJellyfin;
+    private bool _readingCopiesDisk;
+    /// <summary>Said where the copy is chosen: that one copy is not enough, that it is on the same disk, what the rescue catalog holds.</summary>
+    private void SayBackupWhere()
+    {
+        var folder = _settings.JellyfinBackupFolder; var where = new List<string>();
+        if (folder.Length == 0) where.Add(L("Elle reste sur ce PC : si ce PC tombe en panne, c’est la copie qui compte.", "It stays on this PC: if this PC breaks down, the copy is the one that counts."));
+        else if (folder == _copiesBesideJellyfin) where.Add(L("Ce dossier est sur le même disque que Jellyfin : si ce disque lâche, la copie part avec.", "This folder is on the same disk as Jellyfin: if that disk fails, the copy goes with it."));
+        if (_rescueCatalog is { } catalog) where.Add(RescueCatalog.Summary(catalog));
+        JellyfinBackupWhere.Text = string.Join(" ", where);
+    }
+    /// <summary>
+    /// The disk of the copies' folder, off the interface thread: a network folder whose PC is off answers after many
+    /// seconds, and held the whole window each time Settings opened on Jellyfin's PC.
+    /// </summary>
+    private async Task ReadCopiesDiskAsync()
+    {
+        if (_readingCopiesDisk) return;
+        _readingCopiesDisk = true;
+        try
+        {
+            string folder, backups; bool beside;
+            do
+            {
+                (folder, backups) = (_settings.JellyfinBackupFolder, BackupsFolder);
+                beside = folder.Length > 0 && await Task.Run(() => Volumes.Shared(folder, backups));
+            }
+            // Another folder chosen meanwhile: that one is read.
+            while (folder != _settings.JellyfinBackupFolder);
+            var said = beside ? folder : null;
+            if (said == _copiesBesideJellyfin) return;
+            _copiesBesideJellyfin = said; SayBackupWhere();
+        }
+        finally { _readingCopiesDisk = false; }
+    }
+
     private void DescribeJellyfinHere()
     {
         JellyfinHereLine.Title = _jellyfinVersion is { } version ? $"Jellyfin {version}" : L("Jellyfin sur ce PC", "Jellyfin on this PC");
@@ -253,12 +290,7 @@ public partial class MainWindow
         JellyfinBackupButton.Visibility = BackupCopyLine.Visibility = BackupFolderLine.Visibility = _jellyfinBacksUp ? Visibility.Visible : Visibility.Collapsed;
         BackupByHand.Visibility = _jellyfinBacksUp ? Visibility.Collapsed : Visibility.Visible;
         BackupCopyLine.About = folder; BackupFolderLine.About = BackupsFolder;
-        // Said where the copy is chosen: that one copy is not enough, that it is on the same disk, what the rescue catalog holds.
-        var where = new List<string>();
-        if (folder.Length == 0) where.Add(L("Elle reste sur ce PC : si ce PC tombe en panne, c’est la copie qui compte.", "It stays on this PC: if this PC breaks down, the copy is the one that counts."));
-        else if (Volumes.Shared(folder, BackupsFolder)) where.Add(L("Ce dossier est sur le même disque que Jellyfin : si ce disque lâche, la copie part avec.", "This folder is on the same disk as Jellyfin: if that disk fails, the copy goes with it."));
-        if (_rescueCatalog is { } catalog) where.Add(RescueCatalog.Summary(catalog));
-        JellyfinBackupWhere.Text = string.Join(" ", where);
+        SayBackupWhere(); _ = ReadCopiesDiskAsync();
         JellyfinBackupFolderButton.Content = folder.Length > 0 ? L("Changer…", "Change…") : L("Choisir…", "Choose…");
         JellyfinBackupNoCopyButton.Visibility = folder.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -366,13 +398,18 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>« Change… » pressed, the folder known so far still answering: a second press opens no second window.</summary>
+    private bool _choosingCopies;
     /// <summary>A folder of the person's for the copies; the newest backup is copied there at once.</summary>
     private async void JellyfinBackupFolder_Click(object sender, RoutedEventArgs e)
     {
-        if (_jellyfinBusy) return;
+        if (_jellyfinBusy || _choosingCopies) return;
         var dialog = new OpenFolderDialog { Title = L("Dossier des copies de la sauvegarde de Jellyfin (clé USB, autre disque)", "Folder for copies of Jellyfin’s backup (USB key, another disk)") };
-        if (Directory.Exists(_settings.JellyfinBackupFolder)) dialog.InitialDirectory = _settings.JellyfinBackupFolder;
-        if (dialog.ShowDialog(this) != true) return;
+        _choosingCopies = true;
+        try { if (await FolderAnswersAsync(_settings.JellyfinBackupFolder)) dialog.InitialDirectory = _settings.JellyfinBackupFolder; }
+        finally { _choosingCopies = false; }
+        // Mira closed, or something started on Jellyfin, while the folder answered.
+        if (_closing || _jellyfinBusy || dialog.ShowDialog(this) != true) return;
         _settings.JellyfinBackupFolder = dialog.FolderName; TrySaveSettings();
         DescribeJellyfinHere();
         if (_newestBackup is not { } newest) { JellyfinSays(L($"Les prochaines sauvegardes seront copiées dans {dialog.FolderName}.", $"The next backups will be copied to {dialog.FolderName}.")); return; }
@@ -387,9 +424,16 @@ public partial class MainWindow
         DescribeJellyfinHere();
         JellyfinSays(L("Les sauvegardes restent dans le dossier de Jellyfin ; celles déjà copiées restent où elles sont.", "Backups stay in Jellyfin’s folder; those already copied stay where they are."));
     }
-    private void JellyfinBackupOpen_Click(object sender, RoutedEventArgs e)
+    /// <summary>Whether a folder is there, read off the interface thread and given a few seconds: a disk may have to spin up, a network folder never answers.</summary>
+    private static async Task<bool> FolderAnswersAsync(string folder)
     {
-        var folder = Directory.Exists(_settings.JellyfinBackupFolder) ? _settings.JellyfinBackupFolder : BackupsFolder;
+        if (folder.Length == 0) return false;
+        try { return await Task.Run(() => Directory.Exists(folder)).WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch (TimeoutException) { return false; }
+    }
+    private async void JellyfinBackupOpen_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = await FolderAnswersAsync(_settings.JellyfinBackupFolder) ? _settings.JellyfinBackupFolder : BackupsFolder;
         if (Directory.Exists(folder)) OpenInExplorer(folder, null);
         else JellyfinSays(L($"Le dossier {folder} n’existe pas encore : il apparaît avec la première sauvegarde.", $"The folder {folder} doesn’t exist yet: it appears with the first backup."));
     }

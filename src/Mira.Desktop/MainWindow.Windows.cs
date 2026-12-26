@@ -31,6 +31,8 @@ public partial class MainWindow
         var maximize = PlaceAfterSignIn();
         Show(); if (WindowState == WindowState.Minimized || maximize) WindowState = _lastVisibleState;
         Activate(); if (_playing) ShowPlayerControls();
+        // Once what brought the window here has had its turn (a link's page, a film).
+        if (_startupScreenWaits) Dispatcher.BeginInvoke(ShowWaitingStartupScreen, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
     /// <summary>The cross of the window (its button, Alt+F4, the taskbar's « Close window »), not « Quit Mira » nor a restart.</summary>
     private bool _closeFromCross;

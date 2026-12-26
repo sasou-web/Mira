@@ -260,13 +260,14 @@ public static partial class ReleaseName
     {
         var text = Readable(name, out var group);
         var m = SeasonEpisode().Match(text);
-        if (m.Success) return new(Number(m, "s"), Number(m, "e"), Ending(m));
+        if (m.Success) return new(Number(m, "s"), Number(m, "e"), Ending(m, text));
         m = WordsEpisode().Match(text);
         if (m.Success) return new(Number(m, "s"), Number(m, "e"));
         m = CrossEpisode().Match(text);
         if (m.Success) return new(Number(m, "s"), Number(m, "e"));
-        if (!allowAbsolute && group is null) return null;
         m = AbsoluteEpisode().Match(text);
+        // « Lupin S1 - 01 », in a pack named « Lupin »: its season just before its number says enough.
+        if (!allowAbsolute && group is null) return m.Success && ClosingSeason(text[..m.Index]) is { } own ? new(own, Number(m, "e"), Ending(m, text)) : null;
         if (!m.Success) m = EpisodeWord().Match(text);
         if (!m.Success) m = Unseasoned(text) ?? m;
         if (!m.Success) return null;
@@ -274,11 +275,45 @@ public static partial class ReleaseName
         // "Show - 2014" is a year, not episode 2014.
         if (m.Groups["e"].Length == 4 && Year().IsMatch(m.Groups["e"].Value)) return null;
         var season = Season(text[..m.Index]);
-        return new(season ?? 1, episode, Ending(m), season is null);
+        return new(season ?? 1, episode, Ending(m, text), season is null);
+    }
+
+    /// <summary>The season a text ends with (« Lupin S1 », « Lupin Season 1 »); null when something else ends it.</summary>
+    private static int? ClosingSeason(string text)
+    {
+        text = text.TrimEnd();
+        return new[] { SeasonMarker(), SeasonWord() }.SelectMany(x => x.Matches(text)).Any(x => x.Index > 0 && x.Index + x.Length == text.Length) ? Season(text) : null;
     }
 
     /// <summary>The last of the episodes a file holds; « S01E05-E03 », « 5-01 » say no second one.</summary>
-    private static int? Ending(Match m) => OptionalNumber(m, "e2") is { } last && last > Number(m, "e") ? last : null;
+    private static int? Ending(Match m, string text) => SecondNumber(m, text) is { } last && last > Number(m, "e") ? last : null;
+
+    /// <summary>
+    /// The second number of a match, unless it starts the episode's title: « 01 - 3 Idiots », « 01 - 24 Hours » after a dash
+    /// between spaces, followed by a word that is no tag.
+    /// </summary>
+    private static int? SecondNumber(Match m, string text)
+    {
+        var (first, second) = (m.Groups["e"], m.Groups["e2"]);
+        if (!second.Success) return null;
+        return text[(first.Index + first.Length)..second.Index].EndsWith("- ", StringComparison.Ordinal) && WordFollows(text, second) ? null : Number(m, "e2");
+    }
+
+    /// <summary>Whether a word that is no tag comes right after a number: the number is part of a title.</summary>
+    private static bool WordFollows(string text, Group number) =>
+        text[(number.Index + number.Length)..].Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() is { } next && next.Any(char.IsLetter) && !Tagged(next) && !IsPackWord(next);
+
+    /// <summary>
+    /// The episode a file gives without a season said around it: the number after its show's title (« Show - 05 »), or the one it
+    /// starts with (« 05 - Title »), which wins over a number in the title (« 05 - 10 Things », « 01 - 24 Hours »).
+    /// </summary>
+    public static EpisodeNumber? EpisodeAlone(string fileName, string show)
+    {
+        var text = AfterTitle(Readable(fileName, out _), show);
+        if (LeadingNumber().Match(text) is { Success: true } lead && AbsoluteEpisode().Match(text) is { Success: true } title && title.Index == lead.Groups["e"].Index + lead.Groups["e"].Length && WordFollows(text, title.Groups["e"]))
+            return LeadingEpisode(fileName, show);
+        return Episode(fileName, allowAbsolute: true) ?? LeadingEpisode(fileName, show);
+    }
 
     /// <summary>
     /// The name says an episode without its season, in a way no film does: « Show.E05 », « Show.01of11 ». Read by
@@ -309,8 +344,9 @@ public static partial class ReleaseName
     /// </summary>
     public static EpisodeNumber? LeadingEpisode(string fileName, string show)
     {
-        var m = LeadingNumber().Match(AfterTitle(Readable(fileName, out _), show));
-        return m.Success ? new(1, Number(m, "e"), Ending(m), Absolute: true) : null;
+        var text = AfterTitle(Readable(fileName, out _), show);
+        var m = LeadingNumber().Match(text);
+        return m.Success ? new(1, Number(m, "e"), Ending(m, text), Absolute: true) : null;
     }
 
     /// <summary>
@@ -321,9 +357,10 @@ public static partial class ReleaseName
     {
         var text = Readable(fileName, out _);
         if (SeasonEpisode().IsMatch(text) || WordsEpisode().IsMatch(text) || CrossEpisode().IsMatch(text)) return null;
-        var m = LeadingNumber().Match(AfterTitle(text, show));
-        if (!m.Success) m = AbsoluteEpisode().Match(text);
-        return m.Success && OptionalNumber(m, "e2") is { } second ? (Number(m, "e"), second) : null;
+        var after = AfterTitle(text, show);
+        var m = LeadingNumber().Match(after);
+        if (!m.Success) (m, after) = (AbsoluteEpisode().Match(text), text);
+        return m.Success && SecondNumber(m, after) is { } second ? (Number(m, "e"), second) : null;
     }
 
     /// <summary>What a file's name says once the show's title is taken off its start.</summary>
@@ -563,7 +600,12 @@ public static partial class ReleaseName
             safe = safe[..cut].TrimEnd('.', ' ');
         }
         var stem = safe.Split('.')[0].Trim().ToUpperInvariant();
-        if (stem is "CON" or "PRN" or "AUX" or "NUL" || (stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsDigit(stem[3]))) safe += "_";
+        if (stem is "CON" or "PRN" or "AUX" or "NUL" || (stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsDigit(stem[3])))
+        {
+            // Windows keeps « CON.sample » for itself as it does « CON »: the mark goes before the first dot.
+            var end = safe.IndexOf('.'); if (end < 0) end = safe.Length;
+            safe = safe[..end] + "_" + safe[end..];
+        }
         return safe.Length == 0 ? L("Sans titre", "Untitled") : safe;
     }
 

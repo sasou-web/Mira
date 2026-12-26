@@ -34,7 +34,7 @@ const words = {
   },
   fr: {
     wiki: 'Wiki', skip: 'Aller au contenu', site: 'Mira', download: 'Télécharger', other: 'English', otherShort: 'EN',
-    search: 'Chercher dans le wiki', searchHint: 'Chercher', noResults: 'Rien trouvé pour « {0} »', pages: 'Pages', onThisPage: 'Sur cette page',
+    search: 'Chercher dans le wiki', searchHint: 'Chercher', noResults: 'Rien trouvé pour «\u00a0{0}\u00a0»', pages: 'Pages', onThisPage: 'Sur cette page',
     previous: 'Précédent', next: 'Suivant', edit: 'Modifier cette page sur GitHub', ask: 'Demander sur Discord', copy: 'Copier', copied: 'Copié',
     anchor: 'Lien vers cette partie', home: 'Wiki de Mira, accueil', foot: 'Libre et gratuit. Sans lien avec Jellyfin. Aucun film fourni.',
     callouts: { NOTE: 'À savoir', TIP: 'Astuce', IMPORTANT: 'Important', WARNING: 'Attention', PRIVACY: 'Vie privée' },
@@ -43,6 +43,18 @@ const words = {
     links: { code: 'Code source', discord: 'Discord', releases: 'Versions', security: 'Sécurité' },
   },
 };
+
+// French puts a space before : ; ! ? » %, after « and in 5 000. The guides are written with ordinary ones, where a line
+// can break and leave the mark alone at its start: a page gets them unbreakable, outside its tags and its code. Never the
+// search's words (search.json): what a reader types has ordinary spaces.
+export function unbreakable(html) {
+  let code = 0;
+  return html.split(/(<[^>]+>)/).map(part => {
+    const tag = part.match(/^<(\/?)(code|pre)\b/);
+    if (tag) code += tag[1] ? -1 : 1;
+    return part.startsWith('<') || code ? part : part.replace(/ (?=[:;!?»%])|(?<=\d) (?=\d{3}\b)/g, '\u00a0').replaceAll('« ', '«\u00a0');
+  }).join('');
+}
 
 // The page's place in the wiki: its folder, from the wiki's root ('', 'fr/tailscale/').
 const folder = (lang, slug) => `${lang === 'en' ? '' : `${lang}/`}${slug === 'index' ? '' : `${slug}/`}`;
@@ -234,7 +246,7 @@ export function render(markdown, { link, callouts = words.en.callouts, anchor = 
       if (kind) {
         const name = kind[1].toLowerCase();
         const icon = name === 'warning' ? 'warning' : 'info';
-        html.push(`<aside class="callout ${name}"><p class="label"><svg class="icon" aria-hidden="true"><use href="__ICONS__#${icon}"/></svg>${escape(callouts[kind[1]])}</p>${body}</aside>`);
+        html.push(`<aside class="callout callout-${name}"><p class="label"><svg class="icon" aria-hidden="true"><use href="__ICONS__#${icon}"/></svg>${escape(callouts[kind[1]])}</p>${body}</aside>`);
       } else html.push(`<blockquote>${body}</blockquote>`);
       continue;
     }
@@ -531,7 +543,7 @@ export function buildWiki(out, version, source = 'wiki') {
       });
       const target = join(out, here, 'index.html');
       mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, html);
+      writeFileSync(target, lang === 'fr' ? unbreakable(html) : html);
       urls.push(`${origin}/${here}`);
       // Search: one entry for the page, one for each section, with its words.
       const url = relative(folder(lang, 'index'), here);

@@ -189,6 +189,41 @@ internal static class SyncTests
             Assert(store.Peek() is { Kind: "stop" }, "The stop of a playback still goes");
             return Task.CompletedTask;
         });
+        await Test("Série marquée vue ou non vue : les places et les « vu » de ses épisodes partent avec, ceux des autres titres restent (B1-8)", () =>
+        {
+            var store = Store("series-unwatched"); var runtime = 1_000 * TimeSpan.TicksPerSecond; var now = DateTimeOffset.UtcNow;
+            MediaItem Episode(string id, string series) => new() { Id = id, Type = "Episode", SeriesId = series, RunTimeTicks = runtime, UserData = new() { LastPlayedDate = now } };
+            // Played here: a first episode to its end and sent, a second one halfway, a third one to its end out of reach of Jellyfin.
+            store.RememberPlayback(Episode("e1", "show")); store.Enqueue("complete", Report(runtime) with { ItemId = "e1" }, now.AddDays(-3));
+            while (store.Peek() is { } entry) store.Acknowledge(entry.Id);
+            store.RememberPlayback(Episode("e2", "show")); store.Enqueue("stop", Report(runtime / 2) with { ItemId = "e2" }, now.AddDays(-2));
+            store.RememberPlayback(Episode("o1", "other")); store.Enqueue("complete", Report(runtime) with { ItemId = "o1" }, now.AddDays(-1));
+            store.RememberPlayback(Episode("e3", "show")); store.Enqueue("complete", Report(runtime) with { ItemId = "e3" }, now.AddDays(-1));
+            // Long after, once 64 other titles took their place in the playback history, and Mira was closed since.
+            for (var i = 0; i < 70; i++) store.RememberPlayback(new() { Id = "film-" + i, Type = "Movie", UserData = new() { LastPlayedDate = now.AddMinutes(i + 1) } });
+            store = Store("series-unwatched"); Assert(store.RecentPlayback().All(x => x.SeriesId is null), "Out of the history");
+
+            store.ForgetProgress("show");
+            MediaItem[] kept = [Episode("e1", "show"), Episode("e2", "show"), Episode("e3", "show"), Episode("o1", "other")];
+            foreach (var item in kept) item.UserData = new();
+            store.ApplyLocalProgress(kept, kept: true);
+            var said = string.Join(" ", kept.Select(x => $"{x.Id}:{x.UserData.Played}@{x.UserData.PlaybackPositionTicks}"));
+            Assert(said == "e1:False@0 e2:False@0 e3:False@0 o1:True@0", "After « unwatched »: " + said);
+            var waiting = new List<string>(); while (store.Peek() is { } entry) { waiting.Add(entry.Kind + " " + entry.Report.ItemId); store.Acknowledge(entry.Id); }
+            Assert(waiting.SequenceEqual(["stop e2", "stop o1", "watched o1", "stop e3"]), "Sent later: " + string.Join(", ", waiting));
+            return Task.CompletedTask;
+        });
+        await Test("Série marquée : les épisodes lus avant cette version de Mira, connus par l'historique seul, aussi (B1-8)", () =>
+        {
+            var store = Store("series-before"); var runtime = 1_000 * TimeSpan.TicksPerSecond;
+            store.Enqueue("complete", Report(runtime) with { ItemId = "old" });
+            store.Save("recent-playback", new List<MediaItem> { new() { Id = "old", Type = "Episode", SeriesId = "show", RunTimeTicks = runtime, UserData = new() { LastPlayedDate = DateTimeOffset.UtcNow } } });
+            store.ForgetProgress("show");
+            var item = new MediaItem { Id = "old", Type = "Episode", SeriesId = "show", RunTimeTicks = runtime }; store.ApplyLocalProgress([item], kept: true);
+            Assert(!item.UserData.Played && store.Peek() is { Kind: "stop" }, "Still watched here");
+            store.Acknowledge(store.Peek()!.Id); Assert(store.Peek() is null, "The old « watched » would still go");
+            return Task.CompletedTask;
+        });
         await Test("Revu après une fin en attente : la nouvelle position gagne (GPT-G05) ; une copie gardée garde la position de ce PC (GPT-G04)", () =>
         {
             var store = Store("watched-again"); var runtime = 3_600 * TimeSpan.TicksPerSecond; var now = DateTimeOffset.UtcNow;

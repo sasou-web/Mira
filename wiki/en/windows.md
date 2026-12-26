@@ -70,4 +70,6 @@ On the PC that runs Jellyfin, Mira also works for your other devices: it follows
 
 ## Uninstall
 
-**Settings → Apps → Mira**. The uninstaller asks before deleting your data (no by default), then lists what remains on the PC: Jellyfin if Mira installed it, the "Mira - Jellyfin" firewall rule, and Jellyfin's read access to your video folders.
+**Settings → Apps → Mira**. The uninstaller asks before deleting your data (no by default), then lists what remains on the PC: Jellyfin if Mira installed it, the "Mira - Jellyfin" firewall rule, and Jellyfin's read access to your video folders. {until 1.0.0}
+
+**Settings → Apps → Mira**. The uninstaller closes Mira if it's open, and the page this PC opened to the Internet for your guest links: those links stop working. It asks before deleting your data (no by default), then lists what remains on the PC and how to remove it: Jellyfin if Mira installed it, the "Mira - Jellyfin" firewall rule, Jellyfin's read access to your video folders, the disk health check and qBittorrent. {since 1.0.0}

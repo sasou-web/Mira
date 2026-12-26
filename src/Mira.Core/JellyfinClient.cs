@@ -2612,7 +2612,10 @@ public sealed partial class JellyfinClient : IDisposable
     /// <param name="remote">Jellyfin's remote control (<see cref="RemoteControl"/>): with it, the session says what it
     /// takes each time the socket opens, and each command it is sent comes here; without it (a party's guest, the
     /// checks), the session cannot be steered from elsewhere.</param>
-    public async Task ListenAsync(Action changed, CancellationToken ct, Action<bool>? listening = null, Action<string, JsonElement>? syncPlay = null, Action<RemoteCommand>? remote = null)
+    /// <param name="library">Titles or libraries added, changed or gone, said before <paramref name="changed"/>: what is
+    /// asked once per connection (the libraries, their genres and years) is to ask again. Never for a mere place or
+    /// « watched », which comes every few seconds while someone plays.</param>
+    public async Task ListenAsync(Action changed, CancellationToken ct, Action<bool>? listening = null, Action<string, JsonElement>? syncPlay = null, Action<RemoteCommand>? remote = null, Action? library = null)
     {
         var delay = 2;
         while (!ct.IsCancellationRequested)
@@ -2668,7 +2671,7 @@ public sealed partial class JellyfinClient : IDisposable
                         using var doc = JsonDocument.Parse(message.ToArray());
                         // Any other shape is ignored: an exception here would end the listening for the whole session.
                         if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("MessageType", out var type) || type.ValueKind != JsonValueKind.String) continue;
-                        if (type.GetString() is "LibraryChanged" or "UserDataChanged") changed();
+                        if (type.GetString() is "LibraryChanged" or "UserDataChanged") { if (type.GetString() == "LibraryChanged") library?.Invoke(); changed(); }
                         else if (type.GetString() is "SyncPlayGroupUpdate" or "SyncPlayCommand" && syncPlay is not null && doc.RootElement.TryGetProperty("Data", out var data))
                             syncPlay(type.GetString()!, data.Clone());
                         else if (type.GetString() is "Play" or "Playstate" or "GeneralCommand" && remote is not null && doc.RootElement.TryGetProperty("Data", out var command)

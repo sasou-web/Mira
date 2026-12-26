@@ -61,6 +61,7 @@ public sealed class LibraryStore
             CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, json TEXT NOT NULL, updated TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS progress (item TEXT PRIMARY KEY, ticks INTEGER NOT NULL, updated TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS completed (item TEXT PRIMARY KEY, updated TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS episode (item TEXT PRIMARY KEY, series TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, session TEXT NOT NULL, item TEXT NOT NULL, json TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS outbox_item ON outbox(item);
             """;
@@ -101,6 +102,7 @@ public sealed class LibraryStore
                 DELETE FROM cache WHERE updated < $before AND key NOT IN ({spared});
                 DELETE FROM progress WHERE updated < $before AND item NOT IN (SELECT item FROM outbox);
                 DELETE FROM completed WHERE updated < $before AND item NOT IN (SELECT item FROM outbox);
+                DELETE FROM episode WHERE item NOT IN (SELECT item FROM progress UNION SELECT item FROM completed UNION SELECT item FROM outbox);
                 """;
             cmd.Parameters.AddWithValue("$before", before.ToUniversalTime().ToString("O"));
             for (var i = 0; i < Spared.Count; i++) cmd.Parameters.AddWithValue("$kept" + i, Spared[i]);
@@ -254,18 +256,31 @@ public sealed class LibraryStore
     /// <summary>
     /// Drops the local resume point, e.g. after marking a title watched or unwatched from Mira, and a « watched » of an
     /// earlier end still waiting to be sent: sent later, it would undo the « unwatched » just marked (GPT-G02). Its
-    /// reports of the playback itself (« stop ») still go.
+    /// reports of the playback itself (« stop ») still go. A series takes its episodes with it, whatever
+    /// <see cref="RememberPlayback"/> learned of them: marked unwatched, those seen here stayed so on their kept copies,
+    /// and one finished offline became watched again (B1-8).
     /// </summary>
     public void ForgetProgress(string itemId)
     {
         lock (_gate)
         {
-            using var db = Open(); using var cmd = db.CreateCommand();
-            cmd.CommandText = "DELETE FROM progress WHERE item=$item; DELETE FROM completed WHERE item=$item; DELETE FROM outbox WHERE item=$item AND kind='watched'";
+            using var db = Open();
+            // Played before Mira 1.0.0, which did not write down their series: those the playback history still knows.
+            foreach (var played in RecentPlayback()) if (played.SeriesId == itemId) RememberSeries(db, played);
+            using var cmd = db.CreateCommand();
+            const string these = "(item=$item OR item IN (SELECT item FROM episode WHERE series=$item))";
+            cmd.CommandText = $"DELETE FROM progress WHERE {these}; DELETE FROM completed WHERE {these}; DELETE FROM outbox WHERE {these} AND kind='watched'";
             cmd.Parameters.AddWithValue("$item", itemId); cmd.ExecuteNonQuery();
             Save("recent-playback", RecentPlayback().Where(x => x.Id != itemId && x.SeriesId != itemId).ToList());
             Save("resume", (Load<List<MediaItem>>("resume") ?? []).Where(x => x.Id != itemId && x.SeriesId != itemId).ToList());
         }
+    }
+    /// <summary>The series an episode played here belongs to: its reports only name the episode.</summary>
+    private static void RememberSeries(SqliteConnection db, MediaItem episode)
+    {
+        if (episode.SeriesId is not { Length: > 0 } series) return;
+        using var cmd = db.CreateCommand(); cmd.CommandText = "INSERT OR REPLACE INTO episode VALUES($item,$series)";
+        cmd.Parameters.AddWithValue("$item", episode.Id); cmd.Parameters.AddWithValue("$series", series); cmd.ExecuteNonQuery();
     }
     public List<MediaItem> RecentPlayback() => Load<List<MediaItem>>("recent-playback") ?? [];
     /// <summary>
@@ -357,6 +372,7 @@ public sealed class LibraryStore
         if (!ContinueWatching.Counts(item)) return;
         lock (_gate)
         {
+            using (var db = Open()) RememberSeries(db, item);
             var history = ContinueWatching.History(RecentPlayback().Append(item)); Save("recent-playback", history);
             // Save the local resume immediately, including while offline or before Jellyfin's next refresh.
             var cached = Load<List<MediaItem>>("resume") ?? [];

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, cpSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { inline, render, slugify, frontMatter, published, figure, figureStyles, buildWiki } from './wiki.mjs';
+import { inline, render, slugify, frontMatter, published, figure, figureStyles, unbreakable, buildWiki } from './wiki.mjs';
 
 test('inline: escapes HTML, keeps kbd, code is literal', () => {
   assert.equal(inline('<b> & **bold**'), '&lt;b&gt; &amp; <strong>bold</strong>');
@@ -48,7 +48,8 @@ test('render: headings, nested lists with a tail, code, tables and callouts', ()
   assert.match(html, /<li>First<ul><li>child<\/li><\/ul><p>Back to the first item\.<\/p><\/li>/);
   assert.match(html, /echo &lt;hi&gt;/);
   assert.match(html, /<td>1<\/td><td>2<\/td>/);
-  assert.match(html, /class="callout warning"/);
+  // Its own names only: « tip » and « note » are the pictures' too, whose styles hid every tip and put a note's words in a row.
+  assert.match(html, /class="callout callout-warning"/);
 });
 
 test('render refuses an unknown callout and an unclosed code block', () => {
@@ -126,6 +127,16 @@ test('a table with a column for each device says whose column it is', () => {
   assert.doesNotMatch(render('| Windows | Page |\n| --- | --- |\n| A | B |').html, /for-/);
 });
 
+test('unbreakable: French marks never start a line, and code keeps its own spaces', () => {
+  const nbsp = '\u00a0';
+  assert.equal(unbreakable('<p>Mira dit : « Chargement… » ; 100 % ?</p>'), `<p>Mira dit${nbsp}: «${nbsp}Chargement…${nbsp}»${nbsp}; 100${nbsp}%${nbsp}?</p>`);
+  // The space is on its own side of a tag.
+  assert.equal(unbreakable('<strong>Taille</strong> : « <a href="x">Qui</a> »'), `<strong>Taille</strong>${nbsp}: «${nbsp}<a href="x">Qui</a>${nbsp}»`);
+  // A thousand is one number, whatever stands beside it.
+  assert.equal(unbreakable('5 000 films, 1 200 500, 10 films, 2024 2025'), `5${nbsp}000 films, 1${nbsp}200${nbsp}500, 10 films, 2024 2025`);
+  assert.equal(unbreakable('<pre><code>a : b</code></pre> <code>c ? d</code> : <img alt="a : b">'), `<pre><code>a : b</code></pre> <code>c ? d</code>${nbsp}: <img alt="a : b">`);
+});
+
 test('front matter is required', () => {
   assert.deepEqual(frontMatter('---\ntitle: T\ndescription: D\n---\nbody', 'x.md').fields.title, 'T');
   assert.throws(() => frontMatter('# no front matter', 'x.md'));
@@ -141,6 +152,17 @@ test('build: every page in both languages, links and anchors checked', () => {
     assert.ok(windows.includes('Mira-1.2.3-win-x64-setup.exe'));
     assert.ok(!windows.includes('__VERSION__'));
     assert.match(windows, /Content-Security-Policy/);
+    // The page for an address that leads nowhere: every class it uses is in the wiki's own stylesheet.
+    const css = readFileSync(join(out, 'css/wiki.css'), 'utf8');
+    for (const [, names] of readFileSync(join(out, '404.html'), 'utf8').matchAll(/class="([^"]+)"/g)) {
+      for (const name of names.split(' ')) assert.match(css, new RegExp(`\\.${name}\\b`), `.${name} is not in wiki.css`);
+    }
+    // French marks stay with their word on the page; the search, typed with ordinary spaces, keeps them.
+    const french = readFileSync(join(out, 'fr/together/index.html'), 'utf8').replace(/<(pre|code)\b[\s\S]*?<\/\1>/g, '');
+    assert.doesNotMatch(french.replace(/<[^>]+>/g, '\n'), / [:;!?»]|« /);
+    assert.match(french, /«\u00a0Chargement/);
+    assert.doesNotMatch(readFileSync(join(out, 'together/index.html'), 'utf8'), /\u00a0/);
+    assert.doesNotMatch(readFileSync(join(out, 'fr/search.json'), 'utf8'), /\u00a0/);
   } finally { rmSync(out, { recursive: true, force: true }); }
 });
 
@@ -155,5 +177,21 @@ test('build refuses a link to a missing anchor', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('What Mira supports: the versions it tells are those of the code', () => {
+  const read = file => readFileSync(file, 'utf8');
+  const found = (file, pattern) => read(file).match(pattern)?.[1] ?? assert.fail(`${pattern} is not in ${file}`);
+  const tested = [...read('.github/workflows/web.yml').matchAll(/jellyfin: "([\d.]+)"/g)].map(match => match[1]);
+  const oldest = found('src/Mira.Core/ServerAddress.cs', /MinimumVersion = new\((\d+, \d+)\)/).replace(', ', '.');
+  const mac = parseInt(found('tools/mac/package.sh', /^MINIMUM=([\d.]+)$/m), 10);
+  const iphone = parseInt(found('src/Mira.iOS/project.yml', /iOS: "([\d.]+)"/), 10);
+  // Windows gives its version by build: another one has another name than 2004.
+  assert.equal(found('installer/Mira.iss', /^MinVersion=([\d.]+)\r?$/m), '10.0.19041');
+  for (const [lang, and, later] of [['en', 'and', 'or later'], ['fr', 'et', 'ou plus récent']]) {
+    const page = read(`wiki/${lang}/compatibility.md`);
+    for (const words of [`Windows 10 (2004 ${later})`, `macOS ${mac} ${later}`, `iOS ${iphone} ${later}`, `Jellyfin ${oldest} ${later}`,
+      `Jellyfin ${tested.slice(0, -1).join(', ')} ${and} ${tested.at(-1)}`]) assert.ok(page.includes(words), `wiki/${lang}/compatibility.md: “${words}”`);
   }
 });

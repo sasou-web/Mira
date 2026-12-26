@@ -141,7 +141,7 @@ public partial class MainWindow
             switch (state)
             {
                 case TvdbExtension.State.Absent:
-                    TvdbState.Text = L("Sur la page d’une série : les épisodes qui manquent à ta bibliothèque et la date des prochains, avec une page « À venir » sur ton téléphone. Jellyfin les prend sur TheTVDB, par son extension officielle.", "On a series’ page: the episodes missing from your library and the date of the next ones, with a “Coming up” page on your phone. Jellyfin gets them from TheTVDB, through its official plugin.");
+                    TvdbState.Text = L("Sur la page d’une série : les épisodes qui manquent à ta bibliothèque et la date des prochains. Jellyfin les prend sur TheTVDB, par son extension officielle.", "On a series’ page: the episodes missing from your library and the date of the next ones. Jellyfin gets them from TheTVDB, through its official plugin.");
                     TvdbButton.Content = L("Activer", "Turn on");
                     break;
                 case TvdbExtension.State.Restart:

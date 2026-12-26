@@ -26,8 +26,7 @@ La recherche (<kbd>Ctrl</kbd> + <kbd>F</kbd>, <kbd>⌘</kbd> + <kbd>F</kbd>) tro
 | --- | --- |
 | **Ton compte** (ta photo, tout en haut) | Ton compte Jellyfin et ta photo, **Ton bilan** (ce que tu as regardé ce mois-ci et cette année, d’après Jellyfin), un nouveau téléphone, se déconnecter ou changer de compte, et **Réessayer** quand Jellyfin ne répond pas |
 | **Général** | La version de Mira et ses mises à jour (avec **Redémarrer et mettre à jour** quand une nouvelle version est prête), la langue de Mira, les notifications de nouveaux épisodes, **Ouvrir Mira au démarrage du PC** (sur le PC de Jellyfin), le mode canapé, réduire les animations (Windows) |
-| **Lecture & sous-titres** | Langues de l’audio et des sous-titres, qualité, reprise un peu avant, enchaîner les épisodes, « Tu regardes toujours ? », passer les intros et les récaps, bande-annonce avant le film ; **Aspect des sous-titres** (taille, couleur, hauteur, avec un aperçu) ; **Image et son** (l’image, le décodage matériel, la sortie audio et l’ampli, et sous Windows le moteur vidéo) | {until 0.9.34}
-| **Lecture & sous-titres** | Langues de l’audio et des sous-titres, qualité, reprise un peu avant, enchaîner les épisodes, « Tu regardes toujours ? », passer les intros et les récaps, bande-annonce avant le film ; **Aspect des sous-titres** (six aspects, taille, hauteur, ou ta propre police, couleur, contour et fond) ; **Image et son** (l’image, le décodage matériel, la sortie audio et l’ampli, et sous Windows le moteur vidéo) | {since 0.9.34}
+| **Lecture & sous-titres** | Langues de l’audio et des sous-titres, qualité, reprise un peu avant, enchaîner les épisodes, « Tu regardes toujours ? », passer les intros et les récaps, bande-annonce avant le film ; **Aspect des sous-titres** (six aspects, taille, hauteur, ou ta propre police, couleur, contour et fond) ; **Image et son** (l’image, le décodage matériel, la sortie audio et l’ampli, et sous Windows le moteur vidéo) |
 | **Accueil & bibliothèque** | Rangées de l’accueil, **Faire défiler les titres en vedette**, taille des affiches (Windows), cacher les spoilers, montrer les épisodes manquants, les titres gardés pour regarder sans connexion |
 | **Famille & amis** | **Famille** : le mot de passe et le lien du foyer, les profils de **Qui regarde ?** et leurs codes, les appareils du foyer. **Amis** : inviter un ami (un compte à lui), ton lien de party et ses invités, autoriser un appareil avec un code. **Loin de chez toi** : son état d’abord, puis les trois façons d’entrer d’ailleurs : toi, sur ce PC ou ce Mac (Tailscale intégré), ta famille et tes amis par un lien (le Tailscale du foyer), les invités d’une party depuis Internet (Tailscale Funnel) |
 | **Discord & animes** | **Discord** : ce que ton profil Discord montre de ce que tu regardes. **Listes d’anime** : ton AniList et ton MyAnimeList, cocher les épisodes quand tu les finis, ce qui a été envoyé dernièrement ([guide](anime-lists.md)) |
@@ -57,8 +56,7 @@ Trois choses se règlent dans iOS, pas dans Mira :
 
 - **Langue** : Réglages de l’iPhone → **Apps → Mira → Langue**, pour avoir Mira dans une autre langue que ton iPhone.
 - **Taille du texte** : Réglages de l’iPhone → **Luminosité et affichage → Taille du texte**, ou le centre de contrôle.
-- **Aspect des sous-titres** : Réglages de l’iPhone → **Accessibilité → Sous-titres → Style**. {until 0.9.34}
-- **Aspect des sous-titres** : dans le menu audio et sous-titres du lecteur ; pour créer ton propre style, Réglages de l’iPhone → **Accessibilité → Sous-titres → Style**. {since 0.9.34}
+- **Aspect des sous-titres** : dans le menu audio et sous-titres du lecteur ; pour créer ton propre style, Réglages de l’iPhone → **Accessibilité → Sous-titres → Style**.
 
 ## Langue
 

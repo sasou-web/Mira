@@ -825,7 +825,20 @@ internal static partial class WatchNowTests
                 ["dht"] = false, ["pex"] = false, ["lsd"] = false, ["limit_lan_peers"] = true, ["limit_utp_rate"] = true,
             };
             await client.SetPreferencesAsync(preferences, ct);
+            // A port something else took meanwhile: qBittorrent says nothing, and nobody ever finds it. Another one.
+            while (!await ListensAsync(peers, ct)) { peers = FreePort(); await client.SetPreferencesAsync(new Dictionary<string, object> { ["listen_port"] = peers }, ct); }
             return (client, downloads, peers);
+        }
+
+        private static async Task<bool> ListensAsync(int port, CancellationToken ct)
+        {
+            for (var i = 0; i < 25; i++)
+            {
+                using var probe = new System.Net.Sockets.TcpClient();
+                try { await probe.ConnectAsync(System.Net.IPAddress.Loopback, port, ct); return true; }
+                catch (System.Net.Sockets.SocketException) { await Task.Delay(200, ct); }
+            }
+            return false;
         }
 
         public void Dispose()
@@ -835,11 +848,18 @@ internal static partial class WatchNowTests
         }
     }
 
+    private static readonly HashSet<int> Ports = [];
+
+    /// <summary>A port free now, never given twice: several qBittorrent start at once.</summary>
     private static int FreePort()
     {
-        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
-        listener.Start();
-        return ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        while (true)
+        {
+            using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            listener.Start();
+            var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+            lock (Ports) if (Ports.Add(port)) return port;
+        }
     }
 
     private sealed class FakeTorrent

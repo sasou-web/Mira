@@ -7,9 +7,7 @@ platforms: Windows, Mac, iPhone
 
 ## Home
 
-Home opens on a large banner: the first two titles you are watching, then the latest additions (one per show). Then comes **Continue watching**: the films and series you started, the most recent first, one card per series, with the time left. Below come the next episodes, recently added titles and the rows you chose. {until 0.9.34}
-
-Home opens on a large picture: a recent addition first, then by turns a title you are watching and another addition (on iPhone, your first two titles, then the additions). On Windows and Mac, it fills the window and **Continue watching** lies on it, whole: the films and series you started, the most recent first, one card per series, with the time left. Below come recently added titles and the rows you chose. {since 0.9.34}
+Home opens on a large picture: a recent addition first, then by turns a title you are watching and another addition (on iPhone, your first two titles, then the additions). On Windows and Mac, it fills the window and **Continue watching** lies on it, whole: the films and series you started, the most recent first, one card per series, with the time left. Below come recently added titles and the rows you chose.
 
 - **Home rows** (Settings → Home & library) lets you reorder rows or hide them, including a "New in…" row per library. The layout is kept per device.
 - Right-click a card in Continue watching (long press on iPhone) and choose **Remove from Continue watching** to forget it until you play it again. **Undo** puts it back.
@@ -35,8 +33,7 @@ If your account sees Downloads, a title still on its way comes first on the page
 
 On a series' poster, a number says how many episodes are left to watch: a new episode of a series you follow shows up in the library.
 
-A title's page shows the picture of the file you would play ("4K · HDR10", "1080p") and the time it would end if you started now. On a series, it shows the next episode ("Resume · S01 E07"), and its episodes as a grid of pictures, the seasons as pills above: the episode **Play** plays is framed in white with **UP NEXT**, a watched one has a check on its picture, one begun its progress bar. A click on a picture plays the episode; on its name, it opens the episode's page. Below: the cast and crew (a click shows their titles in your library), the extras (making-of, deleted scenes; trailers have [their own button](library.md#trailers)), similar titles and the title's collection: all its titles in your order, this one marked **THIS TITLE**, the next to watch **UP NEXT**, and "4 of 9" after the collection's name, which opens its page. {until 0.9.34}
-A title's page shows the picture of the file you would play ("4K · HDR10", "1080p") and the time it would end if you started now. On a series, it shows the next episode ("Resume · S01 E07"; on Windows and Mac, hover the button to see when it ends), its summary on two lines (**Read more** opens it), and its episodes as a grid of pictures, the seasons as pills above (a ▶ marks the season to go on with): the episode **Play** plays is framed in white with **UP NEXT**, a watched one has a check on its picture, one begun its progress bar. A click on a picture plays the episode; on its name, it opens the episode's page. Below: the cast and crew (a click shows their titles in your library), the extras (making-of, deleted scenes; trailers have [their own button](library.md#trailers)), similar titles and the title's collection: all its titles in your order, this one marked **THIS TITLE**, the next to watch **UP NEXT**, and "4 of 9" after the collection's name, which opens its page. {since 0.9.34}
+A title's page shows the picture of the file you would play ("4K · HDR10", "1080p") and the time it would end if you started now. On a series, it shows the next episode ("Resume · S01 E07"; on Windows and Mac, hover the button to see when it ends), its summary on two lines (**Read more** opens it), and its episodes as a grid of pictures, the seasons as pills above (a ▶ marks the season to go on with): the episode **Play** plays is framed in white with **UP NEXT**, a watched one has a check on its picture, one begun its progress bar. A click on an episode plays it, on its name as on its picture (on iPhone, a touch on the name opens the episode's page). Below: the cast and crew (a click shows their titles in your library), the extras (making-of, deleted scenes; trailers have [their own button](library.md#trailers)), similar titles and the title's collection: all its titles in your order, this one marked **THIS TITLE**, the next to watch **UP NEXT**, and "4 of 9" after the collection's name, which opens its page.
 
 ```figure title
 A film's page: its picture and its summary, then **Resume** and a row of round buttons.
@@ -47,12 +44,11 @@ A film's page: its picture and its summary, then **Resume** and a row of round b
 5. **Watched** | Marks the title yourself
 6. [**Keep**](library.md#watch-without-a-connection) | On this PC, Mac or iPhone, to watch without a connection
 7. [**Trailer**](library.md#trailers) | From your server, or in your browser
-8. **⋮** More | Everything else: collections, **Identify…**
+8. **⋮** More | **Identify…** and the files; on iPhone, collections
 9. **Your copy** | The picture and the languages of your file
 ```
 
-The buttons next to **Play** keep their shape and only change state: **Favorite**, **Watched**, and **Keep on this PC** (Windows) or **Keep on this Mac**. Their names show on hover. {until 0.9.34}
-The buttons next to **Play** keep their shape and only change state: **Favorite**, **Watched**, and **Keep on this PC** (Windows) or **Keep on this Mac**. Their names show on hover. On a series, on Windows and Mac, **⋮** holds the rest: **Follow…**, **Keep season 2 on this PC**, the trailer. How many seasons, the picture and the size are lower on the page, under **YOUR COPY**. {since 0.9.34}
+The buttons next to **Play** keep their shape and only change state: **Favorite**, **Watched**, and **Keep on this PC** (Windows) or **Keep on this Mac**. Their names show on hover. On a series, on Windows and Mac, **⋮** holds the rest: **Follow…**, **Keep season 2 on this PC**, the trailer. How many seasons, the picture and the size are lower on the page, under **YOUR COPY**.
 
 ```figure episodes
 A series' episodes, each with its picture, its name and its summary.
@@ -60,20 +56,18 @@ A series' episodes, each with its picture, its name and its summary.
 2. **2 of 9 watched** | Click it to mark the whole season
 3. A check | Watched
 4. **UP NEXT** | The one **Play** plays, and how far you are
-5. Its name | Opens the episode's own page
+5. Its name | Plays it too; on iPhone, opens its page
 ```
 
 ## Trailers
 
-When a title has a trailer, a **Trailer** button shows on its page (on iPhone, in **…**). A trailer kept on your server plays in Mira, like a film: put it in a `trailers` folder next to the film, or name it `Film (2020)-trailer.mkv`. Otherwise, Jellyfin often knows one on YouTube (from TMDb): the button says so ("Trailer on YouTube, in your browser") and opens it in your browser, never in Mira. {until 0.9.34}
-When a title has a trailer, a **Trailer** button shows on its page (in **⋮** for a series on Windows and Mac; on iPhone, in **…**). A trailer kept on your server plays in Mira, like a film: put it in a `trailers` folder next to the film, or name it `Film (2020)-trailer.mkv`. Otherwise, Jellyfin often knows one on YouTube (from TMDb): the button says so ("Trailer on YouTube, in your browser") and opens it in your browser, never in Mira. {since 0.9.34}
+When a title has a trailer, a **Trailer** button shows on its page (in **⋮** for a series on Windows and Mac; on iPhone, in **…**). A trailer kept on your server plays in Mira, like a film: put it in a `trailers` folder next to the film, or name it `Film (2020)-trailer.mkv`. Otherwise, Jellyfin often knows one on YouTube (from TMDb): the button says so ("Trailer on YouTube, in your browser") and opens it in your browser, never in Mira.
 
 With **Settings → Playback & subtitles → Trailer before the film** (Windows and Mac, off by default), a film started from the beginning plays its trailer kept on your server first, as at the cinema; **Skip trailer** goes straight to the film. Never a trailer from the web, never when resuming, never in a group.
 
 ## Marking watched
 
-A title counts as watched when it ends, when you stop past 90 %, or when you go to the next episode from the credits. You can also mark it by hand, from its page or its menu (right-click, or long press). Over a season's episodes, its counter (“2 of 6 watched”) says where you are; click it to mark the whole season watched at once, or unwatched once it all is. {until 0.9.34}
-A title counts as watched when it ends, when you stop past 90 %, or when you go to the next episode from the credits. You can also mark it by hand, from its page or its menu (right-click, or long press). Over a season's episodes, its counter (“2 of 6 watched”, or “6 episodes” before you start) says where you are; click it to mark the whole season watched at once, or unwatched once it all is. **⋮** beside it holds the rest: the season's size on the server, its subtitles and their sync. {since 0.9.34}
+A title counts as watched when it ends, when you stop past 90 %, or when you go to the next episode from the credits. You can also mark it by hand, from its page or its menu (right-click, or long press). Over a season's episodes, its counter (“2 of 6 watched”, or “6 episodes” before you start) says where you are; click it to mark the whole season watched at once, or unwatched once it all is. **⋮** beside it holds the rest: the season's size on the server, its subtitles and their sync.
 
 ## Spoilers
 
@@ -97,7 +91,7 @@ On Windows and Mac, the search page shows your last eight searches under the fie
 
 ## Collections
 
-On Windows and Mac, a film's or series' menu has **Add to collection…**: tick the collections it belongs to, or type a name to create a new one ("Friday nights", "To show Léa"). A collection can be renamed and deleted from its page; its titles stay in your library and no file moves. Home has a **Collections** row, on the iPhone too, and a collection you made a favorite shows in **Your favorites**.
+Right-click a film's or a series' poster and choose **Add to collection…** (on iPhone, long press the poster, or **…** on its page): tick the collections it belongs to, or type a name to create a new one ("Friday nights", "To show Léa"). A collection can be renamed and deleted from its page; its titles stay in your library and no file moves. Home has a **Collections** row, on the iPhone too, and a collection you made a favorite shows in **Your favorites**.
 
 You need Jellyfin's administrator account, or an account Jellyfin allows to manage collections.
 
@@ -128,8 +122,7 @@ On the PC that runs Jellyfin, with the administrator account, the menu of a film
 
 ## Watch without a connection
 
-On Windows and Mac, **Keep on this PC** (or **Keep on this Mac**) on a title's page downloads the original file from Jellyfin, with its subtitles, to watch it on a train or a plane. Kept titles are in **On this PC** in the left rail. Mira plays them before asking Jellyfin, and the next episode follows if you kept it too. Your Jellyfin account needs the right to download. {until 0.9.34}
-On Windows and Mac, **Keep on this PC** (or **Keep on this Mac**) on a title's page (for a season, in the series' **⋮**) downloads the original file from Jellyfin, with its subtitles, to watch it on a train or a plane. Kept titles are in **On this PC** in the left rail. Mira plays them before asking Jellyfin, and the next episode follows if you kept it too. Your Jellyfin account needs the right to download. {since 0.9.34}
+On Windows and Mac, **Keep on this PC** (or **Keep on this Mac**) on a title's page (for a season, in the series' **⋮**) downloads the original file from Jellyfin, with its subtitles, to watch it on a train or a plane. Kept titles are in **On this PC** in the left rail. Mira plays them before asking Jellyfin, and the next episode follows if you kept it too. Your Jellyfin account needs the right to download.
 
 On iPhone, **Keep on this iPhone** does the same for a film or an episode. On mobile data, it waits for Wi-Fi, and it always leaves 1.5 GB free on the iPhone. Find what you kept in **Settings → On this iPhone**. Signing out removes it.
 

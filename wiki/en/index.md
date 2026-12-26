@@ -27,7 +27,7 @@ Mira's home: the rail of pages on the left, a film to go on with, what you start
 | Mac | Apple silicon (M1 or later), macOS 15 or later | [Install on Mac](mac.md) |
 | iPhone and iPad | iOS 26 or later, AltStore Classic, a free Apple ID | [Install on iPhone](iphone.md) |
 
-There is no Mira for Android for now. Mira web, which Jellyfin used to serve to phones in the browser, ended with 0.9.4.
+The whole list, with the versions of Jellyfin and the known limits, is in [What Mira supports](compatibility.md). There is no Mira for Android for now. Mira web, which Jellyfin used to serve to phones in the browser, ended with 0.9.4.
 
 ## What do you want to do?
 
@@ -68,4 +68,6 @@ No Mira account, no ads, no statistics: nothing about you or your library is col
 - Ask on [Discord](https://discord.miracinema.app), or [report a bug on GitHub](https://github.com/sasou-web/Mira/issues/new/choose).
 
 > [!NOTE]
-> Mira is a preview: it is used every day, but some things have not been tried on every setup yet (HDR, multichannel audio, several monitors). Mira is an independent project, not affiliated with Jellyfin, and provides no films.
+> Mira is a preview: it is used every day, but [some things have not been tried yet](compatibility.md#what-nobody-has-tried-yet) (HDR, multichannel audio, several screens). {until 1.0.0}
+> A few things have [not been tried on every setup yet](compatibility.md#what-nobody-has-tried-yet) (HDR, multichannel audio, several screens). {since 1.0.0}
+> Mira is an independent project, not affiliated with Jellyfin, and provides no films.

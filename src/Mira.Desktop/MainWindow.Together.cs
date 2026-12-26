@@ -633,6 +633,7 @@ public partial class MainWindow
     /// </summary>
     internal void OpenLink(string text)
     {
+        _shownForLink = true;
         // Back from AniList or MyAnimeList: what it carries goes straight to the server, never written anywhere.
         if (Mira.Core.AnimeLists.AnimeReturn.Read(text) is { } signedIn) { _ = FinishAnimeSignInAsync(signedIn); return; }
         if (Mira.Core.Family.HomeLink.IsHomeLink(text)) { OpenHomeLink(text); return; }

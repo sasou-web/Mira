@@ -70,4 +70,6 @@ Sur le PC où tourne Jellyfin, Mira travaille aussi pour tes autres appareils : 
 
 ## Désinstaller
 
-**Paramètres → Applications → Mira**. Le désinstallateur demande avant d’effacer tes données (non par défaut), puis liste ce qui reste sur le PC : Jellyfin si Mira l’a installé, la règle de pare-feu « Mira - Jellyfin », et le droit de lecture de Jellyfin sur tes dossiers de vidéos.
+**Paramètres → Applications → Mira**. Le désinstallateur demande avant d’effacer tes données (non par défaut), puis liste ce qui reste sur le PC : Jellyfin si Mira l’a installé, la règle de pare-feu « Mira - Jellyfin », et le droit de lecture de Jellyfin sur tes dossiers de vidéos. {until 1.0.0}
+
+**Paramètres → Applications → Mira**. Le désinstallateur ferme Mira s’il est ouvert, et la page que ce PC avait ouverte à Internet pour tes liens d’invités : ces liens ne marchent plus. Il demande avant d’effacer tes données (non par défaut), puis liste ce qui reste sur le PC et comment l’enlever : Jellyfin si Mira l’a installé, la règle de pare-feu « Mira - Jellyfin », le droit de lecture de Jellyfin sur tes dossiers de vidéos, la surveillance des disques et qBittorrent. {since 1.0.0}
