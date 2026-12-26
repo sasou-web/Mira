@@ -23,10 +23,21 @@ public sealed record MoveCollection(string Name, IReadOnlyList<string> Titles);
 public sealed record MovePreview(
     IReadOnlyList<MoveAccount> Accounts, IReadOnlyList<MoveCollection> Collections,
     IReadOnlyDictionary<string, (string To, bool ByName)> Matches,
-    IReadOnlyList<string> Missing, IReadOnlyList<string> ByName);
+    IReadOnlyList<string> Missing, IReadOnlyList<string> ByName)
+{
+    /// <summary>
+    /// Accounts asked for on the new server by a carrying cut short: found there by the next one, they are Mira's, locked
+    /// by a password nobody knows (« what's done stays done, try again to finish » keeps the same preview).
+    /// </summary>
+    internal HashSet<string> Made { get; } = new(StringComparer.OrdinalIgnoreCase);
+}
 
 /// <summary>What was carried, account by account, and what could not be.</summary>
-public sealed record MoveResult(int Accounts, int Titles, int Collections, IReadOnlyList<string> Created, IReadOnlyList<string> Failed);
+public sealed record MoveResult(int Accounts, int Titles, int Collections, IReadOnlyList<string> Created, IReadOnlyList<string> Failed)
+{
+    /// <summary>Titles left out because the account is not shown them on the new server, by account.</summary>
+    public IReadOnlyList<(string Account, int Titles)> Unseen { get; init; } = [];
+}
 
 /// <summary>
 /// « Move to another server » (idea 8 of 2026-11-18, maquette 8 A, ogsas, 2026-12-04): what each account watched, where it
@@ -148,35 +159,50 @@ public static class ServerMigration
     /// <summary>
     /// Carries <paramref name="preview"/> to <paramref name="to"/>: each account (made when missing), title by title, then
     /// the collections (one of the same name there: what it lacks added). <paramref name="progress"/>: the account and
-    /// its titles done, of all.
+    /// its titles done, of all. Cut short, it is started again with the same preview: the accounts are read again, those
+    /// the first time made are taken up. A title the account is not shown there (a library closed to it) is left out and
+    /// counted: Jellyfin answers 404 to it, which stopped everything at the same place each time.
     /// </summary>
     public static async Task<MoveResult> CarryAsync(JellyfinClient to, MovePreview preview, IProgress<(string Account, int Done, int Total)>? progress = null, CancellationToken ct = default)
     {
         var created = new List<string>(); var failed = new List<string>();
+        var unseen = new List<(string, int)>();
         var titles = 0; var accounts = 0;
+        var known = preview.Accounts.Any(x => x.ToId is null) ? Accounts(await to.GetAsync<JsonElement>("Users", ct)) : [];
         foreach (var account in preview.Accounts)
         {
             ct.ThrowIfCancellationRequested();
-            var userId = account.ToId;
+            var userId = account.ToId ?? known.FirstOrDefault(x => string.Equals(x.Name, account.Name, StringComparison.OrdinalIgnoreCase)).Id;
             if (userId is null)
             {
-                try { userId = await to.CreateLockedUserAsync(account.Name, ct); created.Add(account.Name); }
-                catch (Exception ex) when (ExpectedErrors.Are(ex) || ex is UserInputException) { failed.Add(account.Name); continue; }
+                // Before the answer: a connection cut there may have left the account made.
+                preview.Made.Add(account.Name);
+                try { userId = await to.CreateLockedUserAsync(account.Name, ct); }
+                // Refused, not a server that stopped answering: that one ends the carrying, to be tried again.
+                catch (Exception ex) when (ex is UserInputException or JellyfinRefusedException or HttpRequestException { StatusCode: < HttpStatusCode.InternalServerError })
+                { preview.Made.Remove(account.Name); failed.Add(account.Name); continue; }
             }
+            if (account.ToId is null && preview.Made.Contains(account.Name)) created.Add(account.Name);
             var there = (await to.MoveTitlesAsync(userId, ct)).ToDictionary(x => x.Id, x => x.UserData, StringComparer.OrdinalIgnoreCase);
-            var done = 0;
+            var done = 0; var hidden = 0;
             progress?.Report((account.Name, 0, account.Titles.Count));
             foreach (var (id, data) in account.Titles)
             {
                 ct.ThrowIfCancellationRequested();
-                if (preview.Matches.TryGetValue(id, out var match) && Merge(data, there.GetValueOrDefault(match.To)) is { } change)
+                if (preview.Matches.TryGetValue(id, out var match))
                 {
-                    await to.SetUserDataAsync(userId, match.To, change, ct);
-                    titles++;
+                    if (!there.TryGetValue(match.To, out var now)) hidden++;
+                    else if (Merge(data, now) is { } change)
+                    {
+                        // Gone since it was read: as one it is not shown.
+                        try { await to.SetUserDataAsync(userId, match.To, change, ct); titles++; }
+                        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound) { hidden++; }
+                    }
                 }
                 if (++done % 20 == 0 || done == account.Titles.Count) progress?.Report((account.Name, done, account.Titles.Count));
             }
             accounts++;
+            if (hidden > 0) unseen.Add((account.Name, hidden));
         }
         var collections = 0;
         if (preview.Collections.Count > 0)
@@ -191,8 +217,13 @@ public static class ServerMigration
                 collections++;
             }
         }
-        return new(accounts, titles, collections, created, failed);
+        return new(accounts, titles, collections, created, failed) { Unseen = unseen };
     }
+
+    /// <summary>What the end says of the titles left out (<see cref="MoveResult.Unseen"/>), null when there is none.</summary>
+    public static string? UnseenLine(MoveResult result, string toName) => result.Unseen.Count == 0 ? null
+        : L($"Laissés de côté, parce que ces comptes ne les voient pas sur {toName} : {string.Join(", ", result.Unseen.Select(x => $"{x.Account} ({Count(x.Titles, "titre", "titres", "title", "titles")})"))}. Ouvre-leur la bibliothèque dans Jellyfin, puis recommence.",
+            $"Left out, because these accounts can’t see them on {toName}: {string.Join(", ", result.Unseen.Select(x => $"{x.Account} ({Count(x.Titles, "titre", "titres", "title", "titles")})"))}. Give them access to that library in Jellyfin, then do this again.");
 
     /// <summary>« 612 watched · 9 to resume · 48 favorites ».</summary>
     public static string Line(MoveAccount account) => string.Join(" · ", new[]
