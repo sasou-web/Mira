@@ -98,13 +98,16 @@ public static class SecurityText
     public static string Change => L("Changer…", "Change…");
     public static string ChooseOwn => L("Choisir un mot de passe…", "Choose a password…");
 
+    /// <summary>« 2 of 3 protected », beside « Accounts ».</summary>
+    public static string ProtectedOf(int count, int total) => L($"{count} sur {total} {(count > 1 ? "protégés" : "protégé")}", $"{count} of {total} protected");
+
     /// <summary>What the line under an account's name says.</summary>
     public static string Line(SecurityAccount account)
     {
         if (account.Disabled) return L("Ne peut pas se connecter", "Can’t sign in");
         if (account.Short)
-            return L($"Administrateur · ton mot de passe a {account.Length} caractères. Un administrateur peut tout changer : mets-en {AccountSecurity.MinLength} ou plus.",
-                $"Administrator · your password has {account.Length} characters. An administrator can change everything: use {AccountSecurity.MinLength} or more.");
+            return L($"Administrateur · ton mot de passe a {Characters(account.Length ?? 0)}. Un administrateur peut tout changer : mets-en {AccountSecurity.MinLength} ou plus.",
+                $"Administrator · your password has {Characters(account.Length ?? 0)}. An administrator can change everything: use {AccountSecurity.MinLength} or more.");
         if (account.NoPassword)
             return account.You ? L("Quiconque joint ton Jellyfin peut ouvrir ton compte d’administrateur sans rien taper.", "Anyone who reaches your Jellyfin can open your administrator account without typing anything.")
                 : L("Quiconque joint ton Jellyfin peut ouvrir ce compte sans rien taper.", "Anyone who reaches your Jellyfin can open this account without typing anything.");
@@ -145,8 +148,9 @@ public static class SecurityText
 
     /// <summary>Under a password being typed: its length, and whether it is long enough.</summary>
     public static string Strength(int length) => length == 0 ? L($"Au moins {AccountSecurity.MinLength} caractères ; trois mots, c’est bien.", $"At least {AccountSecurity.MinLength} characters; three words work well.")
-        : length < AccountSecurity.MinLength ? L($"{length} caractères · encore {AccountSecurity.MinLength - length}", $"{length} characters · {AccountSecurity.MinLength - length} more")
-        : L($"{length} caractères · bien", $"{length} characters · good");
+        : length < AccountSecurity.MinLength ? Characters(length) + L($" · encore {AccountSecurity.MinLength - length}", $" · {AccountSecurity.MinLength - length} more")
+        : Characters(length) + L(" · bien", " · good");
+    private static string Characters(int length) => Count(length, "caractère", "caractères", "character", "characters");
     public static string TooShort => L($"Au moins {AccountSecurity.MinLength} caractères.", $"At least {AccountSecurity.MinLength} characters.");
     public static string WrongCurrent => L("Ce n’est pas ton mot de passe actuel.", "That’s not your current password.");
 
@@ -217,8 +221,8 @@ public static class SecurityText
     public static string NoPasswordTitle(SecurityAccount account) => account.You ? L("Ton compte n’a pas de mot de passe", "Your account has no password")
         : L($"Le compte de {account.Name} n’a pas de mot de passe", $"{account.Name}’s account has no password");
     public static string ShortTitle => L("Ton mot de passe est court", "Your password is short");
-    public static string ShortText(int length) => L($"Il a {length} caractères, et ton compte peut tout changer sur le serveur. Mets-en {AccountSecurity.MinLength} ou plus : trois mots, c’est bien.",
-        $"It has {length} characters, and your account can change everything on the server. Use {AccountSecurity.MinLength} or more: three words work well.");
+    public static string ShortText(int length) => L($"Il a {Characters(length)}, et ton compte peut tout changer sur le serveur. Mets-en {AccountSecurity.MinLength} ou plus : trois mots, c’est bien.",
+        $"It has {Characters(length)}, and your account can change everything on the server. Use {AccountSecurity.MinLength} or more: three words work well.");
     public static string StaleTitle => L("Tu utilises encore cet appareil ?", "Do you still use this device?");
     public static string StaleText(SecurityDevice device, DateTimeOffset now) => L($"Il est encore connecté à ton serveur, mais personne ne s’en est servi depuis {Months(now - (device.LastActive ?? now))} mois.",
         $"It is still signed in to your server, but nobody has used it for {Months(now - (device.LastActive ?? now))} months.");

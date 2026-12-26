@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using Mira.Desktop.Views;
@@ -157,12 +158,25 @@ internal static class UiInspector
     {
         var full = new TextBlock
         {
-            Text = block.Text, FontFamily = block.FontFamily, FontSize = block.FontSize, FontWeight = block.FontWeight, FontStyle = block.FontStyle, FontStretch = block.FontStretch,
+            FontFamily = block.FontFamily, FontSize = block.FontSize, FontWeight = block.FontWeight, FontStyle = block.FontStyle, FontStretch = block.FontStretch,
             TextWrapping = block.TextWrapping, LineHeight = block.LineHeight, LineStackingStrategy = block.LineStackingStrategy,
         };
+        // Each part in its own font: « Read more », smaller at the end of a series' summary, was measured as its words and
+        // said to be cut (the night audit of 2026-12-26, a series' « Extras » at 1440 × 900).
+        // A plain text has no parts of its own: asking for them would give it some.
+        if (LogicalTreeHelper.GetChildren(block).Cast<object>().Any()) foreach (var part in Parts(block.Inlines)) full.Inlines.Add(part);
+        else full.Text = block.Text;
         // A pixel and a half more: the box is rounded to whole pixels, the text it was measured with is not.
         full.Measure(new Size(block.ActualWidth + 1.5, double.PositiveInfinity));
         return block.TextWrapping == TextWrapping.NoWrap ? full.DesiredSize.Width - block.ActualWidth : full.DesiredSize.Height - block.ActualHeight;
+
+        static IEnumerable<Inline> Parts(InlineCollection inlines)
+        {
+            foreach (var inline in inlines)
+                if (inline is Span span) foreach (var part in Parts(span.Inlines)) yield return part;
+                else if (inline is LineBreak) yield return new LineBreak();
+                else if (inline is Run run) yield return new Run(run.Text) { FontFamily = run.FontFamily, FontSize = run.FontSize, FontWeight = run.FontWeight, FontStyle = run.FontStyle, FontStretch = run.FontStretch };
+        }
     }
 
     public static bool Clickable(FrameworkElement element) => element is ButtonBase or ComboBox or MenuItem or ListBoxItem;

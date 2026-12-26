@@ -136,7 +136,7 @@ public partial class MainWindow
         DetailMeta.Text = SeriesFront.Facts(item);
         if (Unseen(item)) DetailMeta.Text += (DetailMeta.Text.Length > 0 ? "  ·  " : "") + L("En route sur ton PC Jellyfin", "Arriving on your Jellyfin PC");
         var picture = _detailFile is { } known && known.Id == _detailNext?.Id ? MediaQuality.Label(known.Source) : null;
-        var copy = SeriesFront.Copy(item, picture, TitleStorage.Text(_detailSize));
+        var copy = SeriesFront.Copy(item, picture, TitleStorage.Text(_detailSize), _episodesRead ? _episodes : null);
         DetailFiles.Text = copy ?? ""; DetailFilesBlock.Visibility = copy is null ? Visibility.Collapsed : Visibility.Visible;
     }
 

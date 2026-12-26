@@ -53,7 +53,7 @@ public static class FilmFront
     {
         if (names.Count <= MostLanguages) return string.Join(", ", names);
         var more = names.Count - (MostLanguages - 1);
-        return string.Join(", ", names.Take(MostLanguages - 1)) + L($" et {more} autres", $" and {more} more");
+        return string.Join(", ", names.Take(MostLanguages - 1)) + AndMore(more);
     }
     public const int MostLanguages = 5;
 

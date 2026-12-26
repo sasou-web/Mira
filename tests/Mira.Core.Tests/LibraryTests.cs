@@ -756,7 +756,7 @@ internal static class LibraryTests
             var short24 = film with { RunTimeTicks = TimeSpan.Parse("00:24:23").Ticks, UserData = new() };
             Assert(short24.DurationLabel == "24 min" && (short24 with { RunTimeTicks = TimeSpan.Parse("00:24:40").Ticks }).DurationLabel == "25 min"
                 && MediaItem.FormatDuration(TimeSpan.Parse("01:59:40")) == "2 h 00" && MediaItem.FormatDuration(TimeSpan.FromSeconds(10)) == "1 min"
-                && MediaQuality.Left(TimeSpan.Parse("00:24:07")) == "24 min restantes" && MediaQuality.Left(TimeSpan.FromSeconds(20)) == "1 min restantes" && MediaQuality.Left(TimeSpan.Zero) is null,
+                && MediaQuality.Left(TimeSpan.Parse("00:24:07")) == "24 min restantes" && MediaQuality.Left(TimeSpan.FromSeconds(20)) == "1 min restante" && MediaQuality.Left(TimeSpan.Zero) is null,
                 $"Rounded: {short24.DurationLabel}, {MediaQuality.Left(TimeSpan.Parse("00:24:07"))}");
             // On the hour, English says « 2 hr left », never « 2 hr 0 min left » (French keeps « 2 h 00 restantes »).
             var wasLanguage = Lang.Code; Lang.Use(Lang.English);
@@ -1156,6 +1156,17 @@ internal static class LibraryTests
             asked.Clear();
             var page = await client.BrowseAsync("Movie", start: 640, limit: JellyfinClient.PageSize);
             Assert(page.Items.Count == 60 && page.Items[0].Id == "film-0640" && asked.SequenceEqual([(640, 60)]), "Next page: " + string.Join(" ", asked));
+        });
+        await Test("Home: the seasons of a series featured are counted without its specials", async () =>
+        {
+            var asked = "";
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
+            {
+                asked = request.RequestUri!.PathAndQuery;
+                return Task.FromResult(JsonResponse(new { Items = new object[] { new { Id = "s0", Name = "Specials", Type = "Season", IndexNumber = 0 }, new { Id = "s1", Name = "Season 1", Type = "Season", IndexNumber = 1 }, new { Id = "s2", Name = "Season Unknown", Type = "Season" } } }));
+            }));
+            Assert(await client.SeasonCountAsync("show 1") == 1, "The specials, and the files at the root, taken for seasons");
+            Assert(asked.StartsWith("/Shows/show%201/Seasons?userId=user-1&isMissing=false", StringComparison.Ordinal), asked);
         });
         await Test("Accueil et « Titres à corriger » : chaque film, même sur un serveur qui les regroupe en collections", async () =>
         {

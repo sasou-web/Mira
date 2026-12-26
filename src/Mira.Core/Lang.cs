@@ -38,6 +38,9 @@ public static class Lang
     public static string Plural(long count, string frenchOne, string frenchMany, string englishOne, string englishMany) =>
         IsFrench ? (Math.Abs(count) <= 1 ? frenchOne : frenchMany) : (Math.Abs(count) == 1 ? englishOne : englishMany);
 
+    /// <summary>The end of a list cut short: « et 1 autre », « et 3 autres » (“and 3 more”), its space before.</summary>
+    public static string AndMore(long rest) => L($" et {rest.ToString(Culture)} {(rest > 1 ? "autres" : "autre")}", $" and {rest.ToString(Culture)} more");
+
     /// <summary>A time of day: "22:14" in French, "10:14 PM" in American English.</summary>
     public static string Time(DateTime at) => at.ToString("t", Culture);
     public static string Time(DateTimeOffset at) => Time(at.DateTime);

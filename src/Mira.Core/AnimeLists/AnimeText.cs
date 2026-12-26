@@ -69,7 +69,7 @@ public static class AnimeText
     public static string SiteLine(AnimeSiteState site, DateTimeOffset now) => site.Problem switch
     {
         AnimeProblem.SignIn => site.Ends is { } ends && ends <= now ? L($"Connexion terminée le {Date(ends.ToLocalTime())}", $"Connection ended on {Date(ends.ToLocalTime())}") : L("Connexion terminée", "Connection ended"),
-        AnimeProblem.Down => (site.Since is { } since ? L($"Ne répond pas depuis {Moment(since, now)}.", $"Not answering since {Moment(since, now)}.") : L("Ne répond pas.", "Not answering."))
+        AnimeProblem.Down => (site.Since is { } since ? L($"Ne répond pas depuis {(since.ToLocalTime().Date == now.ToLocalTime().Date ? "" : "le ")}{Moment(since, now)}.", $"Not answering since {Moment(since, now)}.") : L("Ne répond pas.", "Not answering."))
             + (site.Waiting > 0 ? " " + WaitingLine(site.Waiting) : ""),
         AnimeProblem.Refused => L("N’accepte plus Mira", "No longer accepts Mira") + (site.Waiting > 0 ? ". " + WaitingLine(site.Waiting) : ""),
         _ => string.Join(" · ", new[]

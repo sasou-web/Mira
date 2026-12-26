@@ -60,6 +60,32 @@ internal static class LanguageTests
             Assert(Lang.Plural(1, "titre", "titres", "title", "titles") == "title", "Noun alone");
             return Task.CompletedTask;
         });
+        await Test("Language: a text agrees with its count, one included, and a day in French has its article", () =>
+        {
+            static void Says(string? said, string expected) => Assert(said == expected, $"« {said} », not « {expected} »");
+            var now = new DateTimeOffset(2026, 12, 26, 21, 0, 0, TimeSpan.Zero);
+            MediaItem Episode(int number) => new() { Id = "e" + number, Name = "", Type = "Episode", ParentIndexNumber = 1, IndexNumber = number };
+            // Four that don't follow each other: three are named, one is left.
+            List<MediaItem> missing = [Episode(1), Episode(3), Episode(5), Episode(7)];
+            PackMatch File(MediaItem? on) => new(new("x.srt", []), on, ("srt", "fra", false, false));
+            Mira.Core.AnimeLists.AnimeSiteState down = new(Mira.Core.AnimeLists.AnimeSites.AniList, true, true, "alex", Mira.Core.AnimeLists.AnimeRules.Ten) { Problem = Mira.Core.AnimeLists.AnimeProblem.Down, Since = now.AddDays(-2) };
+            Lang.Use("fr", France);
+            Says(MediaQuality.Left(TimeSpan.FromSeconds(20)), "1 min restante"); Says(MediaQuality.Left(TimeSpan.FromMinutes(60)), "1 h 00 restante");
+            Says(MediaQuality.Left(TimeSpan.FromMinutes(2)), "2 min restantes"); Says(MediaQuality.Left(TimeSpan.FromMinutes(61)), "1 h 01 restantes");
+            Says(Mira.Core.Family.SecurityText.Strength(1), "1 caractère · encore 9"); Says(Mira.Core.Family.SecurityText.Strength(4), "4 caractères · encore 6"); Says(Mira.Core.Family.SecurityText.Strength(12), "12 caractères · bien");
+            Says(Mira.Core.Family.SecurityText.ProtectedOf(1, 1), "1 sur 1 protégé"); Says(Mira.Core.Family.SecurityText.ProtectedOf(2, 3), "2 sur 3 protégés");
+            Says(SeasonSubtitles.Lead([File(missing[0]), File(null), File(null)]), "1 fichier sur 3 correspond à un épisode · Français");
+            Says(SeasonSubtitles.Lead([File(missing[0]), File(missing[1]), File(null)]), "2 fichiers sur 3 correspondent à un épisode · Français");
+            Says(Lang.AndMore(1), " et 1 autre"); Says(Lang.AndMore(3), " et 3 autres");
+            Says(EpisodeCalendar.MissingText(missing), "4 épisodes manquants : S1 · É1, S1 · É3, S1 · É5 et 1 autre");
+            Says(Mira.Core.AnimeLists.AnimeText.SiteLine(down, now), "Ne répond pas depuis le " + Lang.Day(now.AddDays(-2).ToLocalTime()) + ".");
+            Says(Mira.Core.AnimeLists.AnimeText.SiteLine(down with { Since = now }, now), "Ne répond pas depuis " + Lang.Time(now.ToLocalTime()) + ".");
+            Lang.Use("en", Us);
+            Says(Mira.Core.Family.SecurityText.Strength(1), "1 character · 9 more"); Says(Mira.Core.Family.SecurityText.ProtectedOf(1, 1), "1 of 1 protected");
+            Says(SeasonSubtitles.Lead([File(missing[0]), File(null), File(null)]), "1 of 3 files matches an episode · French"); Says(Lang.AndMore(1), " and 1 more");
+            Says(Mira.Core.AnimeLists.AnimeText.SiteLine(down, now), "Not answering since " + Lang.Day(now.AddDays(-2).ToLocalTime()) + ".");
+            return Task.CompletedTask;
+        });
         await Test("Langue : les textes de Core en anglais, sans un mot de français (guide du téléphone, lecteur, groupe, accueil, durées)", () =>
         {
             Lang.Use("en", Us);
