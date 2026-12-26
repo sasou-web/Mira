@@ -55,6 +55,12 @@ public static partial class SelfCheck
                 check(shown, what + "« Sur ce Mac » montre la place de l’iPhone", $"{Share(Card()?.UserData.PlaybackPositionTicks ?? -1)}");
                 at = await StartedAtAsync(copy.Item with { UserData = new() { PlaybackPositionTicks = (long)(.2 * runtime), LastPlayedDate = DateTimeOffset.UtcNow.AddDays(-2) } });
                 check(From(at, .7), what + "la copie gardée sur ce Mac part de la place de l’iPhone", $"{at:0.0} s sur {MockJellyfin.FilmSeconds}");
+                // Its file gone (a disk unplugged) and Jellyfin out of reach: the file is what the player speaks of.
+                File.Move(copy.VideoPath, copy.VideoPath + ".away"); mock.Unreachable = true;
+                await window.PlayAsync(copy.Item); await Until(() => window.Player is { FailureShown: true }, 20);
+                var told = window.Player?.FailureText ?? "rien";
+                check(told.Contains(Lang.L("gardé sur ce Mac", "kept on this Mac")), "« Sur ce Mac » : le fichier parti et Jellyfin muet, le lecteur parle du fichier", told);
+                mock.Unreachable = false; await window.StopPlaybackAsync(); File.Move(copy.VideoPath + ".away", copy.VideoPath); await window.RetryForCheck();
                 await window.ForgetOfflineAsync([copy]);
             }
             else check(false, what + "un film gardé sur ce Mac", window.NoticeText ?? "");
@@ -74,13 +80,20 @@ public static partial class SelfCheck
             {
                 window.Width = width; window.Height = height; await Task.Delay(300);
                 window.Go("home"); await Task.Delay(300);
-                window.Open((await window.Session.Client.EpisodesAsync("series-2")).Items.First(x => x.IndexNumber == 24));
+                window.Open((await window.Session.Client.EpisodesAsync("series-2")).Items.First(x => x.IndexNumber == 24), searched: true);
                 Button? Tile() => (window.Current as DetailPage)?.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => AutomationProperties.GetName(x)?.Contains(EpisodeTiles.FoundSaid) == true);
                 await Until(() => Tile() is { Bounds.Height: > 1 }, 10); await Task.Delay(900);
                 var top = Tile()?.TranslatePoint(default, window)?.Y ?? double.NaN; var bottom = top + (Tile()?.Bounds.Height ?? 0);
                 check(top >= 0 && bottom <= window.ClientSize.Height, what + "l’épisode trouvé par une recherche est à l’écran", $"{top:0} à {bottom:0} px sur {window.ClientSize.Height:0} ({width:0} × {height:0})");
             }
             window.Width = wide; window.Height = high;
+
+            // —— The same episode from a menu (« Go to the series ») or a big card: no search, the page at its top, as on Windows ——
+            window.Go("home"); await Task.Delay(300);
+            window.Open((await window.Session.Client.EpisodesAsync("series-2")).Items.First(x => x.IndexNumber == 24));
+            await Until(() => window.Current is DetailPage { TilesShown: > 0 }, 10); await Task.Delay(900);
+            var series = window.Current as DetailPage; var tagged = series?.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == EpisodeTiles.Found) == true;
+            check(series is { TilesShown: > 0 } && series.Scroll.Offset.Y < 1 && !tagged, "fiche ouverte depuis un épisode, sans recherche : en haut, sans « TA RECHERCHE »", $"défilement {series?.Scroll.Offset.Y:0}, étiquette {tagged}");
 
             // —— Another profile chosen while a film plays ——
             mock.Places.Remove("movie-1"); window.Session.Forget();

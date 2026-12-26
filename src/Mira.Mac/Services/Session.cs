@@ -21,6 +21,8 @@ public sealed class Session : IAsyncDisposable
     public Images Images { get; }
     /// <summary>The room titles take on the server, kept for the pages (TitleStorage).</summary>
     public TitleSizes Sizes { get; }
+    /// <summary>The genres' names Jellyfin gave the lists so far: a genre clicked on a title's page finds its other names there.</summary>
+    public HashSet<string> Genres { get; } = new(StringComparer.Ordinal);
     public Connection Connection => Client.Connection;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Dictionary<string, (DateTimeOffset Expires, object Task)> _requests = [];

@@ -13,6 +13,8 @@ public static partial class SleepGuard
     private const uint Encoding = 0x08000100; // kCFStringEncodingUTF8
     private const uint LevelOn = 255;         // kIOPMAssertionLevelOn
     private static uint _assertion;
+    /// <summary>What was last asked, wherever Mira runs (the checks run on Linux too).</summary>
+    public static bool Awake { get; private set; }
 
     [LibraryImport(CoreFoundation, StringMarshalling = StringMarshalling.Utf8)] private static partial IntPtr CFStringCreateWithCString(IntPtr allocator, string text, uint encoding);
     [LibraryImport(CoreFoundation)] private static partial void CFRelease(IntPtr value);
@@ -22,6 +24,7 @@ public static partial class SleepGuard
     /// <summary>True while playing: the display stays on; false: macOS may dim and sleep it again.</summary>
     public static void Set(bool awake)
     {
+        Awake = awake;
         if (!OperatingSystem.IsMacOS() || awake == (_assertion != 0)) return;
         try
         {

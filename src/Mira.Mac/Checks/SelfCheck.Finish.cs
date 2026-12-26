@@ -34,6 +34,10 @@ public static partial class SelfCheck
             await OwnSubtitlesAsync(window, mock, check);
             await CardInFrontAsync(window, mock, check);
             await SettingsFinishAsync(window, output, check, capture);
+            await GenreNamesAsync(window, mock, output, check, capture);
+            await SeasonSyncLeftAsync(window, mock, check);
+            await ScreenGivenBackAsync(window, mock, check);
+            await SettingsRefusedAsync(window, mock, output, check, capture);
             await DiskRefusedAsync(window, output, check, capture);
             await SignedOutAsync(window, mock, check);
         }
@@ -69,7 +73,7 @@ public static partial class SelfCheck
         var page = (BrowsePage)window.Current!;
         var genre = page.GetLogicalDescendants().OfType<ComboBox>().First(x => AutomationProperties.GetName(x) == Lang.L("Genre", "Genre"));
         mock.Instead = (path, query) => path == "Items" && query["genres"] is not null ? MockJellyfin.Silence() : null;
-        genre.SelectedItem = "Comédie";
+        genre.SelectedItem = Lang.L("Comédie", "Comedy");
         await Task.Delay(1500);
         string Texts() => string.Join(" | ", page.GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible && x.Text is { Length: > 0 }).Select(x => x.Text).Take(14));
         capture(window, output, "29-finish-genre-silent");
@@ -350,6 +354,106 @@ public static partial class SelfCheck
         check(gone, "mémoire : les réglages fermés et les comptes quittés sont libérés", $"{Alive(pages)} réglages sur {pages.Count}, {Alive(sessions)} comptes sur {sessions.Count} encore là");
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static void Note(List<WeakReference> seen, object? thing) => seen.Add(new(thing));
+    }
+
+    /// <summary>A library read in two languages: one line for each genre, and the titles kept under either name.</summary>
+    private static async Task GenreNamesAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        const string what = "genres en deux langues : ";
+        var asked = new List<string>();
+        mock.Instead = (path, query) => { if (path == "Items" && query["genres"] is { } genres) asked.Add(genres); return null; };
+        // The lists come after the titles, as from a real Jellyfin.
+        mock.Late = path => path == "Items/Filters2" ? Task.Delay(700) : Task.CompletedTask;
+        mock.Rewrite = (path, json) => path == "Items/Filters2" ? """{"Genres":[{"Name":"Drama"},{"Name":"Comédie"},{"Name":"Aventure"},{"Name":"Comedy"},{"Name":"Drame"}]}""" : json;
+        // From a title's page, under the one name it has: the other one is learnt with the lists, whatever was opened before.
+        window.Session!.Genres.Clear();
+        window.OpenGenre("Comédie", "Movie");
+        await Until(() => window.Current is BrowsePage { ChoicesPending: false, Items.Count: > 0 } && asked.Contains("Comedy|Comédie"), 10); await Task.Delay(500);
+        var page = (BrowsePage)window.Current!;
+        var list = page.GetLogicalDescendants().OfType<ComboBox>().First(x => AutomationProperties.GetName(x) == Lang.L("Genre", "Genre"));
+        capture(window, output, "29-finish-genres");
+        check(asked.FirstOrDefault() == "Comédie" && asked.LastOrDefault() == "Comedy|Comédie" && list.SelectedItem as string == Lang.L("Comédie", "Comedy"), what + "ouvert depuis une fiche, les titres rangés sous les deux noms", $"demandé {string.Join(", ", asked)} ; choisi {list.SelectedItem}");
+        var lines = list.Items.OfType<string>().Skip(1).ToList();
+        check(lines.SequenceEqual([Lang.L("Aventure", "Adventure"), Lang.L("Comédie", "Comedy"), Lang.L("Drame", "Drama")]), what + "une ligne par genre, dans la langue de Mira", string.Join(", ", lines));
+        asked.Clear(); list.SelectedItem = Lang.L("Drame", "Drama"); await Until(() => asked.Count > 0, 5);
+        check(asked.LastOrDefault() == "Drama|Drame", what + "choisi dans la liste, les deux noms demandés", string.Join(", ", asked));
+        mock.Instead = null; mock.Late = null; mock.Rewrite = null; window.Go("home"); await Until(() => window.Current is HomePage, 5);
+    }
+
+    /// <summary>Settings Jellyfin refuses or does not answer: said on the page pressed, the switches back to what holds.</summary>
+    private static async Task SettingsRefusedAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        var kept = new AutoSubtitleState(new(false, ["eng"], null, false, true, null, null), [], 0, null);
+        var gone = new HashSet<string>();
+        mock.Instead = (path, _) => gone.Contains(path) ? MockJellyfin.Silence() : path switch
+        {
+            "Mira/subtitles" => MockJellyfin.Answer(kept), "Mira/subtitles/settings" => Status(HttpStatusCode.InternalServerError), _ => null,
+        };
+        window.Go("settings"); await Until(() => window.Current is SettingsPage, 5); var page = (SettingsPage)window.Current!; page.Show("care"); await Task.Delay(1200);
+        string Texts() => string.Join(" | ", page.GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible && x.Text is { Length: > 0 }).Select(x => x.Text));
+
+        var searches = page.GetLogicalDescendants().OfType<ToggleSwitch>().FirstOrDefault(x => AutomationProperties.GetName(x)?.Contains(Lang.L("Chercher tout seul", "Search automatically")) == true);
+        if (searches is not null) searches.IsChecked = true;
+        await Task.Delay(700);
+        var now = page.GetLogicalDescendants().OfType<ToggleSwitch>().FirstOrDefault(x => AutomationProperties.GetName(x)?.Contains(Lang.L("Chercher tout seul", "Search automatically")) == true);
+        check(searches is not null && now?.IsChecked == false, "sous-titres automatiques : refusé par Jellyfin, l’interrupteur revient", $"trouvé {searches is not null}, allumé {now?.IsChecked}");
+
+        page.Show("security"); var read = await Until(() => window.Security is not null, 10); await Task.Delay(400);
+        gone.Add("Users"); await window.ReadSecurityAsync(again: true); await Task.Delay(400);
+        var why = window.SecurityProblem; capture(window, output, "29-finish-security-again");
+        check(read && why.Length > 0 && Texts().Contains(why), "sécurité : « Vérifier à nouveau » sans réponse, la page le dit", $"lue {read}, « {why} »");
+        gone.Clear(); await window.ReadSecurityAsync(again: true); await Task.Delay(300);
+        check(window.SecurityProblem.Length == 0 && why.Length > 0 && !Texts().Contains(why), "sécurité : la réponse revenue, plus rien n’est dit", "");
+
+        page.Show("away"); await Task.Delay(900);
+        gone.Add("Mira/home/settings"); page.Family.StartGuide(); await Task.Delay(700);
+        capture(window, output, "29-finish-guide-silent");
+        var again = page.Family.Away.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => x.IsEffectivelyVisible && AutomationProperties.GetName(x) == Lang.L("Réessayer", "Try again") || x.Content as string == Lang.L("Réessayer", "Try again"));
+        check(page.Family.Away.IsEffectivelyVisible && again is not null, "guide du foyer : Jellyfin muet, dit là où le bouton a été pressé, avec « Réessayer »", $"visible {page.Family.Away.IsEffectivelyVisible}, bouton {again is not null}");
+        gone.Clear(); again?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        check(await Until(() => page.Family.Away.IsEffectivelyVisible && !page.Family.Away.GetVisualDescendants().OfType<Button>().Any(x => ReferenceEquals(x, again)), 5), "guide du foyer : « Réessayer » le montre une fois Jellyfin revenu", page.Family.Said);
+        mock.Instead = null; window.Back(); await Until(() => window.Current is not SettingsPage, 5);
+    }
+
+    /// <summary>« Sync the season », then Back while Jellyfin answers: its menu never opens over the page shown by then.</summary>
+    private static async Task SeasonSyncLeftAsync(MainWindow window, MockJellyfin mock, Action<bool, string, string> check)
+    {
+        mock.Instead = (path, _) => path == "Mira/subtitles/sync/kept" ? MockJellyfin.Answer(new { }) : null;
+        async Task<DetailPage> SeriesAsync()
+        {
+            window.Open(await window.Session!.Client.ItemAsync("series-1"));
+            await Until(() => window.Current is DetailPage, 8); await Task.Delay(1200);
+            return (DetailPage)window.Current!;
+        }
+        var page = await SeriesAsync();
+        var (asked, open) = page.SyncSeasonForCheck(); await asked; await Task.Delay(200); var opens = open();
+        window.Go("home"); await Until(() => window.Current is HomePage, 5);
+        page = await SeriesAsync();
+        // Answered as the page leaves, still drawn while it does.
+        var answer = new TaskCompletionSource(); mock.Late = path => path == "Mira/subtitles/sync/kept" ? answer.Task : Task.CompletedTask;
+        (asked, open) = page.SyncSeasonForCheck(); await Task.Delay(100); window.Go("home"); answer.SetResult();
+        await asked; var over = open(); await Until(() => window.Current is HomePage, 5); await Task.Delay(300); over |= open();
+        check(opens && !over && window.Current is HomePage, "« Synchroniser la saison » puis Retour : le menu ne s’ouvre pas sur la page suivante", $"sur la fiche {opens}, après Retour {over}");
+        mock.Late = null; mock.Instead = null;
+    }
+
+    /// <summary>Jellyfin gone during a film: the display kept on for a while, then macOS's again, and kept again once the film goes on.</summary>
+    private static async Task ScreenGivenBackAsync(MainWindow window, MockJellyfin mock, Action<bool, string, string> check)
+    {
+        var kept = PlayerPage.ScreenKeptFor;
+        try
+        {
+            await window.PlayAsync(await window.Session!.Client.ItemAsync("movie-2"), fromStart: true);
+            var playing = await Until(() => window.Player is { IsFileLoaded: true } && Services.SleepGuard.Awake, 20);
+            PlayerPage.ScreenKeptFor = TimeSpan.FromSeconds(3);
+            mock.Instead = (_, _) => MockJellyfin.Silence();
+            window.Player?.CutForCheck(); await Task.Delay(1500); var held = Services.SleepGuard.Awake;
+            var given = await Until(() => !Services.SleepGuard.Awake, 6);
+            mock.Instead = null;
+            var back = await Until(() => Services.SleepGuard.Awake, 20);
+            check(playing && held && given && back, "Jellyfin éteint pendant un film : l’écran rendu au Mac après un moment, repris avec le film", $"lecture {playing}, tenu au début {held}, rendu {given}, repris {back}");
+        }
+        finally { mock.Instead = null; PlayerPage.ScreenKeptFor = kept; await window.StopPlaybackAsync(); }
     }
 
     /// <summary>The disk refuses Mira's settings (full, no right to write): a film still ends whole, and it is said once.</summary>

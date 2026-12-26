@@ -66,7 +66,8 @@ public sealed partial class DiscoverPage
         if (_surpriseRefused is null)
         {
             try { _surpriseRefused = await session.Client.NotMyKindAsync(session.Lifetime); }
-            catch (Exception ex) when (ex is OperationCanceledException || Errors.Expected(ex) || ex is System.Text.Json.JsonException) { _surpriseRefused = []; }
+            // Not read this once: left unknown, so asked again at the next opening rather than taken for « none refused ».
+            catch (Exception ex) when (ex is OperationCanceledException || Errors.Expected(ex) || ex is System.Text.Json.JsonException) { }
             if (!ReferenceEquals(session, Shell.Session) || !SurpriseOpen || !ReferenceEquals(page, _page)) return;
         }
         await DrawSurpriseAsync();

@@ -376,7 +376,7 @@ public sealed class Profile
     private void KeepUnreadableSettings()
     {
         var path = Path.Combine(DirectoryPath, "settings.json");
-        try { var copy = $"{path}.bad-{DateTime.Now:yyyyMMdd-HHmmss}"; File.Copy(path, copy, overwrite: true); SettingsCopy = copy; _keepBeforeSave = false; }
+        try { var copy = $"{path}.bad-{DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture)}"; File.Copy(path, copy, overwrite: true); SettingsCopy = copy; _keepBeforeSave = false; }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException) { }
     }
 

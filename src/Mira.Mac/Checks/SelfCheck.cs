@@ -1166,7 +1166,7 @@ public static partial class SelfCheck
                 // An episode found by a search (its last one): its series opens at its season, the tile brought into view once, as on Windows.
                 if (riverPage?.Episodes.LastOrDefault() is { } found)
                 {
-                    window.Open(found);
+                    window.Open(found, searched: true);
                     var foundShown = await Until(() => window.Current is DetailPage { TilesShown: > 0 } page && !ReferenceEquals(page, riverPage) && page.Scroll.Offset.Y > 100, 15);
                     Check(foundShown, "épisode trouvé par la recherche : sa tuile vient à l’écran", $"défilement {(window.Current as DetailPage)?.Scroll.Offset.Y:0}");
                     // Its tile tagged « TA RECHERCHE » (point 10, mock-up B), the only one, and the keyboard on it instead of « Resume ».
@@ -1612,6 +1612,8 @@ public static partial class SelfCheck
                     // « Surprise me »: a title drawn on the wall, another one (the earlier draws appear) without
                     // motion, no wall then, Escape back to the page. The Mac runner leaves motion out: asked for, for the wall.
                     MacMotion.Override(false);
+                    // Jellyfin fails to give the titles refused the first time: they are asked for again at the next opening.
+                    var refusals = 0; mock.Instead = (path, _) => path.StartsWith("DisplayPreferences/", StringComparison.Ordinal) && refusals++ == 0 ? Status(System.Net.HttpStatusCode.InternalServerError) : null;
                     var drawing = discover.SurpriseForCheckAsync();
                     await Until(() => discover.SurpriseWallShown.Count > 0, 5);
                     var wall = discover.SurpriseWallShown;
@@ -1630,6 +1632,8 @@ public static partial class SelfCheck
                     Check(first is not null && discover.SurpriseShown is { } second && second != first && discover.SurpriseEarlierCount == 2, "découvrir : « Surprends-moi » tire un titre, puis un autre", $"{first ?? "rien"} puis {discover.SurpriseShown ?? "rien"}");
                     window.Back();
                     Check(!discover.SurpriseOpen && window.Current == discover && discover.BlocksShown.SequenceEqual(blocks), "découvrir : Échap ramène de la surprise à la page", string.Join(" | ", discover.BlocksShown));
+                    var once = refusals; await discover.SurpriseForCheckAsync(); mock.Instead = null; window.Back();
+                    Check(once == 1 && refusals == 2, "découvrir : les titres refusés pas lus une fois, redemandés à l’ouverture suivante", $"lus {once} fois, puis {refusals - once}");
                     // « Get »: Téléchargements with the film searched, then back to Discover.
                     discover.GetForCheck();
                     Check(await Until(() => window.Current is DownloadsPage { QueryText: { } text } && text.StartsWith("Le Grand Large ", StringComparison.Ordinal), 8), "découvrir : « Obtenir » cherche le film dans Téléchargements",

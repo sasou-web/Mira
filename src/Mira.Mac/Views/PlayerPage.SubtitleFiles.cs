@@ -76,6 +76,10 @@ public sealed partial class PlayerPage
     public string? SubtitleFileForCheck => SubtitleFileOfForCheck(_mpv?.Get("sid"));
     public string? SubtitleFileOfForCheck(string? track) => _besideSubtitles.Of(track);
     public void ChooseSubtitlesForCheck(string track) => ChooseTrack("sid", track);
+    /// <summary>For the self-check, during a conversion: the file on the server of the subtitles showing, one chosen by Jellyfin's index, one deleted.</summary>
+    public string? ConvertedFileForCheck => _converted?.Shown(_mpv?.Get("sid")) is { } index ? _stream?.Source.MediaStreams.FirstOrDefault(x => x.Index == index)?.Path : null;
+    public Task ChooseConvertedForCheck(int index) => ChooseConvertedAsync(text: index);
+    public Task DeleteSubtitleForCheck(string path) => DeleteSubtitleAsync(path);
     public void ToggleSubtitlesForCheck() => ToggleSubtitles();
     /// <summary>For the self-check: a stream opened again whose tracks are not chosen again yet.</summary>
     public bool TracksDueForCheck => _tracksDue;
@@ -172,8 +176,11 @@ public sealed partial class PlayerPage
         if (converted is not null)
         {
             (_tracks.Flyout as Flyout)?.Hide();
-            if (_recovering || !_loaded) return;
             int? Now(int? index) => index is { } known ? BesideSubtitles.IndexNow(before, now, known) : null;
+            // The timing « Sync the season » gave that file goes with it, before the tracks change number; those « C » turned off too.
+            if (shown is not null && Now(shown) is null) { mpv.Set("sid", "no"); ApplyKeptSync(mpv); }
+            RenumberKeptSync(before, now); _convertedBeforeOff = Now(_convertedBeforeOff);
+            if (_recovering || !_loaded) return;
             var text = shown is { } index && !converted.IsPicture(index) ? Now(index) : loaded is null ? null : now.FirstOrDefault(s => s.IsExternal && s.Path == loaded)?.Index;
             try { await ReopenStreamAsync(audio: Now(converted.Stream.Audio), burn: Now(converted.Stream.Burned) ?? -1, text: text ?? -1, always: true); }
             catch (Exception ex) when (Errors.Expected(ex)) { EndReopenLoading(); ShowStatus(Errors.Friendly(ex), 6); }

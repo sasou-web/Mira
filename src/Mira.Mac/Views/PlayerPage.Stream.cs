@@ -258,6 +258,20 @@ public sealed partial class PlayerPage
         }
         finally { _recovering = false; }
     }
+    private long? _missingSince;
+    /// <summary>
+    /// Jellyfin gone in the middle of a film (its PC switched off, nobody in front of the Mac): the display is macOS's again
+    /// after a few minutes of waiting, or it stayed on all night. Not at once: nobody touched the Mac since the film began,
+    /// macOS could turn the display off during a cut of a few seconds.
+    /// </summary>
+    private void LetScreenSleep()
+    {
+        if (_loaded || _stopped) { _missingSince = null; return; }
+        _missingSince ??= Environment.TickCount64;
+        if (Environment.TickCount64 - _missingSince > ScreenKeptFor.TotalMilliseconds) SleepGuard.Set(false);
+    }
+    internal static TimeSpan ScreenKeptFor { get; set; } = TimeSpan.FromMinutes(5);
+    internal void CutForCheck() => _ = RecoverStreamAsync(_generation);
     private static async Task<bool> AnswersAsync(JellyfinClient client)
     {
         try { return await client.PingAsync(); }
@@ -374,9 +388,20 @@ public sealed partial class PlayerPage
         try { added = await mpv.CommandAsync("sub-add", url, "select", track.AddedTitle, track.Language ?? ""); }
         finally { _textFetching.Remove((converted, chosen)); }
         if (!added || generation != _generation || !ReferenceEquals(converted, _converted) || _mpv is null) return;
-        if (_mpv.Get("sid") is { } sid && !ConvertedTracks.Off(sid)) converted.Added(chosen, sid);
+        // By its address, never by what shows: two files fetched together (those of the start, others chosen meanwhile) both
+        // took the number of the last one, and the menu said French over the English ones.
+        var id = TrackFrom(_mpv, url);
+        if (id is not null) converted.Added(chosen, id);
         // Chosen again in the meantime (none, or other subtitles): that choice stands.
-        if (_textChosen != chosen) ShowConvertedText(_textChosen);
-        else if (remember) RememberTracks();
+        if (_textChosen != chosen) { ShowConvertedText(_textChosen); return; }
+        if (id is not null && _mpv.Get("sid") != id) _mpv.Set("sid", id);
+        if (remember) RememberTracks();
+    }
+    /// <summary>mpv's number of the subtitles it read from an address, the last time it did.</summary>
+    private static string? TrackFrom(MpvPlayer mpv, string url)
+    {
+        if (!int.TryParse(mpv.Get("track-list/count"), out var count)) return null;
+        for (var i = count - 1; i >= 0; i--) if (mpv.Get($"track-list/{i}/type") == "sub" && mpv.Get($"track-list/{i}/external-filename") == url) return mpv.Get($"track-list/{i}/id");
+        return null;
     }
 }

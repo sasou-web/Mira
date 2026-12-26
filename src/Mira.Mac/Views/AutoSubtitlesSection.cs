@@ -53,7 +53,9 @@ public sealed class AutoSubtitlesSection
     /// <summary>Sends what changed; the section shows what the extension kept.</summary>
     private async Task ChangeAsync(JsonObject changes, string? said = null)
     {
-        if (_shell.Session?.Client is not { } client || _state is not { } state || _busy) return;
+        if (_shell.Session?.Client is not { } client || _state is not { } state) return;
+        // The one before still on its way: left out, and its switch goes back to what holds.
+        if (_busy) { Avalonia.Threading.Dispatcher.UIThread.Post(Render); return; }
         _busy = true;
         try
         {
@@ -61,7 +63,8 @@ public sealed class AutoSubtitlesSection
             Render();
             _status.Text = said ?? "";
         }
-        catch (Exception ex) when (Errors.Expected(ex)) { _status.Text = Errors.Friendly(ex); }
+        // Refused: the switch goes back to what Jellyfin keeps, with why.
+        catch (Exception ex) when (Errors.Expected(ex)) { Render(); _status.Text = Errors.Friendly(ex); }
         finally { _busy = false; }
     }
 

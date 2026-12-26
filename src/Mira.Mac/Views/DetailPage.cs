@@ -74,7 +74,8 @@ public sealed partial class DetailPage : Page
     /// <summary>« Identifier… » applied: the BlurHash of the new picture, under the former until it comes.</summary>
     private bool _artChanged;
     /// <summary>An episode a search found: the series' page opens at its season, the episode set apart.</summary>
-    private readonly MediaItem? _found;
+    /// <summary>The episode the page was opened for, whose season shows first, and that same one when a search found it.</summary>
+    private readonly MediaItem? _at, _found;
     /// <summary>Whether the episode found has been brought into view once: never again, the person scrolls on their own.</summary>
     private bool _foundShown;
     /// <summary>« Suivre une série »: known once the relay answered for an administrator; the series as it follows it, null when it does not.</summary>
@@ -107,9 +108,9 @@ public sealed partial class DetailPage : Page
     public void ShowEpisodesForCheck(double below = 0) => Avalonia.Threading.Dispatcher.UIThread.Post(() => _seasonBar.BringIntoView(new Rect(0, 0, _seasonBar.Bounds.Width, _seasonBar.Bounds.Height + below)), Avalonia.Threading.DispatcherPriority.Background);
     public IEnumerable<string> SeasonLabels => _seasons.Items.OfType<ComboBoxItem>().Select(x => x.Content as string ?? "");
 
-    public DetailPage(MainWindow shell, MediaItem item, MediaItem? atEpisode = null) : base(shell, underRail: true)
+    public DetailPage(MainWindow shell, MediaItem item, MediaItem? atEpisode = null, bool searched = false) : base(shell, underRail: true)
     {
-        _item = item; _found = atEpisode;
+        _item = item; _at = atEpisode; _found = searched ? atEpisode : null;
         _backdrop.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Banner) }];
         _pictures.Children.Add(new Border { Background = Ui.Brush("#0F0F0F") });
         _pictures.Children.Add(_blur); _pictures.Children.Add(_backdrop);
@@ -1153,7 +1154,7 @@ public sealed partial class DetailPage : Page
         var resume = (previous is null ? null : pages.FirstOrDefault(x => x.Season == previous.Season && x.Skip == previous.Skip && x.Absent == previous.Absent)
             // The season shown came into the library meanwhile: it stays.
             ?? (previous.Absent ? pages.FirstOrDefault(x => x.Season == previous.Season) : null))
-            ?? EpisodePages.Holding(pages, _allEpisodes, _allEpisodes.FirstOrDefault(x => x.Id == _found?.Id))
+            ?? EpisodePages.Holding(pages, _allEpisodes, _allEpisodes.FirstOrDefault(x => x.Id == _at?.Id))
             ?? EpisodePages.Holding(pages, _allEpisodes, SeriesTarget);
         var shown = extras && _seriesExtras.Count > 0 ? ExtrasPage : resume;
         _seasons.SelectedItem = _seasons.Items.OfType<ComboBoxItem>().FirstOrDefault(x => ReferenceEquals(x.Tag, shown)) ?? _seasons.Items.OfType<ComboBoxItem>().FirstOrDefault();

@@ -59,10 +59,16 @@ public static partial class SelfCheck
             await window.RetryForCheck(); var there = await Until(() => window.Session?.Connection.Server == found.Server && window.OfflineBadgeText is null, 10);
             check(there && window.NoticeText == ServerMove.SaidAway && window.Profile.LoadConnection()?.Home == home.Server, "Jellyfin injoignable : « Réessayer » le retrouve par Tailscale, sans dire qu’il ne répond pas",
                 $"{window.Session?.Connection.Server}, « {window.NoticeText} »");
+            // Home again with a film open: left alone while it plays, at the home address once it closes.
+            var asks = 0; window.HomeForCheck = _ => { asks++; return Task.FromResult<Connection?>(home); };
+            await window.PlayAsync(await window.Session!.Client.ItemAsync("movie-2"), fromStart: true); await window.NetworkChangedAsync(); await Task.Delay(300);
+            var during = asks; var kept = window.Player is not null && window.Session?.Connection.Server == found.Server;
+            await window.StopPlaybackAsync(); var returned = await Until(() => window.Session?.Connection.Server == home.Server, 5);
+            check(during == 0 && kept && returned && asks == 1, "rentré à la maison pendant un film : le compte revient à l’adresse de la maison à la fin", $"pendant {during}, film gardé {kept}, revenu {returned}, demandé {asks} fois");
         }
         finally
         {
-            window.MoveForCheck = null; window.Silence = new(); mock.Unreachable = false; window.HideNotice();
+            window.HomeForCheck = null; window.MoveForCheck = null; window.Silence = new(); mock.Unreachable = false; window.HideNotice();
             await Task.Run(window.Profile.ClearConnection);
             await window.ActivateAsync(before, mock); await Until(() => window.Current is HomePage { Latest.Count: > 0 }, 20);
         }

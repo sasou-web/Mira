@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -10,7 +11,8 @@ namespace Mira.Core;
 /// </summary>
 public sealed record PlaybackTrace(DateTimeOffset At, string Type, string? Container, string? Video, string? Audio, string How, string? Network, string? Error = null)
 {
-    public string Line => $"{At:yyyy-MM-dd HH:mm} {Type}" + (Container is { } c ? $" · {c}" : "") + (Video is { } v ? $" · {v}" : "") + (Audio is { } a ? $" · {a}" : "")
+    // The date in everyone's calendar: a Mac set to Thailand or Saudi Arabia wrote 2569 or 1448.
+    public string Line => $"{At.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} {Type}" + (Container is { } c ? $" · {c}" : "") + (Video is { } v ? $" · {v}" : "") + (Audio is { } a ? $" · {a}" : "")
         + $" · {How}" + (Network is { } n ? $" · {n}" : "") + (Error is { } e ? $" · failed: {e}" : "");
 
     public static PlaybackTrace Of(MediaItem item, MediaSource? source, string server, DateTimeOffset at, string how, string? error = null)
@@ -62,7 +64,7 @@ public static partial class DiagnosticReport
     /// <summary>The lines of errors.log kept at most (the newest), errors.log.old before it.</summary>
     public const int ErrorLines = 200;
 
-    public static string FileName(DateTimeOffset now) => $"mira-report-{now:yyyyMMdd-HHmm}.txt";
+    public static string FileName(DateTimeOffset now) => $"mira-report-{now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture)}.txt";
 
     /// <summary>« this computer », « home network », « Tailscale » or « Internet »: how Jellyfin is reached, never where.</summary>
     public static string? NetworkOf(string? server)
@@ -90,7 +92,7 @@ public static partial class DiagnosticReport
         void Line(string name, string? value) => text.Append(name).Append(": ").Append(string.IsNullOrWhiteSpace(value) ? "-" : value.Trim()).Append('\n');
         text.Append($"{app} {JellyfinClient.AppVersion} · diagnostic report\n");
         text.Append("Written by Mira on this device and sent by nobody but you. No password, token, address, file name nor account name.\n\n");
-        Line("Made", now.ToString("yyyy-MM-dd HH:mm zzz", System.Globalization.CultureInfo.InvariantCulture));
+        Line("Made", now.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture));
         Line("System", RuntimeInformation.OSDescription);
         Line("Processor", RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant());
         Line(".NET", RuntimeInformation.FrameworkDescription);

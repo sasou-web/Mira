@@ -14,6 +14,7 @@ public sealed partial class MockJellyfin
     /// <summary>How late an answer comes, by its path; null: at once.</summary>
     public Func<string, Task>? Late { get; set; }
     /// <summary>No answer at all, as a refused connection.</summary>
+    public static HttpResponseMessage Answer(object value) => Json(value);
     public static HttpResponseMessage Silence() => throw new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused (check-server:8096)");
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
