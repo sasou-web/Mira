@@ -40,7 +40,7 @@ public sealed partial class MainWindow
         var automatic = index.Shelves.Where(x => !choices.ContainsKey(x.Box.Id)).ToList();
         if (automatic.Count == 0) return;
         Settings.CollectionsGroupedTold = true;
-        try { Profile.SaveSettings(Settings); } catch (Exception ex) when (Errors.Expected(ex)) { }
+        Profile.SaveSettings(Settings);
         Notice(CollectionShelf.AutomaticNotice(automatic.Sum(x => x.Titles.Count), automatic.Count), L("Annuler", "Undo"), () => _ = UngroupAllAsync(automatic.Select(x => x.Box).ToList()), sticky: false);
     }
     private async Task UngroupAllAsync(List<MediaItem> boxes)

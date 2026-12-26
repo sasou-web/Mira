@@ -416,7 +416,7 @@ public sealed partial class BrowsePage : Page
         var sorts = SavedSorts.With(Shell.Settings.Sorts, page, chosen);
         if (sorts == Shell.Settings.Sorts) return;
         Shell.Settings.Sorts = sorts;
-        try { Shell.Profile.SaveSettings(Shell.Settings); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        Shell.Profile.SaveSettings(Shell.Settings);
     }
     /// <summary>For the self-check: the sort shown by its key (« » for the page's default), and a choice as a click makes it.</summary>
     public string SortShown => _sort.SelectedIndex > 0 && _sort.SelectedIndex < _sorts.Count ? _sorts[_sort.SelectedIndex] : "";
