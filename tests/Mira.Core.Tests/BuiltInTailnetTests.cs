@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Mira.Core;
+using Mira.Core.Family;
 using Mira.Core.Tailscale;
 using static TestSupport;
 
@@ -79,8 +80,10 @@ internal static class BuiltInTailnetTests
             var (tailnet, network, opened, _) = Make("builtin-again", ["--state", "running", "--key-expiry", expiry]);
             tailnet.SignedIn = true;
             Assert(tailnet.Line() == "Démarrage…", "Signed in, not shown as starting before the node is made");
+            Assert(tailnet.Reaches, "Starting with Mira, said unable to reach Jellyfin from elsewhere");
             await tailnet.StartWithAppAsync();
             await WaitUntil(() => tailnet.State == TailnetStates.Running);
+            Assert(tailnet.Reaches, "On the tailnet, said unable to reach Jellyfin from elsewhere");
             var news = tailnet.Update(now);
             Assert(news is { Joined: true, SignedIn: false, Lost: null, Expiry: { } soon } && soon.Contains("expire le"), "Started with Mira: joined or its expiry not told: " + news);
             Assert(tailnet.Update(now) == TailnetNews.None, "The expiry is told twice");
@@ -100,6 +103,7 @@ internal static class BuiltInTailnetTests
             await WaitUntil(() => tailnet.State == TailnetStates.Expired);
             Assert(tailnet.Update(now) is { Lost: TailnetCodes.Expired, Joined: false } && tailnet.Update(now).Lost is null, "An expired sign-in is not told, or told twice");
             Assert(BuiltInTailnet.Remedy(TailnetCodes.Expired) == TailnetRemedy.SignIn && tailnet.Line().Contains("expiré"), "An expired sign-in does not lead to « Se connecter »");
+            Assert(!tailnet.Reaches && AwayFromHome.For(null, true, tailnet.Reaches).Level == AwayLevel.Off, "« Ready: you can watch from anywhere » while the sign-in expired");
             Assert(network.Choose("100.64.0.2") == TailnetChoice.Fail(TailnetCodes.Expired), "A device of the tailnet is tried while the sign-in expired");
             Assert(await tailnet.SignInAsync() == TailnetText.PageOpened && tailnet.SigningIn, "Signing in again does not open the page");
         });
@@ -117,6 +121,7 @@ internal static class BuiltInTailnetTests
             var (missing, _, _, located) = Make("builtin-missing", [], locate: () => (null, "Il manque."));
             Assert(await missing.SignInAsync() == "Il manque." && !missing.SigningIn && missing.Problem == "Il manque." && missing.Line() == "Il manque.", "A missing helper is not said");
             Assert(await missing.SignInAsync() == "Il manque." && located() == 2, "A missing helper is not looked for again");
+            missing.SignedIn = true; Assert(!missing.Reaches, "A missing helper said to reach Jellyfin from anywhere");
 
             var (blocked, _, _, _) = Make("builtin-blocked", ["--silent"]);
             await using (blocked)

@@ -93,6 +93,11 @@ public sealed class BuiltInTailnet : IAsyncDisposable
     public TailnetHelper Helper => Node?.Helper ?? TailnetHelper.Off;
     /// <summary>The node's state (<see cref="TailnetStates"/>) while its helper runs; null otherwise.</summary>
     public string? State => Node is { Helper: TailnetHelper.Running } node ? node.Status?.State : null;
+    /// <summary>
+    /// Mira reaches Jellyfin from anywhere through it: signed in, starting included, and nothing waits for the person. The
+    /// setting alone stays on when the sign-in expires: « Ready: you can watch from anywhere » stood over « sign in again ».
+    /// </summary>
+    public bool Reaches => SignedIn && Problem is null && Helper != TailnetHelper.Failed && State is not (TailnetStates.NeedsLogin or TailnetStates.Expired or TailnetStates.MachineAuth);
     /// <summary>On the tailnet, whose policy does not let it start during an outage of Tailscale: <see cref="TailnetText.Outage"/> shows.</summary>
     public bool AsksOutageCache => State == TailnetStates.Running && Node?.Status is { OutageCache: false };
 

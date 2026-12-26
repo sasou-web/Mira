@@ -187,8 +187,8 @@ public partial class MainWindow
 
     private async void TorLinkNav_Click(object sender, RoutedEventArgs e)
     {
-        // Already the page shown (and not looking for a better version of a title): nothing reloads, its lists glide up.
-        if (_upgrade is null && TorLinkOverlay.Visibility == Visibility.Visible && TorLinkOverlay.IsHitTestVisible)
+        // Already the page shown (no title's page over it, and not looking for a better version of a title): nothing reloads, its lists glide up.
+        if (_upgrade is null && !Covered(TorLinkOverlay) && TorLinkOverlay.Visibility == Visibility.Visible && TorLinkOverlay.IsHitTestVisible)
         {
             foreach (var list in new[] { ServerRestScroll, ServerResultsScroll, ServerQueueScroll, TorLinkImportsScroll, DownloadersPanel }) if (list.IsVisible) SmoothScroll.ToTop(list);
             return;

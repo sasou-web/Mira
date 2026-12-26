@@ -39,10 +39,10 @@ public sealed class PageMemory
     /// <summary>
     /// Whether the catalogue already shows the rail page <paramref name="view"/> (one library for « library », with
     /// <paramref name="parentId"/>): its button clicked again, or its Ctrl+1 to 5, reloads nothing and replays no
-    /// arrival; the list only glides back to the top. A person's, a studio's or a collection's titles are another page.
+    /// arrival; the list only glides back to the top. A person's, a studio's or a collection's titles, and every collection, are another page.
     /// </summary>
     public static bool Shows(Catalog catalog, string view, string? parentId) =>
-        catalog.Person is null && catalog.Studio is null && catalog.Saga is null && catalog.View == view && (view != "library" || catalog.ParentId == parentId);
+        catalog.Person is null && catalog.Studio is null && catalog.Saga is null && !catalog.AllCollections && catalog.View == view && (view != "library" || catalog.ParentId == parentId);
 
     public void Clear() => _pages.Clear();
 }

@@ -169,9 +169,20 @@ public sealed class Catalog
     }
     public static string CountText(int count) => count.ToString("N0", Culture) + " " + Plural(count, "titre", "titres", "title", "titles");
 
-    /// <summary>A new account or none: nothing of the previous one stays.</summary>
+    /// <summary>
+    /// A row of Home that did not come: the one shown stays while Jellyfin gives no answer or fails (slow once, starting),
+    /// where it would have gone until the next refresh; it goes when Jellyfin refuses it (a library no longer this account's).
+    /// </summary>
+    public static List<MediaItem>? RowAfter(Exception why, List<MediaItem>? shown) =>
+        why is HttpRequestException { StatusCode: { } status } && (int)status < 500 ? null : shown;
+
+    /// <summary>
+    /// A new account or none: nothing of the previous one stays, the page it was on included (every collection, a
+    /// person's titles…): the next one's Home asked Jellyfin for collections only.
+    /// </summary>
     public void Clear()
     {
+        Person = null; Studio = null; Saga = null; ParentId = null; AllCollections = Favorites = false; Shelves = [];
         Items = []; Resume = []; NextUp = []; RecentPlayback = []; HiddenResume = []; People = []; Studios = []; Episodes = []; Sagas = []; TotalCount = 0; Grouping = CollectionShelf.Index.None;
     }
     /// <summary>

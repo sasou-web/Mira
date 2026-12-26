@@ -77,6 +77,30 @@ internal static class LibraryTests
             Assert(trail.Count == TitleTrail.Limit && trail.Back() is { Item.Id: "t34" }, "Pile gardée pendant les titres d’une personne, rendue au retour.");
             return Task.CompletedTask;
         });
+        await Test("Another account: Home asks for its movies and shows, whatever page the last one was on", () =>
+        {
+            foreach (var left in new Catalog[]
+            {
+                new() { View = "library", AllCollections = true }, new() { View = "library", Person = ("p", "Hayao Miyazaki", true) }, new() { View = "library", Studio = ("s", "Studio Ghibli") },
+                new() { View = "search", Saga = ("b", "Saga") }, new() { View = "library", ParentId = "anime", Favorites = true }
+            })
+            {
+                left.Shelves = new() { [HomeLayout.Favorites] = [new() { Id = "theirs" }] };
+                left.Clear(); left.View = "home";
+                Assert(left is { Person: null, Studio: null, Saga: null, ParentId: null, AllCollections: false, Favorites: false } && left.Asked("") == "Movie,Series" && left.IsHome("") && left.Shelves.Count == 0, "Nothing of the page left: " + left.Asked("") + " " + left.GridTitle(""));
+            }
+            return Task.CompletedTask;
+        });
+        await Test("A row of Home Jellyfin did not answer for stays as it was; one it refuses goes", () =>
+        {
+            List<MediaItem> before = [new() { Id = "a" }];
+            foreach (var why in new Exception[] { new TaskCanceledException(), new HttpRequestException("no route"), new HttpRequestException("busy", null, HttpStatusCode.ServiceUnavailable), new HttpRequestException("error", null, HttpStatusCode.InternalServerError) })
+                Assert(ReferenceEquals(Catalog.RowAfter(why, before), before), "Kept: " + why.Message);
+            foreach (var status in new[] { HttpStatusCode.Forbidden, HttpStatusCode.NotFound })
+                Assert(Catalog.RowAfter(new HttpRequestException("refused", null, status), before) is null, "Gone: " + status);
+            Assert(Catalog.RowAfter(new TaskCanceledException(), null) is null, "Never shown: nothing to keep.");
+            return Task.CompletedTask;
+        });
         await Test("Pages gardées : Films → Accueil → Films revient où il était ; un second clic ne recharge rien ; pas les titres d’une personne", () =>
         {
             var memory = new PageMemory(); var catalog = new Catalog { View = "Movie" };
@@ -94,7 +118,9 @@ internal static class LibraryTests
             Assert(PageMemory.Shows(catalog, "library", "anime") && !PageMemory.Shows(catalog, "library", null), "Animes à l’écran : Animes est la même page, Toute la bibliothèque une autre.");
             catalog.Person = ("p", "Hayao Miyazaki", true);
             Assert(PageMemory.KeyOf(catalog) is null && !PageMemory.Shows(catalog, "library", "anime"), "Titres d’une personne : pas une page du rail.");
-            catalog.Person = null; catalog.View = "offline";
+            catalog.Person = null; catalog.ParentId = null; catalog.AllCollections = true;
+            Assert(PageMemory.KeyOf(catalog) is null && !PageMemory.Shows(catalog, "library", null), "Every collection (Home's « See all »): Your library, clicked in the rail, is another page.");
+            catalog.AllCollections = false; catalog.View = "offline";
             Assert(PageMemory.KeyOf(catalog) is null && PageMemory.Shows(catalog, "offline", null), "Sur ce PC : lu à l’instant, jamais rechargé par un second clic.");
             var items = new List<MediaItem> { new() { Id = "x" } };
             memory.Keep("Series", Left(10) with { Items = items }, loading: false); items.Clear();

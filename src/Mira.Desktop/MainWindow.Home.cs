@@ -28,6 +28,7 @@ public partial class MainWindow
         // until now, and a library added or gone since changes them here. Jellyfin silent: the ones known stay.
         try { _homeLibraries = await LibrariesAsync(client).WaitAsync(ct); }
         catch (Exception ex) when (IsExpected(ex) && !ct.IsCancellationRequested) { }
+        var shown = _catalog.Shelves;
         var rows = HomeRows().Where(x => x.Shown && (x.Key is HomeLayout.Favorites or HomeLayout.Collections || x.LibraryId is not null)).ToList();
         var lists = await Task.WhenAll(rows.Select(async row =>
         {
@@ -37,8 +38,8 @@ public partial class MainWindow
                 // Only their titles are read, one more than shown: Jellyfin counts nothing for them (counted: false).
                 return (await (row.LibraryId is { } library ? client.BrowseAsync(parentId: library, limit: ShelfShown + 1, ct: ct, everyTitle: true, counted: false) : client.BrowseAsync(Catalog.FavoriteTypes, favorites: true, limit: ShelfShown + 1, ct: ct, everyTitle: true, counted: false))).Items;
             }
-            // A row that does not come leaves the others.
-            catch (Exception ex) when (IsExpected(ex) && !ct.IsCancellationRequested) { return null; }
+            // A row that does not come leaves the others, and stays as it was unless Jellyfin refuses it.
+            catch (Exception ex) when (IsExpected(ex) && !ct.IsCancellationRequested) { return Catalog.RowAfter(ex, shown.GetValueOrDefault(row.Key)); }
         }));
         var shelves = new Dictionary<string, List<MediaItem>>();
         for (var i = 0; i < rows.Count; i++) if (lists[i] is { } items) shelves[rows[i].Key] = items;

@@ -16,6 +16,19 @@ public partial class MainWindow
     private readonly Dictionary<string, Task<MediaItem?>> _heroSeries = [];
     private Task _heroReady = Task.CompletedTask;
     private bool _heroClockAttached;
+    /// <summary>
+    /// The title whose name and buttons the banner shows: what « Watch », « More info » and the heart act on. Not the slide
+    /// (_hero), known only once its picture came: an account opened for the first time had buttons that did nothing meanwhile.
+    /// </summary>
+    private MediaItem? _heroNamed;
+    /// <summary>The name and the buttons are leaving for the next title's, to rise again with it.</summary>
+    private bool _heroCopyAway;
+    /// <param name="pictures">Another account: the pictures go too, they stayed behind its first title until its own came. The same one elsewhere (home again) keeps them.</param>
+    private void ForgetHero(bool pictures = false)
+    {
+        _hero = _heroNamed = null; if (!pictures) return;
+        HeroImage.Source = HeroPreviousImage.Source = HeroLogo.Source = null;
+    }
     /// <summary>The slide loading (the banner still meanwhile), the newest winning; left behind by another account (<see cref="HeroLoads"/>).</summary>
     private readonly HeroLoads _heroLoads = new();
     /// <summary>
@@ -70,10 +83,10 @@ public partial class MainWindow
                 // Text leaves briefly, then the new title rises in: no hard cut between two titles.
                 if (HeroCopy.Opacity > .01 && !Motion.Reduced && !first)
                 {
-                    Motion.Fade(HeroCopy, 0, Motion.Quick);
+                    _heroCopyAway = true; Motion.Fade(HeroCopy, 0, Motion.Quick);
                     await Task.Delay(140); if (!_heroLoads.Current(version)) return;
                 }
-                UpdateHeroCopy(item, info, logo); Motion.Reveal(HeroCopy, Motion.Slow, 9);
+                UpdateHeroCopy(item, info, logo); _heroCopyAway = false; Motion.Reveal(HeroCopy, Motion.Slow, 9);
                 if (logo is not null) Motion.Fade(HeroLogo, 1, Motion.Banner, 0, Motion.Soft);
             }
             else
@@ -83,6 +96,8 @@ public partial class MainWindow
                 if (HeroLogo.Source is null && logo is not null) Motion.Fade(HeroLogo, 1, Motion.Banner, 0, Motion.Soft);
                 // Its facts may be longer than when its shade was measured (its series known since).
                 var line = _heroFactsWidth; UpdateHeroCopy(item, info, logo); if (_heroFactsWidth > line) MeasureHeroShade();
+                // Its bar clicked twice: the first click's text was leaving when this one took over, and nothing brought it back.
+                if (_heroCopyAway) { _heroCopyAway = false; Motion.Reveal(HeroCopy, Motion.Slow, 9); }
             }
             foreach (var candidate in _heroCandidates) _ = WarmHeroAsync(candidate);
         }
@@ -99,6 +114,7 @@ public partial class MainWindow
     }
     private void UpdateHeroCopy(MediaItem item, MediaItem? series, ImageSource? logo)
     {
+        _heroNamed = item;
         HeroTitle.Text = item.DisplayTitle; HeroTitle.Visibility = logo is null ? Visibility.Visible : Visibility.Collapsed;
         HeroLogo.Source = logo; HeroLogo.Visibility = logo is null ? Visibility.Collapsed : Visibility.Visible;
         HeroPlayText.Text = item.Resumable && _settings.RememberPosition ? L("Reprendre", "Resume") : L("Regarder", "Watch");

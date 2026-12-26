@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Imaging;
 using Mira.Core;
 using Mira.Desktop.Services;
 using Mira.Desktop.Views;
@@ -18,18 +19,25 @@ public partial class MainWindow
     {
         var item = _catalog.Loading && _catalog.Items.Count == 0 ? null : _catalog.PickUp(search, CurrentQuery());
         PickUp.Visibility = item is null ? Visibility.Collapsed : Visibility.Visible;
-        if (item is null || item.Id == _pickUp?.Id && item.UserData.PlaybackPositionTicks == _pickUp.UserData.PlaybackPositionTicks) { _pickUp = item; return; }
-        var image = item.Id != _pickUp?.Id; _pickUp = item;
+        var before = _pickUp; _pickUp = item; if (item is null) return;
+        // Written each time: the same title may have been given another name on Jellyfin since.
         PickUpLabel.Text = Catalog.PickUpLabel(item);
         PickUpTitle.Text = item.Type == "Episode" ? item.SeriesName ?? item.Name : item.Name;
         PickUpLine.Text = Catalog.PickUpLine(item);
-        PickUpPlay.Content = ActionLabel("play", item.Resumable ? L("Reprendre", "Resume") : L("Regarder", "Watch"));
-        if (image) { PickUpImage.ImageSource = null; _ = LoadPickUpImageAsync(item); }
+        if (item.Id != before?.Id || item.Resumable != before.Resumable) PickUpPlay.Content = ActionLabel("play", item.Resumable ? L("Reprendre", "Resume") : L("Regarder", "Watch"));
+        // Another title, or its image that did not come (Jellyfin out of reach as it was asked): asked again with the page.
+        if (item.Id != before?.Id) PickUpImage.ImageSource = null;
+        if (PickUpImage.ImageSource is null && _pickUpAsked != item.Id) _ = LoadPickUpImageAsync(item);
     }
+    /// <summary>The title whose image is being asked for, never twice at once.</summary>
+    private string? _pickUpAsked;
     private async Task LoadPickUpImageAsync(MediaItem item)
     {
         if (_images is not { } cache) return;
-        var image = await cache.GetAsync(item, true);
+        _pickUpAsked = item.Id;
+        BitmapSource? image;
+        try { image = await cache.GetAsync(item, true); }
+        finally { if (_pickUpAsked == item.Id) _pickUpAsked = null; }
         if (_pickUp?.Id == item.Id && image is not null) { PickUpImage.ImageSource = image; Motion.Fade(PickUp, 1, Motion.Normal, 0.85, Motion.Soft); }
     }
     private void PickUpBody_SizeChanged(object sender, SizeChangedEventArgs e) => PickUpBody.Clip = new System.Windows.Media.RectangleGeometry(new Rect(e.NewSize), 16, 16);
