@@ -776,7 +776,7 @@ public sealed partial class DownloadsPage : Page
         grid.ColumnDefinitions.Add(new ColumnDefinition(36, GridUnitType.Pixel));
         grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star) { MaxWidth = 290 + 18 });
         // Bar, share, size, speed, time left, peers; when narrow, the time left under the speed, the size and the peers left out.
-        foreach (var width in narrow ? new double[] { -1, 64, 0, 120, 0, 0 } : [-1, 64, 168, 128, 102, 86])
+        foreach (var width in narrow ? new double[] { -1, 64, 0, 140, 0, 0 } : [-1, 64, 168, 140, 102, 86])
             grid.ColumnDefinitions.Add(width < 0 ? new ColumnDefinition(1, GridUnitType.Star) : new ColumnDefinition(width, GridUnitType.Pixel));
         // Its buttons; « Play » before them when the server PC plays downloads while they come (every row as wide, the columns aligned).
         grid.ColumnDefinitions.Add(new ColumnDefinition(Shell.CanPlayDownloads ? 182 : 90, GridUnitType.Pixel));

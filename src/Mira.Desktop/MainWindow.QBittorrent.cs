@@ -79,6 +79,20 @@ public partial class MainWindow
         return (client, null);
     }
 
+    /// <summary>The downloads at the last look, and when the empty folders of those that went are removed (qBittorrent deletes their files a moment after they leave its list).</summary>
+    private HashSet<string>? _qbHashes;
+    private DateTime? _qbTidyAt;
+    private async Task TidyFoldersAsync(IEnumerable<QBittorrentTorrent> torrents)
+    {
+        var hashes = torrents.Select(x => x.Hash).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (_qbHashes is null || !_qbHashes.IsSubsetOf(hashes)) _qbTidyAt = DateTime.UtcNow.AddSeconds(20);
+        _qbHashes = hashes;
+        if (_qbTidyAt is not { } due || DateTime.UtcNow < due) return;
+        _qbTidyAt = null;
+        var folder = QBittorrentFolder();
+        await Task.Run(() => QBittorrentDownloads.RemoveLeftFolders(folder, hashes));
+    }
+
     private readonly TorrentEpisodes _qbEpisodes = new();
     /// <summary>Those that finished a moment ago, gone from the downloads and not placed yet: said with those being placed.</summary>
     private List<string> _qbFinished = [];
@@ -119,6 +133,7 @@ public partial class MainWindow
                 }
             }
             _qbAwaitingDisk.IntersectWith(torrents.Select(x => x.Hash));
+            await TidyFoldersAsync(torrents);
             // A season whose one episode is there, its others still to come: qBittorrent says « finished », it isn't.
             bool Coming(QBittorrentTorrent torrent) => _liveAgent?.Unfinished(torrent.Hash) == true;
             // A public download stops sharing once finished; a private one when qBittorrent's own limit says (72 h).
@@ -172,9 +187,9 @@ public partial class MainWindow
         if (client is null) return problem ?? L("qBittorrent ne répond pas à Mira.", "qBittorrent isn’t answering Mira.");
         try
         {
-            if (!await client.AddAsync(magnet, torrent, QBittorrentFolder(), ct))
+            var hash = torrent is not null ? Bencode.ReadFile(torrent)?.InfoHash : RemoteDownloads.InfoHash(magnet);
+            if (!await client.AddAsync(magnet, torrent, QBittorrentDownloads.FolderFor(QBittorrentFolder(), hash), ct))
             {
-                var hash = torrent is not null ? Bencode.ReadFile(torrent)?.InfoHash : RemoteDownloads.InfoHash(magnet);
                 // « Fails. »: it has it already, or it isn't a torrent.
                 if (hash is null || await client.TorrentAsync(hash, ct) is not { } there) return L("qBittorrent a refusé ce téléchargement.", "qBittorrent refused this download.");
                 return await TakeAsync(client, there, null, ct);
@@ -200,7 +215,7 @@ public partial class MainWindow
         try
         {
             var existing = await client.TorrentAsync(hash, ct);
-            if (existing is null && !await client.AddAsync(magnet, null, QBittorrentFolder(), ct, look: true) && await client.TorrentAsync(hash, ct) is null)
+            if (existing is null && !await client.AddAsync(magnet, null, QBittorrentDownloads.FolderFor(QBittorrentFolder(), hash), ct, look: true) && await client.TorrentAsync(hash, ct) is null)
                 return new(id, "failed", null, null, null, L("qBittorrent a refusé ce lien.", "qBittorrent refused this link."));
             var until = DateTime.UtcNow + MagnetLinks.Patience;
             while (true)

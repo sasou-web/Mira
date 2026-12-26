@@ -190,7 +190,7 @@ internal static class RemoteDownloadTests
 
             // No Mira on the PC: a search has nobody to run it; a magnet link waits for it.
             Assert(relay.Status().Agent is null, "An agent before any visit");
-            Assert(relay.Search("dune", "movies") == (null, "Mira n’est pas ouvert sur le PC serveur : c’est lui qui cherche, avec TorLink."), "Search without an agent");
+            Assert(relay.Search("dune", "movies") == (null, "Mira est fermé ou déconnecté sur le PC serveur : c’est lui qui cherche, avec TorLink."), "Search without an agent");
             var (early, _) = relay.Request(Magnet(Hash), null, null, null, null);
             Assert(early is not null && relay.Status().Requests.Single() is { State: "waiting", Name: "Dune", InfoHash: Hash }, "A pasted link waits");
 

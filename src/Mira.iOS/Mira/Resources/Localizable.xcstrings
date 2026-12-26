@@ -6253,22 +6253,22 @@
         }
       }
     },
-    "Mira isn’t open on %@ (seen %@). Your requests will wait for it and go through when it’s back.": {
+    "Mira is closed or signed out on %@ (seen %@). Your requests will wait for it and go through when it’s back.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mira n’est pas ouvert sur %@ (vu %@) : tes demandes l’attendent, il les fera à son retour."
+            "value": "Mira est fermé ou déconnecté sur %@ (vu %@) : tes demandes l’attendent, il les fera à son retour."
           }
         }
       }
     },
-    "Mira isn’t open on %@. Your requests will wait for it and go through when it’s back.": {
+    "Mira is closed or signed out on %@. Your requests will wait for it and go through when it’s back.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mira n’est pas ouvert sur %@ : tes demandes l’attendent, il les fera à son retour."
+            "value": "Mira est fermé ou déconnecté sur %@ : tes demandes l’attendent, il les fera à son retour."
           }
         }
       }

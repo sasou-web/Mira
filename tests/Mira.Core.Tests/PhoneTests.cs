@@ -339,6 +339,19 @@ internal static class PhoneTests
             Assert(Step(ready with { Node = soon }, "keyexpiry") is { Mark: PhoneSetup.Mark.Yours, Action: "Ouvrir la page de Tailscale" } expiring && expiring.Title.EndsWith("expire le 28 octobre")
                 && expiring.Text.Contains("« MAISON-PC »") && expiring.Text.Contains("Disable key expiry")
                 && Step(ready with { Node = expired }, "keyexpiry").Title.Contains("a expiré") && !PhoneSetup.CanPrepare(PhoneSetup.Steps(ready with { Node = soon })), "Expiring");
+            // Its connection expired: Tailscale takes the address off, and after a restart no longer says when (1.106.7). Never « Install Tailscale » then.
+            static string Backend(string state, string self = "") => Status(self).Replace("\"Running\"", $"\"{state}\"", StringComparison.Ordinal).Replace(""","TailscaleIPs":["100.101.102.103"]""", "", StringComparison.Ordinal);
+            var lost = ready with { Tailnet = null, TailnetAllowed = null };
+            var ended = TailscaleNode.Parse(Backend("NeedsLogin", ""","KeyExpiry":"2026-10-01T12:00:00Z" """), unattended, now);
+            var out_ = TailscaleNode.Parse(Backend("NeedsLogin"), unattended, now); var fresh = TailscaleNode.Parse(Backend("NeedsLogin"), attended, now); var cut = TailscaleNode.Parse(Backend("Stopped"), unattended, now);
+            Assert(ended is { Expired: true, SignedOut: true } && out_ is { Expired: false, SignedOut: true, Off: false } && cut is { SignedOut: false, Off: true } && never is { SignedOut: false, Off: false, Installed: true }, "Signed out, or off");
+            Assert(TailscaleNode.Warning(ended)!.Contains("a expiré") && TailscaleNode.Warning(out_)!.Contains("Reconnecte-toi") && TailscaleNode.Warning(fresh) is null && TailscaleNode.Warning(cut) is null,
+                "Said at start for a PC meant to stay connected, never for one that never signed in or turned off by hand");
+            Assert(Step(lost with { Node = ended }, "tailscale") is { Mark: PhoneSetup.Mark.Yours, Action: "Ouvrir la page de Tailscale" } over && over.Title.Contains("a expiré")
+                && Step(lost with { Node = out_ }, "tailscale") is { Action: null } signIn && signIn.Title.Contains("n’est pas connecté")
+                && Step(lost with { Node = cut }, "tailscale") is { Action: null } turnedOff && turnedOff.Title.Contains("coupé")
+                && Step(lost with { Node = TailscaleNode.Unreadable with { Installed = true } }, "tailscale") is { Action: null }
+                && Step(lost with { Node = TailscaleNode.Unreadable }, "tailscale") is { Action: "Installer Tailscale" } && Step(lost, "tailscale") is { Action: "Installer Tailscale" }, "The guide: signed out, off, not answering, not installed");
             // Without Tailscale's address (not installed, or not connected), or Jellyfin on another computer: nothing about it.
             Assert(Marks(PhoneSetup.Steps(ready with { Tailnet = null, TailnetAllowed = null, Node = never })) == "web:Done firewall:Done tailscale:Yours boot:Done"
                 && Marks(PhoneSetup.Steps(ready with { Local = false, Node = never })) == "web:Done elsewhere:Note", "Without Tailscale here");

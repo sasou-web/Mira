@@ -23,7 +23,7 @@ internal static class RelayText
         ["Jellyfin n’a pas pu lire ce fichier."] = "Jellyfin couldn’t read this file.",
         ["Le PC de Jellyfin n’a presque plus de place pour préparer la vidéo."] = "The Jellyfin PC is almost out of space to prepare the video.",
         ["Choisis Films, Séries ou Animes."] = "Choose Movies, Shows or Anime.",
-        ["Mira n’est pas ouvert sur le PC serveur : c’est lui qui cherche, avec TorLink."] = "Mira isn’t open on the server PC: that’s where the search runs, with TorLink.",
+        ["Mira est fermé ou déconnecté sur le PC serveur : c’est lui qui cherche, avec TorLink."] = "Mira is closed or signed out on the server PC: that’s where the search runs, with TorLink.",
         ["Ce résultat n’est plus là : cherche de nouveau."] = "This result is gone: search again.",
         ["Ce n’est pas un lien magnet (« magnet:?xt=urn:btih:… »)."] = "That’s not a magnet link (“magnet:?xt=urn:btih:…”).",
         ["Ce n’est pas un fichier .torrent."] = "That’s not a .torrent file.",

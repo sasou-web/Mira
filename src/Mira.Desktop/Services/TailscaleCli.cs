@@ -19,12 +19,12 @@ internal static class TailscaleCli
         return File.Exists(path) ? path : null;
     }
 
-    /// <summary>Its state; Unreadable without its command line, or when Tailscale does not answer it.</summary>
+    /// <summary>Its state; Unreadable without its command line, or, still said installed, when Tailscale does not answer it.</summary>
     public static TailscaleNode.State Read()
     {
         if (Program() is not { } program) return TailscaleNode.Unreadable;
         var status = Run(program, "status --json");
-        return TailscaleNode.Parse(status, status is null ? null : Run(program, "debug prefs"), DateTimeOffset.Now);
+        return TailscaleNode.Parse(status, status is null ? null : Run(program, "debug prefs"), DateTimeOffset.Now) with { Installed = true };
     }
 
     /// <summary>

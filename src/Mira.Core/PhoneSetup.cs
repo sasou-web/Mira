@@ -104,6 +104,15 @@ public static class PhoneSetup
         });
         steps.Add((facts.Tailnet, facts.TailnetAllowed) switch
         {
+            // Installed, without its address: signed out, turned off or not answering. Never « Install Tailscale » then.
+            (null, _) when facts.Node is { Expired: true } ended => new("tailscale", Mark.Yours, L("La connexion de ce PC à Tailscale a expiré", "This PC’s Tailscale connection has expired"),
+                L($"Hors de chez toi, ton téléphone ne le trouve plus. Reconnecte-toi dans le menu de Tailscale ; puis, pour qu’elle n’expire plus, {TailscaleNode.Disable(ended)}.", $"Away from home, your phone can’t find it anymore. Sign in again from Tailscale’s menu; then, to keep it from expiring, {TailscaleNode.Disable(ended)}."), TailscaleNode.OpenMachines),
+            (null, _) when facts.Node is { SignedOut: true } => new("tailscale", Mark.Yours, L("Ce PC n’est pas connecté à Tailscale", "This PC isn’t signed in to Tailscale"),
+                L("Hors de chez toi, ton téléphone ne le trouve pas. Connecte-toi dans le menu de Tailscale (son icône près de l’horloge), avec le même compte que ton téléphone.", "Away from home, your phone can’t find it. Sign in from Tailscale’s menu (its icon near the clock), with the same account as your phone.")),
+            (null, _) when facts.Node is { Off: true } => new("tailscale", Mark.Yours, L("Tailscale est coupé sur ce PC", "Tailscale is turned off on this PC"),
+                L("Hors de chez toi, ton téléphone ne le trouve pas. Rallume-le dans le menu de Tailscale (son icône près de l’horloge).", "Away from home, your phone can’t find it. Turn it back on from Tailscale’s menu (its icon near the clock).")),
+            (null, _) when facts.Node is { Installed: true } => new("tailscale", Mark.Yours, L("Tailscale n’est pas connecté sur ce PC", "Tailscale isn’t connected on this PC"),
+                L("Hors de chez toi, ton téléphone ne le trouve pas. Ouvre Tailscale depuis le menu Démarrer : son menu, près de l’horloge, dit ce qui manque.", "Away from home, your phone can’t find it. Open Tailscale from the Start menu: its own menu, near the clock, says what’s missing.")),
             (null, _) => new("tailscale", Mark.Yours, L("Hors de chez toi (facultatif)", "Away from home (optional)"),
                 L("Installe Tailscale, gratuit, sur ce PC et sur ton téléphone, avec le même compte : Mira marche partout, sans ouvrir ta box à Internet.",
                     "Install Tailscale, free, on this PC and on your phone, with the same account: Mira works everywhere, without opening your router to the Internet."), L("Installer Tailscale", "Install Tailscale")),

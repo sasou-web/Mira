@@ -2020,6 +2020,24 @@ public sealed partial class JellyfinClient : IDisposable
         return null;
     }
     /// <summary>
+    /// The same for another plugin just installed (TheTVDB, Intro Skipper): waited for until <paramref name="state"/> says
+    /// Jellyfin loaded it. Never on Jellyfin's ping alone: it answers « Healthy » seconds before the rest does, which says 503
+    /// until then (10.10, 10.11, 12.4). False past <paramref name="limit"/>.
+    /// </summary>
+    public async Task<bool> RestartToLoadAsync(Func<CancellationToken, Task<TvdbExtension.State?>> state, TimeSpan? limit = null, CancellationToken ct = default)
+    {
+        await RestartAsync(ct);
+        var deadline = DateTime.UtcNow + (limit ?? TimeSpan.FromSeconds(90));
+        await Task.Delay(TimeSpan.FromSeconds(2), ct);
+        while (DateTime.UtcNow < deadline)
+        {
+            try { if (await state(ct) == TvdbExtension.State.Active) return true; }
+            catch (Exception ex) when (!ct.IsCancellationRequested && ExpectedErrors.Are(ex)) { }
+            await Task.Delay(TimeSpan.FromSeconds(1), ct);
+        }
+        return false;
+    }
+    /// <summary>
     /// After Mira updated itself (<see cref="ExtensionUpkeep"/>): Jellyfin's repository of Mira web moves forward to
     /// <paramref name="version"/>, the repository <paramref name="verified"/> gives once it has checked that release.
     /// Nothing is installed or restarted here: Jellyfin's own update task then installs the new version as it does any
@@ -2558,19 +2576,27 @@ public sealed partial class JellyfinClient : IDisposable
     /// checks), the session cannot be steered from elsewhere.</param>
     public async Task ListenAsync(Action changed, CancellationToken ct, Action<bool>? listening = null, Action<string, JsonElement>? syncPlay = null, Action<RemoteCommand>? remote = null)
     {
-        var delay = 2;
+        var delay = 2; string? over = null;
         while (!ct.IsCancellationRequested)
         {
+            // The session is over (below): nothing is asked with it anymore, until another one takes its place.
+            if (over is not null && over == AuthorizationHeader) { await Task.Delay(TimeSpan.FromSeconds(5), ct); continue; }
+            var session = AuthorizationHeader; var refused = false;
             try
             {
                 using var socket = new ClientWebSocket();
+                socket.Options.CollectHttpResponseDetails = true;
                 // The session goes in the Authorization header, as for every other request. Jellyfin 10.11 and later
                 // refuse an "api_key" in the address unless legacy authorization is turned on ("Token is required").
-                socket.Options.SetRequestHeader("Authorization", AuthorizationHeader);
+                socket.Options.SetRequestHeader("Authorization", session);
                 var b = new UriBuilder(new Uri(_http.BaseAddress!, "socket")) { Scheme = _http.BaseAddress!.Scheme == "https" ? "wss" : "ws" };
                 // The way requests go (Mira's Tailscale node for a device of the tailnet); the tests' own handler serves no WebSocket.
-                if (_handler is null) await socket.ConnectAsync(b.Uri, TailnetNetwork.Default.Invoker, ct);
-                else await socket.ConnectAsync(b.Uri, ct);
+                try
+                {
+                    if (_handler is null) await socket.ConnectAsync(b.Uri, TailnetNetwork.Default.Invoker, ct);
+                    else await socket.ConnectAsync(b.Uri, ct);
+                }
+                catch (WebSocketException) { refused = socket.HttpStatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden; throw; }
                 using var heartbeatStop = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 var heartbeat = KeepAliveAsync(socket, heartbeatStop.Token);
                 var buffer = new byte[8192];
@@ -2613,6 +2639,12 @@ public sealed partial class JellyfinClient : IDisposable
                 }
             }
             catch (Exception ex) when (ex is WebSocketException or HttpRequestException or IOException or JsonException) { }
+            // Its 403 may be a right this account lacks: Users/Me says whether the session is over (a password changed), and its
+            // 401 tells the app (SessionRefused). A Mira left open there asked again every 30 s for hours, refused each time and
+            // each time an error in Jellyfin's log, with nobody told (2026-12-24).
+            if (refused)
+                try { if (!await SessionValidAsync(ct)) { over = session; continue; } }
+                catch (Exception ex) when (!ct.IsCancellationRequested && ExpectedErrors.Are(ex)) { }
             await Task.Delay(TimeSpan.FromSeconds(delay), ct);
             delay = Math.Min(30, delay * 2);
         }

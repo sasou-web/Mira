@@ -17,9 +17,13 @@ public static class TailscaleNode
     /// <summary>
     /// <paramref name="Readable"/>: Tailscale's command line answered. <paramref name="Unattended"/>: null when its
     /// preferences could not be read. <paramref name="KeyExpiry"/>: null when this PC's connection never expires.
-    /// <paramref name="ReadAt"/>: when, which tells how soon it expires.
+    /// <paramref name="ReadAt"/>: when, which tells how soon it expires. <paramref name="SignedOut"/>: it waits for someone to
+    /// sign in (its connection expired: Tailscale then takes its address off, and after a restart no longer says when it did;
+    /// signed out; or never signed in). <paramref name="Off"/>: turned off from its menu. <paramref name="Installed"/>: its command
+    /// line is there, answering or not.
     /// </summary>
-    public sealed record State(bool Readable, bool? Unattended = null, DateTimeOffset? KeyExpiry = null, bool Expired = false, string? Name = null, DateTimeOffset ReadAt = default);
+    public sealed record State(bool Readable, bool? Unattended = null, DateTimeOffset? KeyExpiry = null, bool Expired = false, string? Name = null, DateTimeOffset ReadAt = default,
+        bool SignedOut = false, bool Off = false, bool Installed = false);
     public static readonly State Unreadable = new(false);
     /// <summary>Days before the expiry from which Mira says it.</summary>
     public const int WarnDays = 14;
@@ -53,7 +57,7 @@ public static class TailscaleNode
                 expired = self.TryGetProperty("Expired", out var flag) && flag.ValueKind == JsonValueKind.True;
                 if (self.TryGetProperty("HostName", out var host) && host.ValueKind == JsonValueKind.String && host.GetString() is { Length: > 0 } hostName) name = hostName;
             }
-            return new(true, Unattended(prefs), expiry, expired || expiry <= now, name, now);
+            return new(true, Unattended(prefs), expiry, expired || expiry <= now, name, now, SignedOut: backend.ValueEquals("NeedsLogin"), Off: backend.ValueEquals("Stopped"), Installed: true);
         }
         catch (JsonException) { return Unreadable; }
     }
@@ -76,8 +80,17 @@ public static class TailscaleNode
     /// <summary>Its day, in this PC's time zone (« 3 novembre », "November 3").</summary>
     public static string Day(DateTimeOffset at) => Lang.Day(at.ToLocalTime().DateTime);
 
-    /// <summary>Said once at Mira's start for an expiry within <see cref="WarnDays"/> days; null otherwise.</summary>
-    public static string? Warning(State state) => !ExpiresSoon(state) ? null : state.Expired
+    /// <summary>
+    /// Said once at Mira's start for an expiry within <see cref="WarnDays"/> days, or a PC set to stay connected
+    /// (« Run unattended ») that Tailscale signed out: its connection expired, the date no longer said after a restart. Null
+    /// otherwise: a Tailscale never signed in, or turned off by hand, is the person's choice (the guide says it).
+    /// </summary>
+    public static string? Warning(State state) => !ExpiresSoon(state)
+        ? state is { SignedOut: true, Unattended: true }
+            ? L("Ce PC n’est plus connecté à Tailscale : hors de chez toi, ton téléphone ne le trouve plus. Reconnecte-toi dans le menu de Tailscale.",
+                "This PC is no longer signed in to Tailscale: away from home, your phone can’t find it anymore. Sign in again from Tailscale’s menu.")
+            : null
+        : state.Expired
         ? L("La connexion de ce PC à Tailscale a expiré : hors de chez toi, ton téléphone ne le trouve plus. Reconnecte-toi dans le menu de Tailscale, puis coupe cette expiration sur sa page Machines.",
             "This PC’s Tailscale connection has expired: away from home, your phone can’t find it anymore. Sign in again from Tailscale’s menu, then turn off this expiry on its Machines page.")
         : L($"La connexion de ce PC à Tailscale expire le {Day(state.KeyExpiry!.Value)} : ensuite, hors de chez toi, ton téléphone ne le trouvera plus. Coupe cette expiration sur la page Machines de Tailscale.",

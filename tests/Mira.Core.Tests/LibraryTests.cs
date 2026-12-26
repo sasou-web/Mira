@@ -2254,6 +2254,27 @@ internal static class LibraryTests
             Assert(IntroSkipperExtension.Read(System.Text.Json.Nodes.JsonNode.Parse("""[{"Id":"c83d86bb-a1e0-4c35-a113-e2101cf4ee6b","Status":"Active"}]""")!.AsArray()) == TvdbExtension.State.Active, "Active");
             Assert(IntroSkipperExtension.Privacy.Contains("GitHub", StringComparison.Ordinal), "Privacy");
         });
+        await Test("TheTVDB, Intro Skipper : après « Activer », Jellyfin attendu jusqu’à ce qu’il réponde vraiment (son ping passe avant)", async () =>
+        {
+            // As 10.10 to 12.4 restart: nothing, then a ping « Healthy » while the rest says 503, then the plugin loaded.
+            var restarted = DateTime.MaxValue; var asked = 0; var never = false;
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
+            {
+                var since = DateTime.UtcNow - restarted; var path = request.RequestUri!.AbsolutePath;
+                if (path == "/System/Restart") { restarted = DateTime.UtcNow; return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent)); }
+                if (path != "/Plugins") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+                if (restarted < DateTime.MaxValue) asked++;
+                if (since > TimeSpan.Zero && since < TimeSpan.FromSeconds(3)) throw new HttpRequestException("Connection refused");
+                if (since > TimeSpan.Zero && since < TimeSpan.FromSeconds(5)) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+                var status = never || since < TimeSpan.Zero ? "Restart" : "Active";
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($$"""[{"Id":"a677c0da-fac5-4cde-941a-7134223f14c8","Status":"{{status}}"},{"Id":"c83d86bb-a1e0-4c35-a113-e2101cf4ee6b","Status":"{{status}}"}]""", Encoding.UTF8, "application/json") });
+            }));
+            Assert(await client.TvdbStateAsync() == TvdbExtension.State.Restart, "Waiting for a restart");
+            Assert(await client.RestartToLoadAsync(client.TvdbStateAsync, TimeSpan.FromSeconds(20)) && asked >= 3, $"Loaded, asked {asked} times through its 503s");
+            Assert(await client.IntroSkipperStateAsync() == TvdbExtension.State.Active, "Intro Skipper read the same way");
+            never = true;
+            Assert(!await client.RestartToLoadAsync(client.IntroSkipperStateAsync, TimeSpan.FromSeconds(7)), "Never loaded: said so once the time is up");
+        });
         await Test("TheTVDB : saisons nommées par l’extension chargée, un réglage déjà fait ou absent gardé", () =>
         {
             var settings = System.Text.Json.Nodes.JsonNode.Parse("""{"ImportSeasonName":false,"SubscriberPIN":""}""")!.AsObject();

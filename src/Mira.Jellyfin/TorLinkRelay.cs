@@ -82,7 +82,7 @@ public sealed partial class TorLinkRelay
         {
             var now = _now();
             _watched = now;
-            if (_agent is not { } agent || now - agent.Seen >= Online) return (null, "Mira n’est pas ouvert sur le PC serveur : c’est lui qui cherche, avec TorLink.");
+            if (_agent is not { } agent || now - agent.Seen >= Online) return (null, "Mira est fermé ou déconnecté sur le PC serveur : c’est lui qui cherche, avec TorLink.");
             var search = new Lookup(NewId(), clean, category!, now);
             if (category == RemoteDownloads.All) search.Parts.AddRange(RemoteDownloads.Categories.Select(x => new Lookup(NewId(), clean, x, now)));
             _searches.Add(search);

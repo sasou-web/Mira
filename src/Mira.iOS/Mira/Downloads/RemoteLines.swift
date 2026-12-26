@@ -240,9 +240,9 @@ enum RemoteLines {
             let name = agent.name
             if let seen = date(agent.seen) {
                 let when = ago(max(0, now.timeIntervalSince(seen)))
-                return (String(localized: "Mira isn’t open on \(name) (seen \(when)). Your requests will wait for it and go through when it’s back."), false)
+                return (String(localized: "Mira is closed or signed out on \(name) (seen \(when)). Your requests will wait for it and go through when it’s back."), false)
             }
-            return (String(localized: "Mira isn’t open on \(name). Your requests will wait for it and go through when it’s back."), false)
+            return (String(localized: "Mira is closed or signed out on \(name). Your requests will wait for it and go through when it’s back."), false)
         }
         if let problem = agent.problem, !problem.isEmpty { return (problem, true) }
         return (String(localized: "\(agent.name) is ready: TorLink downloads there, then Mira adds the title to your library."), true)

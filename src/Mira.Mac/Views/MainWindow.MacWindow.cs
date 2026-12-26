@@ -100,7 +100,9 @@ public sealed partial class MainWindow
         {
             await Task.Delay(TimeSpan.FromMinutes(1));
             if (!InDock || stay != _dockStay || _closing) return;
-            if (MacInstall.InstallsFromDock(DateTime.UtcNow - since, Updates.Waiting, busy: Player is not null || InParty || _offlineRunning)) { Updates.InstallFromDock(this); return; }
+            if (MacInstall.InstallsFromDock(DateTime.UtcNow - since, Updates.Waiting, busy: Player is not null || InParty || _offlineRunning
+                // A question or a card open: the move to another server among them, cut halfway without a word before.
+                || _confirm is not null || _card is not null)) { Updates.InstallFromDock(this); return; }
         }
     }
     /// <summary>Opened again by its update while its window was in the Dock (--in-dock): the window goes back there.</summary>
