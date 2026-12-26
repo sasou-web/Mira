@@ -7,10 +7,10 @@
 - **Two downloads with the same file names (Windows)**: the second one no longer writes over the first, nor over the episode already in your library.
 - **An episode on its way (Windows, Mac)**: in its show, it says “Arriving” from the first second, not once some of it is there.
 - **The server PC’s Mira (Windows, Mac, iPhone)**: when it is open but signed out, Downloads no longer says it is closed: it says “Mira disconnected”, and what to do.
-- **Sort as anime (Windows)**: moving a show to your anime no longer leaves an empty show behind in the other library.
+- **File as anime (Windows)**: moving a show to your anime, or back, no longer leaves an empty show behind in the other library, and the show stays in its collections.
 - **Remove from this PC, this Mac (Windows, Mac)**: a copy still open elsewhere stays in the list, so you can remove it later; it used to vanish from the list and keep its gigabytes.
 - **Updates (Windows, Mac)**: Mira no longer restarts to update while a question or a card is waiting for you nor, on Windows, while it moves your library to another PC or backs up, updates or sets up Jellyfin.
-- **TheTVDB and Skip intros (Windows)**: “Turn on” waits until Jellyfin is really back, then starts the first look at your library; before, it could say it was done and never look.
+- **TheTVDB and Skip intros (Windows)**: “Turn on” waits until Jellyfin is really back, then starts the first look at your library; before, it could say it was done and never look. What it says then stays on screen, instead of going after two seconds.
 - **Installing Jellyfin (Windows)**: Mira no longer puts your movies in a folder OneDrive sends online, and suggests one outside it.
 - **Tailscale on the server PC (Windows)**: signed out, expired or just turned off, the phone guide says which and what to do; it used to offer to install Tailscale again.
 - **After a password change (Windows, Mac)**: a Mira whose session is over says so and asks you to sign in; it used to keep knocking at Jellyfin every 30 seconds, looking closed to your other devices.

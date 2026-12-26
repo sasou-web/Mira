@@ -162,6 +162,8 @@ public partial class MainWindow
         await torlink.CheckPresentAsync(_torlinkLifetime.Token);
         if (_client is not { } client) return;
         await torlink.FindIndexedAsync(client, _torlinkLifetime.Token);
+        // Moved by « Classer comme… », another title for Jellyfin: back in the collections it was in.
+        if (OwnClient is { } own && await torlink.KeepCollectionsAsync(own, _torlinkLifetime.Token)) ShowCollectionsChanged();
         // A pack numbered from the series' start: its episodes renamed to their season's numbers.
         await torlink.RenumberAsync(client, _torlinkLifetime.Token);
         // Bonus videos a few at a time: Jellyfin analyses every new extra of a title together.
