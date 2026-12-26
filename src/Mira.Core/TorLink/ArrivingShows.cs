@@ -80,7 +80,8 @@ public sealed record ArrivingEpisode(int Number, RelayDownload Download, Downloa
     public bool Playable => Download.Status is not ("failed" or ArrivingShows.Adding or ArrivingShows.Away);
     /// <summary>Whole: it plays at once, though the rest still comes.</summary>
     public bool Ready => Playable && Percent >= 100;
-    public bool Arriving => Percent is > 0 and < 100 && Download.Status == "downloading";
+    /// <summary>Some of it is there; or nothing yet, when its download is for it alone: on its way since it was asked for, not one of a season whose turn has not come.</summary>
+    public bool Arriving => Download.Status == "downloading" && (Percent is > 0 and < 100 || Percent == 0 && !Play.Pack);
     /// <summary>« Ready », « Arriving », nothing before it began.</summary>
     public string Under => Ready ? L("Prêt", "Ready") : Arriving ? L("En route", "Arriving") : "";
 }

@@ -142,6 +142,9 @@ internal static partial class ArrivingSeriesTests
             var virtuals = Enumerable.Range(9, 4).Select(n => Episode(2, n, $"Two {n}")).ToList();
             var season = ArrivingShows.Seasons(ArrivingShows.Parts([Pack("d", "Jujutsu.Kaisen.S02E10.1080p.WEB.x264", 64, Gb)]), held, virtuals)[2];
             Assert(season.Episodes.Keys.SequenceEqual([10]) && season.Episodes[10].Percent == 64, "An episode alone: the download's own share");
+            // Asked alone and nothing of it there yet: on its way all the same, never as one that nobody asked for; still not begun in a season's download.
+            ArrivingEpisode At(string status, int percent) => ArrivingShows.Seasons(ArrivingShows.Parts([Pack("d", "Jujutsu.Kaisen.S02E10.1080p.WEB.x264", percent, Gb, status: status)]), held, virtuals)[2].Episodes[10];
+            Assert(At("downloading", 0) is { Arriving: true, Percent: 0, Under: "En route" } && !At("queued", 0).Arriving && !At("paused", 0).Arriving && At("downloading", 64).Arriving, "An episode alone at 0%: " + At("downloading", 0).Under);
             var lines = ArrivingShows.Lines(season, held, virtuals, 2, Today, showMissing: true);
             Assert(string.Join(' ', lines.Skip(8).Select(x => $"{x.Kind}:{EpisodeShelf.Code(x.Episodes)[1..]}")) == "Missing:9 Arriving:10 Missing:11–12", string.Join(' ', lines.Skip(8).Select(x => $"{x.Kind}:{EpisodeShelf.Code(x.Episodes)}")));
             Assert(ArrivingShows.Lines(season, held, virtuals, 2, Today, showMissing: false).Count == 9, "Missing ones hidden, the arriving one shown");
