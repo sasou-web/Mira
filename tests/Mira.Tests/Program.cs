@@ -107,6 +107,16 @@ await Test("Relance : une copie qui démarre ou se ferme le dit, plus de faux «
     Assert(await Task.Run(() => InstanceActivation.ShowExisting(key, link)) == ActivationAnswer.Shown && given == link, "The link reaches it");
     Assert(Volatile.Read(ref asked) == 4, "Asked once per launch");
 });
+await Test("Désinstallation : la Mira ouverte est priée de se fermer, sans que sa fenêtre vienne devant", async () =>
+{
+    var key = "test-" + Guid.NewGuid().ToString("N");
+    Assert(!await Task.Run(() => InstanceActivation.AskToLeave(key)), "Nothing listening: asked again later");
+    var (shown, left) = (0, 0);
+    using var activation = new InstanceActivation(key, _ => { Interlocked.Increment(ref shown); return ActivationAnswer.Shown; }, () => Interlocked.Increment(ref left));
+    Assert(await Task.Run(() => InstanceActivation.AskToLeave(key)), "It says it leaves");
+    Assert(Volatile.Read(ref left) == 1 && Volatile.Read(ref shown) == 0, "Told to leave once, never to show itself");
+    Assert(await Task.Run(() => InstanceActivation.ShowExisting(key)) == ActivationAnswer.Shown && Volatile.Read(ref left) == 1, "A second launch still brings it forward");
+});
 await Test("Préférences : migration des anciens réglages et persistance de l’apparence", () =>
 {
     var old = JsonSerializer.Deserialize<PlayerSettings>("{\"Volume\":45}", Json.Options)!;
