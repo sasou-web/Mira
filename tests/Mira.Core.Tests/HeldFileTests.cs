@@ -31,6 +31,7 @@ internal static class HeldFileTests
     private static List<Kept> Files()
     {
         string Token(string file) => File.ReadAllText(file + ".token");
+        string Queue(string later) => later.Replace("-later", "", StringComparison.Ordinal);
         return
         [
             new("Mira.home.json", f => new HomeFamily(f, () => Now, 1000).SetPassword("famille-ok"), f => new HomeFamily(f, () => Now, 1000).SetDownload(Item, true),
@@ -47,6 +48,8 @@ internal static class HeldFileTests
                 f => new SubtitleConfig(f).Current.SubDl.ApiKey == "subdl-key"),
             new("Mira.subtitles-queue.json", f => new SubtitleQueue(f, () => Now).Add(Item, "fre"), f => new SubtitleQueue(f, () => Now).Add("other", "fre"), f => new SubtitleQueue(f, () => Now).Count >= 1
                 && File.ReadAllText(f).Contains(Item, StringComparison.Ordinal)),
+            new("Mira.subtitles-queue-later.json", f => new SubtitleQueue(Queue(f), () => Now).AddBacklog(Enumerable.Range(0, SubtitleQueue.Keep + 1).Select(x => (Item + x, "fre"))),
+                f => new SubtitleQueue(Queue(f), () => Now).AddBacklog([("other", "fre")]), f => new SubtitleQueue(Queue(f), () => Now).Count >= SubtitleQueue.Keep + 1),
             new("Mira.subtitles-journal.json", f => new SubtitleJournal(f).Add(new(Now, Item, "Dune", "fre", "kept")), f => new SubtitleJournal(f).Add(new(Now, "other", "Alien", "fre", "kept")),
                 f => new SubtitleJournal(f).Recent().Any(x => x.Name == "Dune")),
             new("Mira.subtitles-sync.json", f => new SubtitleSyncKept(f).Keep(Guid.Parse(Item), new("in:2", "1-1", 0.2, 1)), f => new SubtitleSyncKept(f).Keep(Guid.NewGuid(), new("in:3", "1-1", 0.2, 1)),

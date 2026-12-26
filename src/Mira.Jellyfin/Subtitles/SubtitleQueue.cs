@@ -16,7 +16,8 @@ public sealed record SubtitleWait(string ItemId, string Language, DateTimeOffset
 /// the plugins' settings (Mira.subtitles-queue.json) so a restart of Jellyfin loses nothing. A new title is tried
 /// <see cref="FirstDelay"/> after it arrives (Jellyfin has read its streams by then), then again after each delay of
 /// <see cref="Delays"/> (subtitles of a new episode often come within hours or days), then every week, until
-/// <see cref="GiveUpAfter"/> after it arrived. Free of Jellyfin, for the tests.
+/// <see cref="GiveUpAfter"/> after it arrived. A library larger than <see cref="Keep"/> comes in by parts: what does not
+/// fit yet is kept aside, in a file of its own (Mira.subtitles-queue-later.json). Free of Jellyfin, for the tests.
 /// </summary>
 public sealed class SubtitleQueue
 {
@@ -24,14 +25,21 @@ public sealed class SubtitleQueue
     public static readonly TimeSpan[] Delays = [TimeSpan.FromHours(1), TimeSpan.FromHours(6), TimeSpan.FromDays(1), TimeSpan.FromDays(3), TimeSpan.FromDays(7)];
     public static readonly TimeSpan Week = TimeSpan.FromDays(7);
     public static readonly TimeSpan GiveUpAfter = TimeSpan.FromDays(30);
-    /// <summary>A whole library added at once waits too, up to this many entries (beyond, a title of the backlog gives way first, then the oldest).</summary>
+    /// <summary>
+    /// The titles that wait their turn, at most: their file is written again at each search. Beyond, those of the backlog go
+    /// aside until there is room (<see cref="_later"/>); with none of them, the oldest gives way.
+    /// </summary>
     public const int Keep = 5000;
+    /// <summary>How many titles of the backlog go aside at once when a new one finds the queue full: not a file written for each.</summary>
+    private const int Aside = 500;
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
     private readonly object _gate = new();
-    private readonly string? _file;
+    private readonly string? _file, _laterFile;
     private readonly Func<DateTimeOffset> _now;
     private List<SubtitleWait> _waits = [];
+    /// <summary>The rest of the backlog, in its order: comes in when half of what came before is through (<see cref="Refill"/>).</summary>
+    private readonly List<(string ItemId, string Language)> _later = [];
     // While held (Hold), changes are written once, when released or flushed, not each one.
     private int _held;
     private bool _dirty;
@@ -46,11 +54,23 @@ public sealed class SubtitleQueue
             try { _waits = JsonSerializer.Deserialize<List<SubtitleWait>>(text, Json) ?? []; }
             catch (JsonException) { _waits = []; }
         }
+
+        if (file is null) return;
+        _laterFile = Path.ChangeExtension(file, null) + "-later.json";
+        if (ServerFile.Read(_laterFile) is not { } later) return;
+        try
+        {
+            // Stopped between the two files, a title may be in both: it waits its turn already.
+            var known = _waits.Select(x => (x.ItemId, x.Language)).ToHashSet();
+            foreach (var line in JsonSerializer.Deserialize<List<string>>(later, Json) ?? [])
+                if (line?.Split(' ') is [var language, var itemId] && known.Add((itemId, language))) _later.Add((itemId, language));
+        }
+        catch (JsonException) { }
     }
 
     public int Count
     {
-        get { lock (_gate) return _waits.Count; }
+        get { lock (_gate) return _waits.Count + _later.Count; }
     }
 
     /// <summary>The next try after <paramref name="attempts"/> tries (the last one now), or null when it is time to give up.</summary>
@@ -69,9 +89,20 @@ public sealed class SubtitleQueue
         lock (_gate)
         {
             if (_waits.Any(x => x.ItemId == itemId && x.Language == language)) return;
+            var aside = _later.IndexOf((itemId, language));
+            if (aside >= 0 && backlog) return;
+            // It arrives again: a new title, no longer one of the backlog. Its line in the file goes with the next change.
+            if (aside >= 0) _later.RemoveAt(aside);
             var now = _now();
             _waits.Add(new SubtitleWait(itemId, language, now, now + FirstDelay, 0, backlog));
-            while (_waits.Count > Keep) _waits.RemoveAt(Math.Max(0, _waits.FindIndex(x => x.Backlog)));
+            if (_waits.Count <= Keep) { Save(); return; }
+            // Full: the last ones of the backlog go back aside, in their order.
+            var back = _waits.Where(x => x.Backlog).TakeLast(Aside).ToList();
+            if (back.Count == 0) { _waits.RemoveRange(0, _waits.Count - Keep); Save(); return; }
+            _waits.RemoveAll(back.ToHashSet().Contains);
+            _later.InsertRange(0, back.Select(x => (x.ItemId, x.Language)));
+            // Aside first: stopped in between, it is in both files, never in neither.
+            WriteLater();
             Save();
         }
     }
@@ -85,19 +116,33 @@ public sealed class SubtitleQueue
         lock (_gate)
         {
             var now = _now();
-            var known = _waits.Select(x => (x.ItemId, x.Language)).ToHashSet();
-            var room = Keep - _waits.Count;
-            var added = 0;
-            foreach (var title in titles)
-            {
-                if (added >= room) break;
-                if (!known.Add(title)) continue;
-                _waits.Add(new SubtitleWait(title.ItemId, title.Language, now, now + FirstDelay, 0, true));
-                added++;
-            }
-            if (added > 0) Save();
-            return added;
+            var known = _waits.Select(x => (x.ItemId, x.Language)).Concat(_later).ToHashSet();
+            var fresh = titles.Where(known.Add).ToList();
+            // Behind those already aside; with none, straight in while there is room.
+            var straight = _later.Count > 0 ? 0 : Math.Clamp(Keep - _waits.Count, 0, fresh.Count);
+            _waits.AddRange(fresh.Take(straight).Select(x => new SubtitleWait(x.ItemId, x.Language, now, now + FirstDelay, 0, true)));
+            _later.AddRange(fresh.Skip(straight));
+            if (fresh.Count > straight) WriteLater();
+            if (straight > 0) Save();
+            return fresh.Count;
         }
+    }
+
+    /// <summary>
+    /// The next part of the backlog, once half the room is free of it: not when none is left, a title Jellyfin has not read
+    /// may wait for weeks.
+    /// </summary>
+    private void Refill()
+    {
+        if (_later.Count == 0 || _waits.Count(x => x.Backlog) > Keep / 2) return;
+        var part = Math.Min(_later.Count, Keep - _waits.Count);
+        if (part <= 0) return;
+        var now = _now();
+        _waits.AddRange(_later.Take(part).Select(x => new SubtitleWait(x.ItemId, x.Language, now, now, 0, true)));
+        _later.RemoveRange(0, part);
+        // The queue first, even while held: stopped in between, a title is in both files, never in neither.
+        Write();
+        WriteLater();
     }
 
     /// <summary>
@@ -107,7 +152,11 @@ public sealed class SubtitleQueue
     public List<SubtitleWait> Due(int count)
     {
         var now = _now();
-        lock (_gate) return _waits.Where(x => x.Next <= now).OrderBy(x => x.Backlog).ThenBy(x => x.Next).Take(count).ToList();
+        lock (_gate)
+        {
+            Refill();
+            return _waits.Where(x => x.Next <= now).OrderBy(x => x.Backlog).ThenBy(x => x.Next).Take(count).ToList();
+        }
     }
 
     /// <summary>Found, or no longer wanted (title gone, language no longer asked for).</summary>
@@ -117,7 +166,11 @@ public sealed class SubtitleQueue
     public void Forget(string itemId)
     {
         lock (_gate)
+        {
+            // Aside, its file is not written for each title of a library that goes: read again, it is let go at its turn.
+            _later.RemoveAll(x => x.ItemId == itemId);
             if (_waits.RemoveAll(x => x.ItemId == itemId) > 0) Save();
+        }
     }
 
     /// <summary>Tried and nothing kept: tried again later, or given up (false).</summary>
@@ -210,6 +263,13 @@ public sealed class SubtitleQueue
         {
             WholeFile.Write(_file, JsonSerializer.Serialize(_waits, Json));
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private void WriteLater()
+    {
+        if (_laterFile is null) return;
+        try { WholeFile.Write(_laterFile, JsonSerializer.Serialize(_later.Select(x => x.Language + " " + x.ItemId), Json)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 }

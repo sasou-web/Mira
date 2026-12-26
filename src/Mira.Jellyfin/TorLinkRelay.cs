@@ -64,9 +64,15 @@ public sealed partial class TorLinkRelay
             return new RelayStatus(agent,
                 _requests.Where(x => x.FollowId is null).OrderByDescending(x => x.Created).Select(x => new RelayRequest(x.Id, x.Name, x.Size, x.InfoHash, x.State, x.Error, x.Created, x.Replace)).ToList(),
                 _controls.Where(x => x.State is "waiting" or "claimed").Select(x => new RelayControl(x.Id, x.Target, x.Action, x.State)).ToList(),
-                _agent?.Downloads ?? [], _agent?.Placed ?? [], FollowList(now), MissingList(), Streams: true, Sorting: _agent?.Sorting);
+                agent is { Online: false } ? [.. _agent!.Downloads.Select(Still)] : _agent?.Downloads ?? [], _agent?.Placed ?? [], FollowList(now), MissingList(), Streams: true, Sorting: _agent?.Sorting);
         }
     }
+
+    /// <summary>
+    /// A download as an agent no longer there left it: how far it was stays (qBittorrent may even go on without Mira), its
+    /// speed and the time left are of a moment gone by.
+    /// </summary>
+    private static RelayDownload Still(RelayDownload x) => x.Status == "downloading" ? x with { Speed = 0, Eta = null } : x;
 
     /// <summary>
     /// A search for the agent; refused without an agent online, who alone can run it. In every category

@@ -498,6 +498,27 @@ await part('image de la party', async () => {
 // Which Mira each one of the group runs: a member who is no administrator, and a party's guest through the gateway, read
 // the app and version of their own group's members; the guest's version is its app's, never the extension's, even after
 // a request that says none (a stream, asked by its address alone).
+await part('hôte renommé', async () => {
+  // A host renamed in Jellyfin, signed in again since: their group carries the new name, their guest still finds it (B8-2).
+  const [before, after, pw, device] = ['Hôte Alex', 'Hôte Alexandre', 'hote-alex-check', 'check-renamed-guest'];
+  await call('GET', 'Mira/party', { token: host });
+  const made = (await call('POST', 'Users/New', { token: host, body: { Name: before, Password: pw } })).json;
+  try {
+    const first = await signIn(before, pw, 'check-renamed-1');
+    const code = (await call('GET', 'Mira/party', { token: first, device: 'check-renamed-1' })).json?.code ?? '';
+    const opened = (await call('POST', 'Mira/guest/open', { device, body: { party: code, device, name: 'iPhone', guest: 'Zoé' } })).json ?? {};
+    const asGuest = (method, path, body) => call(method, `Mira/guest/${path}`, { token: opened.token, device, body, headers: FUNNEL });
+    const renamed = (await call('POST', `Users?userId=${made?.Id}`, { token: host, body: { ...made, Name: after } })).status;
+    const again = await signIn(after, pw, 'check-renamed-2');
+    await call('POST', 'SyncPlay/New', { token: again, device: 'check-renamed-2', body: { GroupName: `Groupe de ${after}` } });
+    const listed = await asGuest('GET', 'SyncPlay/List'), group = (Array.isArray(listed.json) ? listed.json : []).find((g) => g.GroupName === `Groupe de ${after}`);
+    const joined = group ? (await asGuest('POST', 'SyncPlay/Join', { GroupId: group.GroupId })).status : 0;
+    check('party : l’hôte renommé dans Jellyfin puis reconnecté, son invité déjà venu trouve encore sa séance et s’y joint',
+      !!opened.token && opened.host === before && renamed === 204 && !!again && !!group && joined === 204, `invité ${opened.token ? 'entré' : 'refusé'} chez « ${opened.host} » ; renommé ${renamed} ; séances ${listed.status} ${listed.text.slice(0, 160)} ; rejointe ${joined}`);
+    await call('POST', 'SyncPlay/Leave', { token: again, device: 'check-renamed-2' });
+  } finally { if (made?.Id) await call('DELETE', `Users/${made.Id}`, { token: host }); }
+});
+
 await part('versions', async () => {
   const mira = (device, version, token) => ({ Authorization: `MediaBrowser Client="Mira", Device="check", DeviceId="${device}", Version="${version}"${token ? `, Token="${token}"` : ''}` });
   const [sam, lea] = ['check-friend-mira-01', 'check-guest-version-01'];

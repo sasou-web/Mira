@@ -142,6 +142,16 @@ internal static class BoardTests
             Assert(relay.Status().Agent?.Free is null, "Un nombre impossible n’est pas gardé.");
             relay.Exchange("pc-1", new AgentReport("PC-SALON", true, null, null, null, null, null, null));
             Assert(relay.Status().Agent?.Free is null, "Un agent de la 0.9.8 ne dit rien : rien de montré.");
+            // Mira closed on that PC while a download runs: how far it was stays, not the speed nor the time left of that moment.
+            var clock = now; var closed = new TorLinkRelay(() => clock);
+            RelayDownload[] running = [new(new string('a', 40), "Dune", "downloading", 41, 9_000_000, 34, 3 * GiB, GiB, 240), new(new string('b', 40), "Alien", "paused", 10, 0, 0, GiB, GiB / 10)];
+            closed.Exchange("pc-1", new AgentReport("PC-SALON", true, null, [.. running], null, null, null, null, null));
+            Assert(closed.Status() is { Agent.Online: true, Downloads: [{ Speed: 9_000_000, Eta: 240, Peers: 34 }, _] }, "Mira ouverte : tel qu’elle le dit.");
+            clock += TorLinkRelay.Online;
+            Assert(closed.Status() is { Agent.Online: false, Downloads: [{ Status: "downloading", Progress: 41, Speed: 0, Eta: null, Peers: 34 }, { Status: "paused", Progress: 10 }] } still
+                && RemoteLines.Download(still.Downloads[0]) is var line && !line.Contains("/s", StringComparison.Ordinal), "Mira fermée là-bas : ni vitesse ni temps restant.");
+            closed.Exchange("pc-1", new AgentReport("PC-SALON", true, null, [.. running], null, null, null, null, null));
+            Assert(closed.Status().Downloads[0].Speed == 9_000_000, "Rouverte : la vitesse revient.");
             Assert(RemoteBoard.Free(5 * TiB + 4 * TiB / 10) == "5,4 To libres" && RemoteBoard.Free(850 * GiB) == "850 Go libres", $"{RemoteBoard.Free(5 * TiB + 4 * TiB / 10)} / {RemoteBoard.Free(850 * GiB)}");
             return Task.CompletedTask;
         });
