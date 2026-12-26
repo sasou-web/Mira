@@ -48,9 +48,16 @@ public sealed class Session : IAsyncDisposable
     /// </summary>
     /// <param name="remote">Jellyfin's remote control (RemoteControl): only for this Mac's own account, never a party's guest.</param>
     public void Listen(Action changed, Action<bool>? listening = null, Action<string, JsonElement>? syncPlay = null, Action<RemoteCommand>? remote = null) => _ = ListenSafelyAsync(changed, listening, syncPlay, remote);
+    /// <summary>
+    /// How many times Jellyfin said its library changed: titles added or removed, a library made. A page asks its libraries,
+    /// genres and years once, then again only when this moved (B2-9): a genre that came with a new title was in no filter.
+    /// </summary>
+    public int LibraryChanges => Volatile.Read(ref _libraryChanges);
+    public void LibraryChanged() => Interlocked.Increment(ref _libraryChanges);
+    private int _libraryChanges;
     private async Task ListenSafelyAsync(Action changed, Action<bool>? listening, Action<string, JsonElement>? syncPlay, Action<RemoteCommand>? remote)
     {
-        try { await Client.ListenAsync(changed, Lifetime, listening, syncPlay, remote); }
+        try { await Client.ListenAsync(changed, Lifetime, listening, syncPlay, remote, LibraryChanged); }
         catch (OperationCanceledException) { }
     }
 

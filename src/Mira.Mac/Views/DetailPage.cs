@@ -1466,8 +1466,7 @@ public sealed partial class DetailPage : Page
         try
         {
             foreach (var id in EpisodePages.SeasonMark(_allEpisodes, season).Ids) await session.Client.SetPlayedAsync(id, played);
-            var episodes = _allEpisodes.Where(x => EpisodePages.Season(x) == season).ToList();
-            await Task.Run(() => { foreach (var episode in episodes) session.Store.ForgetProgress(episode.Id); });
+            await Shell.MarkedAsync(session, [.. _allEpisodes.Where(x => EpisodePages.Season(x) == season).Select(x => x.Id)], played);
         }
         catch (Exception ex) when (Errors.Expected(ex)) { Shell.Notice(Errors.Friendly(ex), tone: NoticeTone.Error); }
         finally { _marking = false; _seasonMark.IsEnabled = true; }

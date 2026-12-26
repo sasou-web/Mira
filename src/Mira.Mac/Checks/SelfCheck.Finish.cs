@@ -101,6 +101,13 @@ public static partial class SelfCheck
         mock.Instead = null; genre.SelectedIndex = 0;
         check(await Until(() => page.Items.Count > 2, 8), what + "la liste revient avec lui", $"{page.Items.Count} titres");
 
+        // A title of a new genre arrives: the filters are asked again as Jellyfin says its library changed, and only then.
+        var asked = 0; mock.Instead = (path, _) => { if (path == "Items/Filters2") Interlocked.Increment(ref asked); return null; };
+        mock.MoreGenres = 1; await window.RefreshPagesAsync(); await Task.Delay(300); var early = asked;
+        window.Session!.LibraryChanged(); await window.RefreshPagesAsync();
+        check(await Until(() => genre.Items.Contains("Science fiction 1"), 5) && early == 0, "filtres : un genre arrivé avec un nouveau titre y est", $"demandés {early} fois sans changement, {asked} après ; {string.Join(", ", genre.Items)}");
+        mock.MoreGenres = 0; window.Session.LibraryChanged(); await window.RefreshPagesAsync(); mock.Instead = null;
+
         // The big card of Films: its picture did not come, then Jellyfin answers; a title renamed is written again.
         // Pictures this Mac never had: another tag.
         const string tags = "\"(p|b)(movie-\\d)\"";

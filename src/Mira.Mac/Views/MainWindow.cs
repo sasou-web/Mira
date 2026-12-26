@@ -430,7 +430,7 @@ public sealed partial class MainWindow : Window
             void Listening(bool open) => Dispatcher.UIThread.Post(() =>
             {
                 if (!ReferenceEquals(session, Session)) return;
-                if (open && opened) Changed();
+                if (open && opened) { session.LibraryChanged(); Changed(); }
                 // Jellyfin answers again (restarted, back on the network): « Offline » goes as soon as it serves its pages, as on Windows, not at the next try.
                 if (open && _offlineSince is not null) _ = RetryJellyfinAsync(saysStill: false);
                 opened |= open; _listening = open; Group.Listening(session, open);
@@ -1157,13 +1157,14 @@ public sealed partial class MainWindow : Window
     }
 
     // —— Shared actions ——
-    public async Task SetPlayedAsync(MediaItem item, bool played)
+    /// <param name="within">The titles of <paramref name="item"/> when it is a collection, marked with it.</param>
+    public async Task SetPlayedAsync(MediaItem item, bool played, IReadOnlyList<MediaItem>? within = null)
     {
         if (Session is not { } session) return;
         try
         {
             await session.Client.SetPlayedAsync(item.Id, played);
-            await Task.Run(() => session.Store.ForgetProgress(item.Id));
+            await MarkedAsync(session, [item.Id, .. within?.Select(x => x.Id) ?? []], played);
             item.UserData.Played = played; item.UserData.PlaybackPositionTicks = 0;
             // The collections' cards say how far their titles are: read again.
             ForgetGrouping();
@@ -1171,12 +1172,22 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex) when (Errors.Expected(ex)) { Notice(Errors.Friendly(ex), tone: NoticeTone.Error); }
     }
+    /// <summary>
+    /// Titles just marked on Jellyfin (a series: its episodes too): the place this Mac kept of them goes, and their copies on
+    /// this Mac say the same, or « On this Mac » drew the mark of the day each one was kept.
+    /// </summary>
+    internal Task MarkedAsync(Session session, IReadOnlyList<string> ids, bool played)
+    {
+        var copies = _offline.ToList();
+        return Task.Run(() => { foreach (var id in ids) { session.Store.ForgetProgress(id); OfflineCopies.Mark(copies, id, played: played); } });
+    }
     public async Task SetFavoriteAsync(MediaItem item, bool favorite)
     {
         if (Session is not { } session) return;
         try
         {
             await session.Client.SetFavoriteAsync(item.Id, favorite);
+            var copies = _offline.ToList(); await Task.Run(() => OfflineCopies.Mark(copies, item.Id, favorite: favorite));
             item.UserData.IsFavorite = favorite;
             await RefreshPagesAsync();
         }
