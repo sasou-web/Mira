@@ -1,8 +1,6 @@
 # Changelog
 
-> Entries from 0.9.16 on are in English. Older entries stay in French, as they were published; each release's English summary is on its [GitHub release page](https://github.com/sasou-web/Mira/releases).
-
-## Unreleased
+> Entries from 0.9.16 on are in English. Older entries stay in French, as they were published; each release's English summary is on its [GitHub release page](https://github.com/sasou-web/Mira/releases). What the next version brings waits in [`changelog/`](https://github.com/sasou-web/Mira/tree/main/changelog), one file per change.
 
 ## 0.9.35 — 2026-12-26
 
@@ -347,8 +345,6 @@
 - **Twelve actors on a title page (Windows, Mac)**: the Cast row stopped at six people, where the iPhone shows twelve. It now shows twelve on every app, the row scrolling sideways with its arrows.
 - **An episode found by a search comes into view (Mac)**: its series opened at the right season but stayed at the top of the page, under the picture, the episode out of sight. The page now scrolls to its tile once, as on Windows.
 - **Subtitles from Jellyfin no longer freeze the window (Windows, Mac)**: each subtitle file Mira added from Jellyfin held the window until the server had sent it. Away from home, in a converted stream, Jellyfin first reads the whole film to extract text subtitles, which can take minutes for a large film: the window said “Not responding” while the film went on playing, as seen at a friend's. Subtitles now arrive on their own once they are ready, and the window never waits for them.
-## 0.9.31 — 2026-12-21
-
 - **Watching together stays together (Windows, Mac, iPhone)**: each device only lined up with the group when someone paused, played or moved. A short wait for data, or a Windows PC whose picture is timed to its screen (about 3 s an hour faster than a Mac or an iPhone), left it behind or ahead until the next pause. While the group plays, each device now checks every second where the group is and quietly plays 5 % faster or slower until it is back within a twentieth of a second, or jumps when it is 3 s or more away. Nothing is said to the group.
 - **Messages show during playback (Windows)**: the video covers the window's messages, so while a film filled the window, the sleep timer paused without a word, a file that is not a subtitle was refused in silence, a picture lightened because the PC was dropping frames went unexplained, and the group's “Someone in the group can't access this title” was never seen. They are now said on the player's line over the video; a message with a button also waits for the way back to the library.
 - **The small window's keys as on Windows (Mac)**: in picture in picture, holding Space, K, M or C for half a second paused and played (or muted and unmuted) over and over, because the Mac never says a key repeats; they now act once. The small window also gets S (skip the intro), ⇧← and ⇧→ (a minute) and Esc (back to Mira), as on Windows.

@@ -339,6 +339,11 @@ try {
     Remove-Item -LiteralPath $notes -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Path (Split-Path -Parent $notes) -Force | Out-Null
     $notesOptions = @(); if ($Unsigned) { $notesOptions += '--unsigned' }
+    # Merged since the preparation: in the app that is published, not in its CHANGELOG.md. Not worth stopping for.
+    $waiting = @(Get-ChildItem -LiteralPath (Join-Path $workspace 'changelog') -Filter '*.md' | Where-Object { $_.Name -ne 'README.md' })
+    if ($waiting.Count) {
+        Write-Warning "Le CHANGELOG de $version ne dit rien de : $(($waiting | ForEach-Object { $_.BaseName }) -join ', ') (fusionné après la préparation). La release peut partir ainsi, ces lignes iront dans la suivante ; pour les y mettre, arrête (Ctrl+C) et demande « node tools/changelog.mjs release $version » dans une PR."
+    }
     # The banner on top of the page (tools/banner), committed by banner.yml on the preparation branch: every release its
     # own (tools/banner/plan.mjs refuses the scene of the release before), never the file of another version.
     $banner = Join-Path $workspace "docs/releases/$version.jpg"
