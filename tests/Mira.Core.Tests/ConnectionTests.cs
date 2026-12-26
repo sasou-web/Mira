@@ -589,6 +589,25 @@ internal static class ConnectionTests
             Assert(changed == 1, "The library change was not received");
             Assert(url == "/socket" && authorization is { } header && header.Contains("Token=\"jeton-secret\"") && header.Contains("Client=\"Mira\""), $"Socket request: {url} | {authorization}");
         });
+        await Test("Écoute de Jellyfin : une bibliothèque changée est dite à part, jamais un « vu » ni une place (B1-16)", async () =>
+        {
+            using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0); listener.Start();
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
+            using var server = new HttpListener(); server.Prefixes.Add($"http://127.0.0.1:{port}/"); server.Start();
+            var serving = Task.Run(async () =>
+            {
+                var socket = (await (await server.GetContextAsync()).AcceptWebSocketAsync(null)).WebSocket;
+                foreach (var type in new[] { "UserDataChanged", "LibraryChanged", "UserDataChanged" })
+                    await socket.SendAsync(Encoding.UTF8.GetBytes($"{{\"MessageType\":\"{type}\",\"Data\":{{}}}}"), System.Net.WebSockets.WebSocketMessageType.Text, true, default);
+                await Task.Delay(500);
+            });
+            using var client = new JellyfinClient(new Connection($"http://127.0.0.1:{port}/", "user-1", "Alice", "token", "device-1"));
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10)); var heard = new List<string>();
+            var listening = client.ListenAsync(() => { heard.Add("changed"); if (heard.Count(x => x == "changed") == 3) stop.Cancel(); }, stop.Token, library: () => heard.Add("library"));
+            try { await listening; } catch (OperationCanceledException) { }
+            await serving.WaitAsync(TimeSpan.FromSeconds(5)); server.Stop();
+            Assert(heard.SequenceEqual(["changed", "library", "changed", "changed"]), "Heard: " + string.Join(", ", heard));
+        });
         await Test("Écoute de Jellyfin : session refusée (mot de passe changé), l’écoute s’arrête et le dit, au lieu de redemander toutes les 30 s", async () =>
         {
             // As Jellyfin 12.1 answers a token it no longer knows: 403 to /socket, 401 to Users/Me (342 times in 2 h 20 on a server PC, 2026-12-24).

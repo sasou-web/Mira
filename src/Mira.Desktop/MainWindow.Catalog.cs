@@ -133,7 +133,7 @@ public partial class MainWindow
     private async Task LoadLibraryChoicesAsync(JellyfinClient client)
     {
         if (_choicesLoaded || _choicesLoading || _demo || InParty || !ReferenceEquals(_client, client)) return;
-        _choicesLoading = true;
+        _choicesLoading = true; var changes = _libraryChanges;
         var ct = _connectionLifetime.Token;
         try
         {
@@ -153,10 +153,16 @@ public partial class MainWindow
             // Its version unread this time: the one kept stays (a server's version does not change in a minute).
             var choices = new LibraryChoices(filters, version ?? _choicesKept?.ServerVersion);
             // The same as those kept from the last start, already offered: nothing redrawn, a genre already chosen stays.
-            if (!choices.Same(_choicesKept)) PopulateFilters(filters, LibraryFilters.LanguagesSupported(choices.ServerVersion), keepChosen: _choicesKept is not null);
+            if (!choices.Same(_choicesKept))
+            {
+                PopulateFilters(filters, LibraryFilters.LanguagesSupported(choices.ServerVersion), keepChosen: _choicesKept is not null);
+                // A genre come or gone while Mira was open: the chips of Films and Séries read again too, at their next drawing.
+                if (changes > 0) _pageGenresAsked.Clear();
+            }
             _choicesKept = choices; ShowFileFilters();
             if (_store is { } kept) _ = Task.Run(() => TryCache(() => kept.SaveChoices(choices)));
-            _choicesLoaded = true;
+            // Changed again while they came: the next refresh asks once more.
+            _choicesLoaded = changes == _libraryChanges;
             // The libraries TorLink places into, now that Jellyfin says them.
             _ = RefreshTorLinkLibrariesAsync();
         }
@@ -166,8 +172,8 @@ public partial class MainWindow
     }
     /// <summary>
     /// The account's libraries (UserViews), asked once for Home's rows and for the choices above (twice per start before
-    /// 2026-12-06): kept for the connection, asked again only after a failure. Cancelled with the connection; each
-    /// caller waits with its own token.
+    /// 2026-12-06): kept for the connection, asked again only after a failure or once Jellyfin says its library changed
+    /// (<see cref="LibraryChanged"/>). Cancelled with the connection; each caller waits with its own token.
     /// </summary>
     private (JellyfinClient Client, Task<List<LibrarySection>> Asked)? _librariesAsked;
     private Task<List<LibrarySection>> LibrariesAsync(JellyfinClient client)
@@ -179,6 +185,14 @@ public partial class MainWindow
         _librariesAsked = (client, asked);
         return asked;
     }
+    /// <summary>How many times Jellyfin said its library changed on this connection.</summary>
+    private int _libraryChanges;
+    /// <summary>
+    /// Jellyfin says titles or libraries came, changed or went, or may have while it was not heard: the libraries, genres and
+    /// years asked once per connection are asked again at the refresh that follows. A library made, renamed or removed
+    /// showed only once Mira was opened again (B1-16).
+    /// </summary>
+    private void LibraryChanged() { _libraryChanges++; _librariesAsked = null; _choicesLoaded = false; _filterChoices.Clear(); _choicesShown = ""; }
     /// <summary>The libraries listed in Réglages and offered by the Library filter, as last drawn: the same list is not drawn again.</summary>
     private List<LibrarySection>? _librariesShown;
     /// <summary>
@@ -204,7 +218,7 @@ public partial class MainWindow
     /// <summary>Another account opens: nothing of the previous one's libraries, genres, years or languages stays offered.</summary>
     private void ForgetLibraryChoices()
     {
-        _choicesLoaded = _choicesLoading = false; _homeLibraries = []; _librariesAsked = null; _librariesShown = null; _choicesKept = null;
+        _choicesLoaded = _choicesLoading = false; _libraryChanges = 0; _homeLibraries = []; _librariesAsked = null; _librariesShown = null; _choicesKept = null;
         _filterBusy = true;
         LibraryFilter.Items.Clear(); LibraryFilter.Items.Add(new ComboBoxItem { Content = L("Toutes les bibliothèques", "All libraries"), Tag = "" }); LibraryFilter.SelectedIndex = 0;
         GenreFilter.SelectedIndex = YearFilter.SelectedIndex = AudioFilter.SelectedIndex = SubtitleFilter.SelectedIndex = 0;
@@ -944,14 +958,15 @@ public partial class MainWindow
             (_client, _catalog.View, _catalog.ParentId, _catalog.Person?.Id, _catalog.Studio?.Id, _catalog.AllCollections, SearchBox.Text, _detailPage,
                 string.Join(' ', new FrameworkElement[] { DetailOverlay, ShelfOverlay, DiscoverOverlay, TorLinkOverlay, SettingsOverlay, GuideOverlay, LoginOverlay, FamilyOverlay }.Where(Shown).Select(x => x.Name)) + (_playing && !_miniPlayer ? " player" : ""));
     }
+    /// <param name="titles">A collection's: Jellyfin marks them with it.</param>
     /// <returns>False when Jellyfin refused it (said by the notice).</returns>
-    private async Task<bool> SetPlayedAsync(MediaItem item, bool played)
+    private async Task<bool> SetPlayedAsync(MediaItem item, bool played, IReadOnlyList<MediaItem>? titles = null)
     {
         try
         {
             if (_client is not null) await _client.SetPlayedAsync(item.Id, played);
             else if (!_demo) return false;
-            if (_store is { } store) await Task.Run(() => store.ForgetProgress(item.Id));
+            await MarkHereAsync([item.Id, .. titles?.Select(x => x.Id) ?? []], played);
             _catalog.MarkPlayed(item, played, _episodes, _similar); ForgetGrouping();
             _metadata?.Clear();
             RenderAfterUserDataChange();
@@ -960,6 +975,15 @@ public partial class MainWindow
             return true;
         }
         catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); return false; }
+    }
+    /// <summary>
+    /// Titles just marked on Jellyfin: where this PC left them is forgotten, and the copies kept on it follow (their details
+    /// date from when they were kept: « On this PC » drew them unmarked again at once, B1-7).
+    /// </summary>
+    private async Task MarkHereAsync(IReadOnlyList<string> ids, bool played)
+    {
+        var store = _store; var copies = _offline.ToList();
+        await Task.Run(() => { foreach (var id in ids) { store?.ForgetProgress(id); OfflineCopies.Mark(copies, id, played: played); } });
     }
     /// <summary>Redraws whatever shows watched or favourite state after a change made in Mira.</summary>
     private void RenderAfterUserDataChange()

@@ -959,7 +959,7 @@ public partial class MainWindow
             var episodes = _episodes.Where(x => EpisodePages.Season(x) == season).ToList();
             if (_client is { } client) foreach (var id in EpisodePages.SeasonMark(_episodes, season).Ids) await client.SetPlayedAsync(id, played);
             else if (!_demo) return;
-            if (_store is { } store) await Task.Run(() => { foreach (var episode in episodes) store.ForgetProgress(episode.Id); });
+            await MarkHereAsync([.. episodes.Select(x => x.Id)], played);
             foreach (var episode in episodes) { episode.UserData.Played = played; episode.UserData.PlaybackPositionTicks = 0; }
             _metadata?.Clear();
             // Another page opened meanwhile (a similar title): it is not this series' to draw.
@@ -1074,6 +1074,8 @@ public partial class MainWindow
             // In the favourites view, a removed title leaves the list.
             var left = _catalog.MarkFavorite(item, favorite, _similar);
             if (_detail is { } open && open.Id == item.Id) open.UserData.IsFavorite = favorite;
+            // Its copy kept on this PC too: « On this PC », read again, drew the heart as it was the day it was kept (B1-7).
+            var copies = _offline.ToList(); _ = Task.Run(() => OfflineCopies.Mark(copies, item.Id, favorite: favorite));
             // The series kept for the banner and the menus of its episodes' cards.
             if (_heroSeries.TryGetValue(item.Id, out var kept) && kept.IsCompletedSuccessfully && kept.Result is { } series) series.UserData.IsFavorite = favorite;
             _metadata?.Clear();

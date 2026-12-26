@@ -397,7 +397,7 @@ public partial class MainWindow
         ShowState(ShelfWatched, "watched", played, "", "");
         // One request for all its titles: Jellyfin marks each one of a collection (UserPlayedItems on a BoxSet, checked on 12.1).
         // Done, SetPlayedAsync reads the page again itself (RenderAfterUserDataChange): once, not twice.
-        if (!await SetPlayedAsync(box, played)) ShowWatchedOf(_shelfTitles);
+        if (!await SetPlayedAsync(box, played, _shelfTitles)) ShowWatchedOf(_shelfTitles);
     }
     private void ShelfMore_Click(object sender, RoutedEventArgs e)
     {
