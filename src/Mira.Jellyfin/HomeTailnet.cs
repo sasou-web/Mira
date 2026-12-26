@@ -707,6 +707,7 @@ public sealed class HomeTailnet
         {
             ServerSecrets.Plain();
             _store = JsonSerializer.Deserialize<Store>(text, Json) ?? new Store();
+            ServerFile.Whole(_store.Leaving);
             _store.Leaving.RemoveAll(x => TailnetAddress(x) is null);
             if (ServerSecrets.Plain() && ServerSecrets.Sealing)
             {

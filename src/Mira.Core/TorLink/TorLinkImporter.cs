@@ -902,9 +902,7 @@ public sealed class TorLinkImporter
     {
         try
         {
-            var temporary = _path + ".tmp";
-            File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(log, Json.Options));
-            File.Move(temporary, _path, true);
+            WholeFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(log, Json.Options));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

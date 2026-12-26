@@ -391,6 +391,23 @@ public sealed record PendingReport(long Id, string Kind, PlaybackReport Report);
 public sealed record LibraryScan(bool Running, double? Progress, DateTimeOffset? LastEnded);
 public sealed class PlayerSettings
 {
+    /// <summary>
+    /// The usual choice wherever the file says « null », or in a list holds nothing (changed by hand, or half brought
+    /// back): Mira never writes one, and a text it counts on closed it as it opened.
+    /// </summary>
+    public void FillMissing() => FillMissing(this, new PlayerSettings());
+    private static void FillMissing(object settings, object usual)
+    {
+        foreach (var choice in settings.GetType().GetProperties())
+        {
+            if (choice is not { CanRead: true, CanWrite: true }) continue;
+            var (said, other) = (choice.GetValue(settings), choice.GetValue(usual));
+            if (said is null) choice.SetValue(settings, other);
+            else if (said is System.Collections.IList list) { for (var i = list.Count - 1; i >= 0; i--) if (list[i] is null) list.RemoveAt(i); }
+            else if (said is Discord.DiscordSettings && other is not null) FillMissing(said, other);
+        }
+    }
+
     /// <summary>Language of Mira chosen in its settings, "en" or "fr" (<see cref="Lang"/>); empty until chosen: the one chosen at
     /// installation, else the system's.</summary>
     public string Language { get; set; } = "";

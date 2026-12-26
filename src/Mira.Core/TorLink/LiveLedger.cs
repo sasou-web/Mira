@@ -80,8 +80,7 @@ public sealed class LiveLedger(string? path)
         if (text == _written) return;
         try
         {
-            File.WriteAllText(path + ".tmp", text);
-            File.Move(path + ".tmp", path, overwrite: true);
+            WholeFile.Write(path, text);
             _written = text;
         }
         // Tried again at the next change, or at the next step.

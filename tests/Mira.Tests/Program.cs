@@ -791,6 +791,10 @@ await Test("Réglages illisibles : réglages par défaut, ancien fichier gardé 
     var profile = new LocalProfile(folder);
     Assert(profile.LoadSettings().Volume == new PlayerSettings().Volume && profile.SettingsUnreadable, "Garbled settings not reported, or not replaced by the defaults");
     Assert(profile.SettingsCopy is { } copy && Path.GetFileName(copy).StartsWith("settings.json.bad-") && File.ReadAllText(copy) == File.ReadAllText(settings), "The garbled settings were not kept aside");
+    // « null » where Mira counts on a text (changed by hand, or half brought back): the usual choice, the others kept.
+    var holes = Path.Combine(testRoot, "null-settings"); Directory.CreateDirectory(holes); File.WriteAllText(Path.Combine(holes, "settings.json"), "{\"Volume\":45,\"ChoicesOf\":null,\"AudioLanguage\":null,\"Discord\":null}");
+    var patched = new LocalProfile(holes); var filled = patched.LoadSettings();
+    Assert(filled is { Volume: 45, ChoicesOf: "", Discord: not null } && filled.AudioLanguage == new PlayerSettings().AudioLanguage && !patched.SettingsUnreadable, "Settings with a « null » not filled");
     // No file yet: a first start, nothing to say.
     var fresh = new LocalProfile(Path.Combine(testRoot, "fresh-settings")); fresh.LoadSettings();
     Assert(!fresh.SettingsUnreadable && fresh.SettingsCopy is null, "A missing settings file was reported");

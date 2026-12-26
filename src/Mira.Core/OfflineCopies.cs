@@ -132,12 +132,7 @@ public static class OfflineCopies
     /// <summary>Written whole or not at all: a manifest cut by a crash would lose the copy.</summary>
     public static void Save(OfflineCopy copy)
     {
-        var path = Path.Combine(copy.Folder, Manifest); var temporary = path + ".tmp";
-        lock (Manifests)
-        {
-            System.IO.File.WriteAllText(temporary, JsonSerializer.Serialize(copy, Options));
-            System.IO.File.Move(temporary, path, overwrite: true);
-        }
+        lock (Manifests) WholeFile.Write(Path.Combine(copy.Folder, Manifest), JsonSerializer.Serialize(copy, Options));
     }
     /// <summary>
     /// « Watched » (from the start next time) or a favourite changed in Mira, kept with the copies too: their details date from
