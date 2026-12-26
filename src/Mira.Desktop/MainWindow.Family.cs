@@ -631,9 +631,7 @@ public partial class MainWindow
     {
         if (HomeLink.Read(text) is not { } link) { SetNotice(HomeText.LinkBroken); return; }
         if (link.Friend) { OpenFriendLink(link); return; }
-        RestoreFromWindows();
-        // A link opened on a new install: the home's card, never the welcome over it.
-        WelcomeOverlay.Visibility = Visibility.Collapsed;
+        RevealForLink();
         // Already in this home: its hall, and this link's card once it says this PC is no longer in it.
         if (_home is { } home && link.Of(home)) { ShowHall(); _ = RefreshHallAsync(link); return; }
         // In another home by a link: said before a password is asked for nothing.

@@ -788,6 +788,7 @@ public partial class MainWindow
             for (var i = VisualTreeHelper.GetChildrenCount(node) - 1; i >= 0; i--) pending.Push(VisualTreeHelper.GetChild(node, i));
         }
         if (missed > 0) ScheduleVisibleArtwork();
+        RetryMissedStills();
     }
     /// <summary>Right click (or Shift+F10 / menu key) on a card.</summary>
     private ContextMenu CardMenu(MediaCard card, bool wide)
@@ -997,18 +998,18 @@ public partial class MainWindow
     }
     private void ResumePrevious_Click(object sender, RoutedEventArgs e) => SmoothScroll.By(ResumeScroll, -_resumeStep, true);
     private void ResumeNext_Click(object sender, RoutedEventArgs e) => SmoothScroll.By(ResumeScroll, _resumeStep, true);
-    private async void HeroPlay_Click(object sender, RoutedEventArgs e) { if (_hero is not null) await PlayAsync(_hero, chosen: true); }
+    private async void HeroPlay_Click(object sender, RoutedEventArgs e) { if (_heroNamed is { } hero) await PlayAsync(hero, chosen: true); }
     private async void HeroDetails_Click(object sender, RoutedEventArgs e)
     {
-        if (_hero is not { } hero) return;
+        if (_heroNamed is not { } hero) return;
         await ShowPageOfAsync(hero);
     }
     private async void HeroFavorite_Click(object sender, RoutedEventArgs e)
     {
         // Busy, not disabled: a disabled heart went pale for the request's time (the title page avoids that too).
-        if (_heroFavoriteBusy || _hero is not { } hero) return; _heroFavoriteBusy = true;
-        // _hero may be gone by the answer (signed out, another account): nothing left to redraw then.
-        try { var item = hero.SeriesId is { } seriesId && _client is { } client ? await LoadHeroSeriesAsync(client, seriesId) ?? hero : hero; await ToggleFavoriteAsync(item); if (_hero?.Id == hero.Id) RenderHero(hero); }
+        if (_heroFavoriteBusy || _heroNamed is not { } hero) return; _heroFavoriteBusy = true;
+        // The banner may be another title's, or gone by the answer (signed out, another account): nothing left to redraw then.
+        try { var item = hero.SeriesId is { } seriesId && _client is { } client ? await LoadHeroSeriesAsync(client, seriesId) ?? hero : hero; await ToggleFavoriteAsync(item); if (_heroNamed?.Id == hero.Id) RenderHero(hero); }
         finally { _heroFavoriteBusy = false; }
     }
     private bool _heroFavoriteBusy;
