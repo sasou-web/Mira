@@ -84,12 +84,14 @@ public partial class MainWindow
             var path = RescueCatalogPath;
             if (File.Exists(path)) _rescueCatalog ??= await Task.Run(() => RescueCatalog.Read(File.ReadAllText(path)), ct);
             if (!force && _settings.RescueCatalogFor == server && now - _settings.RescueCatalogSavedAt < RescueCatalog.Every && _rescueCatalog is not null) return;
-            // A drive that stopped answering: the catalog that knows what it held is kept until the guide has run.
             var rescue = ReadRescueList();
-            if (_rescueCatalog is { } previous && previous.Server == server && (await Task.Run(() => LostDrives(previous, rescue), ct)).Count > 0) return;
             var (titles, series) = await client.CatalogItemsAsync(ct);
             var imports = _torlink?.Importer.Entries ?? [];
-            var catalog = await Task.Run(() => RescueCatalog.Build(server, now, titles, series, imports, CatalogVolume), ct);
+            var before = _rescueCatalog is { } previous && previous.Server == server ? previous : new RescueCatalogFile();
+            // A drive that stopped answering: what the catalog knew of it stays, the others go on (it stood still for as long
+            // as one drive was away). Asked after the answer of Jellyfin: one that stops meanwhile is not taken for emptied.
+            var catalog = await Task.Run(() => RescueCatalog.Kept(before, RescueCatalog.Build(server, now, titles, series, imports, CatalogVolume),
+                RescueWatch.Lost(before, rescue, _settings, DriveAnswers).Select(x => x.Drive), _settings.RescueGone.ToList()), ct);
             var text = RescueCatalog.Write(catalog);
             await Task.Run(() => WholeFile.Write(path, text), ct);
             // Beside the backups' copies: where the person keeps what must outlive this PC's drives.

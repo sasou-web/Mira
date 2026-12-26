@@ -227,6 +227,14 @@ public static class OfflineCopies
     {
         public void Report((long Done, long Total) value) => title.Report((before + value.Done, before + value.Total + after));
     }
+    /// <summary>
+    /// What a finished copy lacks: its file deleted by hand, or its folder out of sight (its drive unplugged). Null when it is
+    /// there, or not finished. Said when Jellyfin cannot stream the title instead (B2-8).
+    /// </summary>
+    public static string? Missing(OfflineCopy copy) =>
+        !copy.Complete || File.Exists(copy.VideoPath) ? null
+        : Directory.Exists(copy.Folder) ? L($"Le fichier gardé de « {copy.Item.DisplayTitle} » n’est plus là : retire ce titre, puis garde-le de nouveau quand Jellyfin répondra.", $"The kept file of “{copy.Item.DisplayTitle}” is gone: remove the title, then keep it again once Jellyfin answers.")
+        : L($"« {copy.Item.DisplayTitle} » est gardé sur un disque introuvable : rebranche-le.", $"“{copy.Item.DisplayTitle}” is kept on a drive that can’t be found: plug it back in.");
     /// <summary>The copy kept under this id: a title, or one of the other files of a title in several parts.</summary>
     public static OfflineCopy? Find(IEnumerable<OfflineCopy> copies, string id)
     {
@@ -251,6 +259,9 @@ public static class OfflineCopies
         var done = System.IO.File.Exists(copy.PartPath) ? new FileInfo(copy.PartPath).Length : 0;
         // The size of the file the part comes from, kept in the manifest (the copy in hand may be older than it).
         var before = Read(copy.Folder) is { Size: > 0 } saved ? saved.Size : copy.Size;
+        // All of it received, and only its last step failed (an antivirus held the file, Mira closed right then): asked for
+        // what follows its end, Jellyfin refuses, and the whole film came a second time.
+        if (done > 0 && done == before) return await FinishAsync(client, copy with { Size = done }, done, progress, ct);
         var response = await client.DownloadAsync(copy.Item.Id, done, ct);
         try
         {
@@ -300,8 +311,13 @@ public static class OfflineCopies
             if (total > 0 && done < total) throw new HttpRequestException(L("Le fichier a été coupé avant la fin. Mira le reprendra là où il s’est arrêté.", "The file was cut off before the end. Mira will pick it up where it stopped."));
         }
         finally { response.Dispose(); }
-        System.IO.File.Move(copy.PartPath, copy.VideoPath, overwrite: true);
-        progress?.Report((done, done));
+        return await FinishAsync(client, copy, done, progress, ct);
+    }
+    /// <summary>The video, all received, takes its name (tried again while an antivirus or an indexer reads it), then its subtitles.</summary>
+    private static async Task<OfflineCopy> FinishAsync(JellyfinClient client, OfflineCopy copy, long size, IProgress<(long Done, long Total)>? progress, CancellationToken ct)
+    {
+        await global::Mira.Core.MediaImporter.MoveAsync(copy.PartPath, copy.VideoPath, ct, overwrite: true);
+        progress?.Report((size, size));
         return await FetchSubtitlesAsync(client, copy, ct);
     }
     /// <summary>A part of another file than Jellyfin's now: deleted before the new size is written down.</summary>

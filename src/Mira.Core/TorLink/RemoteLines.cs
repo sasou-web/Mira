@@ -6,7 +6,7 @@ namespace Mira.Core.TorLink;
 /// « Télécharger sur le PC serveur » away from the PC of Jellyfin: what Mira for Windows or Mac writes of the PC, a
 /// result, a request and a download, as Mira web writes it (js/torlink.js; cases shared in tests/fixtures/torlink-lines.json).
 /// </summary>
-public static class RemoteLines
+public static partial class RemoteLines
 {
     /// <summary>
     /// What Mira for Windows on the server PC says of a title it placed (TorLinkPlacement.StatusOf), in its own language:
@@ -28,8 +28,15 @@ public static class RemoteLines
         ("meilleure version en place, l’ancienne dans la Corbeille", "better version in place, the old one in the Recycle Bin"), ("en attente des fichiers", "waiting for the files"),
         ("dossier de bibliothèque à choisir", "library folder to choose"), ("rangement en cours…", "sorting…"), ("disponible dans Jellyfin", "available in Jellyfin"),
         ("Jellyfin l’ajoute", "Jellyfin is adding it"), ("rangé", "in place"), ("rangé en partie", "partly in place"), ("déjà dans la bibliothèque", "already in the library"),
-        ("échec", "failed"), ("ignoré", "skipped")
+        ("échec", "failed"), ("ignoré", "skipped"), ("dossier de bibliothèque introuvable", "library folder not found"), ("fichier parti de la bibliothèque", "file gone from the library")
     ];
+    /// <summary>The title of what it placed, whose « 9 episodes » (MediaPlanner) is in its language too.</summary>
+    public static string PlacedTitle(string title) =>
+        SeveralEpisodes().Match(title) is { Success: true } found && int.TryParse(found.Groups[1].Value, out var count) ? title[..found.Index] + " · " + Count(count, "épisode", "épisodes", "episode", "episodes") : title;
+    [System.Text.RegularExpressions.GeneratedRegex(@" · (\d{1,5}) (?:épisodes?|episodes?)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex SeveralEpisodes();
+    /// <summary>The server PC in a sentence: its name, or what it is (the relay of a Jellyfin just restarted no longer knows it).</summary>
+    private static string Named(RelayAgent agent) => agent.Name.Length > 0 ? agent.Name : L("le PC serveur", "the server PC");
     /// <summary>What a title found in a category is, on its card: « Film », « Série », « Anime »; empty when unknown.</summary>
     public static string KindLabel(string? key) => key switch { "movies" => L("Film", "Movie"), "tv" => L("Série", "Show"), "anime" => L("Anime", "Anime"), _ => "" };
 
@@ -75,7 +82,7 @@ public static class RemoteLines
         if (!agent.Online)
         {
             var seen = agent.Seen == default ? "" : L($" (vu {Ago(Math.Max(0, (now - agent.Seen).TotalSeconds))})", $" (seen {Ago(Math.Max(0, (now - agent.Seen).TotalSeconds))})");
-            return (L($"Mira est fermé ou déconnecté sur {agent.Name}{seen} : tes demandes l’attendent, il les fera à son retour.", $"Mira is closed or signed out on {agent.Name}{seen}: your requests wait for it and it’ll handle them when it’s back."), false);
+            return (L($"Mira est fermé ou déconnecté sur {Named(agent)}{seen} : tes demandes l’attendent, il les fera à son retour.", $"Mira is closed or signed out on {Named(agent)}{seen}: your requests wait for it and it’ll handle them when it’s back."), false);
         }
         if (!string.IsNullOrEmpty(agent.Problem)) return (agent.Problem, true);
         return (L($"{agent.Name} est prêt : TorLink y télécharge, puis Mira range le titre dans ta bibliothèque.", $"{agent.Name} is ready: TorLink downloads there, then Mira puts the title in your library."), true);
@@ -96,8 +103,8 @@ public static class RemoteLines
         {
             // Closed, or open there with its session refused by Jellyfin (a password changed, 2026-12-24): from here, the same.
             var ago = agent.Seen == default ? "" : Ago(Math.Max(0, (now - agent.Seen).TotalSeconds));
-            return new(ServerTone.Away, agent.Name, L("Mira déconnecté", "Mira disconnected") + (ago.Length == 0 ? "" : L($", vu {ago}", $", seen {ago}")),
-                L($"Ouvre ou reconnecte Mira sur {agent.Name} pour chercher. Un lien magnet l’attend.", $"Open or reconnect Mira on {agent.Name} to search. A magnet link waits for it."), false, null);
+            return new(ServerTone.Away, agent.Name.Length > 0 ? agent.Name : L("PC serveur", "Server PC"), L("Mira déconnecté", "Mira disconnected") + (ago.Length == 0 ? "" : L($", vu {ago}", $", seen {ago}")),
+                L($"Ouvre ou reconnecte Mira sur {Named(agent)} pour chercher. Un lien magnet l’attend.", $"Open or reconnect Mira on {Named(agent)} to search. A magnet link waits for it."), false, null);
         }
         return !string.IsNullOrEmpty(agent.Problem) ? new(ServerTone.Problem, agent.Name, BusyWord, ask, true, agent.Problem)
             : new(ServerTone.Ready, agent.Name, agent.Free is { } free ? RemoteBoard.Free(free) : L("prêt", "ready"), ask, true, null);
@@ -192,6 +199,8 @@ public static class RemoteLines
                     : Join(Checked(download), Amount(download), Left(download));
                 if (rate.Length == 0) return Join(progress, Amount(download), peers switch { 0 => L("recherche de pairs…", "looking for peers…"), 1 => L("1 pair, en attente de données", "1 peer, waiting for data"), _ => L($"{peers} pairs, en attente de données", $"{peers} peers, waiting for data") });
                 return Join(progress, Amount(download), rate, Left(download), peers switch { 0 => "", 1 => L("1 pair", "1 peer"), _ => L($"{peers} pairs", $"{peers} peers") });
+            // Mira closed on the server PC: how far it was, not the speed nor the time left of then.
+            case ArrivingShows.Away: return Join(progress, Amount(download));
             case "queued": return Join(L("En file d’attente · ", "Queued · ") + progress, Amount(download));
             case "paused": return Join(L("En pause · ", "Paused · ") + progress, Amount(download));
             case "stopped": return L($"Arrêté · {progress} · reprend quand TorLink rouvre sur le PC serveur", $"Stopped · {progress} · resumes when TorLink opens again on the server PC");
@@ -218,6 +227,7 @@ public static class RemoteLines
             case "queued": return L("En file d’attente · ", "Queued · ") + progress;
             case "paused": return L("En pause · ", "Paused · ") + progress;
             case "stopped": return L("Arrêté · ", "Stopped · ") + progress;
+            case ArrivingShows.Away: return progress;
             default: return Download(download);
         }
     }
@@ -240,8 +250,8 @@ public static class RemoteLines
         return error.Trim();
     }
 
-    /// <summary>Downloads that can be paused, resumed or cancelled from here: under way, waiting, paused, stopped or failed.</summary>
-    public static bool Controllable(RelayDownload download) => download.Status is "downloading" or "queued" or "paused" or "stopped" or "failed";
+    /// <summary>Downloads that can be paused, resumed or cancelled from here: under way, waiting, paused, stopped or failed; asked of a PC whose Mira is closed, it waits for it.</summary>
+    public static bool Controllable(RelayDownload download) => download.Status is "downloading" or "queued" or "paused" or "stopped" or "failed" or ArrivingShows.Away;
 
     /// <summary>Paused or stopped: « Reprendre » is offered rather than « Mettre en pause ».</summary>
     public static bool Paused(RelayDownload download) => download.Status is "paused" or "stopped";

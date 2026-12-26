@@ -120,11 +120,11 @@ public static class MediaImporter
     /// A rename on the same drive. A file just finished is often read for a moment by an antivirus or an indexer that
     /// does not allow it to move: tried again a few times over about 7 seconds before giving up.
     /// </summary>
-    private static async Task MoveAsync(string source, string destination, CancellationToken ct)
+    internal static async Task MoveAsync(string source, string destination, CancellationToken ct, bool overwrite = false)
     {
         for (var attempt = 0; ; attempt++)
         {
-            try { File.Move(source, destination, false); return; }
+            try { File.Move(source, destination, overwrite); return; }
             catch (IOException ex) when ((ex.HResult & 0xFFFF) is 32 or 33 && attempt < 3) { await Task.Delay(TimeSpan.FromSeconds(1 << attempt), ct); }
         }
     }

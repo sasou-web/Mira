@@ -86,8 +86,10 @@ public partial class MainWindow
             foreach (var target in due)
             {
                 if (ct.IsCancellationRequested) break;
-                var root = Volumes.Of(target.Path) ?? "";
-                if (!answering.TryGetValue(root, out var answers)) answering[root] = answers = root.Length > 0 && DriveAnswers(root);
+                // Off the window's thread, a share once: a NAS turned off makes Windows wait at each question, for every file on it.
+                var share = RescueCatalog.Drive(target.Path) is { } named && named.StartsWith(@"\\", StringComparison.Ordinal) ? named : null;
+                var root = share ?? await Task.Run(() => Volumes.Of(target.Path) ?? "", ct);
+                if (!answering.TryGetValue(root, out var answers)) answering[root] = answers = root.Length > 0 && await Task.Run(() => DriveAnswers(root), ct);
                 // A drive not plugged in tonight: nothing of it counts as gone.
                 if (!answers) continue;
                 var before = book.Files.FirstOrDefault(x => string.Equals(x.Path, target.Path, StringComparison.OrdinalIgnoreCase));

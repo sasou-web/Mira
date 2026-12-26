@@ -117,5 +117,42 @@ internal static class RescueCatalogTests
             Assert(Asked(TimeSpan.FromMinutes(2)) == @"F:\", "Another drive is still asked about");
             return Task.CompletedTask;
         });
+        await Test("Disque perdu et remplacé : plus jamais redemandé, ses films morts hors du catalogue ; débranché, le catalogue suit les autres", () =>
+        {
+            const string media = @"C:\MEDIAS\";
+            MediaItem Film(string name, string path) => new() { Id = name, Name = name, Type = "Movie", ProviderIds = new() { ["Tmdb"] = name }, Path = path };
+            // Jellyfin goes on listing the titles of a library folder that is gone (12.4, 2026-12-25).
+            var items = new List<MediaItem> { Film("Alpha", @"E:\Movies\Alpha.mkv"), Film("Bravo", @"E:\Movies\Bravo.mkv"), Film("Dune", @"D:\Movies\Dune.mkv"), Film("Akira", media + "Akira.mkv") };
+            string[] silent = [@"E:\"]; bool Answers(string root) => !silent.Contains(root);
+            // A drive mounted in a folder: once dead, its folder is the system drive's.
+            RescueDrive Volume(string folder) => folder.StartsWith(@"C:\MEDIAS", StringComparison.Ordinal) && Answers(media) ? new(media, "WD Elements", 0) : new(folder[..3], "", 0);
+            RescueCatalogFile Listed() => RescueCatalog.Build("http://maison-pc:8096", DateTimeOffset.Now, items, [], [], Volume);
+            string Names(RescueCatalogFile x) => string.Join(",", x.Titles.Select(t => t.Name).Order(StringComparer.Ordinal));
+            var settings = new PlayerSettings();
+            silent = []; var catalog = Listed(); silent = [@"E:\"];
+            Assert(RescueWatch.Lost(catalog, null, settings, Answers).Single().Drive == @"E:\", "Lost");
+            // Only unplugged, for months: what is added on the others goes into the catalog, what it held stays there.
+            settings.RescueUnplugged.Add(@"E:\");
+            items.RemoveAll(x => x.Name is "Alpha" or "Bravo"); items.Add(Film("Heat", @"D:\Movies\Heat.mkv"));
+            var followed = RescueCatalog.Kept(catalog, Listed(), RescueWatch.Lost(catalog, null, settings, Answers).Select(x => x.Drive), settings.RescueGone);
+            Assert(Names(followed) == "Akira,Alpha,Bravo,Dune,Heat" && RescueWatch.Lost(followed, null, settings, Answers).Single() is { Drive: @"E:\", Titles.Count: 2 }, "Unplugged: " + Names(followed));
+            silent = [@"E:\", media];
+            followed = RescueCatalog.Kept(followed, Listed(), RescueWatch.Lost(followed, null, settings, Answers).Select(x => x.Drive), settings.RescueGone);
+            Assert(Names(followed) == "Akira,Alpha,Bravo,Dune,Heat" && followed.DriveName(media).StartsWith("WD Elements", StringComparison.Ordinal)
+                && RescueWatch.Lost(followed, null, settings, Answers).Select(x => x.Drive).Order(StringComparer.Ordinal).SequenceEqual([media, @"E:\"]), "A mounted drive dies too: " + Names(followed) + " " + string.Join(",", followed.Drives));
+            // Gone for good: its titles came back on F, Jellyfin still lists the dead ones; the list is done, or forgotten.
+            silent = [@"E:\"];
+            items = [Film("Alpha", @"E:\Movies\Alpha.mkv"), Film("Bravo", @"E:\Movies\Bravo.mkv"), Film("Alpha", @"F:\Movies\Alpha.mkv"), Film("Dune", @"D:\Movies\Dune.mkv")];
+            RescueWatch.Gone(settings, @"E:\"); RescueWatch.Gone(settings, @"e:\");
+            Assert(settings.RescueGone.Count == 1 && settings.RescueUnplugged.Count == 0, "Said gone, once");
+            Assert(RescueWatch.Lost(catalog, null, settings, Answers).Count == 0, "Never asked about again");
+            var after = RescueCatalog.Kept(catalog, Listed(), [], settings.RescueGone);
+            Assert(after.Titles.Select(x => x.Path).SequenceEqual([@"D:\Movies\Dune.mkv", @"F:\Movies\Alpha.mkv"]), "The dead titles are no longer catalogued: " + string.Join(", ", after.Titles.Select(x => x.Path)));
+            Assert(!RescueWatch.Answered(settings, Answers) && settings.RescueGone.Count == 1, "Still silent");
+            // The same letter one day, for a new drive: as any drive.
+            silent = [];
+            Assert(RescueWatch.Answered(settings, Answers) && settings.RescueGone.Count == 0 && !RescueWatch.Answered(settings, Answers), "It answers: a drive like the others");
+            return Task.CompletedTask;
+        });
     }
 }

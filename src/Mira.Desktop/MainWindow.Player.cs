@@ -227,6 +227,8 @@ public partial class MainWindow
                 return;
             }
             var reason = ex is IOException && FromMira(ex) ? ex.Message : ex is TimeoutException ? L("Le lecteur vidéo n’a pas pu s’ouvrir à temps.", "The video player couldn’t open in time.") : Friendly(ex);
+            // Kept on this PC, its file or its drive gone, and no Jellyfin to stream it: that is what to put back.
+            if (ex is HttpRequestException { StatusCode: null } or OperationCanceledException && OfflineCopies.Find(_offline, asked.Id) is { } lost && OfflineCopies.Missing(lost) is { } missing) reason = missing;
             PlaybackFailed(L("La lecture n’a pas pu démarrer. ", "Playback couldn’t start. ") + reason, asked, keepMini, RetryText, () => PlayAsync(asked, keepMini));
         }
         catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException or BadImageFormatException or InvalidOperationException or System.ComponentModel.Win32Exception)

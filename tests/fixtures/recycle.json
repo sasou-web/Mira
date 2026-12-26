@@ -9,6 +9,13 @@
       "goes": ["Séries/Show/Season 01/Show S01E01.mkv", "Séries/Show/Season 01/Show S01E01-thumb.jpg", "Séries/Show/Season 01/Show S01E01.en.srt", "Séries/Show/Season 01/Show S01E01.fr.forced.ass", "Séries/Show/Season 01/Show S01E01.nfo"]
     },
     {
+      "name": "Several subtitles of one language, as Jellyfin names them: all go with the episode, never « 2.en.srt » of another title",
+      "files": ["Séries/Show/Season 01/Show S01E01.mkv", "Séries/Show/Season 01/Show S01E01.fre.srt", "Séries/Show/Season 01/Show S01E01.fre.0.srt", "Séries/Show/Season 01/Show S01E01.fre.forced.12.srt", "Séries/Show/Season 01/Show S01E01.2.en.srt", "Séries/Show/Season 01/Show S01E01.fre.0.nfo", "Séries/Show/Season 01/Show S01E02.mkv"],
+      "item": { "Type": "Episode", "Path": "Séries/Show/Season 01/Show S01E01.mkv", "ParentIndexNumber": 1 },
+      "series": "Séries/Show",
+      "goes": ["Séries/Show/Season 01/Show S01E01.mkv", "Séries/Show/Season 01/Show S01E01.fre.srt", "Séries/Show/Season 01/Show S01E01.fre.0.srt", "Séries/Show/Season 01/Show S01E01.fre.forced.12.srt"]
+    },
+    {
       "name": "The last episode of its season's folder: the folder goes, with the season's picture in the series' folder",
       "files": ["Séries/Show/Season 02/Show S02E01.mkv", "Séries/Show/Season 02/season.nfo", "Séries/Show/season02-poster.jpg", "Séries/Show/season01-poster.jpg", "Séries/Show/Season 01/Show S01E01.mkv"],
       "item": { "Type": "Episode", "Path": "Séries/Show/Season 02/Show S02E01.mkv", "ParentIndexNumber": 2 },

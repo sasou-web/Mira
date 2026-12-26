@@ -30,7 +30,6 @@ public partial class MainWindow
     private readonly ArrivingReader _arrivals = new();
     /// <summary>What was read is this account's: another one, on the same PC, may not see the downloads.</summary>
     private bool ArrivingIsOurs => _arrivingClient is not null && ReferenceEquals(_arrivingClient, _client);
-    private RelayAgent? _arrivingAgent;
     private DateTime _arrivingRead = DateTime.MinValue;
     private bool _arrivingReading;
     private JellyfinClient? _arrivingClient;
@@ -40,7 +39,7 @@ public partial class MainWindow
     /// <summary>« Play » on a download still coming: an agent on the PC of Jellyfin that hands one over (this PC's, or through the relay).</summary>
     /// <summary>For the captures: « Play » and « Watch now » shown in the demo, as beside a server PC that plays.</summary>
     private bool _playsForCheck = false;
-    private bool CanPlayDownloads => _playsForCheck || !_demo && OwnClient is not null && (LiveAgentHere || _serverAgent is { Online: true, Live: true, Handover: true } || _arrivingAgent is { Online: true, Live: true, Handover: true });
+    private bool CanPlayDownloads => _playsForCheck || !_demo && OwnClient is { } own && (LiveAgentHere || own.ServerAgent is { Online: true, Live: true, Handover: true });
 
     /// <summary>TorLink's downloads and qBittorrent's, one line each: a download handed over to qBittorrent is its line only.</summary>
     private async Task<List<RelayDownload>> AllDownloadsAsync(CancellationToken ct)
@@ -112,13 +111,13 @@ public partial class MainWindow
         _arrivingReading = true;
         try
         {
-            if (!ReferenceEquals(client, _arrivingClient)) { _arrivingClient = client; _arriving = []; _arrivingAgent = null; _arrivals.Clear(); }
+            if (!ReferenceEquals(client, _arrivingClient)) { _arrivingClient = client; _arriving = []; _arrivals.Clear(); }
             if (!await MayDownloadAsync(client)) { _arriving = []; _arrivals.Clear(); return; }
+            var before = Shape();
             var status = await client.TorLinkStatusAsync(_connectionLifetime.Token);
             if (!ReferenceEquals(client, _client)) return;
             _arrivingRead = DateTime.UtcNow;
-            var before = Shape();
-            (_arriving, _arrivingAgent) = (status.Downloads.Where(DownloadPlays.Playable).ToList(), status.Agent);
+            _arriving = status.Downloads.Where(DownloadPlays.Playable).ToList();
             if (_catalog.View == "Series") await _arrivals.ReadAsync(client, status, _connectionLifetime.Token);
             if (!ReferenceEquals(client, _client)) return;
             Redraw();
@@ -137,7 +136,7 @@ public partial class MainWindow
         }
         catch (Exception ex) when (IsExpected(ex)) { }
         finally { _arrivingReading = false; }
-        string Shape() => $"{_arrivingAgent is { Online: true, Live: true, Handover: true }}|{string.Join(',', _arriving.Select(x => $"{x.Id}:{x.Status}:{x.Progress}:{x.Speed > 0}"))}|{string.Join(',', _arrivals.Shows.Select(x => $"{x.Series?.Id}:{x.Name}:{x.Pill}:{x.Percent}:{x.Line}"))}";
+        string Shape() => $"{CanPlayDownloads}|{string.Join(',', _arriving.Select(x => $"{x.Id}:{x.Status}:{x.Progress}:{x.Speed > 0}"))}|{string.Join(',', _arrivals.Shows.Select(x => $"{x.Series?.Id}:{x.Name}:{x.Pill}:{x.Percent}:{x.Line}"))}";
     }
 
     /// <summary>A card still coming, pressed: it plays (an episode of a pack: chosen first, beside the card).</summary>
