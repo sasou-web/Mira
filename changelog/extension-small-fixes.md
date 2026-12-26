@@ -1,0 +1,4 @@
+- **A party link always has its picture**: when the show being watched has no poster in Jellyfin, the link and its page showed a broken picture. They now show the episode's own picture, or Mira's logo.
+- **Automatic subtitles, tried again for real**: when Jellyfin couldn't write a subtitle beside the video, Mira took it for done and never tried that title again. It now does.
+- **Automatic subtitles for dubbed anime**: a track that only translates signs and songs no longer counts as subtitles, so Mira looks for the full ones.
+- **Anime lists, seasons linked by hand**: when several seasons are one long anime on AniList or MyAnimeList, the next season now always counts on from the one before, whichever you linked first, and even if Mira found the first by itself. Seasons you already linked are put right too.

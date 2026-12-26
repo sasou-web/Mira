@@ -39,6 +39,7 @@
     <Compile Include="../../src/Mira.Jellyfin/AnimeLists/MalApi.cs" Link="Plugin/MalApi.cs" />
     <Compile Include="../../src/Mira.Jellyfin/AnimeLists/AnimeStore.cs" Link="Plugin/AnimeStore.cs" />
     <Compile Include="../../src/Mira.Jellyfin/AnimeLists/AnimeKeeper.cs" Link="Plugin/AnimeKeeper.cs" />
+    <Compile Include="../../src/Mira.Jellyfin/AnimeLists/AnimeLibrary.cs" Link="Plugin/AnimeLibrary.cs" />
     <Compile Include="../../src/Mira.Jellyfin/Subtitles/SubtitleSources.cs" Link="Plugin/SubtitleSources.cs" />
     <Compile Include="../../src/Mira.Jellyfin/Subtitles/OpenSubtitlesApi.cs" Link="Plugin/OpenSubtitlesApi.cs" />
     <Compile Include="../../src/Mira.Jellyfin/Subtitles/SubDlApi.cs" Link="Plugin/SubDlApi.cs" />
