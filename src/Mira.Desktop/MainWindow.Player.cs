@@ -289,7 +289,7 @@ public partial class MainWindow
         _session.LastReport = reopened ? DateTimeOffset.MinValue : DateTimeOffset.Now;
         // The tracks before the reports (2026-12-06): Jellyfin's subtitle files asked for first, so they come while the
         // start is written; the series' audio at once, the subtitles once those files are in (ChooseStartTracks).
-        _forcedFiles.Clear(); _besideSubtitles.Opened(null, []);
+        _forcedFiles.Clear(); if (!reopened) _besideSubtitles.NewTitle(); _besideSubtitles.Opened(null, []);
         var fetched = new List<Task>(); var asked = new List<(string Address, MediaStream Stream)>();
         if (!_demo && _client is not null && _stream is { } stream)
         {
@@ -307,6 +307,8 @@ public partial class MainWindow
                     fetched.Add(mpv.CommandAsync("sub-add", url, "auto", track.AddedTitle, track.Language ?? ""));
                 }
         }
+        // Those loaded from this PC, which the same title opened again has no more (after sleep, another quality).
+        foreach (var file in _besideSubtitles.Files) fetched.Add(mpv.CommandAsync("sub-add", file, "auto"));
         // The subtitle files kept beside a copy, the same way (one that cannot be read is simply not added).
         if (_playingCopy is { } kept && kept.Item.Id == _session.Item.Id)
             foreach (var subtitle in kept.Subtitles)
@@ -352,7 +354,7 @@ public partial class MainWindow
         while (ReferenceEquals(_mpv, mpv) && mpv.Opening) { await mpv.Opened; if (generation != _playGeneration) return; }
         if (!ReferenceEquals(_mpv, mpv) || mpv.Loads != load) return;
         // Each file asked, by the number mpv gave its track (« Delete this file? »).
-        if (asked.Count > 0) _besideSubtitles.Opened(mpv.Get("track-list"), asked);
+        if (fetched.Count > 0) _besideSubtitles.Opened(mpv.Get("track-list"), asked);
         ChooseStartTracks(reopened);
         static double Number(string? text, double fallback) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : fallback;
     }
@@ -363,9 +365,12 @@ public partial class MainWindow
     private void ChooseStartTracks(bool reopened)
     {
         if (_converted is { } converted)
-            ShowConvertedText(reopened && _reopenText is { } chosen ? chosen >= 0 ? chosen : null : converted.StartText(reopened ? _reopenTracks : _startTracks, _settings.SubtitleLanguage));
+        {
+            // A file loaded from this PC that showed, given to mpv again: it shows again, beside any stream.
+            if (!reopened || _reopenText is not null || !ShowFileAgain()) ShowConvertedText(reopened && _reopenText is { } chosen ? chosen >= 0 ? chosen : null : converted.StartText(reopened ? _reopenTracks : _startTracks, _settings.SubtitleLanguage));
+        }
         else if (reopened && _reloadTracks is not null) RestoreTracks();
-        else if (reopened && _reopenTracks is { } tracks) ChooseTracks(tracks);
+        else if (reopened && _reopenTracks is { } tracks) { ChooseTracks(tracks); ShowFileAgain(); }
         else ChooseSeriesTracks();
         if (reopened && _reopenChosen) RememberTracks();
         _reopenText = null; _reopenChosen = false; _reloadTracks = null; _tracksDue = false;
@@ -580,6 +585,7 @@ public partial class MainWindow
             if (_loaded && _session.Item is { } stopped)
             {
                 if (!completed) stopped.UserData.PlaybackPositionTicks = TimeSpan.FromSeconds(Math.Max(0, _session.Position)).Ticks;
+                if (live is not null) _lives.Left(live.Target, completed ? 0 : _session.Position, _session.Duration);
                 await Written(RememberCurrentPlaybackAsync(), nextFollows);
             }
             // Leaving: the writes of the titles before are done too, before the library reads them back.

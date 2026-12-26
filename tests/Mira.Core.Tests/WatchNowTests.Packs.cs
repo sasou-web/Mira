@@ -733,6 +733,29 @@ internal static partial class WatchNowTests
             return Task.CompletedTask;
         });
 
+        await Test("Watch now: a title closed on the way starts again where it was left, as far as it has arrived", () =>
+        {
+            var watches = new LiveWatches<Watch>();
+            WatchNowTarget dune = new("Dune", 2021, false), again = new(" dune", 2021, false, RuntimeTicks: 5);
+            LiveState At(LivePhase phase, long edge) => new("id", phase, 50, null, 0, 1, 1000, edge, null, null, 1, 1, null, Edge: edge);
+            Assert(watches.PlaceOf(dune, At(LivePhase.Done, 1000), true, 0) == 0, "Never opened");
+            watches.Left(dune, 2400, 9000);
+            // The same title, asked again from another page.
+            Assert(watches.PlaceOf(again, At(LivePhase.Ready, 600), true, 0) == 2400, "Where it was left");
+            Assert(watches.PlaceOf(again, At(LivePhase.Ready, 600), true, 10) == 2390, "« Resume a little earlier »");
+            Assert(watches.PlaceOf(again, At(LivePhase.Ready, 600), false, 0) == 0, "Positions not remembered");
+            // Another release of it, whose start only is here: from the start, rather than waiting on a black picture.
+            Assert(watches.PlaceOf(dune, At(LivePhase.Ready, 100), true, 0) == 0 && watches.PlaceOf(dune, At(LivePhase.Done, 100), true, 0) == 2400, "Not here yet, then all here");
+            Assert(watches.PlaceOf(new("Dune", 1984, false), At(LivePhase.Done, 1000), true, 0) == 0, "Another film");
+            // A few seconds, or its end: from the start, as any title.
+            watches.Left(dune, 20, 9000); Assert(watches.PlaceOf(dune, At(LivePhase.Done, 1000), true, 0) == 0, "Barely started");
+            watches.Left(dune, 8900, 9000); Assert(watches.PlaceOf(dune, At(LivePhase.Done, 1000), true, 0) == 0, "Watched");
+            // Another account opened: nothing of the one before.
+            watches.Left(dune, 2400, 9000); watches.ForgetPlaces();
+            Assert(watches.PlaceOf(dune, At(LivePhase.Done, 1000), true, 0) == 0, "Forgotten");
+            return Task.CompletedTask;
+        });
+
         await Test("Regarder maintenant : le relais, une séance dont Mira a été relancé recommence au lieu d'échouer encore", () =>
         {
             var now = DateTimeOffset.Parse("2026-12-21T21:00:00Z");

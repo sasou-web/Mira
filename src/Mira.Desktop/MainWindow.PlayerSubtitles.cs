@@ -153,11 +153,11 @@ public partial class MainWindow
         if (_demo || !_settings.KeepLoadedSubtitles || _client is not { } client || _session.Item is not { } item) return;
         if (JellyfinSubtitles.Guess(Path.GetFileName(file), _settings.SubtitleLanguage) is not { } guess) return;
         var sent = (item.Id, Path.GetFullPath(file));
-        // The track just added, while this stream plays: its row gets its bin once Jellyfin lists the file.
-        var mpv = _mpv; var track = mpv?.Get("sid"); var load = mpv?.Loads;
-        void Listed(string? path) { if (mpv is not null && ReferenceEquals(mpv, _mpv) && mpv.Loads == load) _besideSubtitles.Added(track, path); }
+        // The file just loaded, while this title plays: its row gets its bin once Jellyfin lists the file.
+        var generation = _playGeneration;
+        void Listed(string? path) { if (generation == _playGeneration) _besideSubtitles.OnServer(file, path); }
         if (!_subtitlesSent.TryAdd(sent, null)) { Listed(_subtitlesSent[sent]); return; }
-        var generation = _playGeneration; var sourceId = _session.Source?.Id;
+        var sourceId = _session.Source?.Id;
         try
         {
             if (await client.CanManageSubtitlesAsync(_connectionLifetime.Token) == false) { _subtitlesSent.Remove(sent); return; }
