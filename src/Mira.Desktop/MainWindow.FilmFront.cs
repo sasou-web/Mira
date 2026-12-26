@@ -124,9 +124,11 @@ public partial class MainWindow
         {
             var name = new Button
             {
-                Style = (Style)FindResource("Quiet"), Content = person.Name, FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Text"),
+                // A name longer than its column ends with « … », rather than cut.
+                Style = (Style)FindResource("Quiet"), Content = new TextBlock { Text = person.Name, TextTrimming = TextTrimming.CharacterEllipsis }, FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("Text"),
                 HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(0), ToolTip = L($"Les titres de {person.Name} dans ta bibliothèque", $"Titles with {person.Name} in your library"),
             };
+            System.Windows.Automation.AutomationProperties.SetName(name, person.Name);
             if (person.Id is { Length: > 0 }) name.Click += async (_, _) => await ShowPersonAsync(person, false);
             else name.IsEnabled = false;
             DetailStarring.Children.Add(name);
@@ -253,7 +255,10 @@ public partial class MainWindow
         picture.Freeze(); return picture;
     }
     private static readonly ConditionalWeakTable<BitmapSource, StrongBox<bool>> DarkLogos = new();
-    /// <summary>A film's logo too dark for its black veils (FilmFront.DarkLogo), read on a copy at most 256 wide, once per logo.</summary>
+    /// <summary>The logo as it can be read over a dark picture (the banner's), worked out off the window's thread: a black one went on it.</summary>
+    private static Task<BitmapSource?> ReadableLogoAsync(BitmapSource? logo) =>
+        logo is not { IsFrozen: true } ? Task.FromResult(logo) : Task.Run(() => (BitmapSource?)(DarkLogo(logo) ? LiftedLogo(logo) : logo));
+    /// <summary>A logo too dark for the black veils under it (FilmFront.DarkLogo), read on a copy at most 256 wide, once per logo.</summary>
     private static bool DarkLogo(BitmapSource logo) => DarkLogos.GetValue(logo, image =>
     {
         try

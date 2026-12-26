@@ -1,0 +1,18 @@
+- **The banner answers at once (Windows)**: at the first opening of an account, **Watch**, **More info** and the heart did nothing until the big picture had come. And a double click on one of its bars wiped its title and its buttons.
+- **A new account opens on its own Home (Windows)**: after a change of account, Home could show only collections, keep the previous person's picture behind the first title, or lead back to an actor they had opened.
+- **A row stays when Jellyfin is slow once (Windows, Mac)**: one late answer made a whole row of Home disappear. It keeps what it had until the next answer.
+- **“Pick up where you left” keeps up (Windows, Mac)**: on Movies and Shows, it could keep an old name, or stay without its picture.
+- **Episode pictures come back (Windows)**: one that Jellyfin missed stayed grey until you left the page. It is asked for again.
+- **Discover keeps your place (Windows, Mac)**: opened again after an hour, the page jumped back to the top. On Windows, one missed answer no longer replaces the whole page with an error either.
+- **The menu on the left always answers (Windows)**: with a title's page open over them, **Discover** and **Downloads** did nothing.
+- **A link opened during a movie (Windows, Mac)**: a party, a home or a friend's link brought Mira to the front and nothing happened. The movie now goes to the mini player and Mira asks what it has to.
+- **Away from home tells the truth (Windows, Mac)**: one missed answer said “Only at home for now” with everything set up, and an expired Tailscale sign-in still said “Ready”.
+- **Your own subtitle file stays (Windows, Mac)**: a file loaded from your computer went without a word after sleep, a cut or another quality. It is still there, and still shown.
+- **No more black window (Windows)**: Escape pressed at the very moment a movie appeared left the whole window black, with the sound going on.
+- **Deleting a subtitle file (Windows)**: the question could stay stuck on “Deleting…” if you opened another page of the menu meanwhile.
+- **A movie still downloading keeps your place (Windows)**: closed, then played again, it started over from the beginning.
+- **Specials are not a season (Windows, Mac)**: a show with one season and its specials said “2 seasons”.
+- **Dark logos can be read (Windows, Mac)**: a black logo disappeared over a dark picture, on Home and on a show's page. It is lightened, as a movie's already was.
+- **Long names end with “…” (Windows, Mac)**: on a movie's page, a long name in the cast was cut in the middle of a letter.
+- **“Join the party” on Discord follows your new link (Windows, Mac)**: after **New link**, the button on your card still opened the old one.
+- **Small words put right (Windows, Mac)**: “1 characters”, “1 of 3 files match”, French quotation marks in the English guide, and a few more like them in French.

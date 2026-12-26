@@ -150,7 +150,7 @@ public partial class MainWindow
         if (step == 1)
         {
             var copy = FamilyNote("");
-            var copyButton = FamilyButton(HomeGuide.Copy + " « " + HomeGuide.TagName + " »", () =>
+            var copyButton = FamilyButton(HomeGuide.Copy + L($" « {HomeGuide.TagName} »", $" “{HomeGuide.TagName}”"), () =>
             {
                 try { Clipboard.SetText(HomeGuide.TagName); FamilySay(copy, HomeGuide.Copied, false); }
                 catch (System.Runtime.InteropServices.ExternalException) { FamilySay(copy, L("Le presse-papiers est occupé : réessaie.", "The clipboard is busy: try again."), true); }

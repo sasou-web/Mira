@@ -85,7 +85,7 @@ public partial class MainWindow
             var before = Places();
             answer.SetResult(); await Come(() => SeasonList.IsVisible, "the list does not come"); rights.SetResult(); await Come(() => SeasonMoreButton.IsVisible, "the season's « ⋮ » does not come"); Still(before, "the list and the rights came");
             _titleMore = (series.Id, true, true, true); _mayFollow = true; ShowTitleMore(series); _detailSize = 42_000_000_000; RenderDetailMeta(); await Settled(); Still(before, "« ⋮ » and the sizes came");
-            Wrong(!FilesButton.IsVisible || !DetailFilesBlock.IsVisible || DetailFiles.Text != SeriesFront.Copy(series, null, TitleStorage.Text(_detailSize)), $"« ⋮ » is {FilesButton.Visibility}, the copy reads « {DetailFiles.Text} »");
+            Wrong(!FilesButton.IsVisible || !DetailFilesBlock.IsVisible || DetailFiles.Text != SeriesFront.Copy(series, null, TitleStorage.Text(_detailSize), _episodes), $"« ⋮ » is {FilesButton.Visibility}, the copy reads « {DetailFiles.Text} »");
             var logo = new RenderTargetBitmap(1040, 260, 96, 96, PixelFormats.Pbgra32); var ink = new DrawingVisual();
             using (var context = ink.RenderOpen()) context.DrawRoundedRectangle(Palette.Get("Text"), null, new Rect(0, 0, 1040, 260), 40, 40);
             logo.Render(ink); logo.Freeze(); before.Remove("the logo's place");

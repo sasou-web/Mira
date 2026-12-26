@@ -129,7 +129,7 @@ public partial class MainWindow
         {
             var party = await client.PartyAsync(fresh: true, ct);
             if (!ReferenceEquals(client, _client)) return;
-            ShowParty(party);
+            ShowParty(party); ForgetDiscordParty();
             GuestStatus.Text = L("Nouveau lien prêt : l’ancien ne marche plus.", "New link ready: the old one no longer works.");
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }

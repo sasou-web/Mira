@@ -150,6 +150,7 @@ public static class SeasonSubtitles
             : matched == matches.Count
             ? L($"{Count(matches.Count, "fichier", "fichiers", "file", "files")}, chacun sur son épisode", $"{Count(matches.Count, "fichier", "fichiers", "file", "files")}, each on its episode")
             : matched == 0 ? L("Aucun nom ne donne un épisode de cette saison : choisis-le pour chaque fichier", "No name gives an episode of this season: choose one for each file")
+            : matched == 1 ? L($"1 fichier sur {matches.Count} correspond à un épisode", $"1 of {matches.Count} files matches an episode")
             : L($"{matched} fichiers sur {matches.Count} correspondent à un épisode", $"{matched} of {matches.Count} files match an episode");
         return matches.Count == 0 ? said : said + " · " + Languages(matches.Where(x => x.Episode is not null || matched == 0));
     }

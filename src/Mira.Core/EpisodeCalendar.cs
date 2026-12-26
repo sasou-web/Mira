@@ -41,7 +41,7 @@ public static class EpisodeCalendar
     {
         if (missing.Count == 0) return "";
         var (labels, rest) = Ranges(missing);
-        var list = string.Join(", ", labels) + (rest > 0 ? L($" et {rest} autres", $" and {rest} more") : "");
+        var list = string.Join(", ", labels) + (rest > 0 ? AndMore(rest) : "");
         return Lang.Count(missing.Count, "épisode manquant", "épisodes manquants", "missing episode", "missing episodes") + L(" : ", ": ") + list;
     }
 

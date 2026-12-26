@@ -240,5 +240,7 @@ public static class EpisodePages
 
     /// <summary>The season of an episode; one without a number is in the first.</summary>
     public static int Season(MediaItem episode) => episode.ParentIndexNumber ?? 1;
+    /// <summary>How many seasons these episodes make, the specials left out.</summary>
+    public static int Seasons(IEnumerable<MediaItem> episodes) => episodes.Select(Season).Where(x => x > 0).Distinct().Count();
     private static int Number(MediaItem episode, int position) => episode.IndexNumber ?? position + 1;
 }

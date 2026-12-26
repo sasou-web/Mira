@@ -58,9 +58,9 @@ public partial class MainWindow
             if (_images is { } cache)
             {
                 var imageTask = cache.GetAsync(item, true); var logoTask = cache.LogoAsync(item);
-                var infoTask = item.SeriesId is { } id && _client is { } client ? LoadHeroSeriesAsync(client, id) : Task.FromResult<MediaItem?>(null);
+                var infoTask = _client is not { } client ? Task.FromResult<MediaItem?>(null) : item.SeriesId is { } id ? LoadHeroSeriesAsync(client, id) : HeroSeasonsAsync(client, item);
                 await Task.WhenAll(imageTask, logoTask, infoTask);
-                image = imageTask.Result; logo = logoTask.Result; info = infoTask.Result;
+                image = imageTask.Result; logo = await ReadableLogoAsync(logoTask.Result); info = infoTask.Result;
             }
             // The accent sampling decodes a thumbnail: do it off the UI thread so the crossfade starts on time.
             var shade = HeroStrengthAsync(image, HeroFactsLine(item, info).Width);
@@ -191,7 +191,24 @@ public partial class MainWindow
     private async Task WarmHeroAsync(MediaItem item)
     {
         if (_images is not { } cache) return;
-        await Task.WhenAll(cache.GetAsync(item, true), cache.LogoAsync(item));
+        var logo = cache.LogoAsync(item);
+        await Task.WhenAll(cache.GetAsync(item, true), logo); await ReadableLogoAsync(logo.Result);
+    }
+    /// <summary>The seasons of the series featured, counted without their specials, by series and Jellyfin's own count.</summary>
+    private readonly Dictionary<(string Id, int Count), int> _heroSeasons = [];
+    /// <summary>
+    /// A series featured with its seasons as its page names them: « 2 seasons » for a season and its specials was Jellyfin's
+    /// count. Null for a film, a series of one season, or without an answer: what the list said stays.
+    /// </summary>
+    private async Task<MediaItem?> HeroSeasonsAsync(JellyfinClient client, MediaItem item)
+    {
+        if (item is not { Type: "Series", ChildCount: > 1 and var count }) return null;
+        if (!_heroSeasons.TryGetValue((item.Id, count), out var seasons))
+        {
+            try { _heroSeasons[(item.Id, count)] = seasons = await client.SeasonCountAsync(item.Id); }
+            catch (Exception ex) when (IsExpected(ex)) { return null; }
+        }
+        return item with { ChildCount = seasons };
     }
     private Task<MediaItem?> LoadHeroSeriesAsync(JellyfinClient client, string id)
     {
