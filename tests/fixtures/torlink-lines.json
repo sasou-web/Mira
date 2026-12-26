@@ -15,15 +15,15 @@
  ],
  "agents": [
   {"agent": null, "text": "Mira n’a pas encore été ouvert sur le PC serveur : c’est lui qui cherche et télécharge, avec TorLink. Ouvre-le là-bas, connecté avec un compte administrateur.", "ready": false},
-  {"agent": {"name": "MAISON-PC", "online": false, "seen": "2026-10-15T09:00:00Z", "accepting": false}, "text": "Mira n’est pas ouvert sur MAISON-PC (vu il y a 3 h) : tes demandes l’attendent, il les fera à son retour.", "ready": false},
-  {"agent": {"name": "MAISON-PC", "online": false, "seen": "2026-10-15T11:59:30Z", "accepting": false}, "text": "Mira n’est pas ouvert sur MAISON-PC (vu à l’instant) : tes demandes l’attendent, il les fera à son retour.", "ready": false},
+  {"agent": {"name": "MAISON-PC", "online": false, "seen": "2026-10-15T09:00:00Z", "accepting": false}, "text": "Mira est fermé ou déconnecté sur MAISON-PC (vu il y a 3 h) : tes demandes l’attendent, il les fera à son retour.", "ready": false},
+  {"agent": {"name": "MAISON-PC", "online": false, "seen": "2026-10-15T11:59:30Z", "accepting": false}, "text": "Mira est fermé ou déconnecté sur MAISON-PC (vu à l’instant) : tes demandes l’attendent, il les fera à son retour.", "ready": false},
   {"agent": {"name": "PC", "online": true, "seen": "2026-10-15T12:00:00Z", "accepting": false, "problem": "TorLink est à l’écran sur le PC serveur : tes demandes partent dès qu’on quitte sa page."}, "text": "TorLink est à l’écran sur le PC serveur : tes demandes partent dès qu’on quitte sa page.", "ready": true},
   {"agent": {"name": "PC", "online": true, "seen": "2026-10-15T12:00:00Z", "accepting": true}, "text": "PC est prêt : TorLink y télécharge, puis Mira range le titre dans ta bibliothèque.", "ready": true}
  ],
  "heads": [
   {"agent": null, "read": false, "tone": "Unread", "name": "", "text": "Lecture…", "placeholder": "Un film, une série, un anime…", "searches": true, "said": "Lecture…"},
   {"agent": null, "tone": "Away", "name": "PC serveur", "text": "jamais ouvert", "placeholder": "Ouvre d’abord Mira sur le PC serveur, avec un compte administrateur.", "searches": false, "said": "Ouvre d’abord Mira sur le PC serveur, avec un compte administrateur."},
-  {"agent": {"name": "MAISON-PC", "online": false, "seen": "2026-10-15T11:00:00Z", "accepting": false}, "tone": "Away", "name": "MAISON-PC", "text": "Mira fermé là-bas, vu il y a 60 min", "placeholder": "Ouvre Mira sur MAISON-PC pour chercher. Un lien magnet l’attend.", "searches": false, "said": "Ouvre Mira sur MAISON-PC pour chercher. Un lien magnet l’attend."},
+  {"agent": {"name": "MAISON-PC", "online": false, "seen": "2026-10-15T11:00:00Z", "accepting": false}, "tone": "Away", "name": "MAISON-PC", "text": "Mira déconnecté, vu il y a 60 min", "placeholder": "Ouvre ou reconnecte Mira sur MAISON-PC pour chercher. Un lien magnet l’attend.", "searches": false, "said": "Ouvre ou reconnecte Mira sur MAISON-PC pour chercher. Un lien magnet l’attend."},
   {"agent": {"name": "MAISON-PC", "online": true, "seen": "2026-10-15T12:00:00Z", "accepting": false, "problem": "TorLink est à l’écran."}, "tone": "Problem", "name": "MAISON-PC", "text": "Occupé", "placeholder": "Un film, une série, un anime…", "searches": true, "said": "MAISON-PC, Occupé"},
   {"agent": {"name": "MAISON-PC", "online": true, "seen": "2026-10-15T12:00:00Z", "accepting": true, "free": 4837851162214}, "tone": "Ready", "name": "MAISON-PC", "text": "4,4 To libres", "placeholder": "Un film, une série, un anime…", "searches": true, "said": "MAISON-PC, prêt"},
   {"agent": {"name": "MAISON-PC", "online": true, "seen": "2026-10-15T12:00:00Z", "accepting": true}, "tone": "Ready", "name": "MAISON-PC", "text": "prêt", "placeholder": "Un film, une série, un anime…", "searches": true, "said": "MAISON-PC, prêt"}

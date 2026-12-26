@@ -102,7 +102,7 @@ public static class RemoteBoard
             case "downloading":
                 var rate = RemoteLines.Speed(download.Speed);
                 if (RemoteLines.Checking(download)) return (amount, RemoteLines.CheckingText, RemoteLines.Left(download), "");
-                if (rate.Length == 0) rate = peers == 0 ? L("Recherche de pairs…", "Looking for peers…") : L("En attente de données", "Waiting for data");
+                if (rate.Length == 0) rate = peers == 0 ? L("Recherche de pairs…", "Looking for peers…") : L("Attend des données", "Waiting for data");
                 return (amount, rate, RemoteLines.Left(download), peers switch { 0 => "", 1 => L("1 pair", "1 peer"), _ => L($"{peers} pairs", $"{peers} peers") });
             case "queued": return (amount, L("En file d’attente", "Queued"), "", "");
             case "paused": return (amount, L("En pause", "Paused"), "", "");

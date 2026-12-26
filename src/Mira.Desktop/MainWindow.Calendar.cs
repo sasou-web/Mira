@@ -193,12 +193,9 @@ public partial class MainWindow
                 return;
             }
             TvdbStatus.Text = L("Jellyfin redémarre…", "Jellyfin is restarting…");
-            await client.RestartAsync();
-            var limit = DateTime.UtcNow + TimeSpan.FromSeconds(90);
-            await Task.Delay(TimeSpan.FromSeconds(2));
-            while (DateTime.UtcNow < limit && !await client.PingAsync()) await Task.Delay(TimeSpan.FromSeconds(2));
+            var loaded = await client.RestartToLoadAsync(client.TvdbStateAsync, ct: _connectionLifetime.Token);
             if (!ReferenceEquals(client, _client)) return;
-            if (await client.TvdbStateAsync() != TvdbExtension.State.Active)
+            if (!loaded)
             {
                 await ShowTvdbAsync(L("Jellyfin n’a pas encore chargé l’extension : réessaie dans un moment.", "Jellyfin hasn’t loaded the plugin yet: try again in a moment."));
                 return;
@@ -207,6 +204,7 @@ public partial class MainWindow
             _virtualEpisodes = null;
             await ShowTvdbAsync(L("Jellyfin analyse ta bibliothèque : les épisodes manquants et les prochaines sorties arrivent d’ici quelques minutes.", "Jellyfin is scanning your library: missing episodes and coming ones show up within a few minutes."));
         }
+        catch (OperationCanceledException) when (_connectionLifetime.IsCancellationRequested) { TvdbButton.IsEnabled = true; }
         catch (Exception ex) when (IsExpected(ex)) { TvdbStatus.Text = ServerError(ex); TvdbButton.IsEnabled = true; }
     }
 }

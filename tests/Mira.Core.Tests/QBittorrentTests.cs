@@ -155,6 +155,26 @@ internal static class QBittorrentTests
             Assert(!asked.Any(x => x.Contains(new string('c', 40), StringComparison.Ordinal)), "Only what is being checked is asked for: " + string.Join(", ", asked));
         });
 
+        await Test("qBittorrent : un dossier par téléchargement (deux aux mêmes noms ne s'écrivent plus l'un sur l'autre), le dossier vide de celui qui part retiré", () =>
+        {
+            var root = Directory.CreateTempSubdirectory("mira-qb-own-").FullName;
+            try
+            {
+                const string first = "0123456789abcdef0123456789abcdef01234567", second = "FEDCBA9876543210fedcba9876543210fedcba98";
+                var (one, two) = (QBittorrentDownloads.FolderFor(root, first), QBittorrentDownloads.FolderFor(root, second));
+                Assert(one == Path.Combine(root, "01234567") && two == Path.Combine(root, "fedcba98"), $"Its own, whatever the case of its hash: {one}, {two}");
+                Assert(QBittorrentDownloads.FolderFor(root, null) == root && QBittorrentDownloads.FolderFor(root, "../../etc/passwd") == root, "Nothing but a hash names a folder");
+                foreach (var folder in new[] { one, two, Path.Combine(root, "89abcdef"), Path.Combine(root, "Season 1"), Path.Combine(root, "Show.S01") }) Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(root, "89abcdef", "Show.S01E01.mkv"), "kept");
+                QBittorrentDownloads.RemoveLeftFolders(root, [first]);
+                Assert(Directory.Exists(one) && !Directory.Exists(two), "The one still in qBittorrent stays, the one gone leaves no empty folder");
+                Assert(File.Exists(Path.Combine(root, "89abcdef", "Show.S01E01.mkv")) && Directory.Exists(Path.Combine(root, "Season 1")) && Directory.Exists(Path.Combine(root, "Show.S01")), "Never a folder with files, nor one Mira didn't make");
+                QBittorrentDownloads.RemoveLeftFolders(Path.Combine(root, "nowhere"), []);
+                return Task.CompletedTask;
+            }
+            finally { Directory.Delete(root, true); }
+        });
+
         await Test("qBittorrent : disque débranché sous un téléchargement dit tel quel, revérifié et relancé à son retour, pas pour des fichiers supprimés", () =>
         {
             var root = Path.Combine(Path.GetTempPath(), "mira-qb-disk-" + Guid.NewGuid().ToString("N"));
@@ -460,6 +480,23 @@ internal static class QBittorrentTests
             Assert(chosenFiles.Select(x => x.RelativePath).SequenceEqual([Path.Combine("Show.S01", "Show.S01E01.mkv"), Path.Combine("Show.S01", "Show.S01E02.mkv")]), "The sample left out: " + string.Join(", ", chosenFiles));
             await client.ControlAsync(seasonHash, "delete", ct);
             Assert(await client.TorrentAsync(seasonHash, ct) is null, "Gone");
+
+            // Two different downloads with the same names (B7-11): the second no longer lands on the first's file, which the library shares.
+            var (mine, _) = Torrent("Show - S01E01.mkv", content, isPrivate: false);
+            var (other, _) = Torrent("Show - S01E01.mkv", RandomNumberGenerator.GetBytes(100_000), isPrivate: false);
+            string mineHash = Bencode.ReadFile(mine)!.InfoHash, otherHash = Bencode.ReadFile(other)!.InfoHash;
+            var place = Directory.CreateDirectory(QBittorrentDownloads.FolderFor(downloads, mineHash)).FullName;
+            File.WriteAllBytes(Path.Combine(place, "Show - S01E01.mkv"), content);
+            Assert(await client.AddAsync(null, mine, place, ct) && await client.AddAsync(null, other, QBittorrentDownloads.FolderFor(downloads, otherHash), ct), "The two refused");
+            while (await client.TorrentAsync(mineHash, ct) is not { } done || !QBittorrentDownloads.Finished(done)) await Task.Delay(200, ct);
+            QBittorrentTorrent? beside;
+            while ((beside = await client.TorrentAsync(otherHash, ct)) is null || beside.State.Contains("checking", StringComparison.Ordinal)) await Task.Delay(200, ct);
+            Assert(beside.Progress == 0 && Path.GetFullPath(beside.SavePath).TrimEnd('/', '\\') == QBittorrentDownloads.FolderFor(downloads, otherHash), $"In a folder of its own: {beside}");
+            await client.ControlAsync(otherHash, "delete", ct);
+            while (await client.TorrentAsync(otherHash, ct) is not null) await Task.Delay(200, ct);
+            for (var i = 0; i < 50 && Directory.Exists(QBittorrentDownloads.FolderFor(downloads, otherHash)); i++) { QBittorrentDownloads.RemoveLeftFolders(downloads, [mineHash]); await Task.Delay(100, ct); }
+            Assert(!Directory.Exists(QBittorrentDownloads.FolderFor(downloads, otherHash)) && File.ReadAllBytes(Path.Combine(place, "Show - S01E01.mkv")).SequenceEqual(content), "Deleted with its files: the first's stays whole, no empty folder left");
+            await client.ControlAsync(mineHash, "delete", ct);
 
             // Its own session forgotten (qBittorrent restarted, or the cookie expired): signed in again.
             await client.ControlAsync(file.InfoHash, "pause", ct);

@@ -70,6 +70,21 @@ internal static class ConnectionTests
                 Assert(ExpectedErrors.Are(expected), expected.GetType().Name + " not counted as expected");
             static Action[] Inputs() => [() => ServerAddress.Candidates("  "), () => JellyfinClient.NormalizeServer("http://user:secret@localhost")];
         });
+        await Test("Installation de Jellyfin : aucun dossier dans OneDrive, proposé ailleurs quand OneDrive sauvegarde Vidéos", () =>
+        {
+            var home = Path.Combine(testRoot, "Alex"); var cloud = Path.Combine(home, "OneDrive");
+            var before = Environment.GetEnvironmentVariable("OneDrive");
+            Environment.SetEnvironmentVariable("OneDrive", cloud + Path.DirectorySeparatorChar);
+            try
+            {
+                Assert(MediaFolders.Refusal(cloud) is not null && MediaFolders.Refusal(Path.Combine(cloud, "Vidéos", "Jellyfin")) is { } refusal && refusal.Contains("OneDrive"), "In OneDrive, however deep");
+                Assert(MediaFolders.Refusal(Path.Combine(home, "OneDrive films")) is null && MediaFolders.Refusal(Path.Combine(home, "Videos", "Jellyfin")) is null, "Beside it, a name that starts the same: fine");
+                Assert(MediaFolders.Default(Path.Combine(cloud, "Vidéos"), home) == Path.Combine(home, "Videos", "Jellyfin"), "Videos backed up: the profile's own");
+                Assert(MediaFolders.Default(Path.Combine(home, "Vidéos"), home) == Path.Combine(home, "Vidéos", "Jellyfin") && MediaFolders.Default("", home) == Path.Combine(home, "Videos", "Jellyfin"), "Videos where they were, or unknown");
+            }
+            finally { Environment.SetEnvironmentVariable("OneDrive", before); }
+            return Task.CompletedTask;
+        });
         await Test("Installation de Jellyfin : la suite part dès que Jellyfin répond, même si son installateur attend une réponse", async () =>
         {
             var server = new Uri("http://127.0.0.1:8096/");
@@ -573,6 +588,40 @@ internal static class ConnectionTests
             await serving.WaitAsync(TimeSpan.FromSeconds(5)); server.Stop();
             Assert(changed == 1, "The library change was not received");
             Assert(url == "/socket" && authorization is { } header && header.Contains("Token=\"jeton-secret\"") && header.Contains("Client=\"Mira\""), $"Socket request: {url} | {authorization}");
+        });
+        await Test("Écoute de Jellyfin : session refusée (mot de passe changé), l’écoute s’arrête et le dit, au lieu de redemander toutes les 30 s", async () =>
+        {
+            // As Jellyfin 12.1 answers a token it no longer knows: 403 to /socket, 401 to Users/Me (342 times in 2 h 20 on a server PC, 2026-12-24).
+            using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0); listener.Start();
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
+            using var server = new HttpListener(); server.Prefixes.Add($"http://127.0.0.1:{port}/"); server.Start();
+            int sockets = 0, asked = 0; var known = false;
+            _ = Task.Run(async () =>
+            {
+                while (server.IsListening)
+                {
+                    HttpListenerContext context;
+                    try { context = await server.GetContextAsync(); } catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException) { return; }
+                    if (context.Request.Url!.AbsolutePath == "/socket") { Interlocked.Increment(ref sockets); context.Response.StatusCode = 403; }
+                    else { Interlocked.Increment(ref asked); context.Response.StatusCode = known ? 200 : 401; }
+                    context.Response.Close();
+                }
+            });
+            async Task<(int Sockets, int Refused)> ListenAsync()
+            {
+                sockets = asked = 0; var refused = 0;
+                using var client = new JellyfinClient(new Connection($"http://127.0.0.1:{port}/", "user-1", "Alice", "jeton-perdu", "device-1"));
+                client.SessionRefused += () => Interlocked.Increment(ref refused);
+                using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(7));
+                try { await client.ListenAsync(() => { }, stop.Token); } catch (OperationCanceledException) { }
+                return (sockets, refused);
+            }
+            var over = await ListenAsync();
+            Assert(over is (1, > 0) && asked == 1, $"Asked once, and the app told: {over}, Users/Me {asked}");
+            known = true;
+            var (tries, told) = await ListenAsync();
+            Assert(tries > 1 && told == 0, $"Refused while the session is still known (its hours): tried again, as before: {tries}, {told}");
+            server.Stop();
         });
         await Test("Authentification : corps JSON, jeton dans l’en-tête, recherche encodée", async () =>
         {

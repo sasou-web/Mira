@@ -116,7 +116,9 @@ public partial class MainWindow
     {
         if (IsVisible || _closing) { _hiddenSince = null; return; }
         var now = DateTime.UtcNow; _hiddenSince ??= now;
-        var busy = _playing || InParty || InGroup || LiveBusy || _offlineRunning || _torlinkHeadless.Running || _torlinkTerminal?.Running == true || _restartChecking || _confirm is not null;
+        var busy = _playing || InParty || InGroup || LiveBusy || _offlineRunning || _torlinkHeadless.Running || _torlinkTerminal?.Running == true || _restartChecking || _confirm is not null
+            // The move to another server (its card), Jellyfin's backup or update, « Set up » and Jellyfin's installation: cut without a word before.
+            || _card is not null || _moving || _jellyfinBusy || _serverSetupBusy || _preparing;
         var waiting = _updater is { State: UpdateState.Ready, AutomaticInstallSuspended: false };
         if (ClockInstall.Installs(now - _hiddenSince.Value, waiting, _settings.AutoUpdate, busy)) RestartForUpdate(hidden: true);
     }

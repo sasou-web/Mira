@@ -90,12 +90,9 @@ public partial class MainWindow
                 return;
             }
             IntroStatus.Text = L("Jellyfin redémarre…", "Jellyfin is restarting…");
-            await client.RestartAsync();
-            var limit = DateTime.UtcNow + TimeSpan.FromSeconds(90);
-            await Task.Delay(TimeSpan.FromSeconds(2));
-            while (DateTime.UtcNow < limit && !await client.PingAsync()) await Task.Delay(TimeSpan.FromSeconds(2));
+            var loaded = await client.RestartToLoadAsync(client.IntroSkipperStateAsync, ct: _connectionLifetime.Token);
             if (!ReferenceEquals(client, _client)) return;
-            if (await client.IntroSkipperStateAsync() != TvdbExtension.State.Active)
+            if (!loaded)
             {
                 await ShowIntroSkipperAsync(L("Jellyfin n’a pas encore chargé l’extension : réessaie dans un moment.", "Jellyfin hasn’t loaded the plugin yet: try again in a moment."));
                 return;
@@ -103,6 +100,7 @@ public partial class MainWindow
             await client.AnalyzeIntrosAsync();
             await ShowIntroSkipperAsync(L("Jellyfin écoute tes épisodes : « Passer l’intro » arrive saison par saison.", "Jellyfin is listening to your episodes: “Skip intro” arrives season by season."));
         }
+        catch (OperationCanceledException) when (_connectionLifetime.IsCancellationRequested) { IntroButton.IsEnabled = true; }
         catch (Exception ex) when (IsExpected(ex)) { IntroStatus.Text = ServerError(ex); IntroButton.IsEnabled = true; }
     }
 }

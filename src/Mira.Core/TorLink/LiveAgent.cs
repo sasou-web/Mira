@@ -181,7 +181,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         }
         if (adding is not null) await adding(session.Work, hash, ct);
         torrent.Forget();
-        (torrent.Ours, torrent.Whole) = (await qb.AddAsync(magnet, null, folder, ct, live: true), session.Work.Download == hash);
+        (torrent.Ours, torrent.Whole) = (await qb.AddAsync(magnet, null, QBittorrentDownloads.FolderFor(folder, hash), ct, live: true), session.Work.Download == hash);
         if (torrent.Ours) { await qb.OrderAsync(hash, on: true, ct); return; }
         await LeaveAsync(qb, session, keep: false, ct, gone: true);
         await StartAsync(qb, session, source + 1, now, ct);

@@ -805,7 +805,8 @@ internal static partial class WatchNowTests
             // What came is what was shared, to the last byte.
             async Task SameAsync(string name)
             {
-                foreach (var file in Directory.EnumerateFiles(Path.Combine(pc.Downloads, name), "*.mkv"))
+                // Each download in a folder of its own (QBittorrentDownloads.FolderFor).
+                foreach (var file in Directory.EnumerateFiles(Directory.EnumerateDirectories(pc.Downloads, name, SearchOption.AllDirectories).Single(), "*.mkv"))
                 {
                     byte[] came = await File.ReadAllBytesAsync(file, ct), was = await File.ReadAllBytesAsync(Path.Combine(shared, name, Path.GetFileName(file)), ct);
                     Assert(came.AsSpan().SequenceEqual(was), Path.GetFileName(file) + " isn't what was shared");

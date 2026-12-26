@@ -75,7 +75,7 @@ public static class RemoteLines
         if (!agent.Online)
         {
             var seen = agent.Seen == default ? "" : L($" (vu {Ago(Math.Max(0, (now - agent.Seen).TotalSeconds))})", $" (seen {Ago(Math.Max(0, (now - agent.Seen).TotalSeconds))})");
-            return (L($"Mira n’est pas ouvert sur {agent.Name}{seen} : tes demandes l’attendent, il les fera à son retour.", $"Mira isn’t open on {agent.Name}{seen}: your requests wait for it and it’ll handle them when it’s back."), false);
+            return (L($"Mira est fermé ou déconnecté sur {agent.Name}{seen} : tes demandes l’attendent, il les fera à son retour.", $"Mira is closed or signed out on {agent.Name}{seen}: your requests wait for it and it’ll handle them when it’s back."), false);
         }
         if (!string.IsNullOrEmpty(agent.Problem)) return (agent.Problem, true);
         return (L($"{agent.Name} est prêt : TorLink y télécharge, puis Mira range le titre dans ta bibliothèque.", $"{agent.Name} is ready: TorLink downloads there, then Mira puts the title in your library."), true);
@@ -94,9 +94,10 @@ public static class RemoteLines
             L("Ouvre d’abord Mira sur le PC serveur, avec un compte administrateur.", "Open Mira on the server PC first, with an administrator account."), false, null);
         if (!agent.Online)
         {
+            // Closed, or open there with its session refused by Jellyfin (a password changed, 2026-12-24): from here, the same.
             var ago = agent.Seen == default ? "" : Ago(Math.Max(0, (now - agent.Seen).TotalSeconds));
-            return new(ServerTone.Away, agent.Name, L("Mira fermé là-bas", "Mira closed there") + (ago.Length == 0 ? "" : L($", vu {ago}", $", seen {ago}")),
-                L($"Ouvre Mira sur {agent.Name} pour chercher. Un lien magnet l’attend.", $"Open Mira on {agent.Name} to search. A magnet link waits for it."), false, null);
+            return new(ServerTone.Away, agent.Name, L("Mira déconnecté", "Mira disconnected") + (ago.Length == 0 ? "" : L($", vu {ago}", $", seen {ago}")),
+                L($"Ouvre ou reconnecte Mira sur {agent.Name} pour chercher. Un lien magnet l’attend.", $"Open or reconnect Mira on {agent.Name} to search. A magnet link waits for it."), false, null);
         }
         return !string.IsNullOrEmpty(agent.Problem) ? new(ServerTone.Problem, agent.Name, BusyWord, ask, true, agent.Problem)
             : new(ServerTone.Ready, agent.Name, agent.Free is { } free ? RemoteBoard.Free(free) : L("prêt", "ready"), ask, true, null);

@@ -380,9 +380,9 @@ public partial class MainWindow
             {
                 var found = JellyfinAutostart.Program();
                 var address = LocalNetwork.ThisPcOnTailnet();
-                // Tailscale's command line, once it has its address: without a session, and its expiry.
+                // Tailscale's command line, address or not: without a session, its expiry, and signed out or off (it has no address then).
                 return (address, found, JellyfinAutostart.Phones(found, uri.Port), JellyfinAutostart.MiraRule(found, uri.Port), JellyfinAutostart.Read(),
-                    address is null ? null : TailscaleCli.Read(), PowerPlan.Read());
+                    TailscaleCli.Read(), PowerPlan.Read());
             });
             tailnet = AtThisPc(address);
         }
@@ -409,12 +409,13 @@ public partial class MainWindow
     }
     /// <summary>
     /// At start, for a Jellyfin on this PC: this PC's connection to Tailscale expiring within two weeks, or expired, is
-    /// said, with Tailscale's page where it stops expiring.
+    /// said, with Tailscale's page where it stops expiring. Read whether this PC has its Tailscale address or not: an
+    /// expired connection loses it.
     /// </summary>
     private async Task NoticeTailscaleExpiryAsync()
     {
         if (_demo || _client?.Connection.Server is not { } server || !Uri.TryCreate(server, UriKind.Absolute, out var uri)) return;
-        var node = await Task.Run(() => (uri.IsLoopback || LocalNetwork.IsThisPc(uri.Host)) && LocalNetwork.ThisPcOnTailnet() is not null ? TailscaleCli.Read() : null);
+        var node = await Task.Run(() => uri.IsLoopback || LocalNetwork.IsThisPc(uri.Host) ? TailscaleCli.Read() : null);
         if (node is not null && TailscaleNode.Warning(node) is { } warning)
             SetReminder(warning, TailscaleNode.OpenMachines, () => OpenWebPage(TailscaleNode.Machines));
     }
@@ -519,7 +520,7 @@ public partial class MainWindow
             var button = new Button { Content = action, Style = (Style)FindResource("Quiet"), Padding = new Thickness(12, 5, 12, 5), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12, 0, 0, 0) };
             button.Click += async (_, _) =>
             {
-                if (step.Key == "tailscale") OpenWebPage("https://tailscale.com/download/windows");
+                if (step.Key == "tailscale") OpenWebPage(action == TailscaleNode.OpenMachines ? TailscaleNode.Machines : "https://tailscale.com/download/windows");
                 else if (step.Key == "web" && action == LocalJellyfin.Start && _client is { } client) { button.IsEnabled = false; await StartJellyfinAsync(client); }
                 else if (step.Key == "web" && action == LocalJellyfin.OpenLog) { OpenJellyfinLog(); _ = DescribePhoneAsync(); }
                 else if (step.Key == "keyexpiry") OpenWebPage(TailscaleNode.Machines);

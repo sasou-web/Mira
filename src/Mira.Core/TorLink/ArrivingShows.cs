@@ -58,7 +58,7 @@ public sealed record ArrivingShow(MediaItem? Series, string Name, int? Year, IRe
             if (Paused) return $"{what} · {L("en pause", "paused")}";
             if (Adding) return $"{what} · {L("rangement", "being added")}";
             if (Waiting) return $"{what} · {L("en attente", "waiting")}";
-            if (Away) return $"{what} · {L("Mira fermé là-bas", "Mira closed there")}";
+            if (Away) return $"{what} · {L("Mira déconnecté", "Mira disconnected")}";
             if (Checking) return $"{what} · {L("vérification", "checking")}";
             if (!one) return L($"{what} en route", $"{what} arriving");
             var left = Parts.Select(x => RemoteLines.TimeLeft(x.Download)).Max();
@@ -140,7 +140,7 @@ public sealed record ArrivingSeason(int Season, ArrivingStage Stage, int Percent
                 case ArrivingStage.Paused: return (L("En pause", "Paused"), L($"à {Percent} %", $"at {Percent}%"));
                 case ArrivingStage.Failed: return (L("Le téléchargement a échoué", "The download failed"), RemoteLines.Failure(Downloads.Select(x => x.Error).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))));
                 case ArrivingStage.Adding: return (L("Rangement dans ta bibliothèque…", "Adding to your library…"), "");
-                case ArrivingStage.Away: return (L("Mira est fermé sur le PC serveur", "Mira is closed on the server PC"), Pill);
+                case ArrivingStage.Away: return (L("Mira est déconnecté sur le PC serveur", "Mira is disconnected on the server PC"), Pill);
             }
             var active = Downloads.Where(x => ArrivingShows.StageOf(x) == ArrivingStage.Downloading).ToList();
             var left = active.Select(RemoteLines.TimeLeft).Max();

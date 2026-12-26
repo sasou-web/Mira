@@ -364,6 +364,38 @@ public static class QBittorrentDownloads
     }
 
     /// <summary>
+    /// Where a new download goes: a folder of its own in <paramref name="folder"/>, named by the start of its hash. Two
+    /// different downloads whose files have the same names shared one before, and the second wrote over the first's, down to
+    /// the episode already in the library (a hard link: the same file, 2026-12-26). How it is placed does not change: that
+    /// reads the paths inside the download.
+    /// </summary>
+    public static string FolderFor(string folder, string? hash) =>
+        hash?.ToLowerInvariant() is { Length: >= OwnFolder } name && name.All(char.IsAsciiHexDigitLower) ? Path.Combine(folder, name[..OwnFolder]) : folder;
+
+    private const int OwnFolder = 8;
+
+    /// <summary>
+    /// The folders of downloads that went (<see cref="FolderFor"/>), left empty by qBittorrent, removed from
+    /// <paramref name="folder"/>: only empty ones, never one of a download it still has (<paramref name="hashes"/>).
+    /// </summary>
+    public static void RemoveLeftFolders(string folder, IEnumerable<string> hashes)
+    {
+        var kept = hashes.Select(x => Path.GetFileName(FolderFor(folder, x))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var left in Directory.EnumerateDirectories(folder).ToList())
+            {
+                var name = Path.GetFileName(left);
+                if (name.Length != OwnFolder || !name.All(char.IsAsciiHexDigitLower) || kept.Contains(name)) continue;
+                // Not empty: refused by the system, and kept.
+                try { Directory.Delete(left, recursive: false); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+    }
+
+    /// <summary>
     /// What Mira does with a failed download, from what it saw before (<paramref name="waiting"/>: its drive was found
     /// unplugged): « wait » while the drive is still away, « recheck » once it is back (qBittorrent checks what it has,
     /// then goes on), nothing for a failure Mira didn't see start with an unplugged drive (files deleted, another error).

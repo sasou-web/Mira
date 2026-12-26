@@ -28,7 +28,22 @@ public sealed record JellyfinServerPackage(string Version, Uri Url, string Sha25
 /// </summary>
 public sealed record MediaFolders(string Root, string Movies, string Series, string Anime)
 {
-    public static string DefaultRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Jellyfin");
+    /// <summary>
+    /// The folder proposed: in this account's Videos, or in the profile's own « Videos » when OneDrive backs Videos up
+    /// (Windows 11 does it by itself for some new PCs): films there would go up to OneDrive, fill it, then leave the disk.
+    /// </summary>
+    public static string DefaultRoot => Default(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+    public static string Default(string videos, string profile) =>
+        Path.Combine(profile.Length > 0 && (videos.Length == 0 || InOneDrive(videos)) ? Path.Combine(profile, "Videos") : videos, "Jellyfin");
+    /// <summary>OneDrive's folders on this PC (the person's, their work's).</summary>
+    private static IEnumerable<string> OneDrives => new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" }.Select(Environment.GetEnvironmentVariable).OfType<string>()
+        .Select(x => x.Trim()).Where(x => Path.IsPathFullyQualified(x)).Select(x => Path.TrimEndingDirectorySeparator(Path.GetFullPath(x)));
+    /// <summary>OneDrive's folder, or anything in it.</summary>
+    public static bool InOneDrive(string folder)
+    {
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        return OneDrives.Any(x => full.StartsWith(x + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+    }
     public static MediaFolders Under(string root)
     {
         var full = Path.GetFullPath(root.Trim());
@@ -39,8 +54,8 @@ public sealed record MediaFolders(string Root, string Movies, string Series, str
     /// <summary>
     /// Why <paramref name="root"/> cannot hold the media folders, or null. Jellyfin's service is given read access to
     /// Films, Séries and Animes only (<see cref="AllowJellyfinService"/>); still, never a drive, a profile's own folder
-    /// (or the folder of all profiles), Documents, the Desktop, OneDrive's own folder or a system folder: a library made
-    /// there would sit among everything else.
+    /// (or the folder of all profiles), Documents, the Desktop or a system folder: a library made there would sit among
+    /// everything else. Nor any folder in OneDrive, which would send every film to the cloud and take it off the disk.
     /// </summary>
     public static string? Refusal(string root)
     {
@@ -50,13 +65,15 @@ public sealed record MediaFolders(string Root, string Movies, string Series, str
         if (Path.TrimEndingDirectorySeparator(Path.GetPathRoot(full) ?? "").Equals(full, StringComparison.OrdinalIgnoreCase))
             return L($"Choisis un dossier plutôt que tout le disque, par exemple {Path.Combine(Path.GetPathRoot(full)!, "Vidéos")}.",
                 $"Choose a folder rather than the whole drive, for example {Path.Combine(Path.GetPathRoot(full)!, "Videos")}.");
+        if (InOneDrive(full))
+            return L($"Ce dossier est dans OneDrive : tes films partiraient en ligne et le rempliraient. Choisis un dossier ailleurs, par exemple {DefaultRoot}.",
+                $"That folder is in OneDrive: your movies would go online and fill it up. Choose a folder elsewhere, for example {DefaultRoot}.");
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var profiles = profile.Length > 0 ? Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(profile)) : null;
         var reserved = new[] { Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86,
             Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.CommonDocuments,
             Environment.SpecialFolder.CommonDesktopDirectory }
             .Select(Environment.GetFolderPath)
-            .Concat(new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" }.Select(Environment.GetEnvironmentVariable).OfType<string>())
             .Append(profiles ?? "").Where(x => x.Length > 0).Select(Path.TrimEndingDirectorySeparator);
         var refused = reserved.Any(x => x.Equals(full, StringComparison.OrdinalIgnoreCase))
             // Another account's folder, or Public: a profile of this PC.
