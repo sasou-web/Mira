@@ -28,7 +28,8 @@ public sealed partial class MainWindow
     /// </summary>
     public void OpenSheet(string? help = null)
     {
-        if (Session is null || InParty) return;
+        // A card or « Who's watching? » in front (⌘, and ⌘/ come from the menu bar): the window would open behind it.
+        if (Session is null || InParty || Covered) return;
         if (Watching && Player is { } player) player.SetMini(true);
         if (Current is SettingsPage open) { if (help is null) open.ShowSettingsSide(); else open.ShowHelp(help); return; }
         EndSlide(turn: false);

@@ -392,6 +392,10 @@ public sealed partial class MainWindow
     {
         if (_home is not { } home || _familyBusy) return;
         _familyBusy = true; _family?.PinError(null);
+        // Held until the profile's session is open, not until its Home has loaded: that one already shows, from this Mac's
+        // copy, and choosing another profile did nothing, without a word. Let go once: another opening may hold it since.
+        var held = true;
+        void LetGo() { if (!held) return; held = false; _familyBusy = false; Busy(null); }
         Busy(L($"Ouverture du profil {profile.Name}…", $"Opening {profile.Name}’s profile…"));
         try
         {
@@ -407,7 +411,7 @@ public sealed partial class MainWindow
             await Task.Run(() => Profile.SaveConnection(connection));
             _pinFromMenu = false;
             HideFamily();
-            await ActivateAsync(connection, _handler);
+            await ActivateAsync(connection, _handler, onOpened: LetGo);
             // Signed in with an account of its own before: that session ends on its Jellyfin, nothing here could revoke it later.
             if (previous is not null && !previous.DeviceId.StartsWith(FamilyDevicePrefix, StringComparison.Ordinal) && (previous.Server != connection.Server || previous.UserId != connection.UserId))
                 _ = EndReplacedSessionAsync(previous);
@@ -424,7 +428,7 @@ public sealed partial class MainWindow
             }
         }
         catch (Exception ex) when (Errors.Expected(ex)) { FamilyFailed(HomeText.Unreachable(home.Name)); }
-        finally { _familyBusy = false; Busy(null); }
+        finally { LetGo(); }
     }
 
     /// <summary>The session of this Mac's own account, replaced by a profile's: ended on its Jellyfin. Never throws.</summary>
@@ -480,6 +484,7 @@ public sealed partial class MainWindow
     private void OpenHomeLink(string text)
     {
         if (HomeLink.Read(text) is not { } link) { Notice(HomeText.LinkBroken, tone: NoticeTone.Error); return; }
+        ShrinkFilm();
         if (link.Friend) { OpenFriendLink(link); return; }
         // Already in this home: its hall, and this link's card once it says this Mac is no longer in it.
         if (_home is { } home && link.Of(home)) { ShowHall(); _ = RefreshHallAsync(link); return; }

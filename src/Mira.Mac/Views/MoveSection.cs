@@ -39,7 +39,7 @@ public sealed class MoveSection
     private static TextBlock Note(string text, bool problem = false, double top = 10) => new() { Text = text, FontSize = 12, LineHeight = 18, Foreground = problem ? Ui.Danger : Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, top, 0, 0), IsVisible = text.Length > 0 };
     private static TextBlock Caption(string text, double top = 0) => new() { Text = text, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary, Margin = new Thickness(0, top, 0, 8) };
     private static void Say(TextBlock note, string text, bool problem) { note.Text = text; note.Foreground = problem ? Ui.Danger : Ui.Muted; note.IsVisible = text.Length > 0; }
-    private static string List(IReadOnlyList<string> names) => string.Join(", ", names.Take(5)) + (names.Count > 5 ? L($" et {names.Count - 5} autres", $" and {names.Count - 5} more") : "");
+    private static string List(IReadOnlyList<string> names) => string.Join(", ", names.Take(5)) + (names.Count > 5 ? L(" et ", " and ") + Count(names.Count - 5, "autre", "autres", "more", "more") : "");
 
     private async Task MoveAsync()
     {

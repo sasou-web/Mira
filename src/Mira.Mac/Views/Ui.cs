@@ -211,12 +211,13 @@ public static class Ui
     /// Loads <paramref name="load"/>'s image into <paramref name="image"/> once it first comes into view. Avalonia works out
     /// where each card waiting for it lies at every layout pass (each frame of a scroll): a card listens only until its
     /// image is asked, and only while its page shows (a page kept hidden behind another one waits). An image that did not
-    /// come (Jellyfin away a moment, the Mac waking up) is asked once more a few seconds later, then again each time its
-    /// page shows: never in a loop, and never left blurred until Mira is opened again (M1-2).
+    /// come (Jellyfin away a moment, the Mac waking up) is asked once more a few seconds later, then each time Jellyfin
+    /// answers a page (<see cref="RetryMissedImages"/>) and each time its own page shows: never in a loop, and never left
+    /// blurred until Mira is opened again (M1-2).
     /// </summary>
     public static void LoadWhenVisible(Control host, Image image, Func<Task<Bitmap?>> load)
     {
-        var started = false; var listening = false; var shown = false; var retried = false;
+        var started = false; var listening = false; var shown = false; var retried = false; var missed = false;
         void Seen(object? sender, EffectiveViewportChangedEventArgs e)
         {
             if (started || e.EffectiveViewport.Width <= 0 || e.EffectiveViewport.Height <= 0 || !e.EffectiveViewport.Intersects(new Rect(host.Bounds.Size))) return;
@@ -238,16 +239,23 @@ public static class Ui
             if (bitmap is null)
             {
                 // Listened to again when the page shows next; meanwhile one more try, if the card still shows then.
-                started = false;
+                started = false; Missed(true);
                 if (!retried) { retried = true; DispatcherTimer.RunOnce(() => { if (shown && !started) { started = true; Listen(false); _ = SetAsync(); } }, TimeSpan.FromSeconds(5)); }
                 return;
             }
+            Missed(false);
             image.Source = bitmap; image.Opacity = 1;
         }
+        // Waiting for Jellyfin to answer again, only while its page shows (it is asked again anyway as the page comes back).
+        void Missed(bool on) { on &= shown; if (on == missed) return; missed = on; if (on) MissedImages += Again; else MissedImages -= Again; }
+        void Again() { if (!shown || started) return; started = true; Listen(false); _ = SetAsync(); }
         image.Opacity = 0;
         image.Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }];
-        Page.WhileShown(host, on => { shown = on; if (on) retried = false; Listen(on); });
+        Page.WhileShown(host, on => { shown = on; if (on) retried = false; else Missed(false); Listen(on); });
     }
+    private static event Action? MissedImages;
+    /// <summary>Jellyfin answers again: the pictures on screen that did not come are asked once more, as Windows' RetryMissedArtwork.</summary>
+    public static void RetryMissedImages() => MissedImages?.Invoke();
 
     /// <summary>
     /// <paramref name="panel"/>'s children made <paramref name="wanted"/>, touching as little as it can: nothing when they
@@ -523,7 +531,7 @@ public static class Cards
         var caption = Ui.Column(2,
             // Two lines at most, the year and kind right under them; the box keeps two lines' room, so the cards of a grid
             // stay in line without leaving a one-line title's details a line below (as on Windows, 2026-11-14).
-            new TextBlock { Text = number is null ? item.DisplayTitle : $"{number}  {item.DisplayTitle}", FontSize = 16, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 2, LineHeight = 22, MaxHeight = 44 },
+            new ClampedText { Text = number is null ? item.DisplayTitle : $"{number}  {item.DisplayTitle}", FontSize = 16, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 2, LineHeight = 22, MaxHeight = 44 },
             new TextBlock { Text = line ?? (item.Shelf is { } shelf ? CollectionShelf.CardLine(shelf.Count) : Caption(item)), FontSize = 12, Margin = new Thickness(0, 5, 0, 0), Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 });
         // Windows' card (MediaCard): the title in 15 ExtraBold on two lines of 21, the details in 12, 7 below it.
         caption.Height = 42 + 2 + 5 + 17;
@@ -575,7 +583,7 @@ public static class Cards
         var face = new Grid { Margin = new Thickness(12), IsHitTestVisible = false };
         if (coming is not null) face.Children.Add(new TextBlock { Text = Mira.Core.TorLink.ReleaseRanking.QualityLine(Mira.Core.TorLink.ReleaseRanking.Parse(coming.Name)), FontSize = 11, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 64, 0) });
         var bottom = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = coming is null ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 48, 8) };
-        bottom.Children.Add(new TextBlock { Text = item.DisplayTitle, FontSize = 18, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap, LineHeight = 22, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis });
+        bottom.Children.Add(new ClampedText { Text = item.DisplayTitle, FontSize = 18, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap, LineHeight = 22, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis });
         if (item.ProductionYear is { } year) bottom.Children.Add(new TextBlock { Text = year.ToString(Lang.Culture), FontSize = 12, Foreground = Ui.TextSecondary, Margin = new Thickness(0, 4, 0, 0) });
         face.Children.Add(bottom);
         return face;
@@ -698,10 +706,11 @@ public static class Cards
         };
         var body = new StackPanel { Spacing = 10, Width = size < 88 ? 104 : 112 };
         body.Children.Add(circle);
-        body.Children.Add(new TextBlock { Text = person.Name, FontSize = 13, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
+        body.Children.Add(new ClampedText { Text = person.Name, FontSize = 13, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
         if (role?.Trim() is { Length: > 0 } part)
             body.Children.Add(new TextBlock { Text = part, FontSize = 12, FontWeight = FontWeight.Normal, Foreground = Ui.Muted, TextAlignment = TextAlignment.Center, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, -8, 0, 0) });
-        var button = new Button { Content = body, Classes = { "card" } };
+        // Hung from the top, as on Windows: centred (a button's own), each face stood at another height with its name's lines.
+        var button = new Button { Content = body, Classes = { "card" }, VerticalAlignment = VerticalAlignment.Top };
         Hover(button, ring, [face]);
         button.Click += (_, _) => open(person);
         Avalonia.Automation.AutomationProperties.SetName(button, person.Name);
@@ -728,7 +737,7 @@ public static class Cards
             Children =
             {
                 new Icon(wide ? "play" : "film", 30) { Foreground = Ui.Glyph, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 15) },
-                new TextBlock { Text = item.DisplayTitle, FontSize = 13, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis }
+                new ClampedText { Text = item.DisplayTitle, FontSize = 13, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis }
             }
         };
     }

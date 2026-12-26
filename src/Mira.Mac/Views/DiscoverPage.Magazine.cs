@@ -239,11 +239,11 @@ public sealed partial class DiscoverPage
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 640, Margin = new Thickness(32, 0, 32, 32) };
         var kicker = Ui.Row(8, new Icon { Kind = "compass", Width = 15, Height = 15, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center }, Kicker(Magazine.PickKicker + "  ·  " + pick.Why));
         words.Children.Add(kicker);
-        words.Children.Add(new TextBlock { Text = title.Name, FontSize = 56, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 12, 0, 12) });
+        words.Children.Add(new ClampedText { Text = title.Name, FontSize = 56, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 12, 0, 12) });
         var facts = new TextBlock { Text = Discovery.Facts(title, null, Today), FontSize = 14, Foreground = Ui.TextSecondary, TextTrimming = TextTrimming.CharacterEllipsis };
         words.Children.Add(facts);
         if (title.Overview is { Length: > 0 } overview)
-            words.Children.Add(new TextBlock { Text = overview, FontSize = 16, LineHeight = 24, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 12, 0, 0), MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left });
+            words.Children.Add(new ClampedText { Text = overview, FontSize = 16, LineHeight = 24, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 12, 0, 0), MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left });
         DiscoverDetail? detail = null;
         var get = Ui.Action(L("Obtenir", "Get"), "download", "primary", () => { if (_downloader) Shell.SearchDownloads(Discovery.Query(title)); });
         get.IsVisible = !title.Coming(Today) && Shell.Offers("downloads") && _downloader;
@@ -258,7 +258,8 @@ public sealed partial class DiscoverPage
             var row = _page?.Rows.FirstOrDefault(r => r.Titles.Any(x => x.Key == title.Key));
             OpenFrom(title, row?.Title ?? pick.Why, row?.Why ?? "", row?.Titles ?? [title]);
         });
-        var actions = Ui.Row(12, get, watch, trailer, more); actions.Margin = new Thickness(0, 24, 0, 0);
+        // On a second line where the card is too narrow for them all, as on Windows: a line of its own overflowed it.
+        var actions = new WrapPanel { ItemSpacing = 12, LineSpacing = 12, Margin = new Thickness(0, 24, 0, 0), Children = { get, watch, trailer, more } };
         words.Children.Add(actions);
         _pickGet = get; _pickTrailer = trailer; _pickName = title.Name;
         var root = new Grid { Height = Lead, Children = { frame, words } };

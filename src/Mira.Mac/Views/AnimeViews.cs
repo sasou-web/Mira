@@ -102,7 +102,7 @@ public static class AnimeUi
     {
         var name = card.Title.Name;
         var image = new Image { Stretch = Stretch.UniformToFill };
-        var placeholder = new TextBlock { Text = name, FontSize = 13, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16) };
+        var placeholder = new ClampedText { Text = name, FontSize = 13, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16) };
         var frame = new Grid { ClipToBounds = true, Children = { placeholder, image } };
         if (MyList.Share(card) is > 0 and < 1 and var share) frame.Children.Add(new ProgressLine { Value = share, Height = 4, Margin = new Thickness(8, 0, 8, 8), VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false });
         var ring = Cards.Ring(Ui.RadiusCard.TopLeft); frame.Children.Add(ring);

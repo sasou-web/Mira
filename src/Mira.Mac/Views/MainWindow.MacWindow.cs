@@ -38,6 +38,7 @@ public sealed partial class MainWindow
         _wasAway = Away;
         foreach (var page in this.GetVisualDescendants().OfType<Page>().ToList()) page.Recheck();
         if (!Away && _refreshOnReturn) { _refreshOnReturn = false; _ = RefreshPagesAsync(fromServer: true); }
+        if (!Away && _whenSeen is { } waiting) { _whenSeen = null; waiting(); }
     }
     private void WatchPresence() => PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) PresenceChanged(); };
 
