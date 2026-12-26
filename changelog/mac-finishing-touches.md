@@ -1,0 +1,17 @@
+- **Mira gives its memory back (Mac)**: each time you opened Settings or Help, or switched profiles, Mira kept everything it had shown until you quit it. Left open for days, it grew and grew. It now lets go of what you closed.
+- **The mini player says what plays (Mac)**: it kept the name of the episode before, had no name at all when you shrank it as a film opened, and its “Next episode” button stayed there once the next one was starting.
+- **X leaves picture in picture alone (Mac)**: pressed in Mira's window, X stopped the film playing in its small window.
+- **Between two episodes, together (Mac)**: the screen stayed black, with nothing to say the next one was on its way. The waiting wheel now shows.
+- **Long titles end with “…” (Mac)**: a title or a summary too long for its two lines stopped in the middle of a sentence.
+- **Movies and Shows say when Jellyfin isn't answering (Mac)**: a genre, a year or a search left the former titles on screen, or an empty page without a word.
+- **Pictures come back by themselves (Mac)**: the posters asked for while Jellyfin was away stayed gray until you left the page.
+- **“Watched” stays watched (Mac)**: ♥ then ✓ clicked quickly on a title's page could undo one of them, and an episode you had just watched kept its old state in Search.
+- **Signed out for good (Mac)**: “Offline” stayed on the sign-in page with a button that did nothing, and your profile's menu could show the entries of the account before, or lack yours.
+- **Opened before Jellyfin (Mac)**: with Mira started first, “Add to a collection…” and your picture were missing until you opened it again. They come as soon as Jellyfin answers.
+- **Another profile at once (Mac)**: choosing a profile while the Home of the one before was still loading did nothing.
+- **Nothing moves behind a card (Mac)**: with a card open over a page, two fingers back changed the page behind it, and ⌘, or ⌘/ opened Settings or Help under it. Back now closes the card first.
+- **Escape closes a party's question (Mac)**: opened from a friend's link, it could only be closed with its button.
+- **The menu bar follows you (Mac)**: on the sign-in page, Settings, Keyboard Shortcuts and the pages looked available and did nothing. They are grayed out until you are in.
+- **“Up to date” only when you are (Mac)**: Settings said so in green while a version was waiting for you to install it by hand.
+- **Small windows, small things (Mac)**: the keyboard shortcuts no longer run over each other, Discover's buttons stay in their card, the cast's portraits line up, “This month” and “This year” keep their place in your recap, Home without its big picture no longer starts stuck to the top, and the bottom of the letters shows again in the player's keyboard help.
+- **VoiceOver says the right thing (Mac)**: in the menu of a favorite show, “Remove show from favorites” was read “Add show to favorites”.

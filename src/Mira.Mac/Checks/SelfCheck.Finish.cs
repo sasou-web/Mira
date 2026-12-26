@@ -130,12 +130,18 @@ public static partial class SelfCheck
         // A logo all black, as Jellyfin has for some films: read on the banner's black veils.
         var black = Logo();
         mock.Instead = (path, _) => path.Contains("/Images/Logo") ? new(HttpStatusCode.OK) { Content = new ByteArrayContent(black) } : null;
-        mock.Rewrite = (_, json) => json.Replace("\"ImageTags\":{\"Primary\":\"pmovie-1\"}", "\"ImageTags\":{\"Primary\":\"pmovie-1\",\"Logo\":\"black\"}");
+        mock.Rewrite = (_, json) => json.Replace("\"ImageTags\":{\"Primary\":\"pmovie-1\"}", "\"ImageTags\":{\"Primary\":\"pmovie-1\",\"Logo\":\"black\"}").Replace("\"ImageTags\":{\"Primary\":\"pseries-1\"}", "\"ImageTags\":{\"Primary\":\"pseries-1\",\"Logo\":\"black\"}");
         await window.RefreshPagesAsync(); var film = await window.Session!.Client.ItemAsync("movie-1");
         home.ShowTitleForCheck(film);
         await Until(() => home.FrontForCheck.Name is Image, 5); await Task.Delay(300); capture(window, output, "29-finish-black-logo");
         var lit = home.FrontForCheck.Name is Image { Source: Bitmap logo } ? Brightest(logo) : -1;
         check(film.ImageTags.ContainsKey("Logo") && lit > 90, "accueil : un logo noir se lit sur la bannière", $"clarté {lit}");
+        window.Open(await window.Session.Client.ItemAsync("series-1"));
+        Bitmap? Shown() => window.Current is DetailPage page ? page.GetVisualDescendants().OfType<Image>().FirstOrDefault(x => AutomationProperties.GetName(x) == "Petite série")?.Source as Bitmap : null;
+        await Until(() => Shown() is not null, 5); await Task.Delay(300); capture(window, output, "29-finish-black-logo-series");
+        lit = Shown() is { } own ? Brightest(own) : -1;
+        check(lit > 90, "fiche d’une série : un logo noir se lit sur son image", $"clarté {lit}");
+        window.Back(); await Until(() => window.Current == home, 5);
         mock.Instead = null; mock.Rewrite = null; await window.RefreshPagesAsync();
     }
     private static byte[] Logo()
