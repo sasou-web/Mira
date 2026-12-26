@@ -52,6 +52,8 @@ public partial class MainWindow
 
     private async void DiscoverNav_Click(object sender, RoutedEventArgs e)
     {
+        // Under a title of the library opened from « My list »: back to the page, where it was.
+        if (DiscoverOpen && Covered(DiscoverOverlay)) { if (_discoverTitle is null) _discoverOffset = DiscoverScroll.VerticalOffset; await ShowDiscoverAsync(); return; }
         // Already there: back to the page's top, from a film too.
         if (DiscoverOpen && SurpriseOpen) { await CloseSurpriseAsync(); return; }
         if (DiscoverOpen) { if (_discoverTitle is not null) await BackToDiscoverAsync(); else SmoothScroll.ToTop(DiscoverScroll); return; }
@@ -71,9 +73,10 @@ public partial class MainWindow
         var comes = ShowFullPage(DiscoverOverlay);
         UpdateNavigation(); UpdateHeroClock();
         var load = Task.CompletedTask;
-        if (MyListShown) { RenderDiscover(); if (_discover is not { } kept || !ReferenceEquals(kept.Client, client) || DateTimeOffset.UtcNow - kept.At >= DiscoverAge) load = LoadDiscoverAsync(client); }
-        else if (_discover is { } known && ReferenceEquals(known.Client, client) && DateTimeOffset.UtcNow - known.At < DiscoverAge) RenderDiscover();
-        else load = LoadDiscoverAsync(client);
+        // What is known of it at once, read again behind when it is old: never the film left open there last time.
+        var read = _discover is { } known && ReferenceEquals(known.Client, client) ? known.At : (DateTimeOffset?)null;
+        if (MyListShown || read is not null) RenderDiscover();
+        if (read is not { } at || DateTimeOffset.UtcNow - at >= DiscoverAge) load = LoadDiscoverAsync(client);
         if (comes) RaiseFullPage(DiscoverOverlay, DiscoverScroll, DiscoverRows.Children.OfType<FrameworkElement>().Append(DiscoverState).Where(x => x.Visibility == Visibility.Visible));
         await load;
     }
@@ -82,7 +85,8 @@ public partial class MainWindow
     private async Task LoadDiscoverAsync(JellyfinClient client)
     {
         var version = ++_discoverVersion; var ct = _connectionLifetime.Token;
-        if (_discover is not { } shown || !ReferenceEquals(shown.Client, client)) ShowDiscoverLoading();
+        var kept = _discover is { } shown && ReferenceEquals(shown.Client, client);
+        if (!kept) ShowDiscoverLoading();
         try
         {
             var page = await DiscoverLoader.LoadAsync(client, DiscoverToday, ct);
@@ -92,12 +96,20 @@ public partial class MainWindow
             _discover = (client, page, DateTimeOffset.UtcNow);
             // Left meanwhile: built when it is opened again, never behind the page looked at (ogsas, 2026-12-25: « I go to
             // Discover and change tab at once, a small hitch »; its hundred cards held the next tab still, 266 ms in CI).
-            if (_discoverTitle is null && DiscoverOpen) { if (MyListShown) ShowDiscoverHead(page); else RenderDiscover(); }
+            if (_discoverTitle is null && DiscoverOpen)
+            {
+                if (MyListShown) ShowDiscoverHead(page);
+                // Read again behind the page looked at: it stays where it was scrolled to.
+                else { if (kept) _discoverOffset = DiscoverScroll.VerticalOffset; RenderDiscover(); }
+            }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        // The page on screen stays when it could not be read again (as on the Mac), a film opened from it too: TMDB or
+        // Jellyfin is asked again at the next visit. Only an extension too old takes its place.
+        catch (Exception ex) when (kept && (ex is DiscoverException { Problem: not DiscoverProblem.OldExtension } || IsExpected(ex))) { }
         catch (DiscoverException ex)
         {
-            if (version != _discoverVersion) return;
+            if (version != _discoverVersion || _discoverTitle is not null) return;
             var (title, text) = DiscoverLoader.Words(ex.Problem);
             ShowDiscoverState(ex.Problem == DiscoverProblem.OldExtension ? "refresh" : "warning", title, text, retry: ex.Problem == DiscoverProblem.Unreachable);
         }

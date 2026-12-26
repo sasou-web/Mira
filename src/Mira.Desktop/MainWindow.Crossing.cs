@@ -29,6 +29,8 @@ public partial class MainWindow
     private FrameworkElement[] FullPages => [TorLinkOverlay, ShelfOverlay, DiscoverOverlay, DetailOverlay];
     /// <summary>The full page that hides everything under it now, if any; one still coming in or already fading does not.</summary>
     private FrameworkElement? FullPageShown => FullPages.LastOrDefault(x => x.IsVisible && x.Opacity >= .995);
+    /// <summary>Another full page (a title's, a collection's) is open over <paramref name="page"/>, whose button in the rail then leads back to it.</summary>
+    private bool Covered(FrameworkElement page) => FullPages.SkipWhile(x => x != page).Skip(1).Any(Shown);
     /// <summary>The pages hidden under <paramref name="over"/> gone at once: fading, they would show once it goes.</summary>
     private void HideFullPagesUnder(FrameworkElement? over)
     {

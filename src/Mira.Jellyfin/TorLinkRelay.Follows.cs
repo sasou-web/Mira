@@ -239,9 +239,7 @@ public sealed partial class TorLinkRelay
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_followsFile)!);
-            var next = _followsFile + ".next";
-            File.WriteAllText(next, JsonSerializer.Serialize(new FollowStore { Follows = _follows }, FollowsJson));
-            File.Move(next, _followsFile, true);
+            WholeFile.Write(_followsFile, JsonSerializer.SerializeToUtf8Bytes(new FollowStore { Follows = _follows }, FollowsJson), ".next");
         }
         // Kept in memory until the next change: a restart of Jellyfin would forget it.
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }

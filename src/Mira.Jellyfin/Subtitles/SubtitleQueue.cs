@@ -208,9 +208,7 @@ public sealed class SubtitleQueue
         if (_file is null) return;
         try
         {
-            var temp = _file + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(_waits, Json));
-            File.Move(temp, _file, true);
+            WholeFile.Write(_file, JsonSerializer.Serialize(_waits, Json));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

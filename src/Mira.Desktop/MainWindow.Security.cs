@@ -121,7 +121,7 @@ public partial class MainWindow
             };
         }
         yield return SettingCard("",
-            new SettingFold { Key = "accounts", State = L($"{report.Accounts.Count - weak} sur {report.Accounts.Count} protégés", $"{report.Accounts.Count - weak} of {report.Accounts.Count} protected"), Dot = weak > 0 ? Palette.Get("Warning") : null, Content = SettingInside(report.Accounts.Select(SecurityAccountRow)) },
+            new SettingFold { Key = "accounts", State = SecurityText.ProtectedOf(report.Accounts.Count - weak, report.Accounts.Count), Dot = weak > 0 ? Palette.Get("Warning") : null, Content = SettingInside(report.Accounts.Select(SecurityAccountRow)) },
             new SettingFold
             {
                 Key = "connected-devices", State = report.Devices.Count.ToString(Lang.Culture), Dot = stale ? Palette.Get("Warning") : null,

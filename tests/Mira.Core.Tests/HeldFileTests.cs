@@ -2,6 +2,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using Mira.Core;
 using Mira.Core.Subtitles;
 using Mira.Jellyfin;
@@ -18,6 +19,12 @@ internal static class HeldFileTests
 
     /// <summary>A file of the extension: written sound, opened then changed as Jellyfin would, and whether what it held is there.</summary>
     private sealed record Kept(string Name, Action<string> Write, Action<string> OpenAndChange, Func<string, bool> Sound);
+
+    /// <summary>A file that says when it is flushed to the disk, not only to Windows' memory.</summary>
+    private sealed class Watched(string path, FileStreamOptions options, Action<long> flushed) : FileStream(path, options)
+    {
+        public override void Flush(bool flushToDisk) { base.Flush(flushToDisk); if (flushToDisk) flushed(Length); }
+    }
 
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-21T20:00:00Z");
 
@@ -134,6 +141,77 @@ internal static class HeldFileTests
                 kept.OpenAndChange(file);
                 Assert(Directory.GetFiles(root, kept.Name + ".bad-*") is [var bad] && File.ReadAllText(bad) == "{ \"password\": ", kept.Name + ": put aside");
             }
+            return Task.CompletedTask;
+        });
+
+        // Never written by Mira: a file changed by hand, or half brought back. One of them stopped every request to Jellyfin.
+        await Test("Fichiers de l’extension : une liste ou un élément « null », mis de côté, sans rien arrêter", () =>
+        {
+            var root = Path.Combine(run.Root, "null-files"); Directory.CreateDirectory(root);
+            var opened = new Dictionary<string, Action<string>>
+            {
+                ["Mira.invites.json"] = f => new GuestInvites(f, () => Now).All(), ["Mira.home.json"] = f => Assert(!new HomeFamily(f, () => Now, 1000).On, "A home open"),
+                ["Mira.home-tailnet.json"] = f => Assert(new HomeTailnet(f, () => Now).Client is null, "A client"), ["Mira.friends.json"] = f => Assert(new FriendInvites(f, () => Now).Invites().Count == 0, "An invitation"),
+            };
+            var wrong = new List<string>();
+            foreach (var (name, text) in new[]
+            {
+                ("Mira.invites.json", """{"invites":null}"""), ("Mira.invites.json", """{"invites":[null]}"""), ("Mira.invites.json", """{"parties":null}"""), ("Mira.invites.json", """{"parties":[null]}"""),
+                ("Mira.invites.json", """{"gone":null}"""), ("Mira.invites.json", """{"goneTokens":null}"""),
+                ("Mira.home.json", """{"profiles":null}"""), ("Mira.home.json", """{"profiles":[null]}"""), ("Mira.home.json", """{"devices":null}"""), ("Mira.home.json", """{"devices":[null]}"""), ("Mira.home.json", """{"downloaders":null}"""),
+                ("Mira.home-tailnet.json", """{"leaving":null}"""),
+                ("Mira.friends.json", """{"invites":null}"""), ("Mira.friends.json", """{"invites":[null]}"""), ("Mira.friends.json", """{"devices":null}"""), ("Mira.friends.json", """{"devices":[null]}"""),
+            })
+            {
+                var file = Path.Combine(root, name); File.WriteAllText(file, text);
+                try
+                {
+                    opened[name](file);
+                    if (Directory.GetFiles(root, name + ".bad-*") is not [var bad] || File.ReadAllText(bad) != text) wrong.Add($"{name} {text}: not put aside");
+                }
+                catch (NullReferenceException) { wrong.Add($"{name} {text}: thrown"); }
+                catch (ArgumentNullException) { wrong.Add($"{name} {text}: thrown"); }
+                foreach (var left in Directory.GetFiles(root)) File.Delete(left);
+            }
+            Assert(wrong.Count == 0, string.Join(", ", wrong));
+
+            // What such a file of links still says is kept to clean up, as for a damaged one.
+            var links = Path.Combine(root, "Mira.invites.json"); File.WriteAllText(links, "{\"invites\":[null,{\"id\":\"a\",\"userId\":\"" + Item + "\",\"code\":\"x\"}]}");
+            Assert(new GuestInvites(links, () => Now).All().Count == 0 && File.ReadAllText(links).Contains(Item, StringComparison.Ordinal), "The guest's account still to delete: " + File.ReadAllText(links));
+            return Task.CompletedTask;
+        });
+
+        await Test("Réglages : le choix habituel partout où le fichier dit « null », sans fermer Mira", () =>
+        {
+            var settings = JsonSerializer.Deserialize<PlayerSettings>("""{"Volume":45,"Language":null,"AudioLanguage":null,"ChoicesOf":null,"OfflineFolders":[null,"D:\\Films"],"SecurityQuiet":null,"Discord":null,"WindowX":null}""", Json.Options)!;
+            settings.FillMissing();
+            Assert(settings is { Volume: 45, Language: "", ChoicesOf: "", WindowX: null, Discord: not null, SecurityQuiet.Count: 0 } && settings.AudioLanguage == new PlayerSettings().AudioLanguage, "Usual choices, the others kept");
+            Assert(settings.OfflineFolders.SequenceEqual(["D:\\Films"]), "Nothing in a list");
+            foreach (var choice in typeof(PlayerSettings).GetProperties().Where(x => x.CanWrite && x.GetValue(new PlayerSettings()) is not null)) Assert(choice.GetValue(settings) is not null, choice.Name);
+            var card = JsonSerializer.Deserialize<PlayerSettings>(JsonSerializer.Serialize(new PlayerSettings(), Json.Options).Replace("\"\"", "null", StringComparison.Ordinal), Json.Options)!;
+            card.Discord.Style = null!; card.FillMissing();
+            Assert(JsonSerializer.Serialize(card, Json.Options) == JsonSerializer.Serialize(new PlayerSettings(), Json.Options), "Every text, the Discord card's too");
+            return Task.CompletedTask;
+        });
+
+        await Test("Fichiers de Mira : sur le disque avant de prendre la place de l’ancien, jamais vides après une coupure de courant", () =>
+        {
+            var root = Path.Combine(run.Root, "whole-files"); Directory.CreateDirectory(root);
+            var file = Path.Combine(root, "settings.json"); File.WriteAllText(file, "before");
+            var seen = new List<string>();
+            WholeFile.Write(file, "after"u8, open: (path, options) => new Watched(path, options, length => seen.Add($"{Path.GetFileName(path)} {length} {File.ReadAllText(file)}")));
+            Assert(seen is ["settings.json.tmp 5 before"], "Flushed to the disk, whole, before its new name: " + string.Join(", ", seen));
+            Assert(File.ReadAllText(file) == "after" && Directory.GetFiles(root).Length == 1, "Replaced, nothing beside");
+
+            // One that can't be written leaves the old one, and nothing half written beside it.
+            try { WholeFile.Write(file, "lost"u8, open: (path, options) => new Watched(path, options, _ => throw new IOException("Disk full"))); throw new Exception("Not said"); }
+            catch (IOException ex) { Assert(ex.Message == "Disk full", ex.Message); }
+            Assert(File.ReadAllText(file) == "after" && Directory.GetFiles(root).Length == 1, "The old one kept: " + string.Join(", ", Directory.GetFiles(root)));
+
+            // Left by a Mira stopped in the middle: replaced, with this one's rights.
+            File.WriteAllText(file + ".tmp", "half");
+            WholeFile.Write(file, "again"u8, mode: UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            Assert(File.ReadAllText(file) == "again" && (OperatingSystem.IsWindows() || File.GetUnixFileMode(file) == (UnixFileMode.UserRead | UnixFileMode.UserWrite)), "Private from the start");
             return Task.CompletedTask;
         });
 

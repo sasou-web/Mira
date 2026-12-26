@@ -71,7 +71,8 @@ public static class HomeFront
     /// <summary>
     /// The one line under the name: « 2004 · 1 hr 59 min · Fantasy, Animation, Adventure · ★ 8.4 »; a series: how many
     /// seasons for a length; an episode: « S01 · E03 », its length and its series' genres, without the rating (its series'
-    /// is on its page). What is not known is left out.
+    /// is on its page). What is not known is left out. A series given as its own <paramref name="series"/>: its seasons
+    /// counted without the specials (<see cref="JellyfinClient.SeasonCountAsync"/>).
     /// </summary>
     public static IReadOnlyList<string> Facts(MediaItem item, MediaItem? series = null, int genres = 3)
     {
@@ -79,7 +80,7 @@ public static class HomeFront
         var episode = item.Type == "Episode";
         if (episode) { parts.Add($"S{item.ParentIndexNumber ?? 1:00}"); parts.Add($"E{item.IndexNumber ?? 1:00}"); }
         else parts.Add(item.ProductionYear is > 0 and var year ? year.ToString(System.Globalization.CultureInfo.InvariantCulture) : null);
-        parts.Add(item.Type == "Series" ? item.ChildCount is > 0 and var seasons ? Count(seasons, "saison", "saisons", "season", "seasons") : null : item.DurationLabel);
+        parts.Add(item.Type == "Series" ? (series ?? item).ChildCount is > 0 and var seasons ? Count(seasons, "saison", "saisons", "season", "seasons") : null : item.DurationLabel);
         parts.Add(string.Join(", ", (series ?? item).Genres.Select(x => x.Trim()).Where(x => x.Length > 0).Take(genres)));
         if (!episode && item.CommunityRating is { } rating and > 0) parts.Add("★ " + Number(rating, "0.0"));
         return [.. parts.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!)];

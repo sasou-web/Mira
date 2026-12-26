@@ -87,10 +87,10 @@ public static class SeriesFront
         .Append(series.CommunityRating is { } rating and > 0 ? "★ " + Number(rating, "0.0") : "").Append(series.OfficialRating?.Trim() ?? "").Where(x => x.Length > 0));
 
     public static string CopyLabel => L("TES FICHIERS", "YOUR COPY");
-    /// <summary>« 2 seasons · 1080p · 40 GB », under the episodes: how many seasons, the picture of the episode to go on with, all of its files. Null when none is known.</summary>
-    public static string? Copy(MediaItem series, string? picture, string? size)
+    /// <summary>« 2 seasons · 1080p · 40 GB », under the episodes: how many seasons, the picture of the episode to go on with, all of its files. Null when none is known. The seasons are those of its <paramref name="episodes"/> once read, as its pills name them: Jellyfin counts the specials as one more.</summary>
+    public static string? Copy(MediaItem series, string? picture, string? size, IReadOnlyList<MediaItem>? episodes = null)
     {
-        var parts = new[] { series.ChildCount is > 0 and var seasons ? Count(seasons, "saison", "saisons", "season", "seasons") : null, picture, size }.Where(x => !string.IsNullOrEmpty(x)).ToList();
+        var parts = new[] { (episodes is { Count: > 0 } ? EpisodePages.Seasons(episodes) : series.ChildCount) is > 0 and var seasons ? Count(seasons, "saison", "saisons", "season", "seasons") : null, picture, size }.Where(x => !string.IsNullOrEmpty(x)).ToList();
         return parts.Count > 0 ? string.Join("  ·  ", parts) : null;
     }
 

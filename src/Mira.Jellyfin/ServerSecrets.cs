@@ -4,6 +4,7 @@ using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Mira.Core;
 
 namespace Mira.Jellyfin;
 
@@ -87,21 +88,7 @@ public static class ServerSecrets
     public static void Write(string file, string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        var next = file + ".next";
-        File.Delete(next);
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-        if (!OperatingSystem.IsWindows())
-        {
-            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        }
-
-        using (var stream = new FileStream(next, options))
-        using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
-        {
-            writer.Write(text);
-        }
-
-        File.Move(next, file, true);
+        WholeFile.Write(file, Encoding.UTF8.GetBytes(text), ".next", UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
 
     /// <summary>A file written before by anyone's rules made its account's alone (0600), not on Windows. Never throws.</summary>

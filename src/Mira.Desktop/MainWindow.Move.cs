@@ -147,5 +147,5 @@ public partial class MainWindow
     }
 
     /// <summary>The first names of a list, « and 18 more ».</summary>
-    private static string MoveList(IReadOnlyList<string> names) => string.Join(", ", names.Take(5)) + (names.Count > 5 ? L($" et {names.Count - 5} autres", $" and {names.Count - 5} more") : "");
+    private static string MoveList(IReadOnlyList<string> names) => string.Join(", ", names.Take(5)) + (names.Count > 5 ? AndMore(names.Count - 5) : "");
 }

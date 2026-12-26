@@ -56,8 +56,9 @@ public partial class MainWindow
     }
     private void RevealParty()
     {
-        RestoreFromWindows();
-        WelcomeOverlay.Visibility = Visibility.Collapsed;
+        RevealForLink();
+        // « Who's watching? » opened from the menu, over the library: the question would stay behind it.
+        if (_client is not null) _ = HideFamilyAsync();
         if (PartyOverlay.Visibility != Visibility.Visible) Motion.Reveal(PartyOverlay);
     }
     private void ShowParty(PartyStage stage)

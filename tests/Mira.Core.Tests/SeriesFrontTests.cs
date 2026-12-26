@@ -54,6 +54,10 @@ internal static class SeriesFrontTests
                 Lang.Use(Lang.English);
                 Assert(SeriesFront.Facts(series) == "2023 – 2024  ·  Ended  ·  ★ 8.8  ·  FR-12", SeriesFront.Facts(series));
                 Assert(SeriesFront.Copy(series, "1080p", "40 GB") == "2 seasons  ·  1080p  ·  40 GB" && SeriesFront.Copy(series, null, null) == "2 seasons" && SeriesFront.Copy(new MediaItem { Id = "n", Name = "?" }, null, null) is null, "Your copy");
+                // One season and its specials: Jellyfin counts them as a season, their pills don't.
+                MediaItem Of(int? season) => new() { Id = "x" + season, Name = "", Type = "Episode", ParentIndexNumber = season };
+                Assert(SeriesFront.Copy(series, null, null, [Of(1), Of(1), Of(0)]) == "1 season" && SeriesFront.Copy(series, null, null, [Of(null), Of(2), Of(0)]) == "2 seasons", "Specials are no season: " + SeriesFront.Copy(series, null, null, [Of(1), Of(1), Of(0)]));
+                Assert(SeriesFront.Copy(series, null, "40 GB", [Of(0)]) == "40 GB" && SeriesFront.Copy(series, null, null, []) == "2 seasons", "Only specials: no season said; not read yet: Jellyfin's own count");
                 Assert(SeriesFront.PlayTip(episode, now, false) == "The Hero’s Party · " + MediaQuality.EndsAt(episode, now, false) && SeriesFront.PlayTip(episode, now, true) != SeriesFront.PlayTip(episode, now, false) && SeriesFront.PlayTip(null, now, false) is null, "The bubble: " + SeriesFront.PlayTip(episode, now, false));
                 Lang.Use(Lang.French);
                 Assert(SeriesFront.Facts(series) == "2023 – 2024  ·  Terminée  ·  ★ 8,8  ·  FR-12", SeriesFront.Facts(series));

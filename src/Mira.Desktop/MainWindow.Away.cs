@@ -52,7 +52,8 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException)
         {
             if (draw != _awayDraw || !ReferenceEquals(client, _client)) return;
-            _awayKnown = true; _awayRead = _awayReading = null; ShowAway(); return;
+            // Not read: nothing is said of it (AwayFromHome.For), rather than « Only at home for now » over a home that is set up.
+            _awayKnown = false; _awayRead = _awayReading = null; ShowAway(); return;
         }
         if (draw != _awayDraw || !ReferenceEquals(client, _client)) return;
         _awayReading = null;
@@ -61,7 +62,7 @@ public partial class MainWindow
     }
 
     /// <summary>This PC reaches Jellyfin from anywhere by itself: built-in Tailscale signed in, or the Tailscale app here.</summary>
-    private bool YouReachAway => _settings.Tailnet || _tailscaleAppHere;
+    private bool YouReachAway => (_tailnet?.Reaches ?? _settings.Tailnet) || _tailscaleAppHere;
 
     private AwayState AwayNow => AwayFromHome.For(_awayHome, _awayKnown, YouReachAway);
 

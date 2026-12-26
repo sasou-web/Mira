@@ -401,10 +401,11 @@ public partial class MainWindow : Window
         if (!ReferenceEquals(_client, client)) { await sync.DisposeAsync(); client.Dispose(); return; }
         _store = store; OpenChoices(connection.UserId, choices);
         var damaged = _store.DamagedCopy is not null;
-        _catalog.Clear(); _pages.Clear(); _episodes = []; _detail = null; _detailTrail.Clear(); _hero = null; _returnToDetail = null; _seasonThumbs.Clear();
+        _catalog.Clear(); _pages.Clear(); _episodes = []; _detail = null; _detailTrail.Clear(); ForgetHero(pictures: previous?.UserId != connection.UserId); _returnToDetail = null; _seasonThumbs.Clear();
         LibrariesPanel.Children.Clear(); DetailOverlay.Visibility = ShelfOverlay.Visibility = Visibility.Collapsed; _shelfBox = null; _returnToShelf = false; _grouping = null; _groupingAsked = null;
         // Nothing of the previous account in the filters while this one's Jellyfin has not answered yet.
         ForgetLibraryChoices();
+        if (previous?.UserId != connection.UserId) _lives.ForgetPlaces();
         // Never leave the previous account's posters on screen while this one loads.
         _catalog.Loading = true; RenderLibrary(); ForgetKeptCards();
         _images = new ImageCache(_client, _profile.DirectoryPath); FitArtwork(_images); _sync = sync;
@@ -430,7 +431,7 @@ public partial class MainWindow : Window
         if (previous is not null && (previous.UserId != connection.UserId || (previous.Origin ?? previous.Server) != (connection.Origin ?? connection.Server))
             && (SettingsOverlay.Visibility == Visibility.Visible || GuideOverlay.Visibility == Visibility.Visible))
             CloseSheets();
-        LoginOverlay.Visibility = Visibility.Collapsed; _catalog.View = "home"; _catalog.ParentId = null; SearchBox.Text = "";
+        LoginOverlay.Visibility = Visibility.Collapsed; ResetFilters(); _catalog.View = "home";
         try
         {
             // Read with the cache (null when it could not be): the Home its last refresh drew, whole (MainWindow.KeptHome.cs).
@@ -536,7 +537,7 @@ public partial class MainWindow : Window
         _heroSeries.Clear();
         // A slide still loading (from a Jellyfin that is not there, often) is left behind, and never holds the banner: it
         // kept it busy, empty and still for the whole session of the account opened next (server check, 2026-12-06).
-        _metadata = null; _sizes = null; ClosePreview(); ++_detailVersion; _heroLoads.Leave(); _hero = null;
+        _metadata = null; _sizes = null; ClosePreview(); ++_detailVersion; _heroLoads.Leave(); ForgetHero();
         _connectionLifetime.Cancel(); _browseCancellation?.Cancel(); StopEpisodeNotices(); _choicesSoon.Stop(); GroupGone(); StopSeasonSyncs(); ForgetOfflineState();
         if (_sync is not null) { _sync.Changed -= SyncChanged; await _sync.DisposeAsync(); _sync = null; }
         _client?.Dispose(); _client = null; _downloadsKnownFor = null; ShowDownloadsEntry(_torlinkEnabled); ForgetDiscover(); ShowDiscoverEntry(); ForgetAnimeLists(); ForgetMiraWebNotices(); SetPhoto(null); _images = null; _store = null; _listening = false;
@@ -953,7 +954,7 @@ public partial class MainWindow : Window
             // After the last progress reports, which still need the session; a few seconds at most, answered or not.
             var closed = false;
             if (connection is not null) using (var client = new JellyfinClient(connection, ServerHandler)) closed = await client.LogoutAsync();
-            PasswordBox.Clear(); _catalog.Items = []; _catalog.Resume = []; _catalog.NextUp = []; _hero = null; _catalog.TotalCount = 0;
+            PasswordBox.Clear(); _catalog.Items = []; _catalog.Resume = []; _catalog.NextUp = []; ForgetHero(pictures: true); _catalog.TotalCount = 0;
             var erased = erase && connection is not null ? await AccountData.EraseAsync(_profile.DirectoryPath, connection) : (bool?)null;
             // Its titles kept on this PC too, wherever they were put.
             if (erased is not null && connection is not null) { var roots = OfflineRoots; erased &= await Task.Run(() => OfflineCopies.Erase(roots, connection)); _profile.ForgetAccount(connection); }

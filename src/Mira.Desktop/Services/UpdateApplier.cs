@@ -220,13 +220,11 @@ internal static class UpdateApplier
 
     /// <summary>What a swap is about to change: the files it replaces and the ones it adds, relative to <see cref="Target"/>.</summary>
     internal sealed record SwapJournal(string Target, List<string> Replaced, List<string> Added);
-    /// <summary>Written beside, flushed to the disk, then renamed: a journal is either whole or absent.</summary>
+    /// <summary>A journal is either whole or absent, a power cut included (<see cref="WholeFile"/>).</summary>
     private static void WriteJournal(string path, SwapJournal journal)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using (var stream = new FileStream(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
-        { JsonSerializer.Serialize(stream, journal); stream.Flush(flushToDisk: true); }
-        File.Move(path + ".tmp", path, overwrite: true);
+        WholeFile.Write(path, JsonSerializer.SerializeToUtf8Bytes(journal));
     }
     /// <summary>The swaps of <paramref name="target"/> that never finished, with their rollback folder.</summary>
     internal static List<(string Rollback, SwapJournal Journal)> Interrupted(string updates, string target)

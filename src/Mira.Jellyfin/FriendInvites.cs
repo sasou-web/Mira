@@ -497,6 +497,7 @@ public sealed class FriendInvites
         try
         {
             _store = JsonSerializer.Deserialize<Store>(text, Json) ?? new Store();
+            ServerFile.Whole(_store.Invites, _store.Devices);
             _store.Invites.RemoveAll(x => string.IsNullOrEmpty(x.Id) || string.IsNullOrEmpty(x.Token) || HomeFamily.Plain(x.User) is null);
             _store.Devices.RemoveAll(x => string.IsNullOrEmpty(x.Id) || HomeFamily.Plain(x.User) is null);
             foreach (var device in _store.Devices)
