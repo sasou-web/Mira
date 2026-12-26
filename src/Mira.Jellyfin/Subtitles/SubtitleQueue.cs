@@ -24,7 +24,7 @@ public sealed class SubtitleQueue
     public static readonly TimeSpan[] Delays = [TimeSpan.FromHours(1), TimeSpan.FromHours(6), TimeSpan.FromDays(1), TimeSpan.FromDays(3), TimeSpan.FromDays(7)];
     public static readonly TimeSpan Week = TimeSpan.FromDays(7);
     public static readonly TimeSpan GiveUpAfter = TimeSpan.FromDays(30);
-    /// <summary>A whole library added at once waits too, up to this many entries (the oldest go first).</summary>
+    /// <summary>A whole library added at once waits too, up to this many entries (beyond, a title of the backlog gives way first, then the oldest).</summary>
     public const int Keep = 5000;
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
@@ -71,7 +71,7 @@ public sealed class SubtitleQueue
             if (_waits.Any(x => x.ItemId == itemId && x.Language == language)) return;
             var now = _now();
             _waits.Add(new SubtitleWait(itemId, language, now, now + FirstDelay, 0, backlog));
-            if (_waits.Count > Keep) _waits.RemoveRange(0, _waits.Count - Keep);
+            while (_waits.Count > Keep) _waits.RemoveAt(Math.Max(0, _waits.FindIndex(x => x.Backlog)));
             Save();
         }
     }
@@ -100,11 +100,14 @@ public sealed class SubtitleQueue
         }
     }
 
-    /// <summary>What is due now, the longest waiting first.</summary>
+    /// <summary>
+    /// What is due now: the titles that just arrived first, then those of the backlog (a whole library takes days, at a
+    /// source's downloads per day: a new episode must not wait behind it), the longest waiting first.
+    /// </summary>
     public List<SubtitleWait> Due(int count)
     {
         var now = _now();
-        lock (_gate) return _waits.Where(x => x.Next <= now).OrderBy(x => x.Next).Take(count).ToList();
+        lock (_gate) return _waits.Where(x => x.Next <= now).OrderBy(x => x.Backlog).ThenBy(x => x.Next).Take(count).ToList();
     }
 
     /// <summary>Found, or no longer wanted (title gone, language no longer asked for).</summary>
