@@ -95,10 +95,14 @@ struct MyListView: View {
     }
 
     private func load(again: Bool) async {
+        // « Try again » touched: the wheel, not the same words without a sign of anything (C4-13).
+        let before = problem
+        if app.lists.page == nil { problem = nil }
         do {
             try await app.lists.readPage(again: again)
             problem = nil
         } catch is CancellationError {
+            if app.lists.page == nil { problem = before }
         } catch {
             problem = AnimeText.failed(error, app.lists.state?.followed?.site)
         }

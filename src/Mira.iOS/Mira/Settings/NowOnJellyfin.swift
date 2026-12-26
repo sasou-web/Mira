@@ -35,7 +35,7 @@ struct NowOnJellyfinView: View {
                     if !viewers.isEmpty { Text("Playing now: \(viewers.count)") }
                 } footer: {
                     if !viewers.isEmpty {
-                        Text("Jellyfin says how it sends each title: the file as it is, or converted, and why. Converting on the processor can make playback stutter; Mira for Windows can hand it to the graphics card. « Stop » ends playback on the device that watches, without changing anything on its account.")
+                        Text("Jellyfin says how it sends each title: the file as it is, or converted, and why. Converting on the processor can make playback stutter; Mira for Windows can hand it to the graphics card. “Stop” ends playback on the device that watches, without changing anything on its account.")
                     }
                 }
                 .listRowBackground(Palette.surface)
@@ -85,7 +85,7 @@ struct NowOnJellyfinView: View {
         .confirmationDialog("Stop this playback?", isPresented: Binding(get: { stopping != nil }, set: { if !$0 { stopping = nil } }), titleVisibility: .visible, presenting: stopping) { viewer in
             Button("Stop playback", role: .destructive) { Task { await stop(viewer) } }
         } message: { viewer in
-            Text("« \(Viewers.title(viewer)) » stops on \(Viewers.who(viewer)), which says so on screen. Nothing else changes for this account.")
+            Text("“\(Viewers.title(viewer))” stops on \(Viewers.who(viewer)), which says so on screen. Nothing else changes for this account.")
         }
     }
 

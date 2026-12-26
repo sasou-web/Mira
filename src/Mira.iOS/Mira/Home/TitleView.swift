@@ -26,6 +26,8 @@ struct TitleView: View {
     @State private var again = false
     /// The room the title takes on the server (StorageSize), once Jellyfin answered.
     @State private var size: Int64?
+    /// A series' seasons, counted once read (ItemText.seasons).
+    @State private var seasons: Int?
     @State private var audioIndex: Int?
     @State private var subtitleIndex: Int?
     /// « Watch together » opened from « … ».
@@ -70,16 +72,16 @@ struct TitleView: View {
                     header
                     actions
                     if let failure, !loaded {
-                        EmptyState(symbol: "wifi.exclamationmark", title: Text("Jellyfin isn’t answering"), text: Text(Messages.text(failure))) {
-                            Button {
-                                Task {
-                                    await Way.shared.retry()
-                                    await load()
-                                }
-                            } label: { Text("Try again").font(MiraFont.headline).padding(.horizontal, 8) }
-                                .buttonStyle(.glass)
+                        Group {
+                            if Hiccup.isGone(failure) {
+                                // Deleted since the card was drawn: asking again finds nothing.
+                                EmptyState(symbol: "film.stack", title: Text("This title is no longer on Jellyfin"), text: Text("It was removed from your library."))
+                            } else {
+                                PageFailure(error: failure) { await load() }
+                            }
                         }
                         .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("title.failure")
                     }
                     if let playable { TrackLine(playable: playable, loaded: loaded, audioIndex: $audioIndex, subtitleIndex: $subtitleIndex) }
@@ -95,7 +97,7 @@ struct TitleView: View {
                             .lineSpacing(2)
                     }
                     if item.isSeries {
-                        EpisodeList(series: item, next: next, ready: loaded, round: round, episodesShown: { episodesShown = true }, seasonShown: { animeAsk = $0 }).padding(.top, 6)
+                        EpisodeList(series: item, next: next, ready: loaded, round: round, episodesShown: { episodesShown = true }, seasonsRead: { seasons = ItemText.seasons($0) }, seasonShown: { animeAsk = $0 }).padding(.top, 6)
                     }
                     let credits = Credits.of(item)
                     if !credits.isEmpty { CreditsRow(credits: credits) }
@@ -205,7 +207,7 @@ struct TitleView: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("title.name")
             }
-            let meta = ItemText.facts(item, size: size)
+            let meta = ItemText.facts(item, size: size, seasons: seasons)
             if !meta.isEmpty {
                 Text(meta).font(MiraFont.subheadline).foregroundStyle(Palette.muted)
             }

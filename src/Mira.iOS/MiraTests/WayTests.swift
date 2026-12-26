@@ -596,9 +596,45 @@ struct WayTests {
         answers.remove("http://100.88.12.34:8096")
         #expect(await way.lost(sent))
         #expect(await way.current()?.kind == .builtIn)
-        // A request that left on another way than the one taken says nothing of it.
-        #expect(await way.lost(URL(string: "http://192.168.1.42:8096/Items/1")!) == false)
+        // One that left on the way before it, found cut a moment later: sent again there, without another search.
+        let searched = answers.bases.count
+        #expect(await way.lost(sent))
+        #expect(answers.bases.count == searched)
+        // An address the way never took says nothing of it.
+        #expect(await way.lost(URL(string: "http://192.168.1.50:8096/Items/1")!) == false)
+        #expect(await way.lost(URL(string: "http://100.88.12.3:8096/Items/1")!) == false)
         #expect(await way.current()?.kind == .builtIn)
+    }
+
+    @Test("Chemin coupé pendant qu'une page se charge : toutes ses demandes repartent, pas la première seule (B3-9)")
+    func lostTogether() async {
+        defer { clean() }
+        let tailscale = URL(string: "http://100.88.12.34:8096")!
+        let answers = Answers(["http://100.88.12.34:8096": (0, Home.info), Home.pcBase: (0.1, Home.info)])
+        UserDefaults(suiteName: suite)?.set([tailscale.absoluteString], forKey: "mira.way.b6c2f1a0d4e94c0a9f3e2d1c0b9a8f7e")
+        let way = way(answers)
+        await way.network(.cellular)
+        await way.tailnet(Home.running)
+        await way.use(Home.server, id: Home.id)
+        let sent = await way.map(item)
+        answers.remove("http://100.88.12.34:8096")
+        let again = await withTaskGroup(of: Bool.self) { group in
+            for _ in 0..<6 { group.addTask { await way.lost(sent) } }
+            var all: [Bool] = []
+            for await one in group { all.append(one) }
+            return all
+        }
+        #expect(again == Array(repeating: true, count: 6))
+        #expect(await way.current()?.kind == .builtIn)
+        // Nothing answers any more: none is sent again.
+        answers.remove(Home.pcBase)
+        try? await Task.sleep(for: .seconds(timing.afterLost + 0.1))
+        let next = await way.map(item)
+        #expect(await way.lost(next) == false)
+        #expect(await way.lost(sent) == false)
+        // Another server chosen: what was asked of the one before is no longer its.
+        await way.use(URL(string: "http://192.168.1.50:8096")!, id: "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f")
+        #expect(await way.lost(sent) == false)
     }
 
     @Test("De retour à la maison : le chemin pris reste pendant que la maison est cherchée, puis la maison")

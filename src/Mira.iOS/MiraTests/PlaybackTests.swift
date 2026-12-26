@@ -316,7 +316,11 @@ struct SleepTimerTests {
         let fixture = try Fixtures.json("sleep")
         for case let entry as [Any] in try #require(fixture["durations"] as? [Any]) {
             let minutes = try #require(entry[0] as? Int)
-            #expect(SleepTimer.duration(minutes) == entry[1] as? String, "\(entry)")
+            #expect(SleepTimer.duration(minutes, french: true) == entry[1] as? String, "\(entry)")
+        }
+        // In English, one writing of a length all over the app, Windows' and the Mac's (C6-11).
+        for (minutes, text) in [(15, "15 min"), (60, "1 hr"), (90, "1 hr 30 min"), (125, "2 hr 5 min")] {
+            #expect(SleepTimer.duration(minutes, french: false) == text && ItemText.duration(minutes: minutes, french: false) == text)
         }
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         for case let entry as [Any] in try #require(fixture["status"] as? [Any]) {
@@ -325,7 +329,7 @@ struct SleepTimerTests {
             let seconds = try #require(entry[1] as? Double)
             let now = start.addingTimeInterval(seconds)
             let due = timer.due(now)
-            let status: String? = switch timer.status(now) {
+            let status: String? = switch timer.status(now, french: true) {
             case nil: nil
             case .endOfEpisode: "Arrêt à la fin de l’épisode"
             case let .pause(left): "Pause dans \(left)"

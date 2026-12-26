@@ -280,13 +280,23 @@ struct DiscoverPickView: View {
                 .buttonStyle(.glass)
                 .accessibilityIdentifier("discover.more")
                 if let link = Discovery.trailerLink(detail?.trailer) {
+                    let beside = !title.coming(today) && mayDownload
                     Button { openURL(link) } label: {
-                        Label { Text(verbatim: Discovery.words("Bande-annonce", "Trailer")) } icon: { Image(systemName: "play.fill") }
-                            .font(MiraFont.headline)
-                            .foregroundStyle(Palette.ink)
-                            .frame(minHeight: 36)
+                        // Beside « Get », its sign alone, as « Surprise me »: with three names, the French ones broke in
+                        // two in their capsules (C4-6).
+                        Group {
+                            if beside {
+                                Image(systemName: "play.fill")
+                            } else {
+                                Label { Text(verbatim: Discovery.words("Bande-annonce", "Trailer")) } icon: { Image(systemName: "play.fill") }
+                            }
+                        }
+                        .font(MiraFont.headline)
+                        .foregroundStyle(Palette.ink)
+                        .frame(minWidth: 24, minHeight: 36)
                     }
                     .buttonStyle(.glass)
+                    .accessibilityLabel(Text(verbatim: Discovery.words("Bande-annonce", "Trailer")))
                     .accessibilityHint(Text(verbatim: Discovery.words("S’ouvre sur YouTube, dans Safari", "Opens YouTube in Safari")))
                     .accessibilityIdentifier("discover.trailer")
                 }

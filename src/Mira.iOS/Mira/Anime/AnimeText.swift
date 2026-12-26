@@ -70,15 +70,9 @@ enum AnimeText {
         case let other?: other
         }
     }
-    static func length(_ minutes: Int) -> String {
-        if minutes < 60 { return "\(minutes) min" }
-        let hours = minutes / 60, rest = minutes % 60
-        if rest == 0 { return words("\(hours) h 00", "\(hours) hr") }
-        return words("\(hours) h \(String(format: "%02d", rest))", "\(hours) hr \(rest) min")
-    }
     private static func length(_ title: AnimeTitle) -> String {
         if let n = title.episodes, n > 1 { return episodes(n) }
-        return title.minutes.flatMap { $0 > 0 ? length($0) : nil } ?? ""
+        return title.minutes.flatMap { $0 > 0 ? ItemText.duration(minutes: $0) : nil } ?? ""
     }
     /// « TV · 2023 · 28 episodes »: what tells two anime of the same name apart.
     static func facts(_ title: AnimeTitle) -> String {

@@ -67,12 +67,7 @@ struct ShelfView: View {
                 } else if loading {
                     LoadingGrid(count: columns.count, width: columns.width).padding(.top, 8)
                 } else if let failure {
-                    EmptyState(symbol: "wifi.exclamationmark", title: Text(verbatim: words("Jellyfin ne répond pas", "Jellyfin isn’t answering")), text: Text(Messages.text(failure))) {
-                        Button {
-                            Task { await load() }
-                        } label: { Text(verbatim: words("Réessayer", "Try again")).font(MiraFont.headline).padding(.horizontal, 8) }
-                            .buttonStyle(.glass)
-                    }
+                    PageFailure(error: failure) { await load() }
                 } else {
                     EmptyState(symbol: "rectangle.stack", title: Text(verbatim: words("Rien dans cette collection", "Nothing in this collection yet")),
                                text: Text(verbatim: words("Ajoute des films ou des séries depuis leur menu : « Ajouter à une collection… ».", "Add movies or shows from their menu: “Add to a collection…”.")))
@@ -95,6 +90,10 @@ struct ShelfView: View {
         // SwiftUI runs it again at each appearance: read there the first time only, then after a playback (onAppear).
         .task { if !fetched { await load() } }
         .refreshable { await load() }
+        // A way to Jellyfin found again: a page that could not be read is asked again.
+        .onChange(of: app.way) { _, way in
+            if way != nil, failure != nil { Task { await load() } }
+        }
         .onChange(of: app.playback) {
             ShelfGrouping.shared.forget()
             if shown { Task { await load() } } else { stale = true }
@@ -315,11 +314,15 @@ struct ShelfView: View {
         data.isFavorite = favorite
         let was = box
         box.userData = data
-        Task { await app.set(was, favorite: favorite) }
+        Task {
+            // Jellyfin silent, or it refused: back to what it keeps.
+            if !(await app.set(was, favorite: favorite)) { box.userData = was.userData }
+        }
     }
 
     /// One request for all its titles: Jellyfin marks each one of a collection (UserPlayedItems on a BoxSet, checked on 12.1).
     private func setWatched(_ played: Bool) {
+        let was = titles
         titles = titles.map { title in
             var marked = title
             var data = marked.userData ?? UserData()
@@ -329,7 +332,16 @@ struct ShelfView: View {
             marked.userData = data
             return marked
         }
-        Task { await app.set(box, played: played) }
+        Task {
+            if await app.set(box, played: played) { return }
+            let before = Dictionary(was.map { ($0.id, $0.userData) }, uniquingKeysWith: { first, _ in first })
+            titles = titles.map { title in
+                guard let kept = before[title.id] else { return title }
+                var marked = title
+                marked.userData = kept
+                return marked
+            }
+        }
     }
 
     /// The order kept for this account (nil: by release date again), then the library drawn again.

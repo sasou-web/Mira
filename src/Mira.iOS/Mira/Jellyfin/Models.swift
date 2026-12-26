@@ -126,6 +126,17 @@ struct UserData: Codable, Sendable, Hashable {
     var isFavorite: Bool?
     var unplayedItemCount: Int?
     var lastPlayedDate: String?
+
+    /// What a button said at once and Jellyfin did not take, put back as it was `before`: only what that button changed
+    /// (another one may have been touched meanwhile).
+    mutating func undo(to before: UserData?, played: Bool, favorite: Bool) {
+        if played {
+            self.played = before?.played
+            playbackPositionTicks = before?.playbackPositionTicks
+            playedPercentage = before?.playedPercentage
+        }
+        if favorite { isFavorite = before?.isFavorite }
+    }
 }
 
 /// A picture Jellyfin keeps for a title, with its size (Items/{id}/Images): what the banner needs to choose one that
@@ -195,13 +206,15 @@ enum JSON {
 enum ItemText {
     static let ticksPerSecond: Int64 = 10_000_000
 
-    /// « 45 min », « 1 h 05 » / « 1h 5m », « 2 h » / « 2h ».
-    static func duration(seconds: Int64) -> String {
-        let minutes = max(1, Int((Double(seconds) / 60).rounded()))
-        if minutes < 60 { return String(localized: "\(minutes) min") }
+    static func duration(seconds: Int64) -> String { duration(minutes: max(1, Int((Double(seconds) / 60).rounded()))) }
+
+    /// A length, written the same all over the app, as in the other Mira apps: « 45 min », « 1 h 05 », « 2 h »; « 45 min »,
+    /// « 1 hr 5 min », « 2 hr » in English (the title's page said « 1h 05m », the sleep timer « 1 h 05 »: C6-11).
+    static func duration(minutes: Int, french: Bool = RemoteLines.french) -> String {
+        guard minutes >= 60 else { return "\(minutes) min" }
         let hours = minutes / 60, rest = minutes % 60
-        if rest == 0 { return String(localized: "\(hours) h") }
-        return String(localized: "\(hours) h \(String(format: "%02d", rest))")
+        if rest == 0 { return french ? "\(hours) h" : "\(hours) hr" }
+        return french ? "\(hours) h " + (rest < 10 ? "0\(rest)" : "\(rest)") : "\(hours) hr \(rest) min"
     }
 
     /// « S2 · É5 » (« S2 · E5 » in English), « É5 » without a season.
@@ -248,15 +261,23 @@ enum ItemText {
 
     /// « 1962 · 1 h 24 · ★ 7.7 · FR-TP · 1.2 GB », « 2013 – 2023 · Ended · 6 seasons »: what a title is, in one line on its page (its genres come at the
     /// end of the page, as links), the room it takes on the server last once known (StorageSize).
-    static func facts(_ item: Item, size: Int64? = nil) -> String {
+    /// `seasons`: a series' own count once its page read them (`seasons(_:)`); Jellyfin's until then.
+    static func facts(_ item: Item, size: Int64? = nil, seasons: Int? = nil) -> String {
         var parts: [String] = []
         parts.append(contentsOf: TitleDates.years(item))
-        if item.isSeries, let seasons = item.childCount, seasons > 0 { parts.append(String(localized: "\(seasons) seasons")) }
+        if item.isSeries, let seasons = seasons ?? item.childCount, seasons > 0 { parts.append(String(localized: "\(seasons) seasons")) }
         else if let ticks = item.runTimeTicks, ticks > 0 { parts.append(duration(seconds: ticks / ticksPerSecond)) }
         let rated = ratings(item)
         if !rated.isEmpty { parts.append(rated) }
         if let size = StorageSize.text(size) { parts.append(size) }
         return parts.joined(separator: " · ")
+    }
+
+    /// How many seasons a series has, its Specials and a file outside any season not counted: Jellyfin's own number counts
+    /// both (« 2 seasons » for one season and its Specials, A3-6). Nil when none has a number.
+    static func seasons(_ read: [Item]) -> Int? {
+        let numbered = Set(read.compactMap(\.indexNumber).filter { $0 > 0 }).count
+        return numbered > 0 ? numbered : nil
     }
 
     /// « 2024 · 2 h 05 · Animation, Adventure » for a film, the seasons for a series.

@@ -132,6 +132,9 @@ struct DiscoverView: View {
         }
         loading = true
         defer { loading = false }
+        // « Try again » touched: the wheel, not the same words without a sign of anything (C4-13).
+        let before = problem
+        if page == nil { problem = nil }
         async let right: Void = readRight(client, key: key, again: true)
         do {
             let made = try await Discovery.load(client, today: Discovery.today())
@@ -141,6 +144,7 @@ struct DiscoverView: View {
         } catch let failure as DiscoverProblem {
             if page == nil { problem = failure }
         } catch is CancellationError {
+            if page == nil { problem = before }
         } catch {
             if page == nil { problem = .unreachable }
         }

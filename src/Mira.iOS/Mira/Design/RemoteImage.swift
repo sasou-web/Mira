@@ -25,11 +25,16 @@ actor ImagePipeline {
     private var tints: [URL: ArtworkAccent.Tint] = [:]
 
     /// The picture at `url`, made `pixels` wide (the picture's own width when smaller). `authorization`: Jellyfin's
-    /// header, for the few pictures Jellyfin serves only to an account (Discover's, through Mira's extension).
+    /// header, for the few pictures Jellyfin serves only to an account (Discover's, through Mira's extension). A title's
+    /// logo comes lightened when it is nearly black (DarkLogo).
     func image(_ url: URL, pixels: CGFloat, authorization: String? = nil) async -> UIImage? {
         if let image = Self.memory.image(url) { return image }
         if let task = running[url] { return await task.value }
-        let task = Task<UIImage?, Never> { await Self.fetch(url, pixels: pixels, authorization: authorization) }
+        let task = Task<UIImage?, Never> { 
+            let image = await Self.fetch(url, pixels: pixels, authorization: authorization)
+            // Items/{id}/Images/Logo: told by the address, so that every page and every preload gets the same one.
+            return url.lastPathComponent == "Logo" ? image.map(Self.readable) : image
+        }
         running[url] = task
         let image = await task.value
         running[url] = nil
@@ -51,6 +56,33 @@ actor ImagePipeline {
 }
 
 extension ImagePipeline {
+    /// A logo that reads on black: as it is, or its nearly black parts lightened. Told on a copy 256 wide at most.
+    static func readable(_ logo: UIImage) -> UIImage {
+        guard let whole = logo.cgImage, let small = pixels(whole, width: min(256, whole.width)), DarkLogo.isDark(small.bytes),
+              var all = pixels(whole, width: whole.width) else { return logo }
+        DarkLogo.lift(&all.bytes)
+        guard let made = all.bytes.withUnsafeMutableBytes({ context($0.baseAddress, all.width, all.height)?.makeImage() }) else { return logo }
+        return UIImage(cgImage: made, scale: logo.scale, orientation: logo.imageOrientation)
+    }
+
+    /// A picture's pixels, drawn `width` wide: RGBA, premultiplied.
+    private static func pixels(_ image: CGImage, width: Int) -> (bytes: [UInt8], width: Int, height: Int)? {
+        guard width > 0, image.width > 0 else { return nil }
+        let height = max(1, Int((Double(image.height) * Double(width) / Double(image.width)).rounded()))
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = bytes.withUnsafeMutableBytes { buffer in
+            guard let canvas = context(buffer.baseAddress, width, height) else { return false }
+            canvas.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return drawn ? (bytes, width, height) : nil
+    }
+
+    private static func context(_ data: UnsafeMutableRawPointer?, _ width: Int, _ height: Int) -> CGContext? {
+        CGContext(data: data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                  space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    }
+
     /// The tint of the picture at `url` (ArtworkAccent), read once from the picture as `image` makes it.
     func tint(_ url: URL, pixels: CGFloat) async -> ArtworkAccent.Tint? {
         if let tint = tints[url] { return tint }
@@ -73,6 +105,8 @@ struct RemoteImage: View {
     var authorization: String?
 
     @State private var image: UIImage?
+    @State private var missed = MissedPicture()
+    @Environment(AppModel.self) private var app: AppModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
 
@@ -97,12 +131,38 @@ struct RemoteImage: View {
             }
         }
         .clipped()
-        .task(id: url) {
+        .onChange(of: app?.way) { _, way in
+            if way != nil, missed.url != nil { missed.again() }
+        }
+        .task(id: missed.asked(url)) {
             guard let url else { self.image = nil; return }
             if let cached = ImagePipeline.memory.image(url) { self.image = cached; return }
             let loaded = await ImagePipeline.shared.image(url, pixels: width * displayScale, authorization: authorization)
+            guard !Task.isCancelled else { return }
+            if loaded == nil { missed.url = url }
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) { self.image = loaded }
         }
+    }
+}
+
+/// A picture that did not come (Jellyfin out of reach as its page opened): asked again when a way to Jellyfin is found
+/// again, no longer only once its view leaves the screen and comes back (the large picture of a page never did, B3-10).
+struct MissedPicture {
+    struct Asked: Hashable {
+        let url: URL?
+        let round: Int
+    }
+
+    /// The one that did not come.
+    var url: URL?
+    private var round = 0
+
+    /// What the view's task follows: its picture, and each time it is asked again.
+    func asked(_ url: URL?) -> Asked { Asked(url: url, round: round) }
+
+    mutating func again() {
+        round += 1
+        url = nil
     }
 }
 
