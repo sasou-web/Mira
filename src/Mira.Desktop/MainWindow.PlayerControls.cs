@@ -883,7 +883,7 @@ public partial class MainWindow
         if (dialog.ShowDialog(this) == true)
         {
             if (!TryCommand("sub-add", dialog.FileName, "select")) SetNotice(L("Ce fichier de sous-titres n’a pas pu être chargé.", "This subtitle file couldn’t be loaded."));
-            else _ = KeepLoadedSubtitleAsync(dialog.FileName);
+            else { _besideSubtitles.Loaded(_mpv?.Get("sid"), dialog.FileName); _ = KeepLoadedSubtitleAsync(dialog.FileName); }
         }
         ShowPlayerControls();
     }

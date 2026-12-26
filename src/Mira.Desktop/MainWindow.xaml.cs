@@ -405,6 +405,7 @@ public partial class MainWindow : Window
         LibrariesPanel.Children.Clear(); DetailOverlay.Visibility = ShelfOverlay.Visibility = Visibility.Collapsed; _shelfBox = null; _returnToShelf = false; _grouping = null; _groupingAsked = null;
         // Nothing of the previous account in the filters while this one's Jellyfin has not answered yet.
         ForgetLibraryChoices();
+        if (previous?.UserId != connection.UserId) _lives.ForgetPlaces();
         // Never leave the previous account's posters on screen while this one loads.
         _catalog.Loading = true; RenderLibrary(); ForgetKeptCards();
         _images = new ImageCache(_client, _profile.DirectoryPath); FitArtwork(_images); _sync = sync;

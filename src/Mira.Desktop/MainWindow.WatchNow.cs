@@ -458,7 +458,8 @@ public partial class MainWindow
             IndexNumber = target.Series ? target.Episode : null,
             ProductionYear = target.Year,
         };
-        if (live.Playing) live.ResumeAt = _session.Position;
+        // Closed on the way, then asked again: where it was left, as any title (it started over).
+        live.ResumeAt = live.Playing ? _session.Position : _lives.PlaceOf(target, live.State, _settings.RememberPosition, _settings.ResumeBack);
         live.Reopening = _session.Item?.Id == live.Item.Id;
         live.Switching = false;
         HideCurtain();
@@ -525,7 +526,7 @@ public partial class MainWindow
         var stopped = false;
         SetNotice($"{WatchNow.KeepsDownloading(live.Name)}. {WatchNow.IntoLibrary}", WatchNow.StopAndDelete, () =>
         {
-            stopped = true;
+            stopped = true; _lives.Left(live.Target, 0, 0);
             _ = live.Client.LiveDeleteAsync(id, CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
             // Asked once more, it starts anew; asked again already, its curtain hears it was stopped.
             if (live.Ended) ForgetLive(live);
