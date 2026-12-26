@@ -55,22 +55,26 @@ public sealed partial class PlayerPage
     }
     // —— A grey picture ——
     // A Mac where mpv's OpenGL picture came out a single grey while the sound and the bar went on (0.8.7, a friend's
-    // Mac): the view looks at a frame each second (VideoView.Flat), and four flat ones in a row while it plays take a
+    // Mac), from the first frame on: the view looks at a frame each second (VideoView.Flat), and four flat ones in a row while it plays take a
     // step back from what OpenGL does there: the screen's colours and debanding, then hardware decoding, then
     // no OpenGL at all (SoftwareVideoView). The step is kept (PlayerSettings.VideoRepair) until « Image » is chosen again.
-    private long _greyLookAt; private int _greyLooks, _greyFlat;
+    // Once a look has seen the film itself, a flat picture is the film's own (a plain card, a white fade held, credits on
+    // one colour) and nothing is repaired any more in this playback: « Réparer » of ⋮ stays for the rest.
+    private long _greyLookAt; private int _greyLooks, _greyFlat; private bool _filmSeen;
     private bool _repairing;
     /// <summary>Each tick of a loaded playback: a look at the picture once a second while it plays.</summary>
     private void WatchGrey(MpvPlayer mpv, bool paused)
     {
         if (_surface is not VideoView view || _repairing || _pipMoving || paused || mpv.Flag("seeking") || mpv.Flag("paused-for-cache")) return;
         var (flat, looks) = view.Flat;
-        if (looks != _greyLooks) { _greyLooks = looks; _greyFlat = flat ? _greyFlat + 1 : 0; }
+        if (looks != _greyLooks) { _greyLooks = looks; _filmSeen |= view.Varied; _greyFlat = flat && !_filmSeen ? _greyFlat + 1 : 0; }
         if (_greyFlat >= 4) { _greyFlat = 0; _ = RepairAsync(mpv, view, asked: false); return; }
         if (Environment.TickCount64 - _greyLookAt < 1000) return;
         _greyLookAt = Environment.TickCount64;
         view.LookNextFrame();
     }
+    /// <summary>For the self-check, which can only make the picture grey once the film plays: as if no look had seen the film yet.</summary>
+    internal void FilmNeverSeen() => _filmSeen = false;
     /// <summary>The steps up to <paramref name="level"/> that need no other view, on a player about to play or playing.</summary>
     private static void Repair(MpvPlayer mpv, IVideoSurface surface, int level)
     {

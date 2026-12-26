@@ -136,6 +136,9 @@ public sealed unsafe class VideoView : OpenGlControlBase, IVideoSurface
     /// </summary>
     public (bool Flat, int Looks) Flat => (_flat, Volatile.Read(ref _looks));
     private volatile bool _flat;
+    /// <summary>The last frame looked at had more than one colour: OpenGL draws the film (a black one says nothing either way).</summary>
+    public bool Varied => LastLook == VariedLook;
+    private const string VariedLook = "~";
     private int _looks;
     /// <summary>
     /// What the last look found, for « Informations »: the grey on the screen is in mpv's frame (repairable here) or
@@ -160,7 +163,7 @@ public sealed unsafe class VideoView : OpenGlControlBase, IVideoSurface
             }
         var single = high[0] - low[0] <= 6 && high[1] - low[1] <= 6 && high[2] - low[2] <= 6;
         _flat = single && high[0] + high[1] + high[2] > 3 * 40;
-        LastLook = single ? $"#{high[0]:X2}{high[1]:X2}{high[2]:X2}" : "~";
+        LastLook = single ? $"#{high[0]:X2}{high[1]:X2}{high[2]:X2}" : VariedLook;
         Interlocked.Increment(ref _looks);
     }
     private const int GlRgba = 0x1908, GlUnsignedByte = 0x1401;

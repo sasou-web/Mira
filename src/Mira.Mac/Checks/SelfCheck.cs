@@ -266,6 +266,17 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=gray: a grey picture repaired, a plain card left alone, by itself.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "gray")
+            {
+                window.Go("Movie"); await Until(() => window.Current is BrowsePage { IsShowing: true, Items.Count: > 2 }, 15);
+                await window.PlayAsync(((BrowsePage)window.Current!).Items.First(x => x.Id == "movie-1"), fromStart: true);
+                await Until(() => window.Player is { IsFileLoaded: true, LightsShown: null, RisesFromBlack: false }, 20);
+                await GrayPictureAsync(window, window.Player!, window.Player!.Engine!, Check);
+                exit = results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=title: a title's page opened from its card, then a series' page before its episodes, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "title")
             {
@@ -1888,38 +1899,7 @@ public static partial class SelfCheck
                 await Task.Delay(1500);
                 var colour = ScreenColour(Path.Combine(output, $"08-player-{(software ? "software" : "opengl")}.png"));
                 Check(colour is null || colour > 0.2, $"image visible à l’écran ({renderer})", colour is null ? "capture d’écran indisponible" : $"{colour:P0} de pixels colorés au centre");
-                if (!software)
-                {
-                    // A grey picture (a friend's Mac, 0.8.7), made here by mpv's contrast: the player takes its steps back
-                    // until it draws without OpenGL, the video still playing.
-                    if (player.Surface is not Playback.VideoView) Check(true, "image grise : réparée", "pas de rendu OpenGL ici : non mesurable");
-                    // Without sound, the video let go during the move would end the file: a Mac always has a sound output.
-                    else if (string.IsNullOrEmpty(engine.Get("current-ao"))) Check(true, "image grise : réparée", "pas de sortie audio sur cette machine : non mesurable");
-                    else
-                    {
-                        // « Réparer » of ⋮, for a grey screen no look sees: one step at once, said in « Informations ».
-                        player.MoreButton.Flyout!.ShowAt(player.MoreButton);
-                        await Task.Delay(600);
-                        var repairButton = ((player.MoreButton.Flyout as Flyout)?.Content as Control)?.GetVisualDescendants().OfType<Button>()
-                            .FirstOrDefault(x => Avalonia.Automation.AutomationProperties.GetName(x)?.StartsWith(Lang.L("Essayer la réparation 1", "Try repair 1")) == true);
-                        repairButton?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                        await Task.Delay(300);
-                        var asked = player.InfoText() ?? "";
-                        Check(repairButton is not null && window.Settings.VideoRepair == 1 && asked.Contains(Lang.L("Réparé", "Repaired")) && asked.Contains(Lang.L("Image lue", "Frame read")),
-                            "image grise : « Réparer » à la main", $"bouton {(repairButton is null ? "absent" : "trouvé")}, étape {window.Settings.VideoRepair} — {asked.Replace('\n', ' ')}");
-                        player.MoreButton.Flyout.Hide();
-                        // Bars beside the picture, as on a screen wider than the film (a MacBook's 2940 × 1640 around a 16:9
-                        // film): black there, grey in the middle, it is still the grey picture.
-                        engine.Set("loop-file", "inf"); engine.Set("video-aspect-override", "4:3"); engine.Set("contrast", "-100"); engine.Set("brightness", "50");
-                        var repaired = await Until(() => player.Surface is Playback.SoftwareVideoView, 45);
-                        var frames = player.Surface?.Frames ?? 0;
-                        engine.Set("contrast", "0"); engine.Set("brightness", "0"); engine.Set("video-aspect-override", "-1");
-                        var drawing = repaired && await Until(() => player.Surface?.Frames > frames + 12, 10);
-                        Check(repaired && drawing && window.Settings.VideoRepair == 3 && !(player.InfoText() ?? "").Contains("OpenGL ·"),
-                            "image grise : réparée", $"étape {window.Settings.VideoRepair}, {player.Surface?.GetType().Name}, {player.Surface?.Frames} images");
-                        engine.Set("loop-file", "no"); window.Settings.VideoRepair = 0;
-                    }
-                }
+                if (!software) await GrayPictureAsync(window, player, engine, Check);
                 if (software)
                 {
                     // « ⋮ » as on Windows: its sections and their choices as chips, on the screen (a menu is a window of its own).

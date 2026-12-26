@@ -476,7 +476,7 @@ public sealed partial class PlayerPage : UserControl
         var repair = _shell.Settings.VideoRepair;
         IVideoSurface surface = Environment.GetEnvironmentVariable("MIRA_SOFTWARE_VIDEO") is { Length: > 0 } || repair >= 3 ? new SoftwareVideoView() : new VideoView();
         if (repair >= 1) Repair(player, surface, repair);
-        _greyFlat = 0;
+        _greyFlat = 0; _filmSeen = false;
         var attached = await AttachAsync(surface, player);
         if (await GaveWayAsync(surface, player)) return;
         if (!attached && surface is VideoView gl)
