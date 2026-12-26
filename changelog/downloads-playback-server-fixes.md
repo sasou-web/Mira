@@ -1,0 +1,18 @@
+- **After-credits scenes (Windows, Mac, iPhone)**: a movie or an episode whose chapters name the scene after the credits (“Post-Credits”) no longer jumps to what’s next before you’ve seen it.
+- **A season’s subtitles (Windows, Mac)**: files named “2nd Season 01”, “2nd Season 02”… each go to their own episode; they used to all land on the same one.
+- **Dubs (Windows, Mac, iPhone)**: a download that only has a foreign dub (Hindi, Russian…) comes after the original version, and a followed show no longer takes one by itself. Your own language is never pushed back.
+- **Downloads (Windows, Mac)**: a search started while the server PC was still being read now runs by itself; before, it stayed on “Reading the server PC…”.
+- **Pasted links (Windows, Mac)**: a link with a very long name is no longer refused with “No video in this link”, and Download turns off when there is really nothing to take.
+- **Which episode? (Windows, Mac)**: a double episode, or files named by their number alone (“02 - Two”), can be played while the season downloads.
+- **Two downloads with the same file names (Windows)**: the second one no longer writes over the first, nor over the episode already in your library.
+- **An episode on its way (Windows, Mac)**: in its show, it says “Arriving” from the first second, not once some of it is there.
+- **The server PC’s Mira (Windows, Mac, iPhone)**: when it is open but signed out, Downloads no longer says it is closed: it says “Mira disconnected”, and what to do.
+- **Sort as anime (Windows)**: moving a show to your anime no longer leaves an empty show behind in the other library.
+- **Remove from this PC, this Mac (Windows, Mac)**: a copy still open elsewhere stays in the list, so you can remove it later; it used to vanish from the list and keep its gigabytes.
+- **Updates (Windows, Mac)**: Mira no longer restarts to update while a question or a card is waiting for you nor, on Windows, while it moves your library to another PC or backs up, updates or sets up Jellyfin.
+- **TheTVDB and Skip intros (Windows)**: “Turn on” waits until Jellyfin is really back, then starts the first look at your library; before, it could say it was done and never look.
+- **Installing Jellyfin (Windows)**: Mira no longer puts your movies in a folder OneDrive sends online, and suggests one outside it.
+- **Tailscale on the server PC (Windows)**: signed out, expired or just turned off, the phone guide says which and what to do; it used to offer to install Tailscale again.
+- **After a password change (Windows, Mac)**: a Mira whose session is over says so and asks you to sign in; it used to keep knocking at Jellyfin every 30 seconds, looking closed to your other devices.
+- **Automatic subtitles**: tonight’s episode is searched before the rest of your library, adding an account or a key starts the search again at once, a source that is down no longer makes Mira give up on your titles, and one damaged file no longer holds up all the others.
+- **A plain picture in a movie (Mac)**: a few seconds of a single color (a title card, a fade to white) are no longer taken for a broken picture, which lowered the quality of every movie after it.
