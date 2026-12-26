@@ -33,6 +33,7 @@ public partial class MainWindow
     private async Task RunSmoothCheckAsync()
     {
         var output = Path.GetFullPath(_args[Array.IndexOf(_args, "--smooth-check") + 1]); Directory.CreateDirectory(output);
+        if (Environment.GetEnvironmentVariable("MIRA_CHAOS") == "1") { await RunChaosCheckAsync(output); return; }
         var placement = _args.SkipWhile(x => x != "--smooth-placement").Skip(1).FirstOrDefault() ?? "offscreen";
         var lines = new List<string>(); var step = "start";
         var standIn = new StandInJellyfin { Discover = true };

@@ -3,6 +3,7 @@ name: iPhone long session (throwaway)
 on:
   push:
     branches: [claude/project-thread-jw3yb6]
+    paths: [src/Mira.iOS/MiraUITests/SoakTests.swift, tools/ios/soak.sh]
 permissions:
   contents: read
 concurrency:

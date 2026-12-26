@@ -1,0 +1,48 @@
+name: Wrong answers on Windows (throwaway)
+# Not for main: Mira for Windows before a Jellyfin that answers wrong at random (MainWindow.ChaosCheck.cs). No secret, no artifact, no release.
+on:
+  push:
+    branches: [claude/project-thread-jw3yb6]
+    paths: [src/Mira.Desktop/Checks/MainWindow.ChaosCheck.cs, .github/workflows/chaos-check.yml]
+permissions:
+  contents: read
+concurrency:
+  group: chaos-check
+  cancel-in-progress: true
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+jobs:
+  chaos:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        shell: pwsh
+        run: |
+          dotnet restore src/Mira.Desktop/Mira.Desktop.csproj --configfile NuGet.Config; if ($LASTEXITCODE) { exit 1 }
+          dotnet build src/Mira.Desktop/Mira.Desktop.csproj -c Release --no-restore -v q; if ($LASTEXITCODE) { exit 1 }
+      - name: Wrong answers
+        shell: pwsh
+        run: |
+          $exe = [IO.Path]::GetFullPath('src/Mira.Desktop/bin/Release/net10.0-windows10.0.19041.0/Mira.exe')
+          $env:MIRA_CHAOS = '1'; $env:MIRA_SECONDS = '150'
+          foreach ($wave in @(@(1, 0.3), @(2, 0.3), @(3, 0.6)), @(@(4, 0.1), @(5, 0.3), @(6, 0.9)), @(@(7, 0.3), @(8, 0.5), @(9, 0.2))) {
+            $runs = foreach ($one in $wave) {
+              $out = "$env:RUNNER_TEMP\chaos-$($one[0])"; New-Item -ItemType Directory "$out\profile" -Force | Out-Null
+              $env:MIRA_SEED = "$($one[0])"; $env:MIRA_RATE = ([double]$one[1]).ToString([Globalization.CultureInfo]::InvariantCulture)
+              $p = Start-Process $exe -ArgumentList "--data `"$out\profile`" --smooth-check `"$out`" --smooth-placement offscreen" -PassThru; $null = $p.Handle
+              [pscustomobject]@{ P = $p; Out = $out; Seed = $one[0]; Rate = $one[1] }
+            }
+            foreach ($r in $runs) {
+              $ended = $r.P.WaitForExit(280000); if (-not $ended) { $r.P.Kill() }
+              Write-Host "===== seed $($r.Seed) rate $($r.Rate): $(if ($ended) { "exit $($r.P.ExitCode)" } else { 'NEVER ENDED, killed' })"
+              foreach ($file in 'chaos.txt', 'failure.txt') { if (Test-Path "$($r.Out)\$file") { Get-Content "$($r.Out)\$file" -Encoding utf8 | Select-Object -First 400 | ForEach-Object { Write-Host "  $_" } } }
+            }
+          }
