@@ -93,6 +93,10 @@ public static partial class SelfCheck
         await window.RefreshPagesAsync(fromServer: true);
         check(before > 1 && await Until(() => Missing().Count == 0, 8), what + "les images manquées reviennent dès qu’il répond, sans quitter la page", $"{before} sans image, puis {Missing().Count}");
         capture(window, output, "29-finish-pictures-back");
+        // The card holds what Jellyfin lists: a film the checks before played here a moment ago stands first, under the name
+        // this Mac noted then.
+        if (window.Session?.Store is { } store) foreach (var played in store.RecentPlayback()) store.ForgetProgress(played.Id);
+        await window.RefreshPagesAsync(fromServer: true);
         var held = page.PickUpForCheck?.Name ?? "?";
         mock.Rewrite = (_, json) => Fresh(json).Replace(held, "Les heures d’or");
         await window.RefreshPagesAsync(fromServer: true); await Task.Delay(600);
@@ -247,7 +251,7 @@ public static partial class SelfCheck
         const string what = "sous-titres chargés depuis ce Mac : ";
         using var streams = await Task.Run(() => StreamServer.TryStart(mock));
         if (streams is null) { check(false, what + "le Jellyfin du contrôle sert ses vidéos", $"{StreamServer.Prefix} déjà pris"); return; }
-        var file = Path.Combine(Path.GetTempPath(), "Mira-check.own.srt");
+        var file = Path.Combine(Path.GetTempPath(), $"Mira-check-{Environment.ProcessId}.own.srt");
         await File.WriteAllTextAsync(file, "1\n00:00:00,000 --> 00:01:50,000\nLe fichier de ce Mac.\n");
         var keep = window.Settings.KeepLoadedSubtitles; window.Settings.KeepLoadedSubtitles = false; mock.StreamOverHttp = true;
         try
