@@ -387,9 +387,9 @@ public sealed class TorLinkPlacement : IDisposable
         TorLinkImportState.Failed when entry.Replaced is not null => L($"« {TitleOf(entry)} » n’a pas été remplacé : {entry.Message}", $"“{TitleOf(entry)}” wasn’t replaced: {entry.Message}"),
         TorLinkImportState.Imported when entry.JellyfinId is not null => L($"« {TitleOf(entry)} » est disponible dans ta bibliothèque.", $"“{TitleOf(entry)}” is available in your library."),
         TorLinkImportState.Imported => L($"« {TitleOf(entry)} » rejoint {KindName(entry.Kind)}. Jellyfin l’ajoute à la bibliothèque.", $"“{TitleOf(entry)}” goes to {KindName(entry.Kind)}. Jellyfin is adding it to the library."),
-        TorLinkImportState.Partial => L($"« {TitleOf(entry)} » : une partie des fichiers est rangée. Détails dans TorLink.", $"“{TitleOf(entry)}”: some of the files are in place. Details in TorLink."),
+        TorLinkImportState.Partial => L($"« {TitleOf(entry)} » : une partie des fichiers est rangée. Détails dans Téléchargements.", $"“{TitleOf(entry)}”: some of the files are in place. Details in Downloads."),
         TorLinkImportState.Conflict => L($"« {TitleOf(entry)} » est déjà dans la bibliothèque : rien n’a été remplacé.", $"“{TitleOf(entry)}” is already in the library: nothing was replaced."),
-        TorLinkImportState.Failed => L($"« {TitleOf(entry)} » n’a pas pu être rangé. Détails dans TorLink.", $"“{TitleOf(entry)}” couldn’t be put in place. Details in TorLink."),
+        TorLinkImportState.Failed => L($"« {TitleOf(entry)} » n’a pas pu être rangé. Détails dans Téléchargements.", $"“{TitleOf(entry)}” couldn’t be put in place. Details in Downloads."),
         TorLinkImportState.Blocked when entry.LibraryRoot is { } root => L($"« {TitleOf(entry)} » attend le dossier {root} (disque débranché ?) : rangé dès qu’il revient.", $"“{TitleOf(entry)}” is waiting for the folder {root} (drive unplugged?): sorted as soon as it’s back."),
         TorLinkImportState.Blocked => L("TorLink : choisis les dossiers de ta bibliothèque dans Réglages → Serveur → Téléchargements.", "TorLink: choose your library folders in Settings → Server → Downloads."),
         _ => null
