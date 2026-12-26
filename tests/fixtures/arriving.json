@@ -17,7 +17,6 @@
    "play": {"title": "Sousou no Frieren", "series": true, "episodes": [1, 28], "anime": true}, "pill": ["Paused", "En pause"], "under": ["28 episodes · paused", "28 épisodes · en pause"], "whole": ["Sousou no Frieren", "Sousou no Frieren"]},
   {"name": "[SubsPlease] Sousou no Frieren - 12 (1080p) [ABCD1234].mkv", "status": "downloading", "progress": 41, "playable": true,
    "play": {"title": "Sousou no Frieren", "series": true, "episode": 12, "anime": true}, "pill": ["41%", "41 %"], "under": ["Episode 12 · arriving", "Épisode 12 · arrive"], "whole": ["Sousou no Frieren", "Sousou no Frieren"]},
-  {"name": "Dune.2021.2160p.WEB-DL.HEVC", "status": "downloading", "progress": 100, "playable": false},
   {"name": "Dune.2021.2160p.WEB-DL.HEVC", "status": "seeding", "progress": 100, "playable": false},
   {"name": "Dune.2021.2160p.WEB-DL.HEVC", "status": "failed", "progress": 12, "playable": false}
  ],

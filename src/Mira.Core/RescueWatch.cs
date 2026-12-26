@@ -26,6 +26,22 @@ public sealed class RescueWatch
     public string? Due(IEnumerable<string> lost, PlayerSettings settings, DateTimeOffset now) => settings.RescueAskLater > now ? null
         : lost.FirstOrDefault(x => _since.TryGetValue(x, out var since) && now - since >= After && !_untilRestart.Contains(x) && !settings.RescueUnplugged.Contains(x, StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// Drives that held catalogued titles and no longer answer, apart from the one being brought back and those said gone:
+    /// Jellyfin lists a dead folder's titles for ever, and the guide asked about a drive already replaced again and again.
+    /// </summary>
+    public static List<(string Drive, List<RescueTitle> Titles, long Size)> Lost(RescueCatalogFile catalog, RescueList? rescue, PlayerSettings settings, Func<string, bool> answers) =>
+        RescueCatalog.Lost(catalog, root => string.Equals(root, rescue?.Drive, StringComparison.OrdinalIgnoreCase) || settings.RescueGone.Contains(root, StringComparer.OrdinalIgnoreCase) || answers(root));
+
+    /// <summary>« It's gone for good » and its titles to bring back: remembered once their list is done, or forgotten.</summary>
+    public static void Gone(PlayerSettings settings, string root)
+    {
+        settings.RescueUnplugged.RemoveAll(x => string.Equals(x, root, StringComparison.OrdinalIgnoreCase));
+        if (!settings.RescueGone.Contains(root, StringComparer.OrdinalIgnoreCase)) settings.RescueGone.Add(root);
+    }
+    /// <summary>One said gone that answers (its letter given to a new drive) is a drive like the others. True when the settings changed.</summary>
+    public static bool Answered(PlayerSettings settings, Func<string, bool> answers) => settings.RescueGone.RemoveAll(x => answers(x)) > 0;
+
     public static void AskLater(PlayerSettings settings, DateTimeOffset now) => settings.RescueAskLater = now + Later;
 
     /// <summary>« Plug in a drive, then open Mira again: it will ask you again »: not before.</summary>

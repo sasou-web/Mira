@@ -1,3 +1,4 @@
+using System.Net.Http;
 using Mira.Core;
 using Mira.Core.TorLink;
 using Mira.Jellyfin;
@@ -118,6 +119,49 @@ internal static class BoardTests
             }
             return Task.CompletedTask;
         });
+        await Test("Téléchargements : Mira fermée sur le PC serveur, ni vitesse ni temps restant figés, et jamais « jamais ouvert » pour un PC qui suit des séries", async () =>
+        {
+            var at = DateTimeOffset.Parse("2026-12-26T21:00:00Z"); var clock = at;
+            var relay = new TorLinkRelay(() => clock);
+            var coming = new RelayDownload(new string('a', 40), "Arcane.S01E07.1080p.WEB-GRP", "downloading", 41, 9_437_184, 34, Size: 3L << 30, Downloaded: 1L << 30, Eta: 180);
+            relay.Exchange("pc-1", new AgentReport("PC-SALON", true, null, [coming], null, null, null, null));
+            Assert(RemoteBoard.Summary(RemoteBoard.Queue(relay.Status())).StartsWith("1 en cours · ", StringComparison.Ordinal), "Ouverte : ce qu’elle télécharge.");
+            clock += TimeSpan.FromHours(9);
+            var closed = relay.Status(); var line = RemoteBoard.Queue(closed).Single(); var left = line.Download!;
+            Assert(closed.Agent is { Online: false } && RemoteBoard.Summary([line]).Length == 0, "Fermée : rien en cours : " + RemoteBoard.Summary([line]));
+            Assert(RemoteLines.Download(left) == "41 % · 1,0 Go sur 3,0 Go" && RemoteLines.Brief(left) == "41 %" && RemoteBoard.Columns(left) == ("1,0 Go sur 3,0 Go", "", "", ""), $"{RemoteLines.Download(left)} | {RemoteLines.Brief(left)} | {RemoteBoard.Columns(left)}");
+            Assert(RemoteLines.Controllable(left) && !RemoteLines.Paused(left) && !DownloadPlays.Playable(left), "Pause et annulation l’attendent, « Lire » non.");
+            var arcane = new RelayFollow("f", new string('1', 32), "Arcane", null, at, null, null, false, null, null, [new("S01E07", "Arcane.S01E07.1080p.WEB-GRP", at)], []);
+            var tile = RemoteBoard.Tile(closed with { Follows = [arcane] }, arcane, clock);
+            Assert(tile is { Line: "S01E07 à 41 %", Progress: 41 } && RemoteBoard.Follows(closed with { Follows = [arcane] }, clock).Single().Line == "S01E07 · 41 %", $"La série suivie : {tile.Line} | {RemoteBoard.Follows(closed with { Follows = [arcane] }, clock).Single().Line}");
+            // Jellyfin restarted: its relay no longer knows that PC, whose series it still follows.
+            async Task<ServerHead> Restarted(IReadOnlyList<RelayFollow> follows)
+            {
+                using var client = new JellyfinClient(new("http://192.168.1.42:8096/", "user-1", "Alice", "secret", "device"), new Handler(_ => Task.FromResult(
+                    new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = System.Net.Http.Json.JsonContent.Create(new RelayStatus(null, [], [], [], [], [.. follows]), options: RemoteProtocol.Json) })));
+                Assert(client.ServerAgent is null, "Rien de lu encore.");
+                var status = await client.TorLinkStatusAsync();
+                Assert(ReferenceEquals(client.ServerAgent, status.Agent), "La dernière réponse du relais fait foi, d’où qu’elle vienne.");
+                return RemoteLines.Head(status.Agent, clock);
+            }
+            Assert(await Restarted([arcane]) is { Name: "PC serveur", Text: "Mira déconnecté", Placeholder: "Ouvre ou reconnecte Mira sur le PC serveur pour chercher. Un lien magnet l’attend." }, "Elle y a déjà été ouverte.");
+            Assert(await Restarted([]) is { Text: "jamais ouvert" }, "Rien ne le dit : jamais ouvert.");
+            Assert(RemoteLines.Agent(new("", false, default, false, null), clock).Text.StartsWith("Mira est fermé ou déconnecté sur le PC serveur : ", StringComparison.Ordinal), RemoteLines.Agent(new("", false, default, false, null), clock).Text);
+        });
+        await Test("Téléchargements : ce que le PC serveur a rangé se dit dans la langue de cet appareil", () =>
+        {
+            foreach (var (from, french, english) in new[]
+            {
+                ("library folder not found", "dossier de bibliothèque introuvable", "library folder not found"), ("dossier de bibliothèque introuvable", "dossier de bibliothèque introuvable", "library folder not found"),
+                ("Arcane · 9 episodes", "Arcane · 9 épisodes", "Arcane · 9 episodes"), ("Arcane · 9 épisodes", "Arcane · 9 épisodes", "Arcane · 9 episodes"), ("Arcane · S01E07", "Arcane · S01E07", "Arcane · S01E07"),
+            })
+            {
+                string Said() => from.Contains('·') ? RemoteLines.PlacedTitle(from) : RemoteLines.Placed(from);
+                Assert(Said() == french, $"{from} : {Said()}");
+                Lang.Use("en"); try { Assert(Said() == english, $"{from}: {Said()}"); } finally { Lang.Use("fr"); }
+            }
+            return Task.CompletedTask;
+        });
         await Test("Images larges : le fond ou la vignette d’une série, jamais son affiche étirée", () =>
         {
             var series = new MediaItem { Id = "s", Name = "Brume", Type = "Series", ImageTags = new() { ["Primary"] = "p" } };
@@ -145,5 +189,9 @@ internal static class BoardTests
             Assert(RemoteBoard.Free(5 * TiB + 4 * TiB / 10) == "5,4 To libres" && RemoteBoard.Free(850 * GiB) == "850 Go libres", $"{RemoteBoard.Free(5 * TiB + 4 * TiB / 10)} / {RemoteBoard.Free(850 * GiB)}");
             return Task.CompletedTask;
         });
+    }
+    private sealed class Handler(Func<HttpRequestMessage, Task<HttpResponseMessage>> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => answer(request);
     }
 }

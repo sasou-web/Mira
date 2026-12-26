@@ -1559,12 +1559,27 @@ public sealed partial class JellyfinClient : IDisposable
     /// « Télécharger sur le PC serveur » from another PC (an administrator): what the PC of Jellyfin has under way, as
     /// Mira web reads it (GET Mira/torlink). The relay's refusals, in Mira's words: <see cref="RelayRefusedException"/>.
     /// </summary>
+    /// <summary>
+    /// The server PC as the relay last said, whichever screen asked (null before): « Play » and « Watch now » go as soon as any
+    /// of them reads that Mira is closed there.
+    /// </summary>
+    public RelayAgent? ServerAgent { get; private set; }
+
     public async Task<RelayStatus> TorLinkStatusAsync(CancellationToken ct = default)
     {
         using var response = await _http.GetAsync("Mira/torlink", ct);
         await CheckRelayAsync(response, ct);
         var status = await response.Content.ReadFromJsonAsync<RelayStatus>(RemoteProtocol.Json, ct) ?? throw new IOException(L("Réponse Jellyfin vide.", "Empty answer from Jellyfin."));
-        return status with { Requests = status.Requests ?? [], Controls = status.Controls ?? [], Downloads = status.Downloads ?? [], Placed = status.Placed ?? [] };
+        // Its relay forgets the server PC when Jellyfin restarts, never the series that PC follows: Mira was opened there.
+        ServerAgent = status.Agent ?? (status.Follows is { Count: > 0 } ? new RelayAgent("", false, default, false, null) : null);
+        return status with
+        {
+            Agent = ServerAgent,
+            Requests = status.Requests ?? [],
+            Controls = status.Controls ?? [],
+            Downloads = status.Downloads ?? [],
+            Placed = [.. (status.Placed ?? []).Select(x => x with { Title = RemoteLines.PlacedTitle(x.Title) })]
+        };
     }
     /// <summary>
     /// « Watch now » (<see cref="WatchNow"/>): results of <paramref name="search"/> to try in turn, an episode of a pack, the

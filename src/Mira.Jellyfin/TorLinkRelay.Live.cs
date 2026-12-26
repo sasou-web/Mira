@@ -15,8 +15,10 @@ public sealed partial class TorLinkRelay
     public static readonly TimeSpan LiveOnline = TimeSpan.FromSeconds(15);
     /// <summary>A « Watch now » whose agent hasn't reported within this long: its bytes aren't served (its state says why).</summary>
     public static readonly TimeSpan LiveSilent = TimeSpan.FromSeconds(20);
-    /// <summary>A finished, failed or forgotten « Watch now » stays this long, then goes.</summary>
+    /// <summary>A failed or forgotten « Watch now » stays this long after its last look, then goes.</summary>
     public static readonly TimeSpan LiveKept = TimeSpan.FromHours(6);
+    /// <summary>One whose file is all there: a film paused in the evening goes on the next day (counted from « Play », it stopped 6 hours later).</summary>
+    public static readonly TimeSpan LiveDoneKept = TimeSpan.FromHours(48);
     public const int MaxLive = 4;
 
     private readonly List<Live> _live = [];
@@ -225,7 +227,7 @@ public sealed partial class TorLinkRelay
                 else if (state.Phase is LivePhase.Connecting or LivePhase.Failed)
                     (live.Path, live.Pieces) = (null, null);
             }
-            _live.RemoveAll(x => now - x.Created > LiveKept && (x.Phase is LivePhase.Done or LivePhase.Failed || now - x.Read > LiveKept));
+            _live.RemoveAll(x => now - x.Read > (x.Phase == LivePhase.Done ? LiveDoneKept : LiveKept));
             // Handed out and never reported (the answer that carried it was lost on the way): handed out again.
             foreach (var lost in _live.Where(x => x.Handed && !x.Kept && x.State is null && now - x.Reported >= LiveSilent))
                 (lost.Handed, lost.Device) = (false, null);

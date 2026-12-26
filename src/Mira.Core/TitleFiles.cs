@@ -142,6 +142,8 @@ public static partial class TitleFiles
                 var rest = name[stem.Length..];
                 if (Directory.Exists(entry)) { if (rest.Equals(".trickplay", StringComparison.OrdinalIgnoreCase)) found.Add(Trim(entry)); continue; }
                 if (IsVideo(name)) continue;
+                // « .fre.0.srt »: Jellyfin's second subtitle of one language; « .2.en.srt » is another title's.
+                if (ReleaseName.IsSubtitle(name) && Numbered().Match(rest) is { Success: true } numbered && SubtitleLanguage("x" + numbered.Groups[1].Value + ".srt") is not null) { found.Add(Trim(entry)); continue; }
                 if (Companion().IsMatch(rest) && (ReleaseName.IsSubtitle(name) || ImageExtensions.Contains(Path.GetExtension(name)) || rest.Equals(".nfo", StringComparison.OrdinalIgnoreCase)))
                     found.Add(Trim(entry));
             }
@@ -185,7 +187,7 @@ public static partial class TitleFiles
         var parts = Path.GetFileNameWithoutExtension(name).Split('.');
         for (var i = parts.Length - 1; i >= 1; i--)
         {
-            if (SubtitleFlags.Contains(parts[i])) continue;
+            if (SubtitleFlags.Contains(parts[i]) || parts[i].Length is > 0 and <= 3 && parts[i].All(char.IsAsciiDigit)) continue;
             return parts[i].Length is >= 2 and <= 7 ? PlayerText.Language(parts[i].ToLowerInvariant()) : null;
         }
         return null;
@@ -269,6 +271,8 @@ public static partial class TitleFiles
     // « 2.nfo » or « .2.srt » (another title whose name starts the same).
     [GeneratedRegex(@"^(?:(?:\.[A-Za-z][A-Za-z-]{0,19})*\.[A-Za-z0-9]{2,4}|-(?:thumb|poster|fanart|backdrop|landscape|banner|logo|clearlogo|clearart|disc|discart)\.[A-Za-z]{3,4})$", RegexOptions.IgnoreCase)]
     private static partial Regex Companion();
+    [GeneratedRegex(@"^((?:\.[A-Za-z][A-Za-z-]{0,19})+)\.\d{1,3}\.[A-Za-z]{2,4}$")]
+    private static partial Regex Numbered();
     [GeneratedRegex(@"^-(?:thumb|poster|fanart|backdrop|landscape|banner|logo|clearlogo|clearart|disc|discart)$", RegexOptions.IgnoreCase)]
     private static partial Regex ImageSuffix();
     [GeneratedRegex(@"^season(\d{1,3}|-specials)-[A-Za-z]+\.(?:jpg|jpeg|png|webp)$", RegexOptions.IgnoreCase)]

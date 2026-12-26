@@ -2585,6 +2585,20 @@ internal static class LibraryTests
             info = """{"ServerName":"vm"}""";
             Assert(await client.ServerVersionAsync() is null, "Unsaid");
         });
+        await Test("Sur ce PC : un titre gardé dont le fichier ou le disque n’est plus là le dit, au lieu d’accuser Jellyfin", () =>
+        {
+            var root = Path.Combine(testRoot, "offline-gone"); var connection = new Connection("http://nas:8096/", "user-1", "Alice", "token", "device-1");
+            var source = new MediaSource { Id = "src", Container = "mkv", Size = 3 }; var film = new MediaItem { Id = "film", Name = "Dune", Type = "Movie", MediaSources = [source] };
+            var copy = OfflineCopies.Plan(root, connection, film, source, DateTimeOffset.UnixEpoch);
+            Assert(OfflineCopies.Missing(copy) is null, "Still to come: nothing is missing");
+            File.WriteAllBytes(copy.VideoPath, [1, 2, 3]); copy = copy with { Complete = true };
+            Assert(OfflineCopies.Missing(copy) is null, "There");
+            File.Delete(copy.VideoPath);
+            Assert(OfflineCopies.Missing(copy) is { } gone && gone.Contains("n’est plus là") && !gone.Contains("disque"), "Its file deleted: " + OfflineCopies.Missing(copy));
+            Directory.Delete(copy.Folder, true);
+            Assert(OfflineCopies.Missing(copy) is { } unplugged && unplugged.Contains("rebranche"), "Its folder out of sight, a drive unplugged: " + OfflineCopies.Missing(copy));
+            return Task.CompletedTask;
+        });
         await Test("Sur ce PC : un film gardé, repris là où il s’est coupé, avec ses sous-titres ; par compte, dans l’ordre, épisode suivant sans Jellyfin", async () =>
         {
             var root = Path.Combine(testRoot, "offline"); var other = Path.Combine(testRoot, "offline-usb");
@@ -2640,6 +2654,11 @@ internal static class LibraryTests
             Assert(ranges.Count == 2 && finished is { Complete: true, Subtitles.Count: 0 } && OfflineCopies.Read(copy.Folder) is { Complete: true } && File.ReadAllBytes(finished.VideoPath).SequenceEqual(video) && seen.SequenceEqual([300_000L]),
                 "Video whole: not fetched again, slow subtitle left out: " + string.Join(" | ", ranges) + " ; " + string.Join(",", seen));
             slowSubtitle = false;
+            // All received, and the last step failed (an antivirus held the file, Mira closed right then): named, never fetched again.
+            ranges.Clear();
+            File.Move(finished.VideoPath, finished.PartPath); OfflineCopies.Save(finished with { Complete = false });
+            finished = await OfflineCopies.FetchAsync(client, OfflineCopies.Read(copy.Folder)!, null, CancellationToken.None);
+            Assert(ranges.Count == 0 && finished.Complete && File.ReadAllBytes(finished.VideoPath).SequenceEqual(video) && !File.Exists(finished.PartPath), "All received: only its name was missing: " + string.Join(" | ", ranges));
             // A server that ignores the range: from the start again, never a file with its beginning twice.
             ignoreRange = true; ranges.Clear();
             var again = OfflineCopies.Plan(root, connection, film with { Id = "film" }, source, DateTimeOffset.UnixEpoch);

@@ -249,6 +249,29 @@ internal static partial class WatchNowTests
             // The agent silent: not served, and said.
             now += TorLinkRelay.LiveSilent;
             Assert(relay.LiveFile(id!, me, false) is null && relay.LiveStateOf(id!, me, false) is { Phase: LivePhase.Failed, Failure: LiveFailure.Agent }, "Silent agent");
+            // All there, watched for hours or paused for the night: still served in the morning, gone two days after its last look.
+            void Report() => relay.LiveExchange("pc-1", new LiveAgentReport([new(state with { Phase = LivePhase.Done, Percent = 100, Arrived = 16 * Mb }, whole, 4 * Mb, 0, LivePieces.Of([2, 2, 2, 2], 4 * Mb, 0, 16 * Mb).Bits())]));
+            for (var hour = 0; hour < 8; hour++) { now += TimeSpan.FromHours(1); Report(); Assert(relay.LiveStateOf(id!, me, false) is { Phase: LivePhase.Done } && relay.LiveFile(id!, me, false) is not null, $"Watched, {hour + 1} h after Play"); }
+            now += TimeSpan.FromHours(14); Report();
+            Assert(relay.LiveStateOf(id!, me, false) is { Phase: LivePhase.Done } && relay.LiveFile(id!, me, false) is not null && !relay.LiveOver(id!), "The next day");
+            now += TimeSpan.FromHours(49); Report();
+            Assert(relay.LiveStateOf(id!, me, false) is null, "Two days without a look: forgotten");
+            return Task.CompletedTask;
+        });
+        await Test("Lire un téléchargement en cours : tout reçu, ses morceaux vérifiés encore, il reste là et se lit", () =>
+        {
+            Lang.Use("en");
+            try
+            {
+                // A film of 53 GB, all received, whose pieces a slow disk still checks for an hour: neither in the library nor gone.
+                var film = new RelayDownload("a", "Jujutsu.Kaisen.0.2021.2160p.BluRay.REMUX.HEVC", "downloading", 100, 0, 0, Size: 53L << 30, Downloaded: 53L << 30, Eta: 3900, Checked: 30);
+                Assert(DownloadPlays.Playable(film), "Being checked: still there, and playable");
+                Assert(DownloadPlays.Pill(film) == "30%", DownloadPlays.Pill(film));
+                Assert(DownloadPlays.Under(film, DownloadPlays.Of(film)!) == "2021 · checking · 1 hr 5 min left", DownloadPlays.Under(film, DownloadPlays.Of(film)!));
+                Assert(DownloadPlays.Playable(film with { Checked = null, Eta = null }) && DownloadPlays.Pill(film with { Checked = null, Eta = null }) == "99%", "An agent that does not say how far");
+                Assert(!DownloadPlays.Playable(film with { Status = "completed" }) && !DownloadPlays.Playable(film with { Speed = 5 }), "Done, or still receiving at 100%: as before");
+            }
+            finally { Lang.Use("fr"); }
             return Task.CompletedTask;
         });
 
