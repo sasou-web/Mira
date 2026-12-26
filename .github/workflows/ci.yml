@@ -43,6 +43,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # A pull request's first parent, main, is what the changelog is compared with.
+      # One file per pull request in changelog/, never a line in CHANGELOG.md (tools/changelog.mjs): first, it takes a second.
+      - name: Changelog
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: |
+          node --test tools/changelog.test.mjs
+          node tools/changelog.mjs check $BASE
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x

@@ -22,7 +22,8 @@ The test projects are assertion executables: use `dotnet run`, not `dotnet test`
 1. Open an issue for a major feature or an architecture change.
 2. Create a branch and keep the pull request to one identifiable problem.
 3. Explain the behavior before/after and the checks you ran. Attach a screenshot for a visible change.
-4. Build and run the tests above. For the player and TorLink, use the checks of [TESTS.md](docs/TESTS.md); `tools/torlink-check.ps1` never uses TorLink’s real state.
+4. If people will notice the change, add `changelog/<topic>.md` with its line ([how](changelog/README.md)); never write in `CHANGELOG.md`, which is assembled from those files at each release.
+5. Build and run the tests above. For the player and TorLink, use the checks of [TESTS.md](docs/TESTS.md); `tools/torlink-check.ps1` never uses TorLink’s real state.
 
 Use a separate `--data` profile and test media. Don’t include a `data` folder, SQLite cache, Jellyfin token, password, personal media or log containing a private URL. The repository’s screenshots use the built-in demo.
 
@@ -33,7 +34,7 @@ Use a separate `--data` profile and test media. Don’t include a `data` folder,
 ./tools/capture-gallery.ps1
 ```
 
-Before a release, add the version’s entry to `src/Mira.Core/WhatsNew.json`: a one-sentence summary and two to five short points, with one of Mira’s icons. The tests check it. This text shows in Mira after the update; `package.ps1` (and `release.ps1`) also draw `.artifacts/release-notes-<version>.md` from it, the text of the release page on GitHub, which is in English (write the English of each point first). The details stay in `CHANGELOG.md`.
+Before a release, add the version’s entry to `src/Mira.Core/WhatsNew.json`: a one-sentence summary and two to five short points, with one of Mira’s icons. The tests check it. This text shows in Mira after the update; `package.ps1` (and `release.ps1`) also draw `.artifacts/release-notes-<version>.md` from it, the text of the release page on GitHub, which is in English (write the English of each point first). The details go to `CHANGELOG.md`: `node tools/changelog.mjs release <x.y.z>` puts every file of `changelog/` under the version.
 
 Release files are produced in `dist/packages`, from fresh folders, without touching a local installation’s profile: archive, portable executable and, if [Inno Setup 6](https://jrsoftware.org/isinfo.php) is installed (or given with `-Iscc`), the installer described by `installer/Mira.iss`. None of them contains libmpv. The screenshot script generates a temporary profile and exports the public views to `docs/screenshots`.
 
