@@ -307,7 +307,7 @@ internal static class TorLinkTests
             {
                 var quadrilogy = MediaPlanner.Plan("Alien Quadrilogy 1080p", null, [.. alien.Select(x => File("Alien Quadrilogy 1080p/" + x.Item1, x.Item2)), File("Alien Quadrilogy 1080p/Making of Alien (2003).mkv", 1),
                     File("Alien Quadrilogy 1080p/Extras/Alien Legacy (1999).mkv", 1), File("Alien Quadrilogy 1080p/Alien.3.1992.Assembly.Cut.Featurette.mkv", .5)], libraries, hint: hint);
-                Assert(Targets(quadrilogy) == Alone(four) && quadrilogy.Notes.Contains("3 bonus non attribués laissés dans TorLink"), $"{hint}: {Targets(quadrilogy)} {string.Join(", ", quadrilogy.Notes)}");
+                Assert(Targets(quadrilogy) == Alone(four) && quadrilogy.Notes.Contains("3 bonus non attribués laissés dans tes téléchargements"), $"{hint}: {Targets(quadrilogy)} {string.Join(", ", quadrilogy.Notes)}");
                 var bill = MediaPlanner.Plan("Kill Bill Collection 1080p", null, [File("Kill Bill Collection 1080p/Kill.Bill.Vol.1.2003.mkv", 20), File("Kill Bill Collection 1080p/Kill.Bill.Vol.2.2004.mkv", 8)], libraries, hint: hint);
                 Assert(Targets(bill) == Alone("Kill Bill Vol 1 (2003)", "Kill Bill Vol 2 (2004)"), $"{hint}: {Targets(bill)}");
                 var complete = MediaPlanner.Plan("Kill Bill Complete Collection 1080p", null, [File("KB/Kill.Bill.Vol.1.2003.mkv", 20), File("KB/Kill.Bill.Vol.2.2004.mkv", 8)], libraries, hint: hint);
@@ -728,7 +728,7 @@ internal static class TorLinkTests
             var files = new[] { $"{Pack}/the.bear.s03e01.mkv", $"{Pack}/the.bear.s03e02.mkv", $"{Pack}/the.bear.s03e03.mkv", $"{Pack}/the.bear.s03e01.en.srt", $"{Pack}/the.bear.s03e02.en.srt" }.Select(x => Download(x, 20)).ToList();
             var plan = MediaPlanner.Plan(Pack, null, files, libraries);
             Assert(Targets(plan) == "SERIES/The Bear/Season 03/The Bear - S03E02.mkv | SERIES/The Bear/Season 03/The Bear - S03E02.en.srt"
-                && plan.Notes.Contains("2 épisodes déjà dans la bibliothèque laissés dans TorLink"), "Episodes held: " + Targets(plan) + " / " + string.Join(", ", plan.Notes));
+                && plan.Notes.Contains("2 épisodes déjà dans la bibliothèque laissés dans tes téléchargements"), "Episodes held: " + Targets(plan) + " / " + string.Join(", ", plan.Notes));
             // Placed, then planned again (a new attempt): its own file is no other version.
             var result = await MediaImporter.ExecuteAsync(plan, ImportMode.Share);
             var again = MediaPlanner.Plan(Pack, null, files, libraries);
@@ -954,6 +954,35 @@ internal static class TorLinkTests
             source.Broken = false;
             await importer.ProcessAsync(source, libraries, ImportMode.KeepSeeding, automatic: true, requested: new HashSet<string> { bad.Id });
             Assert(importer.Find(bad.Id)!.State == TorLinkImportState.Imported, "Tried again");
+        });
+        await Test("TorLink : « 01 - 3 Idiots » est l’épisode 1, « Lupin S1 - 01 » dit sa saison même dans un paquet au nom nu", () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-number-titles");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            string Plan(string name, params string[] files)
+            {
+                var plan = MediaPlanner.Plan(name, null, files.Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 400_000_000)).ToList(), libraries);
+                return plan.Kind + ": " + string.Join(" | ", plan.Operations.Select(x => Path.GetFileNameWithoutExtension(x.Destination)));
+            }
+            void Same(string got, string expected) => Assert(got == expected, $"{got}\nexpected: {expected}");
+            // An episode's title that starts with a number: never « episodes 1 to 3 », which hid the second and the third.
+            Same(Plan("[Grp] Dr. Stone", "[Grp] Dr. Stone - 01 - 3 Idiots.mkv", "[Grp] Dr. Stone - 02 - Other.mkv", "[Grp] Dr. Stone - 03 - 24 Hours Left [1080p].mkv"), "Anime: Dr Stone - S01E01 | Dr Stone - S01E02 | Dr Stone - S01E03");
+            Same(Plan("Some Show Season 1", "01 - 24 Hours.mkv", "02 - 100 Years.mkv", "03 - Other.mkv"), "Series: Some Show - S01E01 | Some Show - S01E02 | Some Show - S01E03");
+            Same(Plan("Some Show Season 1", "01 - 24 Hours.mkv"), "Series: Some Show - S01E01");
+            Same(Plan("24 Season 1", "24 - 05.mkv", "24 - 06 - 12 Noon.mkv"), "Series: 24 - S01E05 | 24 - S01E06");
+            // Already there under such a name, put by hand: never a second version.
+            var hand = Path.Combine(dir, "SERIES", "Hand Show", "Season 01", "01 - 24 Hours.mkv"); Directory.CreateDirectory(Path.GetDirectoryName(hand)!); System.IO.File.WriteAllText(hand, "");
+            Same(Plan("Hand.Show.S01.1080p", "Hand.Show.S01E01.mkv", "Hand.Show.S01E02.mkv"), "Series: Hand Show - S01E02");
+            // Two episodes in one file, spaced as well: nothing follows, a tag, or their title after a dash.
+            foreach (var (name, last) in new (string, int?)[] { ("[Grp] Show - 01 - 02", 2), ("[Grp] Show - 01 - 02 [1080p]", 2), ("[Grp] Show - 01 - 02 1080p", 2), ("[Grp] Show - 01 - 02 VOSTFR", 2), ("[Grp] Show - 01 - 02 - The Two of Them", 2), ("[Grp] Show - 01-02 The Two of Them", 2), ("[Grp] Show - 01 ~ 02 The Two of Them", 2), ("[Grp] Show - 01 - 12 Complete", 12), ("[Grp] Show - 01 - 3 Idiots", null), ("[Grp] Show - 01 - 100 Years", null) })
+                Assert(ReleaseName.Episode(name, allowAbsolute: true) is { Episode: 1 } read && read.LastEpisode == last, name + ": " + ReleaseName.Episode(name, allowAbsolute: true));
+            // A pasted link that says the show and nothing else: a film in two versions before.
+            Same(Plan("Lupin", "Lupin/Lupin S1 - 01.mkv", "Lupin/Lupin S1 - 02.mkv"), "Series: Lupin - S01E01 | Lupin - S01E02");
+            Same(Plan("Lupin", "Lupin/Lupin Season 2 - 01.mkv", "Lupin/Lupin Season 2 - 02-03.mkv"), "Series: Lupin - S02E01 | Lupin - S02E02-E03");
+            Same(Plan("Some Film 2010", "Some Film 2010/Some Film - 01.mkv"), "Movie: Some Film (2010)");
+            // Names Windows keeps for itself, with something after a dot too.
+            Assert((ReleaseName.SafeName("Con"), ReleaseName.SafeName("Aux.sample"), ReleaseName.SafeName("Contact.1997")) == ("Con_", "Aux_.sample", "Contact.1997"), "Reserved: " + ReleaseName.SafeName("Aux.sample"));
+            return Task.CompletedTask;
         });
         await Test("TorLink : les bonus de deux saisons, un Blu-ray complet, une série homonyme, un épisode double à moitié là", () =>
         {
