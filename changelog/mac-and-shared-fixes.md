@@ -8,4 +8,5 @@
 - **Back on your home network after the film (Mac)**: coming home with a film open, Mira stayed on Tailscale after it. It goes back to the home address as soon as the film is closed.
 - **“Not my kind” is not forgotten (Mac)**: Jellyfin missing one answer, “Surprise me” proposed the titles you had refused.
 - **Settings say what did not work (Mac)**: the guide of “Away from home” and “Check again” in Security did nothing visible when Jellyfin was silent, and the switches of the automatic subtitles stayed on the wrong side after a refusal.
-- **Dates everyone can read in reports (Mac)**: on a Mac set to the Buddhist or Islamic calendar, an exported report was dated 2569 or 1448.
+- **Dates everyone can read (Mac)**: on a Mac set to the Buddhist or Islamic calendar, or to Swedish or Turkish, an exported report was dated 2569 or 1448 and a few numbers were written another way than in the rest of Mira.
+- **“Offline” goes away by itself (Mac)**: with Mira in sight behind another app, on a second screen for example, it stayed until you clicked its window, even once Jellyfin was back.

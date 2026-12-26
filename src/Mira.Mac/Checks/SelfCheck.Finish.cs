@@ -27,6 +27,7 @@ public static partial class SelfCheck
         try
         {
             TextsEnd(window, check);
+            Regions(check);
             await SilentPagesAsync(window, mock, output, check, capture);
             await HomeWhileBusyAsync(window, mock, output, check, capture);
             await TitleWhileBusyAsync(window, mock, output, check, capture);
@@ -63,6 +64,24 @@ public static partial class SelfCheck
             }
         }
         check(bad.Count == 0, "textes : un titre coupé à sa deuxième ligne finit par « … »", string.Join(" / ", bad.Take(4)));
+    }
+
+    /// <summary>A Mac set to another region: Mira in English writes and compares as English does, never by that region's calendar or signs.</summary>
+    private static void Regions(Action<bool, string, string> check)
+    {
+        var language = Lang.Code; var bad = new List<string>();
+        try
+        {
+            foreach (var name in (string[])["ar-SA", "fa-IR", "sv-SE", "tr-TR"])
+            {
+                var region = System.Globalization.CultureInfo.GetCultureInfo(name); System.Globalization.CultureInfo.CurrentCulture = region;
+                Services.SystemLanguage.Apply("en", region);
+                var (date, code, signs) = (new DateTime(2026, 12, 26).ToString("yyyy-MM-dd"), $"({-13})", "INTÉGRALE".ToLower());
+                if (date != "2026-12-26" || code != "(-13)" || signs != "intégrale") bad.Add($"{name} : {date} {code} {signs}");
+            }
+        }
+        finally { Services.SystemLanguage.Apply(language); }
+        check(bad.Count == 0, "langue : un Mac réglé sur une autre région, Mira écrit comme dans sa langue", string.Join(" / ", bad));
     }
 
     /// <summary>Films and Search while Jellyfin gives nothing: never another list's titles, then what was missed comes by itself.</summary>
@@ -387,7 +406,9 @@ public static partial class SelfCheck
         var gone = new HashSet<string>();
         mock.Instead = (path, _) => gone.Contains(path) ? MockJellyfin.Silence() : path switch
         {
-            "Mira/subtitles" => MockJellyfin.Answer(kept), "Mira/subtitles/settings" => Status(HttpStatusCode.InternalServerError), _ => null,
+            "Mira/subtitles" => MockJellyfin.Answer(kept),
+            "Mira/subtitles/settings" => Status(HttpStatusCode.InternalServerError),
+            _ => null,
         };
         window.Go("settings"); await Until(() => window.Current is SettingsPage, 5); var page = (SettingsPage)window.Current!; page.Show("care"); await Task.Delay(1200);
         string Texts() => string.Join(" | ", page.GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible && x.Text is { Length: > 0 }).Select(x => x.Text));
