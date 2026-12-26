@@ -20,6 +20,8 @@ namespace Mira.Desktop;
 public partial class MainWindow
 {
     private FriendsState? _friends;
+    /// <summary>The account whose friends the lines show.</summary>
+    private JellyfinClient? _friendsOf;
     private DispatcherTimer? _friendsWatch;
     private bool _friendsReading;
     /// <summary>This account may invite a friend: an administrator, with a library to share.</summary>
@@ -82,9 +84,10 @@ public partial class MainWindow
         {
             FriendsState? state;
             try { state = await client.FriendsAsync(_connectionLifetime.Token); }
-            catch (Exception ex) when (IsExpected(ex)) { state = null; }
+            // No answer this time: the lines stay as Jellyfin last gave them, and go on being read.
+            catch (Exception ex) when (IsExpected(ex)) { if (ReferenceEquals(_friendsOf, client)) return; state = null; }
             if (!ReferenceEquals(client, _client)) return;
-            _friends = state;
+            _friends = state; _friendsOf = client;
             var any = state is { } s && ((s.Devices?.Count ?? 0) > 0 || (s.Invites ?? []).Any(x => x.State == "open"));
             FriendLinesRow.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
             if (any) RenderFriendLines(state!);

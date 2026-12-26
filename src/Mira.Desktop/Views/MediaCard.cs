@@ -71,10 +71,10 @@ public sealed class MediaCard : Button
     internal bool Found
     {
         get;
-        init { field = value; if (value) System.Windows.Automation.AutomationProperties.SetName(this, L("Ouvrir ", "Open ") + Item.DisplayTitle + FoundEpisodeSaid(Item)); }
+        init { field = value; if (value) System.Windows.Automation.AutomationProperties.SetName(this, L("Ouvrir ", "Open ") + Item.DisplayTitle + EpisodeSaid(Item)); }
     }
-    /// <summary>An episode found by a search: its number and name after its series', which alone said nothing of which one.</summary>
-    private static string FoundEpisodeSaid(MediaItem item) =>
+    /// <summary>An episode's number and name after its series', which alone said nothing of which one.</summary>
+    private static string EpisodeSaid(MediaItem item) =>
         item.Type != "Episode" ? "" : $", S{item.ParentIndexNumber ?? 1:00} E{item.IndexNumber ?? 0:00}" + (item.Name is { Length: > 0 } name && name != item.DisplayTitle ? " " + name : "");
     /// <summary>Counts the times the card was put away: an image that arrives for an earlier time is not kept.</summary>
     private int _shelved;
@@ -94,7 +94,7 @@ public sealed class MediaCard : Button
         Background = Brushes.Transparent; Padding = new Thickness(0);
         BorderThickness = new Thickness(0); HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Top; Margin = new Thickness(0, 0, 22, wide ? 5 : 30);
-        System.Windows.Automation.AutomationProperties.SetName(this, (wide ? item.Resumable ? L("Reprendre ", "Resume ") : L("Regarder ", "Watch ") : L("Ouvrir ", "Open ")) + item.DisplayTitle + (item.UserData.Played && !item.Resumable ? L(", vu", ", watched") : item.EpisodesToWatchText is { } toWatch ? ", " + toWatch : ""));
+        System.Windows.Automation.AutomationProperties.SetName(this, (wide ? item.Resumable ? L("Reprendre ", "Resume ") : L("Regarder ", "Watch ") : L("Ouvrir ", "Open ")) + item.DisplayTitle + EpisodeSaid(item) + (item.UserData.Played && !item.Resumable ? L(", vu", ", watched") : item.EpisodesToWatchText is { } toWatch ? ", " + toWatch : ""));
         // Transparent, not empty: the whole card answers the pointer, as the template's background did.
         var root = new StackPanel { Background = Brushes.Transparent };
         _visual = new Grid { Background = Palette.Get("Raised"), ClipToBounds = true };
@@ -268,7 +268,7 @@ public sealed class MediaCard : Button
         words.Children.Add(TruncationTip.Attach(new TextBlock { Text = number is null ? item.DisplayTitle : number + "  " + item.DisplayTitle, FontSize = 16, FontWeight = FontWeights.ExtraBold, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, LineHeight = 22, MaxHeight = wide ? 23 : 42, Margin = new Thickness(0, 0, 3, 0), Foreground = Brushes.White }));
         // Resume cards say how much is left, which is what matters when picking something to finish.
         var remaining = wide && item.Resumable ? MediaQuality.Left(item) : null;
-        var meta = line ?? (item.Shelf is { } titles ? CollectionShelf.CardLine(titles.Count) : null) ?? (wide && item.Type == "Episode"
+        var meta = line ?? (item.Shelf is { } titles ? CollectionShelf.CardLine(titles.Count) : null) ?? (item.Type == "Episode"
             ? string.Join("  ·  ", new[] { $"S{item.ParentIndexNumber ?? 1:00} E{item.IndexNumber ?? 1:00}", remaining, item.Name }.Where(x => !string.IsNullOrEmpty(x)))
             : remaining ?? string.Join("   ·   ", new[] { item.ExtraType is not null ? PlayerText.ExtraKind(item.ExtraType) : item.ProductionYear?.ToString(), item.Type == "Series" ? L("Série", "Series") : item.Type == "BoxSet" ? L("Collection", "Collection") : item.DurationLabel }.Where(x => !string.IsNullOrEmpty(x))));
         words.Children.Add(new TextBlock { Text = meta, Foreground = Palette.Get("Muted"), FontSize = 12, FontWeight = FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 7, 0, 0) });

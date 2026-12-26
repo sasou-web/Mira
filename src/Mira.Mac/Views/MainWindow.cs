@@ -687,12 +687,16 @@ public sealed partial class MainWindow : Window
             catch (Exception ex) when (Errors.Expected(ex) && !ct.IsCancellationRequested) { return null; }
         }
     }
-    /// <summary>« Se déconnecter »: the session ends here and on Jellyfin, and with <paramref name="erase"/> this account's data leaves this Mac.</summary>
+    /// <summary>
+    /// « Se déconnecter »: the session ends here and on Jellyfin, and with <paramref name="erase"/> this account's data leaves
+    /// this Mac. A home's profile goes back to « Who's watching? », as when its session ends (<see cref="SignedOutOfProfileAsync"/>).
+    /// </summary>
     public async Task SignOutAsync(bool erase = false)
     {
         await StopPlaybackAsync();
         Group.Gone();
         var session = Session; Session = null; SetPhoto(null);
+        var profile = _home is not null && session is not null && Mira.Core.Family.HomeStart.IsProfileSession(session.Connection);
         if (session is not null) await KeepChoicesAsync(session);
         // Off this Mac first, so that quitting while Jellyfin is asked leaves no session saved; the keychain may ask the
         // person, never on the UI thread.
@@ -706,6 +710,7 @@ public sealed partial class MainWindow : Window
         if (erased is not null && session is not null)
             erased = await Task.Run(() => { Profile.ForgetAccount(session.Connection); return OfflineCopies.Erase(roots, session.Connection); }) && erased.Value;
         var message = session is null ? null : AccountData.SignedOut(L("ce Mac", "this Mac"), closed, erased);
+        if (profile && _home is not null) { await SignedOutOfProfileAsync(message!); return; }
         // What is left to do on Jellyfin stays on the sign-in page; a toast would leave after a few seconds.
         ShowLogin(closed ? null : message);
         if (session is null) return;
@@ -936,6 +941,7 @@ public sealed partial class MainWindow : Window
     public void OpenGenre(string genre, string type) => _ = NavigateAsync(new BrowsePage(this, type == "Series" ? BrowseKind.Series : BrowseKind.Movies, genre: genre));
 
     // —— Playback ——
+    private int _playTurn;
     /// <param name="groupStart">Put on by the group (<see cref="WatchGroup"/>), from there.</param>
     public async Task PlayAsync(MediaItem item, bool fromStart = false, long? groupStart = null)
     {
@@ -952,7 +958,11 @@ public sealed partial class MainWindow : Window
             if (await Group.AskAsync(item, fromStart)) return;
             groupStart = Group.Queue?.StartTicks ?? 0;
         }
+        // Asked again while the one before closes (its page is read again: seconds, away from home): the last one asked plays,
+        // alone. Two players started, and the one no longer shown went on.
+        var turn = ++_playTurn;
         await StopPlaybackAsync();
+        if (turn != _playTurn) return;
         var player = new PlayerPage(this);
         player.DimLights(item);
         Player = player;
@@ -1297,7 +1307,8 @@ public sealed partial class MainWindow : Window
         var sheet = new CollectionSheet(session, item);
         await sheet.ShowAsync(this);
         if (sheet.Said is { } said) Notice(said);
-        if (sheet.Changed) await RefreshPagesAsync();
+        // The collections' cards group their titles: read again with the page, not as they were ten minutes at most.
+        if (sheet.Changed) { ForgetGrouping(); await RefreshPagesAsync(); }
     }
     /// <summary>« Renommer… » (an administrator); its page, shown, opens again under its new name.</summary>
     public async Task RenameCollectionAsync(MediaItem collection)
@@ -1306,8 +1317,9 @@ public sealed partial class MainWindow : Window
         var sheet = new CollectionSheet(session, null, collection);
         await sheet.ShowAsync(this);
         if (sheet.Said is { } said) Notice(said);
+        if (sheet.Changed || sheet.NewName is not null) ForgetGrouping();
         if (sheet.NewName is { } name && Current is BrowsePage { Saga: { } shown } && shown.Id == collection.Id) { Back(); Open(new MediaItem { Id = collection.Id, Name = name, Type = "BoxSet" }); }
-        else if (sheet.NewName is { } renamed && Current is ShelfPage shelf && shelf.Box.Id == collection.Id) { shelf.Renamed(renamed); ForgetGrouping(); }
+        else if (sheet.NewName is { } renamed && Current is ShelfPage shelf && shelf.Box.Id == collection.Id) shelf.Renamed(renamed);
         else if (sheet.Changed) await RefreshPagesAsync();
     }
     /// <summary>« Supprimer la collection… », asked first: its list goes, never its titles.</summary>
@@ -1319,7 +1331,8 @@ public sealed partial class MainWindow : Window
         try
         {
             await session.Client.DeleteCollectionAsync(collection.Id);
-            if (Current is BrowsePage { Saga: { } shown } && shown.Id == collection.Id || Current is ShelfPage shelf && shelf.Box.Id == collection.Id) { ForgetGrouping(); Back(); return; }
+            ForgetGrouping();
+            if (Current is BrowsePage { Saga: { } shown } && shown.Id == collection.Id || Current is ShelfPage shelf && shelf.Box.Id == collection.Id) { Back(); return; }
             await RefreshPagesAsync();
         }
         catch (Exception ex) when (Errors.Expected(ex)) { Notice(Errors.Friendly(ex), tone: NoticeTone.Error); }
@@ -1331,6 +1344,7 @@ public sealed partial class MainWindow : Window
         try
         {
             await session.Client.SetInCollectionAsync(collection.Id, [item.Id], inside);
+            ForgetGrouping();
             // Put back (« Annuler »), the title shows in its collection again: nothing more to say.
             if (!inside) Notice(TitleCollections.Removed(collection.Name), L("Annuler", "Undo"), () => _ = PutInCollectionAsync(item, collection, true), sticky: false);
             await RefreshPagesAsync();

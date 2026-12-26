@@ -34,7 +34,7 @@ public partial class MainWindow
     }
     private void PickUpBody_SizeChanged(object sender, SizeChangedEventArgs e) => PickUpBody.Clip = new System.Windows.Media.RectangleGeometry(new Rect(e.NewSize), 16, 16);
     private async void PickUpPlay_Click(object sender, RoutedEventArgs e) { if (_pickUp is { } item) await PlayAsync(item, chosen: true); }
-    private async void PickUpDetails_Click(object sender, RoutedEventArgs e) { if (_pickUp is { } item) await ShowDetailsAsync(await PageItemAsync(item)); }
+    private async void PickUpDetails_Click(object sender, RoutedEventArgs e) { if (_pickUp is { } item) await ShowPageOfAsync(item); }
     /// <summary>
     /// The genres of Films and of Séries, grouped across languages, most frequent first: kept from the last start (KeptHome),
     /// read once per connection behind them.

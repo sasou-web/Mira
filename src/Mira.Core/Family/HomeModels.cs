@@ -162,7 +162,16 @@ public sealed class HomeTailnetRefusedException(string message, HttpStatusCode s
 }
 
 /// <summary>A home link made (POST Mira/home/link), and when its key ends.</summary>
-public sealed record HomeLinkMade(string Link, DateTimeOffset Expires);
+public sealed record HomeLinkMade(string Link, DateTimeOffset Expires)
+{
+    /// <summary>How long the extension makes one last (HomeTailnet.LinkLife).</summary>
+    private static readonly TimeSpan Life = TimeSpan.FromHours(48);
+    /// <summary>
+    /// Whether it can still be sent: not ended, and no device of <paramref name="devices"/> came into the home since it was
+    /// made, by the server's own clock. A link works once: sent again after that, it said « already used » to the next one.
+    /// </summary>
+    public bool Waits(IEnumerable<HomeDeviceInfo> devices, DateTimeOffset now) => Expires > now && !devices.Any(x => x.Joined >= Expires - Life);
+}
 
 /// <summary>A link refused because of the tailnet (409, 502): its policy's verdict, in the extension's words.</summary>
 public sealed class HomeLinkRefusedException(string message, HttpStatusCode status, string? policy, IReadOnlyList<HomeOpenRule> open) : RelayRefusedException(message, status)

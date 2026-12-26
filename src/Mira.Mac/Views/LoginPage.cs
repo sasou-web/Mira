@@ -87,7 +87,8 @@ public sealed class LoginPage : UserControl
             {
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(38, 40 + _shell.TitleBarInset, 0, 0), IsHitTestVisible = false,
                     Children = { new Icon("brand", 31) { Foreground = Ui.Ink }, new TextBlock { Text = "mira", FontSize = 24, FontWeight = FontWeight.ExtraBold, VerticalAlignment = VerticalAlignment.Center } } },
-                new Squircle { Child = form, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(40), CornerRadius = new CornerRadius(18), Background = Ui.Brush("#C00F0F0F"), BorderBrush = Ui.Brush("#202020"), BorderThickness = new Thickness(1) } }
+                // Taller than a small window once it says all it can (no Jellyfin found, Tailscale offered, an error): it scrolls.
+                new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = new Squircle { Child = form, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24), Padding = new Thickness(40), CornerRadius = new CornerRadius(18), Background = Ui.Brush("#C00F0F0F"), BorderBrush = Ui.Brush("#202020"), BorderThickness = new Thickness(1) } } }
         };
         AttachedToVisualTree += (_, _) =>
         {

@@ -59,6 +59,21 @@ public static partial class SelfCheck
         mock.Expired = false;
         await Sam();
 
+        // « Sign out » of a home's profile: the hall, which says it and goes on saying it once the home has answered; it was
+        // Jellyfin's form, whose password the family does not have, and « Who's watching? » only after Mira was closed.
+        await window.SignOutAsync();
+        var signedOut = Mira.Core.AccountData.SignedOut(Mira.Core.Lang.L("ce Mac", "this Mac"), closedOnServer: true, erased: null);
+        await Until(() => window.Family is { Shown: FamilyView.Stage.Hall, Tiles.Count: 2 }, 5);
+        await Task.Delay(1200); capture(window, output, "21h-home-signed-out");
+        check(window.Family is { Shown: FamilyView.Stage.Hall, Tiles.Count: 2 } && window.Family.HallStatus == signedOut && window.Login is null && window.Current is null && window.Session is null && window.Profile.LoadConnection() is null && window.Home is not null,
+            "« Se déconnecter » depuis un profil du foyer : « Qui regarde ? », qui le dit, jamais le formulaire de Jellyfin", State());
+        // The home read again under the person's hand: the keyboard stays on the profile it was on, « Alex » not yet « Sam » again.
+        window.Family?.FocusTile("Alex");
+        window.Family?.PressForCheck("retry");
+        await Task.Delay(1200);
+        check(window.Family?.FocusedTile == "Alex", "« Qui regarde ? » relue : le clavier reste sur le profil où il était", $"clavier sur {window.Family?.FocusedTile ?? "rien"}");
+        check(await Sam(), "« Qui regarde ? » après « Se déconnecter » : un profil se rouvre d’un clic", State());
+
         // Found out by what is clicked, not a minute later by Mira's own refresh: a title opened, then « Play ».
         foreach (var press in new[] { false, true })
         {

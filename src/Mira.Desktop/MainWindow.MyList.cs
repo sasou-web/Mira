@@ -64,7 +64,7 @@ public partial class MainWindow
             there.Checked += (_, _) =>
             {
                 if (_myListOpen) return;
-                _myListOpen = true;
+                _myListOpen = true; _myListError = null;
                 if (_discoverTitle is null) { RenderMyList(); SmoothScroll.Jump(DiscoverScroll); }
             };
             DiscoverKinds.Children.Add(there);

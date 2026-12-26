@@ -296,7 +296,7 @@ public partial class MainWindow
             menu.Opened += (_, _) =>
             {
                 if (_shelfBox is not { } box || !CollectionRights.Manage) return;
-                menu.Items.Add(MenuAction(L("Retirer de la collection", "Remove from collection"), "minus", async () => { await PutInCollectionAsync(title, box.Id, box.Name, false); await RefreshShelfAsync(); }));
+                menu.Items.Add(MenuAction(L("Retirer de la collection", "Remove from collection"), "minus", () => PutInCollectionAsync(title, box.Id, box.Name, false)));
             };
             card.ContextMenu = menu;
             ShelfCards.Children.Add(card);

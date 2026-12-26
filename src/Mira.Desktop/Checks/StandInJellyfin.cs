@@ -25,7 +25,7 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
     public bool Discover { get; init; }
     /// <summary>TMDB's answers, which the server keeps 12 hours: a little longer to come than one of its own lists.</summary>
     public TimeSpan DiscoverDelay { get; init; } = TimeSpan.FromMilliseconds(60);
-    /// <summary>With Mira's extension and a home (/Mira/home): one profile, behind a PIN.</summary>
+    /// <summary>With Mira's extension and a home (/Mira/home): the account's profile, behind a PIN, and another beside it.</summary>
     public bool Home { get; init; }
     public const string HomePassword = "stand-in-home", HomePin = "1234";
     /// <summary>
@@ -38,6 +38,11 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
     public bool OutOfHome { get => _outOfHome; set => _outOfHome = value; }
     public bool Starting { get => _starting; set => _starting = value; }
     private volatile bool _sessionOver, _refusing, _outOfHome, _homeOff, _starting;
+    /// <summary>A title asked alone comes this much later still: a slow Jellyfin.</summary>
+    public TimeSpan ItemDelay { get; set; }
+    /// <summary>A friend's device at the door (Mira/friend), then the extension that does not answer.</summary>
+    public bool Friends { get; set; }
+    public bool FriendsDown { get; set; }
     /// <summary>What it did not know (« GET path » and how many times): the report lists them.</summary>
     public ConcurrentDictionary<string, int> Unknown { get; } = new();
     public int Requests => _requests;
@@ -176,7 +181,13 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
             if (parts is ["UserFavoriteItems" or "UserPlayedItems", ..]) return Json(new UserData());
             return new HttpResponseMessage(HttpStatusCode.NoContent);
         }
-        await Task.Delay(ListDelay, cancellationToken).ConfigureAwait(false);
+        if (Friends && parts is ["Mira", "friend"])
+            return FriendsDown ? new HttpResponseMessage(HttpStatusCode.BadGateway) : Json(new
+            {
+                tailnet = "ok", tag = "tag:mira-friend", invites = Array.Empty<object>(),
+                devices = new[] { new { id = "device-1", user = "friend-1", name = "Sam", joined = DateTimeOffset.UtcNow.AddMinutes(-2), tailnet = true, lastSeen = DateTimeOffset.UtcNow, waiting = true } }
+            });
+        await Task.Delay(ListDelay + (parts is ["Items", _] ? ItemDelay : TimeSpan.Zero), cancellationToken).ConfigureAwait(false);
         return await Task.Run(() => Answer(path, parts, query), cancellationToken).ConfigureAwait(false);
     }
 
@@ -225,7 +236,7 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
     private async Task<HttpResponseMessage> AnswerHomeAsync(HttpRequestMessage request, string[] parts, CancellationToken cancellationToken)
     {
         const string device = Mira.Core.Family.HomeStart.DevicePrefix + "stand-in";
-        object[] profiles = [new { id = UserId, name = UserName, imageTag = (string?)null, pin = true }];
+        object[] profiles = [new { id = UserId, name = UserName, imageTag = (string?)null, pin = true }, new { id = "stand-in-alex", name = "Alex", imageTag = (string?)null, pin = true }];
         var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         string? Field(string name) { using var json = JsonDocument.Parse(body); return json.RootElement.TryGetProperty(name, out var value) ? value.GetString() : null; }
         static HttpResponseMessage Refused(HttpStatusCode status, object answer) { var response = Json(answer); response.StatusCode = status; return response; }

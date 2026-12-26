@@ -59,7 +59,7 @@ public sealed partial class BrowsePage : Page
     /// <summary>Picture, rating, audio and subtitles (<see cref="LibraryFilters"/>): their choices, in the order of their lists.</summary>
     private readonly ComboBox _quality = new(), _rating = new(), _audio = new(), _subtitles = new();
     private readonly Dictionary<ComboBox, IReadOnlyList<FilterChoice>> _choices = [];
-    private readonly Control _audioField;
+    private readonly Control _audioField, _qualityField, _subtitlesField;
     /// <summary>The libraries of this kind (Séries and Animes), when there are several: one at a time, or all of them.</summary>
     private List<LibrarySection> _libraries = [];
     private readonly Button _favorites, _random, _reset, _filtersToggle;
@@ -165,7 +165,7 @@ public sealed partial class BrowsePage : Page
         _sort.Width = 190;
         // The sort kept for this page from the last launch (SavedSorts), as on Windows.
         if (_sorts.IndexOf(SavedSorts.Of(shell.Settings.Sorts, SortPage, Types)) is > 0 and var kept) _sort.SelectedIndex = kept;
-        FillChoices(languages: false);
+        FillChoices(serverVersion: null);
         // Opened on a genre (a title page's): chosen before anything is asked, so the grid's first request already has it
         // (the genres come with the other choices, together with the grid, and keep it).
         if (genre is not null) { _genre.Items.Add(L("Tous", "All")); _genre.Items.Add(genre); _genre.SelectedIndex = 1; }
@@ -194,9 +194,9 @@ public sealed partial class BrowsePage : Page
         // (a field hidden leaves no hole: a wrap panel).
         var fields = new WrapPanel { ItemSpacing = 14, LineSpacing = 14 };
         foreach (var cell in new[] { Labelled(L("Genre", "Genre"), _genre), Labelled(L("Année", "Year"), _year), Labelled(L("Progression", "Progress"), _state), _libraryField = Labelled(L("Bibliothèque", "Library"), _library),
-            Labelled(L("Image", "Picture"), _quality), Labelled(L("Note", "Rating"), _rating), _audioField = Labelled(L("Langue audio", "Audio language"), _audio), Labelled(L("Sous-titres", "Subtitles"), _subtitles) })
+            _qualityField = Labelled(L("Image", "Picture"), _quality), Labelled(L("Note", "Rating"), _rating), _audioField = Labelled(L("Langue audio", "Audio language"), _audio), _subtitlesField = Labelled(L("Sous-titres", "Subtitles"), _subtitles) })
             fields.Children.Add(cell);
-        _audioField.IsVisible = false;
+        _audioField.IsVisible = false; _qualityField.IsVisible = _subtitlesField.IsVisible = LibraryFilters.FilesSupported(null, Types);
         var footer = new DockPanel { Margin = new Thickness(0, 10, 0, 0), MinHeight = 34 };
         DockPanel.SetDock(_reset, Dock.Right); _reset.VerticalAlignment = VerticalAlignment.Center;
         footer.Children.Add(_reset); footer.Children.Add(_filtersCount);
@@ -304,10 +304,11 @@ public sealed partial class BrowsePage : Page
     private static void Fill(ComboBox box, params string[] items) { foreach (var item in items) box.Items.Add(item); box.SelectedIndex = 0; }
     /// <summary>
     /// The lists of <see cref="LibraryFilters"/>, the choice made kept when it is still there; audio and subtitle
-    /// languages only when Jellyfin can filter by them (12 or later).
+    /// languages only when Jellyfin can filter by them (12 or later), picture and subtitles where it looks at the files.
     /// </summary>
-    private void FillChoices(bool languages)
+    private void FillChoices(string? serverVersion)
     {
+        var (languages, files) = (LibraryFilters.LanguagesSupported(serverVersion), LibraryFilters.FilesSupported(serverVersion, Types));
         var filling = _filling; _filling = true;
         foreach (var (box, choices) in new[] { (_quality, LibraryFilters.Qualities()), (_rating, LibraryFilters.Ratings()), (_audio, languages ? LibraryFilters.Audio() : [LibraryFilters.Audio()[0]]), (_subtitles, LibraryFilters.Subtitles(languages)) })
         {
@@ -316,7 +317,8 @@ public sealed partial class BrowsePage : Page
             foreach (var choice in choices) box.Items.Add(choice.Label);
             box.SelectedIndex = Math.Max(0, choices.ToList().FindIndex(x => x.Key == kept));
         }
-        if (_audioField is not null) _audioField.IsVisible = languages;
+        if (!files) _quality.SelectedIndex = _subtitles.SelectedIndex = 0;
+        _audioField?.IsVisible = languages; _qualityField?.IsVisible = files; _subtitlesField?.IsVisible = files;
         _filling = filling;
     }
     /// <summary>The key of the choice made in one of those lists, null for « all ».</summary>
@@ -507,7 +509,7 @@ public sealed partial class BrowsePage : Page
             BuildGenreChips();
         }
         catch (Exception ex) when (Errors.Expected(ex)) { _filling = false; loaded = false; }
-        try { var known = await version; if (ReferenceEquals(Shell.Session, session)) FillChoices(LibraryFilters.LanguagesSupported(known)); }
+        try { var known = await version; if (ReferenceEquals(Shell.Session, session)) FillChoices(known); }
         catch (Exception ex) when (Errors.Expected(ex)) { loaded = false; }
         _choicesLoaded = loaded && ReferenceEquals(Shell.Session, session);
     }

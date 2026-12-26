@@ -131,7 +131,8 @@ public partial class MainWindow
     /// <summary>The page: its heading and tabs, the magazine of the tab chosen (MainWindow.DiscoverMagazine.cs), TMDB's words at the bottom.</summary>
     private void RenderDiscover()
     {
-        if (MyListShown) { RenderMyList(found: true); SmoothScroll.Jump(DiscoverScroll, _discoverOffset); _discoverOffset = 0; return; }
+        // It failed the last time: asked again, never left there until Mira is restarted.
+        if (MyListShown) { _myListError = null; RenderMyList(found: true); SmoothScroll.Jump(DiscoverScroll, _discoverOffset); _discoverOffset = 0; return; }
         if (_discover is not { } known) return;
         var page = known.Page;
         DiscoverBack.Visibility = Visibility.Collapsed; DiscoverHero.Visibility = Visibility.Collapsed; _discoverShown = null;

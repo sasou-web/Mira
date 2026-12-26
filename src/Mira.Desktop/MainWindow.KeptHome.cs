@@ -58,7 +58,7 @@ public partial class MainWindow
         _catalog.RecentPlayback = ContinueWatching.History(kept.RecentPlayback.Concat(kept.PlayedLately)); _catalog.HiddenResume = kept.HiddenResume;
         if (kept.Libraries is { } libraries) ShowLibraries(libraries);
         // The filters' genres, years and languages, and the chips of Movies and Shows: offered at once, read again behind.
-        if (kept.Choices is { } choices) { PopulateFilters(choices.Filters, LibraryFilters.LanguagesSupported(choices.ServerVersion)); _choicesKept = choices; }
+        if (kept.Choices is { } choices) { PopulateFilters(choices.Filters, LibraryFilters.LanguagesSupported(choices.ServerVersion)); _choicesKept = choices; ShowFileFilters(); }
         foreach (var (type, genres) in kept.Genres) _pageGenres[type] = genres;
         _seasonThumbs.Seed(kept.Resume.Concat(kept.NextUp));
         // Movies and Shows grouped at once as Jellyfin last said, asked again behind them (GroupingAsync).

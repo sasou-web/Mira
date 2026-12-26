@@ -251,13 +251,17 @@ public sealed class FamilyView : UserControl
     {
         _hallHome.Text = home;
         _askQuiet = true; _ask.IsChecked = ask; _askQuiet = false;
+        // Read again under the person's hand: the keyboard stays on the profile it was on, and off the tiles if it was elsewhere.
+        var wasHall = Shown == Stage.Hall && Parent is not null;
+        var held = _tiles.Children.OfType<Button>().FirstOrDefault(x => x.IsFocused)?.Tag as HomeProfile;
+        var elsewhere = wasHall && held is null && IsKeyboardFocusWithin;
         _tiles.Children.Clear();
         foreach (var profile in profiles) _tiles.Children.Add(Tile(profile, profile.Id == current, face(profile, HallTile - 14)));
         HallSays(status, retry);
-        var wasHall = Shown == Stage.Hall;
         Show(Stage.Hall);
-        if (!wasHall || !_tiles.Children.Any(x => x.IsFocused))
-            Dispatcher.UIThread.Post(() => (_tiles.Children.OfType<Button>().FirstOrDefault(x => (x.Tag as HomeProfile)?.Id == current) ?? _tiles.Children.OfType<Button>().FirstOrDefault())?.Focus(), DispatcherPriority.Loaded);
+        if (elsewhere) return;
+        var at = wasHall && held is not null && profiles.Any(x => x.Id == held.Id) ? held.Id : current;
+        Dispatcher.UIThread.Post(() => (_tiles.Children.OfType<Button>().FirstOrDefault(x => (x.Tag as HomeProfile)?.Id == at) ?? _tiles.Children.OfType<Button>().FirstOrDefault())?.Focus(), DispatcherPriority.Loaded);
     }
     public void HallSays(string? text, bool retry)
     {
@@ -270,6 +274,9 @@ public sealed class FamilyView : UserControl
     public bool Ask { get => _ask.IsChecked == true; set => _ask.IsChecked = value; }
     /// <summary>The names on the tiles, in order (the self-check).</summary>
     public IReadOnlyList<string> Tiles => [.. _tiles.Children.OfType<Button>().Select(x => ((HomeProfile)x.Tag!).Name)];
+    /// <summary>The tile the keyboard is on, and the keyboard put on one (the self-check).</summary>
+    public string? FocusedTile => (_tiles.Children.OfType<Button>().FirstOrDefault(x => x.IsFocused)?.Tag as HomeProfile)?.Name;
+    public void FocusTile(string name) => _tiles.Children.OfType<Button>().FirstOrDefault(x => ((HomeProfile)x.Tag!).Name == name)?.Focus();
     /// <summary>A tile clicked as the person would (the self-check).</summary>
     public void ClickTile(string name) => _tiles.Children.OfType<Button>().FirstOrDefault(x => ((HomeProfile)x.Tag!).Name == name)?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 

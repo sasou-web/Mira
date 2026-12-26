@@ -155,13 +155,14 @@ public partial class MainWindow
             UseServer(found); await OfferHomeAsync(found);
             FamilyPassword.Password = StandInJellyfin.HomePassword; FamilyJoin_Click(FamilyJoinButton, new());
             Expect(await Until(() => FamilyHall.Visibility == Visibility.Visible && !_familyBusy), "the home was not joined: " + FamilyJoinError.Text);
-            if (_home is not { Profiles: [var profile] }) return;
+            if (_home is not { Profiles: [var profile, ..] }) return;
             await ChooseProfileAsync(profile);
             FamilyPinBox.Text = StandInJellyfin.HomePin;
             Expect(await Until(() => _client is not null && !_familyBusy && FamilyOverlay.Visibility != Visibility.Visible && _catalog.Items.Count > 0), "the profile did not open: " + FamilyPinError.Text);
             string[] over = [.. new FrameworkElement[] { WelcomeOverlay, LoginOverlay, FamilyOverlay }.Where(x => x.Visibility == Visibility.Visible).Select(x => x.Name)];
             Expect(over.Length == 0, $"the profile open, {string.Join(" and ", over)} still over its Home.");
             lines.Add($"{name}: password, PIN, {_catalog.Items.Count} titles, over the Home: {(over.Length == 0 ? "nothing" : string.Join(", ", over))}");
+            if (over.Length == 0) await CheckPagesAsync(jellyfin, Until, lines, failures);
             if (over.Length == 0) await CheckHomeSessionOverAsync(jellyfin, Until, lines, failures);
         }
         finally
@@ -229,6 +230,21 @@ public partial class MainWindow
         Expect(atStart && FamilyHallStatus.Text == HomeText.ProfileEnded && LoginOverlay.Visibility != Visibility.Visible, "found out as Mira opens, it shows " + Shown() + ", not « Who's watching? » with why.");
         jellyfin.SessionOver = false;
         Expect(await OpenAsync(), "a profile did not open again after that start: " + Shown());
+        // « Sign out » of that profile: « Who's watching? », which says it and goes on saying it once the home has answered.
+        Account_Click(this, new());
+        Logout_Click(LogoutButton, new());
+        var closing = AccountData.SignedOut(L("ce PC", "this PC"), true, null);
+        var hallAgain = await until(() => !_signingOut && FamilyOverlay.Visibility == Visibility.Visible && FamilyHall.Visibility == Visibility.Visible);
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        Expect(hallAgain && _client is null && LoginOverlay.Visibility != Visibility.Visible && FamilyHallStatus.Text == closing && _profile.LoadConnection() is null && _home is not null,
+            "signed out of a home's profile, Mira shows " + Shown() + ", not « Who's watching? » with « " + closing + " ».");
+        // The home read again under the person's hand: the keyboard stays on the profile it was on.
+        var other = FamilyTiles.Children.OfType<System.Windows.Controls.Button>().LastOrDefault();
+        other?.Focus();
+        await RefreshHallAsync();
+        await Task.Delay(300);
+        Expect(FamilyTiles.Children.OfType<System.Windows.Controls.Button>().FirstOrDefault(x => x.IsFocused)?.Tag is HomeProfile { Name: "Alex" }, "« Who's watching? » read again, the keyboard left the profile it was on.");
+        Expect(await OpenAsync(), "a profile did not open again after « Sign out »: " + Shown());
 
         // Found out by what is clicked, not a minute later by the page's own refresh: a title opened, then its « Watch » (only
         // with mpv there: without it, Mira offers to install it before it asks Jellyfin anything).

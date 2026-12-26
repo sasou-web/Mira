@@ -488,8 +488,9 @@ public sealed class FriendsSection
         try
         {
             FriendsState? state;
+            // No answer this time: the lines stay as Jellyfin last gave them, and go on being read.
             try { state = await session.Client.FriendsAsync(session.Lifetime); }
-            catch (Exception ex) when (Errors.Expected(ex)) { state = null; }
+            catch (Exception ex) when (Errors.Expected(ex)) { return; }
             if (!ReferenceEquals(session, _shell.Session)) return;
             var any = state is { } s && ((s.Devices?.Count ?? 0) > 0 || (s.Invites ?? []).Any(x => x.State == "open"));
             Lines.IsVisible = any;

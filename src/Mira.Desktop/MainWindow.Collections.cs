@@ -131,11 +131,19 @@ public partial class MainWindow
             var said = inside ? TitleCollections.Added(collectionName) : TitleCollections.Removed(collectionName);
             if (quiet) SayInCollections(said);
             else if (!inside) SetNotice(said, L("Annuler", "Undo"), () => _ = PutInCollectionAsync(item, collectionId, collectionName, true), sticky: false);
-            _ = RefreshAsync(quiet: true);
+            ShowCollectionsChanged(collectionId);
             return true;
         }
         catch (OperationCanceledException) when (_connectionLifetime.IsCancellationRequested) { return false; }
         catch (Exception ex) when (IsExpected(ex)) { if (quiet) SayInCollections(Friendly(ex), error: true); else SetError(Friendly(ex)); return false; }
+    }
+
+    /// <summary>A collection changed here: its card and its titles' read again from Jellyfin, its page too when it is the one shown. They stayed as they were, ten minutes at most.</summary>
+    private void ShowCollectionsChanged(string? id = null)
+    {
+        ForgetGrouping();
+        if (id is not null && _shelfBox?.Id == id) _ = RefreshShelfAsync();
+        _ = RefreshAsync(quiet: true);
     }
 
     // —— A collection's name: a new one, or one renamed ——
@@ -181,7 +189,7 @@ public partial class MainWindow
                 if (name != collection.Name)
                 {
                     await client.RenameCollectionAsync(collection.Id, name, _connectionLifetime.Token);
-                    if (_catalog.Saga?.Id == collection.Id) { _catalog.Saga = (collection.Id, name); ShowPersonFilter(); }
+                    if (_shelfBox?.Id == collection.Id) { _shelfBox = _shelfBox with { Name = name }; ShelfTitle.Text = _shelfBox.DisplayTitle; }
                 }
             }
             else if (_collecting is { } item)
@@ -191,7 +199,7 @@ public partial class MainWindow
                     L("Voir", "View"), () => _ = ShowShelfAsync(new MediaItem { Id = id, Name = name, Type = "BoxSet" }), sticky: false);
             }
             await CloseCollectionsAsync();
-            _ = RefreshAsync(quiet: true);
+            ShowCollectionsChanged();
         }
         catch (OperationCanceledException) when (_connectionLifetime.IsCancellationRequested) { }
         catch (Exception ex) when (IsExpected(ex)) { SayInCollections(Friendly(ex), error: true); }
@@ -207,9 +215,9 @@ public partial class MainWindow
         try
         {
             await client.DeleteCollectionAsync(collection.Id, _connectionLifetime.Token);
-            // Its titles shown: the page it was opened from comes back.
-            if (_catalog.Saga?.Id == collection.Id) { await BackFromPersonAsync(); return; }
-            _ = RefreshAsync(quiet: true);
+            // Its own page shown: the one it was opened from comes back.
+            if (_shelfBox?.Id == collection.Id) _ = CloseShelfAsync();
+            ShowCollectionsChanged();
         }
         catch (OperationCanceledException) when (_connectionLifetime.IsCancellationRequested) { }
         catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); }
