@@ -66,7 +66,7 @@ public sealed class SkipPlanner
     {
         var active = !offering ? null
             : Film is not null ? new SkipSegment(SkipKind.Trailer, 0, Math.Max(duration, 1))
-            : PlaybackMarkers.Offer(Segments, position, duration, Next is not null);
+            : PlaybackMarkers.Offer(Segments, position, duration, Next is not null, Chapters);
         if (active == Active) return false;
         Active = active; CountdownEnd = null; OfferedAt = position;
         if (active is { } segment)

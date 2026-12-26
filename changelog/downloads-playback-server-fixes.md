@@ -1,4 +1,4 @@
-- **After-credits scenes (Windows, Mac, iPhone)**: a movie or an episode whose chapters name the scene after the credits (“Post-Credits”) no longer jumps to what’s next before you’ve seen it.
+- **After-credits scenes (Windows, Mac, iPhone)**: when a movie or an episode has a scene after its credits and its chapters say so (“Post-Credits”), Mira no longer skips it, and the next episode waits for its end.
 - **A season’s subtitles (Windows, Mac)**: files named “2nd Season 01”, “2nd Season 02”… each go to their own episode; they used to all land on the same one.
 - **Dubs (Windows, Mac, iPhone)**: a download that only has a foreign dub (Hindi, Russian…) comes after the original version, and a followed show no longer takes one by itself. Your own language is never pushed back.
 - **Downloads (Windows, Mac)**: a search started while the server PC was still being read now runs by itself; before, it stayed on “Reading the server PC…”.
