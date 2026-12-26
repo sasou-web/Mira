@@ -138,14 +138,14 @@ public static class EpisodeShelf
     public static string LaterText(IReadOnlyList<MediaItem> run, DateOnly today) =>
         $"{Code(run)} · {L("à venir", "coming")} · {When(run, today)}";
 
-    /// <summary>When the episodes of a run come out: « samedi », « du 22 nov. au 6 déc. ».</summary>
+    /// <summary>When the episodes of a run come out: « samedi », « du 22 nov. au 6 déc. », « le 22 nov. » all on one day.</summary>
     public static string When(IReadOnlyList<MediaItem> run, DateOnly today) =>
-        run.Count == 1 ? EpisodeCalendar.DayText(Day(run[0]), today) : Span(run, today, L("du ", ""), L(" au ", " – "));
+        run.Count == 1 ? EpisodeCalendar.DayText(Day(run[0]), today) : Span(run, today);
 
-    /// <summary>« sorti mardi 20 octobre », « sortis du 8 janv. au 25 juin 2026 ».</summary>
+    /// <summary>« sorti mardi 20 octobre », « sortis du 8 janv. au 25 juin 2026 », « sortis le 27 mai 2022 » (a season out at once).</summary>
     public static string Aired(IReadOnlyList<MediaItem> run, DateOnly today) => run.Count == 1
         ? L("sorti ", "aired ") + EpisodeCalendar.DayText(Day(run[0]), today)
-        : L("sortis du ", "aired ") + Span(run, today, "", L(" au ", " – "));
+        : L("sortis ", "aired ") + Span(run, today);
 
     /// <summary>The title of a hollow row: « Le nom » that TheTVDB gave, else « Épisode 6 ».</summary>
     public static string Name(MediaItem episode) => episode.Name.Length > 0 ? episode.Name : L($"Épisode {episode.IndexNumber}", $"Episode {episode.IndexNumber}");
@@ -181,13 +181,14 @@ public static class EpisodeShelf
 
     private static string Short(DateOnly day, bool year) => day.ToDateTime(TimeOnly.MinValue).ToString(year ? L("d MMM yyyy", "MMM d, yyyy") : L("d MMM", "MMM d"), Lang.Culture);
 
-    // From the first day to the last, the year said once when both share it: « 8 janv. au 25 juin 2026 ».
-    private static string Span(IReadOnlyList<MediaItem> run, DateOnly today, string before, string between)
+    // From the first day to the last, the year said once when both share it: « du 8 janv. au 25 juin 2026 »; « le 27 mai 2022 »
+    // when they are the same (« du » alone read as cut short).
+    private static string Span(IReadOnlyList<MediaItem> run, DateOnly today)
     {
         var (first, last) = (Day(run[0]), Day(run[^1]));
         if (first > last) (first, last) = (last, first);
         var apart = first.Year != last.Year;
-        return before + (first == last ? ShortDay(first, today) : $"{Short(first, apart)}{between}{Short(last, apart || last.Year != today.Year)}");
+        return first == last ? L("le ", "") + ShortDay(first, today) : $"{L("du ", "")}{Short(first, apart)}{L(" au ", " – ")}{Short(last, apart || last.Year != today.Year)}";
     }
 
     private static DateOnly Day(MediaItem episode) => EpisodeCalendar.AirDay(episode)!.Value;

@@ -122,7 +122,7 @@ public static class SecurityText
 
     // ---- « Protect » ----
 
-    public static string ProtectTitle(string name) => L($"Protéger le compte de {name}", $"Protect {name}’s account");
+    public static string ProtectTitle(string name) => L($"Protéger le compte {Elision.De(name)}", $"Protect {name}’s account");
     public static string ProtectNote => L("Aujourd’hui, quiconque joint ton Jellyfin peut l’ouvrir sans mot de passe.", "Today anyone who reaches your Jellyfin can open it without a password.");
     public static string LockIt => L("Laisser Mira le verrouiller", "Let Mira lock it");
     public static string LockItShort => L("Verrouiller", "Lock it");
@@ -131,7 +131,7 @@ public static class SecurityText
     {
         AccountWay.Home => L($"Mira met un long mot de passe que personne n’a à retenir. {account.Name} continue d’entrer avec le mot de passe du foyer, puis choisit son profil.",
             $"Mira sets a long password nobody has to remember. {account.Name} keeps getting in with the home password, then picks their profile."),
-        AccountWay.Friend => L($"Mira met un long mot de passe que personne n’a à retenir. Les appareils de {account.Name} se déconnectent : envoie-lui un nouveau lien d’invitation.",
+        AccountWay.Friend => L($"Mira met un long mot de passe que personne n’a à retenir. Les appareils {Elision.De(account.Name)} se déconnectent : envoie-lui un nouveau lien d’invitation.",
             $"Mira sets a long password nobody has to remember. {account.Name}’s devices are signed out: send them a new invite link."),
         _ => L($"Mira met un long mot de passe que personne n’a à retenir. {account.Name} n’entrera plus qu’avec un code depuis un appareil déjà connecté, ou par le foyer si tu l’y ajoutes.",
             $"Mira sets a long password nobody has to remember. {account.Name} then only gets in with a code from a device already signed in, or through the home if you add them."),
@@ -140,11 +140,11 @@ public static class SecurityText
     public static string ChooseInstead => L("Choisir un mot de passe plutôt", "Choose a password instead");
     public static string ChooseAbout(string name) => L($"Si {name} se connecte aussi ailleurs, comme l’app Jellyfin d’une télé. Tu le lui donnes.",
         $"If {name} also signs in elsewhere, like the Jellyfin app on a TV. You give it to them.");
-    public static string SignedOutToo(string name) => L($"Les appareils déjà connectés au compte de {name} devront se reconnecter.", $"Devices already signed in to {name}’s account will need to sign in again.");
+    public static string SignedOutToo(string name) => L($"Les appareils déjà connectés au compte {Elision.De(name)} devront se reconnecter.", $"Devices already signed in to {name}’s account will need to sign in again.");
     public static string NewPassword => L("Nouveau mot de passe", "New password");
     public static string CurrentPassword => L("Mot de passe actuel", "Current password");
     public static string Show => L("Afficher", "Show");
-    public static string Locked(string name) => L($"Le compte de {name} est protégé.", $"{name}’s account is protected.");
+    public static string Locked(string name) => L($"Le compte {Elision.De(name)} est protégé.", $"{name}’s account is protected.");
 
     /// <summary>Under a password being typed: its length, and whether it is long enough.</summary>
     public static string Strength(int length) => length == 0 ? L($"Au moins {AccountSecurity.MinLength} caractères ; trois mots, c’est bien.", $"At least {AccountSecurity.MinLength} characters; three words work well.")
@@ -219,7 +219,7 @@ public static class SecurityText
     public static string Keep => L("Oui, je le garde", "Yes, keep it");
     public static string SignItOut => L("Le déconnecter", "Sign it out");
     public static string NoPasswordTitle(SecurityAccount account) => account.You ? L("Ton compte n’a pas de mot de passe", "Your account has no password")
-        : L($"Le compte de {account.Name} n’a pas de mot de passe", $"{account.Name}’s account has no password");
+        : L($"Le compte {Elision.De(account.Name)} n’a pas de mot de passe", $"{account.Name}’s account has no password");
     public static string ShortTitle => L("Ton mot de passe est court", "Your password is short");
     public static string ShortText(int length) => L($"Il a {Characters(length)}, et ton compte peut tout changer sur le serveur. Mets-en {AccountSecurity.MinLength} ou plus : trois mots, c’est bien.",
         $"It has {Characters(length)}, and your account can change everything on the server. Use {AccountSecurity.MinLength} or more: three words work well.");

@@ -221,6 +221,8 @@ public sealed partial class DetailPage
         var entry = _titleMenu?.Items.OfType<MenuItem>().FirstOrDefault(x => AutomationProperties.GetName(x) == label);
         CloseMenuForCheck(); entry?.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
     }
+    /// <summary>For the self-check: a narrow film page's facts, its summary and the shade under them.</summary>
+    internal (Control Hero, Control Words, Control? Facts, Control? Summary, Border? Shade) FilmLeftForCheck => (_header, _top, _filmFacts, SummaryForCheck.Words, _leftShade);
     internal void ShowBackdropForCheck(Bitmap picture) { _backdrop.Source = picture; _backdrop.Opacity = 1; MeasureShade(); }
     internal void ShowLogoForCheck(Bitmap logo) { _logo = logo; _logoPending = false; if (_titleShown is not null) { _titleShown.Children.Clear(); _titleShown.Children.Add(MakeTitle()); } SizeTitle(); }
 }

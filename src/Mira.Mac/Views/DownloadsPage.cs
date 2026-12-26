@@ -1272,7 +1272,7 @@ public sealed partial class DownloadsPage : Page
             foreach (var entry in group.Others) others.Children.Add(ReleaseView(searchId, entry, best: false, more: null));
             var more = Count(group.Others.Count, "autre version", "autres versions", "other version", "other versions");
             var chevron = new Icon("down", 13) { VerticalAlignment = VerticalAlignment.Center };
-            string Closed() => L($"{more} de {group.Title}", $"{more} of {group.Title}");
+            string Closed() => L($"{more} {Elision.De(group.Title)}", $"{more} of {group.Title}");
             var button = new Button
             {
                 Classes = { "quiet" }, Padding = new Thickness(7, 5), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Secondary,

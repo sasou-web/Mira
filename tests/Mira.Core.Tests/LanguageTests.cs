@@ -243,6 +243,13 @@ internal static class LanguageTests
             Assert(TrackLanguages.Leading(null, "jpn,ja,eng,en") == "jpn,ja,eng,en" && TrackLanguages.Leading("und", "eng, en") == "eng, en" && TrackLanguages.Leading(" ", "eng,en") == "eng,en", "No language kept, or undetermined: the settings' order as it is");
             return Task.CompletedTask;
         });
+        await Test("Français : « d’Alex », « de Sam », « qu’Emma », « que Yann »", () =>
+        {
+            string[] vowels = ["Alex", "alex", "Emma", "Uma Thurman", "Élise", "Îles", "Œdipe", "Æon Flux", "Yves", "Yvonne", " Alex"], others = ["Sam", "Yann", "Yoko", "Hugo", "Zoé", "9-1-1", "Y", "", "東京"];
+            Assert(vowels.FirstOrDefault(x => Elision.De(x) != "d’" + x || Elision.De(x, start: true) != "D’" + x || Elision.Que(x) != "qu’" + x) is null, "A vowel: " + string.Join(" | ", vowels.Select(x => Elision.De(x))));
+            Assert(others.FirstOrDefault(x => Elision.De(x) != "de " + x || Elision.De(x, start: true) != "De " + x || Elision.Que(x) != "que " + x) is null, "Not a vowel: " + string.Join(" | ", others.Select(x => Elision.De(x))));
+            return Task.CompletedTask;
+        });
         await Test("Langue : Mira dit la sienne à Jellyfin, pour que le relais de TorLink réponde dans celle-ci", async () =>
         {
             var said = new List<string>();

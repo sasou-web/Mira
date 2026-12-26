@@ -36,7 +36,7 @@ public static class MediaQuality
         if (item?.RunTimeTicks is not > 0) return null;
         var left = item.RunTimeTicks.Value - (resume ? Math.Max(0, item.UserData.PlaybackPositionTicks) : 0);
         if (left <= 0) return null;
-        return L("Fin à ", "Ends at ") + Clock(now + TimeSpan.FromTicks(left));
+        return L("Fin à ", "Ends at ") + Clock(PlayerTime.Later(now, TimeSpan.FromTicks(left)));
     }
     /// <summary>« 23 h 12 », « 11:12 PM »: an hour of the day, as the ends of titles say it.</summary>
     public static string Clock(DateTime at) => IsFrench ? string.Create(CultureInfo.InvariantCulture, $"{at.Hour} h {at.Minute:00}") : Time(at);

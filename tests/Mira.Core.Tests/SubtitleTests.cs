@@ -424,6 +424,10 @@ internal static class SubtitleTests
             // The same named in French (2026-12-25): « Panneaux », « Forcés », « Chansons »; « Complet (panneaux inclus) » is a full one.
             Assert(new[] { "Panneaux", "Panneaux et chansons", "Forcés", "Français (forcé)", "FR Forces", "Chansons" }.FirstOrDefault(t => !SubtitleAlign.SignsOnly(t)) is null
                 && new[] { "Complet", "Complets + panneaux", "Dialogues et chansons", "Intégrale avec chansons", "Air Force One" }.FirstOrDefault(SubtitleAlign.SignsOnly) is null, "Signs only, in French");
+            // In capitals, on a computer in Turkish, whose small I has no dot: the same words.
+            var before = System.Globalization.CultureInfo.CurrentCulture;
+            try { System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR"); Assert(SubtitleAlign.SignsOnly("SIGNS") && !SubtitleAlign.SignsOnly("INTÉGRALE AVEC CHANSONS"), "Signs only, on a computer in Turkish"); }
+            finally { System.Globalization.CultureInfo.CurrentCulture = before; }
             return Task.CompletedTask;
         });
         await Test("Synchroniser : la piste de la vidéo, trouvée où elle est sur un son plein de musique, acceptée ; celle d'un autre épisode jamais", () =>

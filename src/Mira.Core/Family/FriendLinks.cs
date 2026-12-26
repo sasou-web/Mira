@@ -82,13 +82,13 @@ public static class FriendText
     public static bool Retries(string? code) => code is not (null or TailnetCodes.NeedsLogin or TailnetCodes.Expired);
 
     // ---- The administrator's side ----
-    public static string Invite(string name) => L($"Faire l’invitation de {name}", $"Make {name}’s invite");
+    public static string Invite(string name) => L($"Faire l’invitation {Elision.De(name)}", $"Make {name}’s invite");
     public static string SendTo(string name) => L($"Envoie ce lien à {name}", $"Send this link to {name}");
     public static string SendLine => L("Il ouvre Mira sur ton serveur, de chez toi ou d’ailleurs. Ni adresse à taper, ni mot de passe, ni compte Tailscale. Il sert une fois et expire dans 48 heures.",
         "It opens Mira on your server, from your home or anywhere else. No address to type, no password, no Tailscale account. It works once and ends in 48 hours.");
     public static string CopyLink => L("Copier le lien", "Copy link");
     public static string NewLink => L("Faire un nouveau lien", "Make a new link");
-    public static string Waiting(string name) => L($"En attente que {name} l’ouvre", $"Waiting for {name} to open it");
+    public static string Waiting(string name) => L($"En attente {Elision.Que(name)} l’ouvre", $"Waiting for {name} to open it");
     public static string Cancel => L("Annuler l’invitation", "Cancel the invite");
     public static string Joined(string device, DateTimeOffset when, DateTimeOffset now) => L($"{device} est arrivé {Ago(now - when)}", $"{device} joined {Ago(now - when)}");
     /// <summary>A friend's device seen by Tailscale: when it last connected.</summary>

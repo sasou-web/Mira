@@ -349,10 +349,10 @@ public static class Together
     /// <summary>The guest's name in a party, as it joins: what they typed, trimmed and at most 30 characters (the extension's limit).</summary>
     public static string PartyName(string? typed) => new string((typed ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim() is var name && name.Length > 30 ? name[..30].TrimEnd() : name;
     // A friend's party joined as its guest (Mira for Windows and Mac; the iPhone says the same in its catalogue).
-    public static string PartyAsk(string? host) => host is { Length: > 0 } ? L($"Rejoins la party de {host}", $"Join {host}’s party") : L("Rejoins la party", "Join the party");
+    public static string PartyAsk(string? host) => host is { Length: > 0 } ? L($"Rejoins la party {Elision.De(host)}", $"Join {host}’s party") : L("Rejoins la party", "Join the party");
     public static string PartyAskLead => L("Ton prénom, pour que le groupe sache qui est là. Pas de compte à créer.", "Your first name, so the group knows who’s here. No account to create.");
-    public static string PartyIn(string host) => L($"Tu es dans la party de {host}", $"You’re in {host}’s party");
-    public static string PartyInLead(string host) => L($"Garde Mira ouvert : le titre démarre ici dès que {host} le lance, au même moment chez chacun.", $"Keep Mira open: the title starts here as soon as {host} starts it, at the same moment for everyone.");
+    public static string PartyIn(string host) => L($"Tu es dans la party {Elision.De(host)}", $"You’re in {host}’s party");
+    public static string PartyInLead(string host) => L($"Garde Mira ouvert : le titre démarre ici dès {Elision.Que(host)} le lance, au même moment chez chacun.", $"Keep Mira open: the title starts here as soon as {host} starts it, at the same moment for everyone.");
     public static string PartyOver => L("La soirée est finie pour ce lien", "This link’s party is over");
     public static string PartyEnded => L("Ce lien ne marche plus : demande-en un nouveau à la personne qui t’a invité.", "This link no longer works: ask whoever invited you for a new one.");
     /// <summary>Who is in the group, as the party's page lists them: « Sasha, Léa ».</summary>

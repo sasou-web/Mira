@@ -177,6 +177,35 @@ internal static class FilmFrontTests
             Assert(FilmFront.Strength([], 0, 0, 1447, 805, 1073, 441, 1403, 761) == FilmFront.DefaultStrength, "No picture: the default");
             return Task.CompletedTask;
         });
+        await test("Fiche d’un film étroite : l’ombre sous ses infos et son résumé, à gauche, seulement quand l’image est claire", () =>
+        {
+            static byte[] Plain(byte grey) { var pixels = new byte[64 * 36 * 4]; Array.Fill(pixels, grey); for (var i = 3; i < pixels.Length; i += 4) pixels[i] = 255; return pixels; }
+            static double Light(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
+            // Mira's smallest window on the Mac (960 × 600), a wider one, and one just under the right column's: the facts, two lines of summary and « Read more » over the buttons.
+            foreach (var (wide, high) in new[] { (960d, 532d), (1100d, 632d), (1239d, 732d) })
+            {
+                const double left = 132; double buttons = high - 44 - 46, bottom = buttons - 24, top = bottom - 116;
+                double Strength(byte grey) => FilmLeftShade.Strength(Plain(grey), 64, 36, wide, high, left, top, bottom, buttons);
+                // The least contrast of their grey over that picture, the shade at a strength: the facts (a line of 450 at most), then the summary, as wide as it gets.
+                double Contrast(byte grey, double strength)
+                {
+                    var least = double.MaxValue;
+                    for (var y = top; y <= bottom; y += 4)
+                        for (var x = left; x <= left + (y < top + 32 ? 450 : FilmLeftShade.TextWidth); x += 4)
+                        {
+                            double dx = (x - FilmLeftShade.Left(left) - FilmLeftShade.Width / 2) / (FilmLeftShade.Width / 2), dy = (y - FilmLeftShade.Top(buttons) - FilmLeftShade.Height / 2) / (FilmLeftShade.Height / 2);
+                            var keep = (1 - FilmFront.LeftVeil(x / wide)) * (1 - FilmFront.VerticalVeil(y / high)) * (1 - strength * FilmLeftShade.Veil(Math.Sqrt(dx * dx + dy * dy)));
+                            least = Math.Min(least, (Light(0xC7 / 255d) + .05) / (Light(grey / 255d * keep) + .05));
+                        }
+                    return least;
+                }
+                var white = Strength(255);
+                Assert(Contrast(255, white) >= 4.5, $"{wide} × {high}: white, {Contrast(255, white):0.00}:1 with the shade at {white}, {Contrast(255, 0):0.00}:1 without");
+                Assert(white >= Strength(200) && Strength(30) == 0 && Strength(0) == 0, $"{wide} × {high}: white {white}, light grey {Strength(200)}, dark {Strength(30)}");
+            }
+            Assert(FilmLeftShade.Strength([], 0, 0, 960, 532, 132, 300, 420, 442) == 0, "No picture: none");
+            return Task.CompletedTask;
+        });
         await test("Fiche d’un film : un grain fin, toujours le même, à 1 % en moyenne", () =>
         {
             var grain = FilmFront.Grain(); var again = FilmFront.Grain();
