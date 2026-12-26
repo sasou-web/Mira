@@ -160,14 +160,23 @@ public static class PlaybackMarkers
     public const double CountdownLength = 10;
     /// <summary>
     /// The passage offered over the video at <paramref name="position"/>: the active one, or, with a next episode and
-    /// no credits marker, the last <see cref="NextEpisodeLead"/> seconds of a title over two minutes long.
+    /// no credits marker, the last <see cref="NextEpisodeLead"/> seconds of a title over two minutes long. Never over a
+    /// scene after the credits (<paramref name="chapters"/>), nor before one still to come: the next episode covered it, then
+    /// started before its end. It follows the scene by itself, at the end of the file.
     /// </summary>
-    public static SkipSegment? Offer(IReadOnlyList<SkipSegment> segments, double position, double duration, bool hasNext)
+    public static SkipSegment? Offer(IReadOnlyList<SkipSegment> segments, double position, double duration, bool hasNext, IReadOnlyList<ChapterMark>? chapters = null)
     {
         var active = Active(segments, position);
-        if (active is null && hasNext && duration > 120 && position > 0 && duration - position <= NextEpisodeLead)
+        if (active is null && hasNext && duration > 120 && position > 0 && duration - position <= NextEpisodeLead && !SceneAhead(chapters ?? [], position, duration))
             active = new SkipSegment(SkipKind.Outro, duration - NextEpisodeLead, duration);
         return active;
+    }
+    /// <summary>A scene after the credits, named by its chapter, playing at <paramref name="position"/> or still to come.</summary>
+    private static bool SceneAhead(IReadOnlyList<ChapterMark> chapters, double position, double duration)
+    {
+        var ordered = chapters.Where(c => double.IsFinite(c.Start)).OrderBy(c => c.Start).ToList();
+        return ordered.Where((c, i) => (i + 1 < ordered.Count ? ordered[i + 1].Start : duration) > position
+            && !string.IsNullOrWhiteSpace(c.Title) && Classify(c.Title) is null && AfterCredits.IsMatch(Plain(c.Title))).Any();
     }
     /// <summary>Where the next-episode countdown ends, in playback time: pausing pauses it.</summary>
     public static double CountdownEnd(double position, SkipSegment segment) => Math.Max(position, segment.Start) + CountdownLength;

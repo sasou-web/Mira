@@ -623,6 +623,32 @@ internal static class ConnectionTests
             Assert(tries > 1 && told == 0, $"Refused while the session is still known (its hours): tried again, as before: {tries}, {told}");
             server.Stop();
         });
+        await Test("Session refusée : ce que Mira redemande toute seule (relais, « Watch now », qui regarde) ne part plus, le reste si", async () =>
+        {
+            // 61 refusals in 2 min 10 s on Jellyfin's PC between a password change and the next sign-in (2026-12-26).
+            var asked = new List<string>(); var known = false;
+            using var client = new JellyfinClient(new("http://localhost/jellyfin/", "user-1", "Alice", "jeton-perdu", "device-1"), new Handler(request =>
+            {
+                lock (asked) asked.Add(request.RequestUri!.AbsolutePath["/jellyfin/".Length..]);
+                return Task.FromResult(new HttpResponseMessage(known ? HttpStatusCode.OK : HttpStatusCode.Unauthorized)
+                { Content = new StringContent(request.RequestUri!.AbsolutePath.EndsWith("/Sessions", StringComparison.Ordinal) ? "[]" : "{}", Encoding.UTF8, "application/json") });
+            }));
+            var told = 0; client.SessionRefused += () => told++;
+            async Task<bool> RefusedAsync(Func<Task> ask) { try { await ask(); return false; } catch (UnauthorizedAccessException) { return true; } }
+            var report = new Mira.Core.TorLink.AgentReport("MAISON-PC", true, null, [], [], [], [], []);
+            var live = new Mira.Core.TorLink.LiveAgentReport([]);
+            async Task<bool> PollAsync() => await RefusedAsync(() => client.ViewersAsync()) & await RefusedAsync(() => client.TorLinkExchangeAsync(report)) & await RefusedAsync(() => client.LiveExchangeAsync(live));
+            Assert(await RefusedAsync(() => client.ViewersAsync()), "The first refusal was not said");
+            for (var i = 0; i < 40 && !asked.Contains("Users/Me"); i++) await Task.Delay(25);
+            await Task.Delay(50);
+            Assert(string.Join(", ", asked) == "Sessions, Users/Me", "Users/Me says whether it is over: " + string.Join(", ", asked));
+            asked.Clear(); told = 0;
+            for (var i = 0; i < 5; i++) Assert(await PollAsync(), "Refused, as Jellyfin would");
+            Assert(asked.Count == 0 && told > 0, $"Asked again with a session that is over: {string.Join(", ", asked)}; the app told {told}");
+            Assert(await RefusedAsync(() => client.ResumeAsync()) && asked.Count == 1, "What the person asks still goes: " + string.Join(", ", asked));
+            known = true;
+            Assert(await client.SessionValidAsync() && !await PollAsync(), "Known again (an account turned back on): asked as before");
+        });
         await Test("Authentification : corps JSON, jeton dans l’en-tête, recherche encodée", async () =>
         {
             var requests = new List<(string Url, string Header, string Body)>();

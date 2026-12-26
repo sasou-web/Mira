@@ -1716,6 +1716,24 @@ internal static class PlayerTests
             Assert(PlaybackMarkers.CountdownEnd(1400, credits) == 1410 && PlaybackMarkers.CountdownEnd(1370, credits) == 1390, "Countdown counted from the wrong time");
             return Task.CompletedTask;
         });
+        await Test("Passages : une scène après le générique, jusqu’au bout d’un épisode, n’est ni couverte ni coupée par le suivant", () =>
+        {
+            // Seen on Windows, 2026-12-26: the next episode's card over the scene 20 s before its end, the next one 10 s before.
+            SkipPlanner Planned(params ChapterMark[] chapters)
+            {
+                var skips = new SkipPlanner { Next = new MediaItem { Id = "next", Type = "Episode" }, FileChapters = [.. chapters] };
+                skips.Rebuild(1500); return skips;
+            }
+            bool Offers(SkipPlanner skips, double position) { skips.Offer(position, 1500, offering: true, autoNext: true); return skips.Active is not null; }
+            var scene = Planned(new(0, "Part A"), new(1300, "Credits"), new(1400, "Post-Credits Scene"));
+            Assert(Offers(scene, 1310) && !scene.ToNext && !scene.Counting && scene.Label(episode: true) == "Passer l’ending", "The credits are skipped to the scene");
+            foreach (var position in new double[] { 1410, 1481, 1490, 1499 }) Assert(!Offers(scene, position) && scene.Due(position) is null, $"The scene is left alone at {position}");
+            Assert(!Offers(Planned(new(0, "Part A"), new(1492, "Stinger")), 1485), "A short scene still to come is not cut either");
+            var preview = Planned(new(0, "Part A"), new(1300, "Credits"), new(1400, "Post-Credits Scene"), new(1470, "Preview"));
+            Assert(!Offers(preview, 1465) && Offers(preview, 1475) && preview.ToNext && preview.Counting, "Past the scene, the preview leads to the next episode");
+            Assert(Offers(Planned(new(0, "Part A"), new(700, "Mid-Credits Scene"), new(760, "Part B")), 1485), "A scene long gone changes nothing at the end");
+            return Task.CompletedTask;
+        });
         await Test("Passages : l’offre, le compte à rebours et les intros sautées, communs à Windows et Mac", () =>
         {
             var skips = new SkipPlanner { Next = new MediaItem { Id = "next", Type = "Episode" } };

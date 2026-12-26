@@ -37,11 +37,34 @@ public sealed partial class JellyfinClient : IDisposable
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            var poll = AskedByItself(request.RequestUri);
+            // Over: Jellyfin's answer is known, and it writes an error in its log at each request. Nothing leaves for it.
+            if (poll && client.SessionOver) { client.SessionRefused?.Invoke(); return new(HttpStatusCode.Unauthorized) { RequestMessage = request }; }
             var response = await base.SendAsync(request, ct).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.Unauthorized) client.SessionRefused?.Invoke();
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                client.SessionRefused?.Invoke();
+                // The app may not look into it (a film plays, its sign-in form already shows): whether it is over is asked here.
+                if (poll) _ = AskWhetherOverAsync();
+            }
             return response;
         }
+        private async Task AskWhetherOverAsync()
+        {
+            try { await client.SessionValidAsync().ConfigureAwait(false); }
+            catch (Exception ex) when (ExpectedErrors.Are(ex) || ex is ObjectDisposedException) { }
+        }
+        /// <summary>
+        /// What Mira asks again and again without anyone asking: the visits of Jellyfin's PC to the relay and to « Watch
+        /// now », and who is watching. With a dead session, 61 refusals in 2 min 10 s until the next sign-in (2026-12-26).
+        /// </summary>
+        private static bool AskedByItself(Uri? address) => address?.AbsolutePath is { } path
+            && (path.EndsWith("/Mira/torlink/agent", StringComparison.Ordinal) || path.EndsWith("/Mira/live/agent", StringComparison.Ordinal) || path.EndsWith("/Sessions", StringComparison.Ordinal));
     }
+    /// <summary>The session (its Authorization header) Jellyfin last said is over, by its 401 to Users/Me; null once it takes it again.</summary>
+    private volatile string? _over;
+    /// <summary>Jellyfin said that this session is over: only Users/Me, or another sign-in, says otherwise.</summary>
+    private bool SessionOver => _over is { } over && over == AuthorizationHeader;
     /// <summary>Version of the running application, read once from the entry assembly.</summary>
     public static string AppVersion { get; } = (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.0.0");
     /// <summary>The kind of device Jellyfin's dashboard shows for this app: "Windows", or "Mac" for Mira on macOS.</summary>
@@ -1873,7 +1896,10 @@ public sealed partial class JellyfinClient : IDisposable
     }
     private async Task<MeAnswer> ReadMeAsync()
     {
+        var session = AuthorizationHeader;
         using var response = await _http.GetAsync("Users/Me").ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.Unauthorized) _over = session;
+        else if (response.IsSuccessStatusCode) _over = null;
         return new(response.StatusCode, RefusesDevice(response), await response.Content.ReadAsStringAsync().ConfigureAwait(false), Environment.TickCount64);
     }
     private void ForgetMe() { lock (_meGate) _me = null; }
@@ -2576,11 +2602,11 @@ public sealed partial class JellyfinClient : IDisposable
     /// checks), the session cannot be steered from elsewhere.</param>
     public async Task ListenAsync(Action changed, CancellationToken ct, Action<bool>? listening = null, Action<string, JsonElement>? syncPlay = null, Action<RemoteCommand>? remote = null)
     {
-        var delay = 2; string? over = null;
+        var delay = 2;
         while (!ct.IsCancellationRequested)
         {
-            // The session is over (below): nothing is asked with it anymore, until another one takes its place.
-            if (over is not null && over == AuthorizationHeader) { await Task.Delay(TimeSpan.FromSeconds(5), ct); continue; }
+            // The session is over (below): not opened with it anymore, until another one takes its place or Jellyfin takes it again.
+            if (SessionOver) { await Task.Delay(TimeSpan.FromSeconds(5), ct); continue; }
             var session = AuthorizationHeader; var refused = false;
             try
             {
@@ -2643,7 +2669,7 @@ public sealed partial class JellyfinClient : IDisposable
             // 401 tells the app (SessionRefused). A Mira left open there asked again every 30 s for hours, refused each time and
             // each time an error in Jellyfin's log, with nobody told (2026-12-24).
             if (refused)
-                try { if (!await SessionValidAsync(ct)) { over = session; continue; } }
+                try { if (!await SessionValidAsync(ct)) continue; }
                 catch (Exception ex) when (!ct.IsCancellationRequested && ExpectedErrors.Are(ex)) { }
             await Task.Delay(TimeSpan.FromSeconds(delay), ct);
             delay = Math.Min(30, delay * 2);
