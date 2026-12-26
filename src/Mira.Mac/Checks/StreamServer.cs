@@ -73,6 +73,8 @@ public sealed class StreamServer : IDisposable
                 await answer.OutputStream.WriteAsync(System.Text.Encoding.ASCII.GetBytes(lines), _closing.Token);
                 return;
             }
+            // « Watch now »: the file as it arrives, all of it here.
+            if (parts is ["Mira", "live", _, "file"]) parts = ["Videos", "movie-1", "stream"];
             if (parts.Length != 3 || parts[0] != "Videos" || parts[2] != "stream") { answer.StatusCode = 404; return; }
             number = Interlocked.Increment(ref _streams);
             asking = asked.Headers["Range"] ?? "-"; Note($"#{number} {asking} ouvert");

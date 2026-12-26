@@ -330,8 +330,8 @@ public sealed class Profile
         try
         {
             var settings = JsonSerializer.Deserialize<PlayerSettings>(File.ReadAllText(path), Json.Options) ?? new();
+            settings.FillMissing();
             // Written by 0.9.34 or before: the languages and the intros in it are the account's that was signed in then.
-            FillMissing(settings);
             if (settings.ChoicesOf.Length == 0) settings.ChoicesOf = KeptSession()?.UserId ?? "";
             return settings;
         }
@@ -342,13 +342,6 @@ public sealed class Profile
             SettingsUnreadable = _keepBeforeSave = true; KeepUnreadableSettings();
             return new();
         }
-    }
-    /// <summary>« null » where Mira always writes a text or a list (a file edited by hand): the usual value, or Mira closed at each start.</summary>
-    private static void FillMissing(PlayerSettings settings)
-    {
-        var usual = new PlayerSettings();
-        foreach (var choice in typeof(PlayerSettings).GetProperties())
-            if (choice is { CanRead: true, CanWrite: true } && choice.GetValue(settings) is null) choice.SetValue(settings, choice.GetValue(usual));
     }
     /// <summary>
     /// False when the disk refused them (full, no right to write in Mira's folder), as Windows' TrySaveSettings: what asked
@@ -381,15 +374,7 @@ public sealed class Profile
     }
 
     /// <summary>Replaces a file in one step, private to this account from its creation.</summary>
-    private void Write(string file, byte[] bytes)
-    {
-        var target = Path.Combine(DirectoryPath, file);
-        var temporary = target + ".tmp";
-        var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = Private;
-        using (var stream = new FileStream(temporary, options)) stream.Write(bytes);
-        File.Move(temporary, target, true);
-    }
+    private void Write(string file, byte[] bytes) => WholeFile.Write(Path.Combine(DirectoryPath, file), bytes, mode: Private);
 }
 
 /// <summary>Where a profile keeps its session token, apart from the rest of session.json, and the key of its Tailscale node.</summary>

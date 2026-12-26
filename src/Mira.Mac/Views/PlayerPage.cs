@@ -561,6 +561,7 @@ public sealed partial class PlayerPage : UserControl
         if (_loaded && _mpv is not null && !completed) _session.Position = Reported(_mpv.Number("time-pos", _session.Position));
         completed = _session.Completes(_loaded, completed);
         if (_session.Reported && session is not null) { _session.Reported = false; await session.Sync.RecordAsync(completed ? "complete" : "stop", Report()); }
+        if (_loaded && Live is not null) _shell.LiveStopped(this, completed ? 0 : _session.Position, _session.Duration);
         if (_loaded && Live is null && _session.Item is { } item && session is not null)
         {
             item.UserData.Played = item.UserData.Played || completed;

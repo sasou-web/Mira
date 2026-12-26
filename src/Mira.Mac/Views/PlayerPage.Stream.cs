@@ -388,20 +388,11 @@ public sealed partial class PlayerPage
         try { added = await mpv.CommandAsync("sub-add", url, "select", track.AddedTitle, track.Language ?? ""); }
         finally { _textFetching.Remove((converted, chosen)); }
         if (!added || generation != _generation || !ReferenceEquals(converted, _converted) || _mpv is null) return;
-        // By its address, never by what shows: two files fetched together (those of the start, others chosen meanwhile) both
-        // took the number of the last one, and the menu said French over the English ones.
-        var id = TrackFrom(_mpv, url);
+        var id = ConvertedTracks.IdOf(_mpv.Get("track-list"), url);
         if (id is not null) converted.Added(chosen, id);
         // Chosen again in the meantime (none, or other subtitles): that choice stands.
         if (_textChosen != chosen) { ShowConvertedText(_textChosen); return; }
         if (id is not null && _mpv.Get("sid") != id) _mpv.Set("sid", id);
         if (remember) RememberTracks();
-    }
-    /// <summary>mpv's number of the subtitles it read from an address, the last time it did.</summary>
-    private static string? TrackFrom(MpvPlayer mpv, string url)
-    {
-        if (!int.TryParse(mpv.Get("track-list/count"), out var count)) return null;
-        for (var i = count - 1; i >= 0; i--) if (mpv.Get($"track-list/{i}/type") == "sub" && mpv.Get($"track-list/{i}/external-filename") == url) return mpv.Get($"track-list/{i}/id");
-        return null;
     }
 }

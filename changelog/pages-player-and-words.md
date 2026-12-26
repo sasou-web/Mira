@@ -11,7 +11,7 @@
 - **The subtitles you picked are the ones shown (Windows)**: on a movie Jellyfin converts, picking subtitles while others were still on their way could show the wrong language, with the right one ticked in the menu.
 - **No more black window (Windows)**: Escape pressed at the very moment a movie appeared left the whole window black, with the sound going on.
 - **Deleting a subtitle file (Windows)**: the question could stay stuck on “Deleting…” if you opened another page of the menu meanwhile.
-- **A movie still downloading keeps your place (Windows)**: closed, then played again, it started over from the beginning.
+- **A movie still downloading keeps your place (Windows, Mac)**: closed, then played again, it started over from the beginning.
 - **Specials are not a season (Windows, Mac)**: a show with one season and its specials said “2 seasons”.
 - **Dark logos can be read (Windows, Mac)**: a black logo disappeared over a dark picture, on Home and on a show's page. It is lightened, as a movie's already was.
 - **Long names end with “…” (Windows, Mac)**: on a movie's page, a long name in the cast was cut in the middle of a letter.
