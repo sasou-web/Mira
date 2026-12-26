@@ -967,6 +967,20 @@ internal static class PlayerTests
             Assert(SeasonSubtitles.Lead(matches) == "2 fichiers sur 4 correspondent à un épisode · Anglais, Français" && SeasonSubtitles.Go(2) == "En garder 2 sur Jellyfin", "Lead: " + SeasonSubtitles.Lead(matches));
             var result = SeasonSubtitles.Result([(matches[0], SubtitleKept.Kept, true), (matches[1], SubtitleKept.NotWritten, false)]);
             Assert(result.StartsWith("1 sous-titre gardé sur Jellyfin, en anglais", StringComparison.Ordinal) && result.Contains("\nE03\u00A0: Jellyfin n’a pas pu enregistrer", StringComparison.Ordinal), "Result: " + result);
+            // A number in the title: the episode is the one that changes from a file to the next (C6-4: twelve files all on episode 2).
+            foreach (var name in new[] { "Haikyuu!! 2nd Season {0:00}.srt", "Show Season 2 {0:00}.srt", "Show Part 2 {0:00}.srt", "Show 2 {0:00}.srt", "2-{0:00}.srt", "7 Seeds {0:00}.srt", "Mob Psycho 100 {0:00}.ass", "Show 2 - {0:00}.srt", "{0:00} Part {0}.srt", "{0:00}.srt", "Show.S02E{0:00}.srt" })
+            {
+                var lot = SeasonSubtitles.Match(Enumerable.Range(1, 12).Select(i => new PackFile(string.Format(System.Globalization.CultureInfo.InvariantCulture, name, i), [1])), season, 2, 25, "fr");
+                Assert(lot.Select(x => x.Episode?.IndexNumber).SequenceEqual(Enumerable.Range(1, 12).Select(i => (int?)i)) && SeasonSubtitles.Lead(lot).StartsWith("12 fichiers, chacun sur son épisode", StringComparison.Ordinal), $"« {name} » : " + string.Join(",", lot.Select(x => x.Episode?.IndexNumber)) + " · " + SeasonSubtitles.Lead(lot));
+            }
+            Assert(N("03 Part 2.srt") == (null, 3) && N("03 The 100 Days.srt") == (null, 3) && N("Haikyuu!! 2nd Season 03.srt") == (null, 3) && N("Saison 2 03.srt") == (null, 3) && N("Show Season 2.srt") is null, "One file alone: the first number, the season's aside");
+            Assert(N("第０３話.srt") == (null, 3) && N("第03話.srt") == (null, 3) && N("٠٣.srt") is null, "Full-width digits read, others left out without an error");
+            var both = SeasonSubtitles.Numbers([.. Enumerable.Range(1, 2).SelectMany(s => Enumerable.Range(1, 12).Select(i => $"Show {s} {i:00}.srt"))]);
+            Assert(both.Select(x => x?.Episode).SequenceEqual(Enumerable.Range(1, 2).SelectMany(_ => Enumerable.Range(1, 12)).Select(i => (int?)i)), "Two seasons together: the number that changes the most");
+            var languages = SeasonSubtitles.Match([.. Enumerable.Range(1, 3).SelectMany(i => new[] { "en", "fr", "en.forced" }.Select(l => new PackFile($"Show 2 {i:00}.{l}.srt", [1])))], season, 2, 25, "fr");
+            Assert(!SeasonSubtitles.Doubled(languages) && languages.Select(x => x.Episode?.IndexNumber).SequenceEqual([1, 1, 1, 2, 2, 2, 3, 3, 3]), "Three files an episode, each its own: " + SeasonSubtitles.Lead(languages));
+            var doubled = SeasonSubtitles.Match([new("Show S02E03.fr.srt", [1]), new("Show S02E03 v2.fr.srt", [1])], season, 2, 25, "fr");
+            Assert(SeasonSubtitles.Lead(doubled) == "2 fichiers, dont plusieurs pour le même épisode : vérifie la liste · Français", "Two of a language on one episode: " + SeasonSubtitles.Lead(doubled));
             var folder = Path.Combine(Path.GetTempPath(), $"mira-pack-{Guid.NewGuid():N}"); Directory.CreateDirectory(folder);
             try
             {

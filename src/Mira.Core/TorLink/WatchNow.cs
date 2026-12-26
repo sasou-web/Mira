@@ -320,8 +320,12 @@ public static class WatchNow
     /// <summary>The start came and went on without the end: qBittorrent no longer fetches its first and last pieces first.</summary>
     public static bool EndForgotten(LivePieces pieces) => !Ended(pieces) && pieces.Available(0) >= Ends(pieces) + MinStart;
 
-    /// <summary>The file of a torrent to play: the episode asked in a pack, otherwise the biggest video (never a sample).</summary>
-    public static int? FileOf(IReadOnlyList<LinkFile> files, int? season, int? episode)
+    /// <summary>
+    /// The file of a torrent to play: the episode asked in a pack, otherwise the biggest video (never a sample).
+    /// <paramref name="name"/>: the torrent's, for files that only have a number (« Show Season 2/02 - Two.mkv »), read then as
+    /// they will be placed (<see cref="MediaPlanner"/>).
+    /// </summary>
+    public static int? FileOf(IReadOnlyList<LinkFile> files, int? season, int? episode, string? name = null)
     {
         static bool Video(LinkFile f) => VideoExtensions.Contains(Path.GetExtension(f.Path).ToLowerInvariant())
             && !f.Path.Replace('\\', '/').Split('/').Any(p => p.Equals("sample", StringComparison.OrdinalIgnoreCase) || p.Equals("samples", StringComparison.OrdinalIgnoreCase))
@@ -338,7 +342,13 @@ public static class WatchNow
             if (matching.Where(x => season is null || x.Season is null || x.Season == season).Select(x => x.File).FirstOrDefault() is { } file) return file.Index;
             // Numbered from the show's beginning, all in its first season's folder: that number alone says which.
             if (matching is [{ Release.Absolute: true } only] && wanted > ReleaseRanking.LongSeason) return only.File.Index;
-            if (videos.Count > 1) return null;
+            if (videos.Count > 1)
+            {
+                name ??= videos.Select(f => f.Path.Split('\\', '/')).ToList() is var paths && paths.All(p => p.Length > 1 && p[0] == paths[0][0]) ? paths[0][0] : "";
+                return MagnetLinks.Read(name, [.. videos.Select(f => f with { Path = f.Path.Replace('\\', '/') })], MediaKind.Series).Episodes
+                    .Where(e => (season is null || e.Season == season) && e.Number <= wanted && wanted <= (e.Last ?? e.Number))
+                    .OrderByDescending(e => e.Number == wanted).Select(e => (int?)e.Files[0]).FirstOrDefault();
+            }
         }
         return videos.OrderByDescending(f => f.Size).First().Index;
     }

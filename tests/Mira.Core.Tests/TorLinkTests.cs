@@ -585,6 +585,51 @@ internal static class TorLinkTests
             Assert(MediaPlanner.Plan(Frieren, null, [File(Frieren)], libraries, MediaKind.Series, hint: MediaKind.Anime).Kind == MediaKind.Series, "Forced wins");
             return Task.CompletedTask;
         });
+        await Test("TorLink : « Classer comme anime » emporte ce que Jellyfin a écrit à côté, aucune série vide ne reste (B4-O2)", async () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-reclassify"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data")); var downloads = Path.Combine(dir, "downloads");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, downloads, libraries.Movies!, libraries.Series!, libraries.Anime! }) Directory.CreateDirectory(folder);
+            var importer = new TorLinkImporter(Path.Combine(dir, "profile")); var history = new List<object>();
+            async Task<string> Place(char c, string name, string source)
+            {
+                System.IO.File.WriteAllBytes(Path.Combine(downloads, name), new byte[20]);
+                history.Add(new { id = new string(c, 40), name, source, sizeBytes = 20, dir = downloads, completedAt = importer.Baseline.AddSeconds(5).ToUnixTimeMilliseconds() });
+                System.IO.File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(history));
+                await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
+                Assert(importer.Find(new string(c, 40)) is { State: TorLinkImportState.Imported }, name + ": " + importer.Find(new string(c, 40))?.Message);
+                return new string(c, 40);
+            }
+            // As Jellyfin 12 leaves them once it has read the library, with the settings Mira gives it (MetadataBeside).
+            void Beside(string root, params string[] files) { foreach (var x in files) { var path = Path.Combine(root, x); Directory.CreateDirectory(Path.GetDirectoryName(path)!); System.IO.File.WriteAllText(path, x); } }
+            string All(string root) => string.Join(" | ", Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories).Where(x => System.IO.File.Exists(x) || !Directory.EnumerateFileSystemEntries(x).Any()).Select(x => Path.GetRelativePath(root, x).Replace('\\', '/')).Order(StringComparer.Ordinal));
+            string[] written = ["Some Show/tvshow.nfo", "Some Show/poster.jpg", "Some Show/fanart.jpg", "Some Show/logo.png", "Some Show/season01-poster.jpg", "Some Show/extrafanart/fanart1.jpg", "Some Show/Season 01/season.nfo",
+                "Some Show/Season 01/Some Show - S01E01.nfo", "Some Show/Season 01/Some Show - S01E01-thumb.jpg", "Some Show/Season 01/Some Show - S01E01.fr.srt", "Some Show/Season 01/Some Show - S01E01.trickplay/320 - 10x10/0.jpg"];
+            var first = await Place('a', "Some.Show.S01E01.1080p.mkv", "eztv");
+            var expected = string.Join(" | ", written.Append("Some Show/Season 01/Some Show - S01E01.mkv").Order(StringComparer.Ordinal));
+            Beside(libraries.Series!, written);
+            Assert(All(libraries.Series!) == expected, "Placed: " + All(libraries.Series!));
+            await importer.ReclassifyAsync(first, MediaKind.Anime, libraries);
+            Assert(All(libraries.Series!) == "" && All(libraries.Anime!) == expected, $"Series → anime: « {All(libraries.Series!)} » / {All(libraries.Anime!)}");
+            // And back: the next episode goes with it, not to the folder the anime library kept.
+            await importer.ReclassifyAsync(first, MediaKind.Series, libraries);
+            var second = await Place('b', "Some.Show.S01E02.1080p.mkv", "eztv");
+            Assert(All(libraries.Anime!) == "" && importer.Find(second) is { Kind: MediaKind.Series }, "Anime → series, then its next episode: " + All(libraries.Anime!));
+            // An episode left there, and a file Jellyfin did not write: the show keeps what is its own, what is not Jellyfin's stays.
+            Beside(libraries.Series!, "Some Show/Season 01/Some Show - S01E02.nfo");
+            await importer.ReclassifyAsync(first, MediaKind.Anime, libraries);
+            Assert(All(libraries.Series!) == string.Join(" | ", written.Where(x => !x.Contains("S01E01")).Concat(["Some Show/Season 01/Some Show - S01E02.mkv", "Some Show/Season 01/Some Show - S01E02.nfo"]).Order(StringComparer.Ordinal)),
+                "The episode that stays lost the show's files: " + All(libraries.Series!));
+            Beside(libraries.Series!, "Some Show/notes.txt"); Beside(libraries.Anime!, "Some Show/poster.jpg"); System.IO.File.WriteAllText(Path.Combine(libraries.Anime!, "Some Show/poster.jpg"), "theirs");
+            await importer.ReclassifyAsync(second, MediaKind.Anime, libraries);
+            Assert(All(libraries.Series!) == "Some Show/notes.txt" && System.IO.File.ReadAllText(Path.Combine(libraries.Anime!, "Some Show/poster.jpg")) == "theirs" && System.IO.File.Exists(Path.Combine(libraries.Anime!, "Some Show/tvshow.nfo")),
+                "A file that isn't Jellyfin's went, or one there was replaced: " + All(libraries.Series!));
+            // A film taken for a show: what Jellyfin wrote speaks of a show, and goes; a subtitle follows its video.
+            var film = await Place('c', "Other.Thing.S01E01.1080p.mkv", "eztv");
+            Beside(libraries.Series!, "Other Thing/tvshow.nfo", "Other Thing/poster.jpg", "Other Thing/Season 01/Other Thing - S01E01.nfo", "Other Thing/Season 01/Other Thing - S01E01.en.srt");
+            await importer.ReclassifyAsync(film, MediaKind.Movie, libraries);
+            Assert(All(libraries.Series!) == "Some Show/notes.txt" && All(libraries.Movies!).Split(" | ") is [var srt, var mkv] && srt.EndsWith(".en.srt") && mkv.EndsWith(".mkv"), $"Series → film: {All(libraries.Series!)} / {All(libraries.Movies!)}");
+        });
         await Test("TorLink : jamais une deuxième version d’un épisode ou d’un film déjà dans la bibliothèque, ses sous-titres non plus", async () =>
         {
             var dir = Path.Combine(testRoot, "torlink-owned");
