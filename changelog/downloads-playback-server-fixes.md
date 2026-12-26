@@ -16,3 +16,4 @@
 - **After a password change (Windows, Mac)**: a Mira whose session is over says so and asks you to sign in; it used to keep knocking at Jellyfin every 30 seconds, looking closed to your other devices.
 - **Automatic subtitles**: tonight’s episode is searched before the rest of your library, adding an account or a key starts the search again at once, a source that is down no longer makes Mira give up on your titles, and one damaged file no longer holds up all the others.
 - **A plain picture in a movie (Mac)**: a few seconds of a single color (a title card, a fade to white) are no longer taken for a broken picture, which lowered the quality of every movie after it.
+- **Party links**: opening a party link again right after leaving it no longer fails now and then with “Jellyfin didn’t open the session”.
