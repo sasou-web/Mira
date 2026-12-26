@@ -205,7 +205,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     private static string Name(object item) => (string)item.GetType().GetProperty("Name")!.GetValue(item)!;
     private static string Type(object item) => (string)item.GetType().GetProperty("Type")!.GetValue(item)!;
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> RespondAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath.TrimStart('/');
         var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);

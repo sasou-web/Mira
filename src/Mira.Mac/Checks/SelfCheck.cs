@@ -206,6 +206,22 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=finish: the small defects of the 2026-12-24 hunt, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "finish")
+            {
+                await FinishAsync(window, mock, output, Check, Capture);
+                exit = results.Count > 0 && results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
+            // MIRA_CHECK_ONLY=memory: Settings closed and accounts left given back to the Mac, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "memory")
+            {
+                await LetGoAsync(window, mock, Check);
+                exit = results.Count > 0 && results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=home-moved: a home whose Jellyfin the router moved, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "home-moved")
             {
@@ -2236,6 +2252,8 @@ public static partial class SelfCheck
                 await Until(() => window.Current is HomePage, 10);
                 await ElsewhereAsync(window, mock, Check);
                 await PagesAsync(window, mock, output, Check, Capture);
+                await FinishAsync(window, mock, output, Check, Capture);
+                await LetGoAsync(window, mock, Check);
             }
 
             // —— Two accounts, as a home's profiles: each with its languages and « Skip intros » ——

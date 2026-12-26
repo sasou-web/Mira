@@ -78,8 +78,10 @@
     <Style Selector="Button.round">
       <Setter Property="FocusAdorner"><FocusAdornerTemplate><Panel AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False"><v:Squircle Margin="{StaticResource FocusRingRoom}" CornerRadius="{StaticResource RadiusSheet}" BorderBrush="{StaticResource FocusRing}" BorderThickness="2"/></Panel></FocusAdornerTemplate></Setter>
     </Style>
-    <!-- « Mode canapé » draws its own ring (MainWindow.Couch.cs): Avalonia's focus adorner ignores the pages' zoom and lands elsewhere. -->
-    <Style Selector="Window.couch :is(Control)"><Setter Property="FocusAdorner" Value="{x:Null}"/></Style>
+    <!-- « Mode canapé » draws its own ring (MainWindow.Couch.cs): Avalonia's focus adorner ignores the pages' zoom and lands elsewhere.
+         Never « Window.<class> :is(Control) »: it also matches the container inside each PathIcon's Viewbox, which Avalonia never tells that its
+         page left; it stays subscribed to the window's classes and keeps every page and session ever shown in memory (docs/PIEGES.md). -->
+    <Style Selector="Window.couch :is(TemplatedControl)"><Setter Property="FocusAdorner" Value="{x:Null}"/></Style>
     <!-- Buttons: drawn by Mira, with a gentle hover wash in their own ink. -->
     <!-- Windows' button (Themes/Cinema.xaml): Raised2, RadiusControl; under the pointer a wash of 11 % of its own ink, 19 % pressed
          (Motion.HoverWash, PressWash), worked out here as plain colours: #3B3B3B and #4C4C4C on a grey button, #DCDCDC and

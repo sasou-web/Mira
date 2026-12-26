@@ -118,8 +118,12 @@ public sealed partial class PlayerPage
         var grid = new Grid { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
         grid.Children.Add(new Ellipse { Stroke = Brushes.White, StrokeThickness = thickness, Opacity = .28 });
         grid.Children.Add(arc);
-        if (!MacMotion.Reduced)
-            arc.AttachedToVisualTree += (_, _) => _ = new Animation
+        if (MacMotion.Reduced) return grid;
+        CancellationTokenSource? turning = null;
+        arc.AttachedToVisualTree += (_, _) =>
+        {
+            turning = new();
+            Ui.Loop(new Animation
             {
                 Duration = TimeSpan.FromMilliseconds(900), IterationCount = IterationCount.Infinite,
                 Children =
@@ -127,7 +131,9 @@ public sealed partial class PlayerPage
                     new KeyFrame { Cue = new Cue(0), Setters = { new Avalonia.Styling.Setter(RotateTransform.AngleProperty, 0d) } },
                     new KeyFrame { Cue = new Cue(1), Setters = { new Avalonia.Styling.Setter(RotateTransform.AngleProperty, 360d) } },
                 }
-            }.RunAsync(arc);
+            }, arc, turning.Token);
+        };
+        arc.DetachedFromVisualTree += (_, _) => { turning?.Cancel(); turning = null; };
         return grid;
     }
 }
