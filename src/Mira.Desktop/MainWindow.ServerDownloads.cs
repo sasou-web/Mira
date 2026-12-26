@@ -29,6 +29,8 @@ public partial class MainWindow
     /// <summary>The page shows the PC of Jellyfin's screen, not TorLink.</summary>
     private bool _serverScreen, _serverFilled, _serverReady, _serverLoading, _serverAgain, _serverSearching;
     private int _serverVersion, _serverSearchVersion;
+    /// <summary>A search asked while the PC could not run it (not read yet, Mira closed there): run once it can.</summary>
+    private string? _serverSearchWaiting;
     private RelayAgent? _serverAgent;
     /// <summary>The account whose PC the page shows: another one starts afresh.</summary>
     private JellyfinClient? _serverClient;
@@ -110,7 +112,7 @@ public partial class MainWindow
 
     private void ResetServerDownloads()
     {
-        ++_serverVersion; ++_serverSearchVersion;
+        ++_serverVersion; ++_serverSearchVersion; _serverSearchWaiting = null;
         _serverFilled = _serverReady = _serverSearching = false; _serverAgent = null; _serverClient = null;
         _serverSent.Clear(); _serverRows.Clear(); _localMagnets.Clear(); _localKinds.Clear(); _localProblem = null; _serverQueued = 0; _serverStatus = null; _serverPosters.Clear(); _serverGone.Clear();
         _serverPlacedAll = _serverFollowsOpen = _serverPlacedOpen = false;
@@ -377,6 +379,18 @@ public partial class MainWindow
     private void ServerQueryClear_Click(object sender, RoutedEventArgs e) { ServerQueryBox.Clear(); ServerQueryBox.Focus(); }
     private async void ServerSearch_Click(object sender, RoutedEventArgs e) => await SearchServerAsync();
 
+    private void DescribeWaitingSearch(DateTimeOffset now) => ServerSearchStatus.Text = _serverLocal ? L("TorLink n’est pas prêt sur ce PC.", "TorLink isn’t ready on this PC.")
+        : !_serverFilled ? L("Lecture du PC serveur…", "Checking the server PC…") : RemoteLines.Agent(_serverAgent, now).Text;
+    /// <summary>What the PC just said: the search waiting for it starts (the field still says it), or why it waits.</summary>
+    private void ResumeServerSearch(DateTimeOffset now)
+    {
+        if (_serverSearchWaiting is not { } query) return;
+        if (!_serverReady) DescribeWaitingSearch(now);
+        else if (RemoteDownloads.CleanQuery(ServerQueryBox.Text) == query) _ = SearchServerAsync();
+        // Another title is being typed: Enter starts it.
+        else { _serverSearchWaiting = null; ServerSearchStatus.Text = ""; }
+    }
+
     /// <summary>
     /// A search TorLink runs on the PC of Jellyfin, in films, shows and anime at once, followed every second until it
     /// answers (90 s at most).
@@ -389,9 +403,16 @@ public partial class MainWindow
         if (RemoteDownloads.InfoHash(ServerQueryBox.Text.Trim()) is not null && ServerQueryBox.Text.Trim().StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
         { var pasted = ServerQueryBox.Text.Trim(); ServerQueryBox.Clear(); OpenLinkWindow(pasted); return; }
         if (RemoteDownloads.CleanQuery(ServerQueryBox.Text) is not { } query) { ServerQueryBox.Focus(); return; }
+        _serverSearchWaiting = null;
         ShowServerSearch(true, launch: true);
-        if (!_serverReady && !_serverLocal && !_serverFilled) { ServerSearchStatus.Text = L("Lecture du PC serveur…", "Checking the server PC…"); return; }
-        if (!_serverReady) { ServerSearchStatus.Text = _serverLocal ? L("TorLink n’est pas prêt sur ce PC.", "TorLink isn’t ready on this PC.") : RemoteLines.Agent(_serverAgent, DateTimeOffset.UtcNow).Text; return; }
+        if (!_serverReady)
+        {
+            _serverSearchWaiting = query;
+            // The results of the search before are not those of this one.
+            if (!_serverSearching) ServerResults.Children.Clear();
+            DescribeWaitingSearch(DateTimeOffset.UtcNow);
+            return;
+        }
         var mine = ++_serverSearchVersion; var ct = _connectionLifetime.Token;
         _serverSearching = true; ServerSearchButton.IsEnabled = false; ServerSearchButton.Content = L("Recherche…", "Searching…");
         ServerSearchStatus.Text = _serverLocal ? L($"Recherche de « {query} » dans les films, les séries et les animes…", $"Searching for “{query}” in movies, shows and anime…")

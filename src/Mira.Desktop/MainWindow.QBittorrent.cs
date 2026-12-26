@@ -209,7 +209,7 @@ public partial class MainWindow
                 {
                     var name = RemoteDownloads.CleanName((await client.TorrentAsync(hash, ct))?.Name) ?? hash;
                     var place = _torlink is { } torlink ? MagnetLinks.Place(name, files, torlink.Libraries, MediaPlanner.KnownShows(torlink.Importer.Entries)) : null;
-                    return new(id, "done", name, files.Take(MagnetLinks.MaxFiles).Select(x => x.Path.Length > MagnetLinks.MaxPath ? x with { Path = x.Path[..MagnetLinks.MaxPath] } : x).ToList(), place, null);
+                    return new(id, "done", name, RemoteDownloads.LinkFiles(files), place, null);
                 }
                 if (DateTime.UtcNow > until)
                 {

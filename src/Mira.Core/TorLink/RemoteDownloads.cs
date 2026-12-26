@@ -19,10 +19,31 @@ public static partial class RemoteDownloads
     public const int MaxQuery = 120, MaxMagnet = 8192, MaxName = 300;
     /// <summary>A .torrent sent from another device: real ones are a few hundred kilobytes at most.</summary>
     public const int MaxTorrent = 4 << 20;
-    /// <summary>A pasted link read before downloading: at most this many files, each path cut to this length.</summary>
-    public const int MaxLinkFiles = 2000, MaxLinkPath = 200;
+    /// <summary>
+    /// A pasted link read before downloading: at most this many files, each path cut to this length (<see cref="LinkFiles"/>):
+    /// a release's name twice, for its folder and its file. All of them stay under what the relay takes (2 MB).
+    /// </summary>
+    public const int MaxLinkFiles = 2000, MaxLinkPath = 400;
     /// <summary>A month: TorLink's guess beyond that (a few bytes a second) is no time to show.</summary>
     public const long MaxEta = 30L * 24 * 3600;
+
+    /// <summary>
+    /// The files of a link as they travel: at most <see cref="MaxLinkFiles"/>, the paths too long cut from their first folder
+    /// (by as much for each, so that they stay in the same one), never from the end: it says what the file is. Cut there, a
+    /// film lost its « .mkv » and the link had « no video » (B7-1).
+    /// </summary>
+    public static List<LinkFile> LinkFiles(IEnumerable<LinkFile> files)
+    {
+        var kept = files.Take(MaxLinkFiles).ToList();
+        var over = kept.Select(x => x.Path.Length).DefaultIfEmpty(0).Max() - MaxLinkPath;
+        if (over <= 0) return kept;
+        return kept.Select(x =>
+        {
+            var root = x.Path.IndexOfAny(['/', '\\']);
+            var path = root > 0 ? x.Path[..Math.Max(Math.Min(root, 8), root - over)] + x.Path[root..] : x.Path;
+            return x with { Path = path.Length > MaxLinkPath ? path[^MaxLinkPath..] : path };
+        }).ToList();
+    }
 
     /// <summary>
     /// A search as TorLink takes it: spaces gathered, no dash in front (TorLink would read « --x » or « -x » as one of its options),

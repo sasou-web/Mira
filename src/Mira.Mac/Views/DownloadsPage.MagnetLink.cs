@@ -531,7 +531,7 @@ public sealed partial class DownloadsPage
         }
         if (link.Go is { } go)
         {
-            var nothing = link.Contents is { Episodic: true } read && link.Option == LinkOption.Choose && !read.Episodes.Any(e => link.Chosen.Contains(e.Key) && !MagnetLinks.Owned(e, link.Owned));
+            var nothing = MagnetLinks.Nothing(link.Option, link.Contents, link.Owned, link.Chosen);
             var words = link.Sending ? L("Envoi…", "Sending…") : MagnetLinks.Download;
             if (link.GoLabel is { } label) label.Text = words;
             AutomationProperties.SetName(go, words);
