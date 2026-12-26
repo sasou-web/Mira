@@ -804,6 +804,74 @@ internal static class TorLinkTests
                 && MediaPlanner.Plan("Lost.S01E04.1080p", null, [Download("Lost.S01E04.1080p.mkv")], libraries).Ignored is not null, "R15, R16");
             return Task.CompletedTask;
         });
+        await Test("TorLink : les épisodes spéciaux rejoignent leur série sous le numéro que dit la release (« Haikyu!! Land vs. Air | Riku vs. Kuu - S00E08-E09 »)", () =>
+        {
+            // On the Dell (2026-12-26): a second « Haikyu!! » in the anime, with S00E01 and S00E02 (« The Arrival of Lev », a film)
+            // for TheTVDB's S00E08 and S00E09, beside the show with its four seasons.
+            var dir = Path.Combine(testRoot, "torlink-specials");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            void Make(string relative) { var path = Path.Combine(dir, relative); Directory.CreateDirectory(Path.GetDirectoryName(path)!); System.IO.File.WriteAllBytes(path, new byte[10]); }
+            string Plan(string name, params string[] files)
+            {
+                var plan = MediaPlanner.Plan(name, null, files.Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 3_300_000_000)).ToList(), libraries);
+                return string.Join(" | ", plan.Operations.Select(x => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/')));
+            }
+            void Same(string got, string expected) => Assert(got == expected, $"{got}\nexpected: {expected}");
+            const string Release = "[sam] Haikyu!! Land vs. Air | Haikyuu!!: Riku vs. Kuu - S00E08-E09 v3 (OVA) (BD 1080p HEVC x265 10-bit FLAC) [Dual-Audio]";
+            const string First = "[sam] Haikyuu!! Land vs. Air v3 [BD 1080p FLAC]/[sam] Haikyuu!! Land vs. Air - 01v3 [BD 1080p FLAC] [9213B3A3].mkv", Second = "[sam] Haikyuu!! Land vs. Air v3 [BD 1080p FLAC]/[sam] Haikyuu!! Land vs. Air - 02v3 [BD 1080p FLAC] [0E7AF213].mkv";
+            // Without the show: a folder under one of its two names, never both.
+            Same(Plan(Release, First, Second), "ANIME/Haikyu!! Land vs. Air/Season 00/Haikyu!! Land vs. Air - S00E08.mkv | ANIME/Haikyu!! Land vs. Air/Season 00/Haikyu!! Land vs. Air - S00E09.mkv");
+            Make("SERIES/Haikyu!!/Season 01/Haikyu!! - S01E01.mkv");
+            Same(Plan(Release, First, Second), "SERIES/Haikyu!!/Season 00/Haikyu!! - S00E08.mkv | SERIES/Haikyu!!/Season 00/Haikyu!! - S00E09.mkv");
+            // One of the two alone (« Choose the episodes… »), and its subtitles beside it.
+            Same(Plan(Release, Second, Second.Replace(".mkv", ".en.ass")), "SERIES/Haikyu!!/Season 00/Haikyu!! - S00E09.mkv | SERIES/Haikyu!!/Season 00/Haikyu!! - S00E09.en.ass");
+            // The numbers its files give: the release's own, those of the show from its start, or the ones after « - ».
+            Make("ANIME/Show Name/Season 01/Show Name - S01E01.mkv");
+            Same(Plan("[Grp] Show Name S02E05-E06 [1080p]", "x/[Grp] Show Name - 05.mkv", "x/[Grp] Show Name - 06.mkv"), "ANIME/Show Name/Season 02/Show Name - S02E05.mkv | ANIME/Show Name/Season 02/Show Name - S02E06.mkv");
+            Same(Plan("[Grp] Show Name S02E05-E06 [1080p]", "x/[Grp] Show Name - 17.mkv", "x/[Grp] Show Name - 18.mkv"), "ANIME/Show Name/Season 02/Show Name - S02E05.mkv | ANIME/Show Name/Season 02/Show Name - S02E06.mkv");
+            Same(Plan("[Grp] Show Name S00E03 (OVA) [1080p]", "x/[Grp] Show Name - 01.mkv"), "ANIME/Show Name/Season 00/Show Name - S00E03.mkv");
+            Same(Plan("[Grp] Show Name S02E01-E12 [1080p]", "x/[Grp] Show Name - 05.mkv"), "ANIME/Show Name/Season 02/Show Name - S02E05.mkv");
+            // Never when a file says its own, nor for a range Mira cannot read as one.
+            Same(Plan("Show Name S02E05-E06 1080p", "x/Show.Name.S02E07.mkv", "x/Show.Name.S02E08.mkv"), "ANIME/Show Name/Season 02/Show Name - S02E07.mkv | ANIME/Show Name/Season 02/Show Name - S02E08.mkv");
+            Assert(ReleaseName.Code("Show S02E05~12") is null && ReleaseName.Code("Show S01 + S00E01-E03") is null && ReleaseName.Code("Show S01E01-E12 + S00E01") is null
+                && ReleaseName.Code("Show S01E01-E12 + OVA")?.Label == "S01E01-E12" && ReleaseName.Code("Show.S02E05.720p") is { Season: 2, Episode: 5, LastEpisode: null }, "The release's own numbers");
+            // Specials named after their show: joined when a sign closes the show's name, never by a space alone.
+            Make("ANIME/Shingeki no Kyojin/Season 01/Shingeki no Kyojin - S01E01.mkv"); Make("ANIME/Naruto/Season 01/Naruto - S01E01.mkv");
+            Same(Plan("[Judas] Shingeki no Kyojin - Lost Girls (OVA) [BD 1080p]", "x/[Judas] Shingeki no Kyojin - Lost Girls - 01.mkv"), "ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E01.mkv");
+            // Numbered by its group: after the specials already there, never taken for one of them, its subtitles with it; tried
+            // again, where the first attempt put it.
+            Make("ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E01.mkv"); Make("ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E02 - Other.mkv");
+            const string Lost = "x/[Judas] Shingeki no Kyojin - Lost Girls - 0";
+            Same(Plan("[Judas] Shingeki no Kyojin - Lost Girls (OVA) [BD 1080p]", Lost + "1.mkv", Lost + "2.mkv", Lost + "2.en.ass"), "ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E03.mkv | ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E04.mkv | ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E04.en.ass");
+            System.IO.File.WriteAllBytes(Path.Combine(dir, "ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E03.mkv"), new byte[11]);
+            var again = MediaPlanner.Plan("[Judas] Shingeki no Kyojin - Lost Girls (OVA) [BD 1080p]", null, [new SourceFile(Path.Combine(dir, "downloads", Lost + "1.mkv"), Lost + "1.mkv", 11), new SourceFile(Path.Combine(dir, "downloads", Lost + "2.mkv"), Lost + "2.mkv", 12)], libraries);
+            Assert(again.Operations.Select(x => Path.GetFileNameWithoutExtension(x.Destination)).SequenceEqual(["Shingeki no Kyojin - S00E03", "Shingeki no Kyojin - S00E04"]), "Tried again: " + string.Join(" | ", again.Operations.Select(x => x.Destination)));
+            Same(Plan("[Grp] Naruto Shippuden - OVA [1080p]", "x/[Grp] Naruto Shippuden - OVA - 01.mkv"), "ANIME/Naruto Shippuden/Season 00/Naruto Shippuden - S00E01.mkv");
+            Same(Plan("[Grp] Naruto: Shippuden - 01 [1080p]", "x/[Grp] Naruto Shippuden - 01.mkv"), "ANIME/Naruto - Shippuden/Season 01/Naruto - Shippuden - S01E01.mkv");
+            return Task.CompletedTask;
+        });
+        await Test("TorLink : une release qui donne deux titres (« Kusuriya no Hitorigoto | The Apothecary Diaries ») : la série déjà là, sinon un seul des deux", () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-two-titles");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            string Plan(string name, params string[] files)
+            {
+                var plan = MediaPlanner.Plan(name, null, files.Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 1_400_000_000)).ToList(), libraries);
+                return string.Join(" | ", plan.Operations.Select(x => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/')));
+            }
+            void Same(string got, string expected) => Assert(got == expected, $"{got}\nexpected: {expected}");
+            const string Kusuriya = "[Judas] Kusuriya no Hitorigoto | The Apothecary Diaries - S02E05 [1080p]", File = "[Judas] Kusuriya no Hitorigoto - S02E05.mkv";
+            Same(Plan(Kusuriya, File), "ANIME/Kusuriya no Hitorigoto/Season 02/Kusuriya no Hitorigoto - S02E05.mkv");
+            Directory.CreateDirectory(Path.Combine(dir, "ANIME", "The Apothecary Diaries"));
+            Same(Plan(Kusuriya, File), "ANIME/The Apothecary Diaries/Season 02/The Apothecary Diaries - S02E05.mkv");
+            Same(Plan("[Judas] Kusuriya no Hitorigoto - S02E05 [1080p] | The Apothecary Diaries", File), "ANIME/The Apothecary Diaries/Season 02/The Apothecary Diaries - S02E05.mkv");
+            Same(Plan("[Grp] Sousou no Frieren / Frieren: Beyond Journey's End - S01 [1080p]", "x/[Grp] Sousou no Frieren - 01.mkv"), "ANIME/Sousou no Frieren/Season 01/Sousou no Frieren - S01E01.mkv");
+            Same(Plan("[Grp] Kimi no Na wa | Your Name (2016) [BD 1080p]", "[Grp] Kimi no Na wa (2016).mkv"), "FILMS/Kimi no Na wa (2016)/Kimi no Na wa (2016).mkv");
+            // A slash without spaces is the title's own; what names nothing is no title.
+            Assert(ReleaseName.Show("Fate/stay night - 05").Title == "Fate/stay night" && ReleaseName.Show("Show Name (2011) | Other Name - S01") == ("Show Name", 2011) && ReleaseName.Show("Show Name | Other Name (2011) - S01") == ("Show Name", 2011)
+                && ReleaseName.AlternateTitles("[Grp] Show Name S01 | 1080p | Dual Audio | Other Name").SequenceEqual(["Other Name"]), "Two titles");
+            return Task.CompletedTask;
+        });
         await Test("TorLink : un fichier qui n’a pas pu être placé (pris, disque plein) est réessayé seul, de plus en plus tard", async () =>
         {
             var dir = Path.Combine(testRoot, "torlink-retry"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));

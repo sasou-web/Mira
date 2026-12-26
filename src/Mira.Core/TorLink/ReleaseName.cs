@@ -163,6 +163,10 @@ public static partial class ReleaseName
     private static partial Regex SeasonFolder();
     [GeneratedRegex(@"^(?:(?:part|partie|cour|vol(?:ume)?|chapter|chapitre|arc|ep(?:isode)?|e|s|season|saison)\s*\d{1,3}|\d{1,2}(?:st|nd|rd|th)\s+(?:season|cour|part))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PartAlone();
+    // Between two titles of one release: a bar, or a slash between spaces (never « Fate/stay night »'s).
+    [GeneratedRegex(@"\s*[|｜]\s*|\s+/\s+")] private static partial Regex BetweenTitles();
+    // « S02E05~12 », « S02E05 - 12 »: a range SeasonEpisode reads as its first episode alone.
+    [GeneratedRegex(@"^\s*[-~–]\s*E?\d", RegexOptions.IgnoreCase)] private static partial Regex GoesOn();
 
     /// <summary>A release name without extension, site prefix, fansub group, bracketed tags and separators.</summary>
     public static string Readable(string name, out string? group)
@@ -203,8 +207,20 @@ public static partial class ReleaseName
         // The last plausible year wins: "2001 A Space Odyssey 1968", "Blade Runner 2049 2017".
         foreach (Match m in Year().Matches(text)) if (m.Index > 0 && int.Parse(m.Groups["y"].Value, CultureInfo.InvariantCulture) <= limit) chosen = m;
         if (chosen is not null && Tidy(CutAtTags(text[..chosen.Index], followed: true)) is { Length: > 0 } title)
-            return (title, int.Parse(chosen.Groups["y"].Value, CultureInfo.InvariantCulture));
-        return (Tidy(CutAtTags(text)), null);
+            return FirstTitle(title, int.Parse(chosen.Groups["y"].Value, CultureInfo.InvariantCulture));
+        return FirstTitle(Tidy(CutAtTags(text)), null);
+    }
+
+    /// <summary>
+    /// The first title of a release that gives two (« Kusuriya no Hitorigoto | The Apothecary Diaries »): the folder takes one,
+    /// which Jellyfin finds, never both in a row. The others: <see cref="AlternateTitles"/>.
+    /// </summary>
+    private static (string Title, int? Year) FirstTitle(string title, int? year)
+    {
+        if (BetweenTitles().Split(title).Select(Tidy).FirstOrDefault(x => Key(x).Length > 0) is not { } first || first.Length == title.Length) return (title, year);
+        // « Show (2011) | Other Name »: the year of its own.
+        var own = TrailingYear().Match(first);
+        return own.Success && own.Index > 0 && Tidy(first[..own.Index]) is { Length: > 0 } named ? (named, year ?? int.Parse(own.Groups["y"].Value, CultureInfo.InvariantCulture)) : (first, year);
     }
 
     /// <summary>Series title and optional year, before the first season or episode marker.</summary>
@@ -224,8 +240,19 @@ public static partial class ReleaseName
         var head = CutAtTags(text[..cut], followed: cut < text.Length).TrimEnd(' ', '-', '–', '—', ':');
         var year = TrailingYear().Match(head);
         if (year.Success && year.Index > 0 && Tidy(head[..year.Index]) is { Length: > 0 } title)
-            return (title, int.Parse(year.Groups["y"].Value, CultureInfo.InvariantCulture));
-        return (Tidy(head), null);
+            return FirstTitle(title, int.Parse(year.Groups["y"].Value, CultureInfo.InvariantCulture));
+        return FirstTitle(Tidy(head), null);
+    }
+
+    /// <summary>
+    /// The season and the episodes a release says in full, whatever its files are numbered (« S00E08-E09 » of files « - 01 »
+    /// and « - 02 »); null when it says none, several, another season beside them (« S01 + S00E01-E03 ») or a range read by half.
+    /// </summary>
+    public static EpisodeNumber? Code(string name)
+    {
+        var text = Readable(name, out _);
+        if (SeasonEpisode().Matches(text) is not [var m] || GoesOn().IsMatch(text[(m.Index + m.Length)..])) return null;
+        return Episode(name, allowAbsolute: false) is { } code && !(Season(name) is > 0 and var said && said != code.Season) ? code : null;
     }
 
     /// <summary>Episode numbering of a file. Numbers without a season ("Show - 05") are only read when <paramref name="allowAbsolute"/>.</summary>
@@ -310,10 +337,13 @@ public static partial class ReleaseName
     /// na Bouken: Steel Ball Run". What follows " - " (a part or a stage) is left out; tags and years are not names.
     /// The first element of the parentheses that names something: "(VOSTFR, Battle Spirits Re Zekkai no Kuu)" gives the
     /// second one, "(WKN)" (Wakanim) and "(Season 2)" none: two shows of one platform never meet under its name.
+    /// Before them, the titles after a bar: "Kusuriya no Hitorigoto | The Apothecary Diaries - S02E05" gives the second one.
     /// </summary>
     public static IReadOnlyList<string> AlternateTitles(string name)
     {
-        var titles = new List<string>();
+        var titles = new List<string>(); var own = Key(Show(name).Title);
+        foreach (var part in BetweenTitles().Split(Readable(name, out _)).Skip(1))
+            if (Show(part).Title is var other && other.Any(char.IsLetter) && !NamesNothing(other) && Key(other) != own && !titles.Contains(other, StringComparer.OrdinalIgnoreCase)) titles.Add(other);
         foreach (Match m in Parenthesized().Matches(StripExtension(name.Trim())))
             if (OtherName(m.Groups["c"].Value) is { } title && !titles.Contains(title, StringComparer.OrdinalIgnoreCase)) titles.Add(title);
         return titles;
@@ -521,8 +551,12 @@ public static partial class ReleaseName
     private static string StripExtension(string name)
     {
         var extension = Path.GetExtension(name);
-        return VideoExtensions.Contains(extension) || SubtitleExtensions.Contains(extension) || extension.Equals(".torrent", StringComparison.OrdinalIgnoreCase) ? name[..^extension.Length] : name;
+        var bare = VideoExtensions.Contains(extension) || SubtitleExtensions.Contains(extension) || extension.Equals(".torrent", StringComparison.OrdinalIgnoreCase) ? name[..^extension.Length] : name;
+        // « Show - 02.en.forced.ass »: its language and tags follow the number, never part of it.
+        if (SubtitleExtensions.Contains(extension) && AfterNumber().Match(bare) is { Success: true } tags) bare = bare[..tags.Index];
+        return bare;
     }
+    [GeneratedRegex(@"(?<=\s\d{1,4}(?:v\d{1,2})?)(?:\.(?:\p{L}{2,3}(?:-\w{2,4})?|forced|default))+$", RegexOptions.IgnoreCase)] private static partial Regex AfterNumber();
     private static bool IsTag(string token)
     {
         var value = token.Trim('-', '.', ',', '+', '(', ')', '[', ']').ToLowerInvariant();
