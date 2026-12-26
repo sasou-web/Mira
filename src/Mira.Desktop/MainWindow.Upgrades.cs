@@ -126,7 +126,7 @@ public partial class MainWindow
     /// </summary>
     private async Task FinishReplacementsAsync()
     {
-        if (_finishingReplacements || _demo || OwnClient is not { } client || _torlink is not { } torlink) return;
+        if (_finishingReplacements || _demo || OwnClient is not { SessionOver: false } client || _torlink is not { } torlink) return;
         var importer = torlink.Importer;
         var swapped = importer.Replacements.Where(x => x is { State: ReplacementState.Swapped, NewPath: not null }).ToList();
         if (swapped.Count == 0) return;

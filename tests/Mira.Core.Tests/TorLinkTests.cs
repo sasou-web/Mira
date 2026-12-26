@@ -844,6 +844,18 @@ internal static class TorLinkTests
             Assert(rounds == 2, "A round asked for during another one runs after it, not at the same time: " + rounds);
             var entry = torlink.Importer.Find(id);
             Assert(entry is { State: TorLinkImportState.Imported } && File.Exists(Path.Combine(films, "Placed Film (2004)", "Placed Film (2004).mkv")) && !torlink.PlacementDue(), "The download was not placed");
+            // Looked for in Jellyfin every 20 s until it has it: never with a session Jellyfin said is over.
+            var known = false; var asked = new List<string>();
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
+            {
+                asked.Add(request.RequestUri!.AbsolutePath);
+                return Task.FromResult(known ? JsonResponse(new { Items = Array.Empty<object>() }) : new HttpResponseMessage(HttpStatusCode.Unauthorized));
+            }));
+            async Task LookAsync() { await torlink.NotifyAsync(client, CancellationToken.None); await torlink.FindIndexedAsync(client, CancellationToken.None); }
+            Assert(!await client.SessionValidAsync(), "Over"); asked.Clear(); await LookAsync();
+            Assert(asked.Count == 0, "Asked with a session that is over: " + string.Join(", ", asked));
+            known = true; await client.SessionValidAsync(); asked.Clear(); await LookAsync();
+            Assert(asked.SequenceEqual(["/Library/Media/Updated", "/Items"]), "Known again: " + string.Join(", ", asked));
             Assert(torlink.FirstOutcome(entry!) && !torlink.FirstOutcome(entry!) && !torlink.FirstOutcome(entry! with { State = TorLinkImportState.Waiting }), "One message per outcome");
             Assert(TorLinkPlacement.Outcome(entry!) == "« Placed Film (2004) » rejoint Films. Jellyfin l’ajoute à la bibliothèque." && TorLinkPlacement.DetailOf(entry!).StartsWith("Films · rangé", StringComparison.Ordinal), "Outcome: " + TorLinkPlacement.Outcome(entry!));
             Assert(TorLinkPlacement.Outcome(entry! with { JellyfinId = "j" }) == "« Placed Film (2004) » est disponible dans ta bibliothèque." && TorLinkPlacement.Outcome(entry! with { State = TorLinkImportState.Ignored }) is null, "Available or ignored");

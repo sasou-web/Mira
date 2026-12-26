@@ -140,6 +140,8 @@ public partial class MainWindow : Window
         };
         _fallbackRefresh.Tick += async (_, _) =>
         {
+            // Behind the form that asks to sign in again, nothing is read: six refusals every 45 s, each an error in Jellyfin's log (Dell, 2026-12-26).
+            if (OwnClient is { SessionOver: true } && LoginOverlay.Visibility == Visibility.Visible) return;
             // Offline, the page on screen tries again behind another app too (the Dell's kiosk in front): « Offline » lifts as Jellyfin answers.
             if (!_demo && !_playing && OwnClient is not null && (IsActive || _offlineSince is not null && !OutOfSight) && Cadence.RefreshDue(_listening, _lastRefresh, DateTimeOffset.UtcNow, _offlineSince is not null)) await RefreshAsync(quiet: true);
         };
