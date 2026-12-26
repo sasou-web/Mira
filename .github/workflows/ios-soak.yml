@@ -1,0 +1,54 @@
+name: iPhone long session (throwaway)
+# Not for main: a long session of Mira for iPhone on the simulator, against the stand-in Jellyfin. No secret, no artifact, no release.
+on:
+  push:
+    branches: [claude/project-thread-jw3yb6]
+permissions:
+  contents: read
+concurrency:
+  group: ios-soak
+  cancel-in-progress: true
+jobs:
+  soak:
+    runs-on: macos-26
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: src/Mira.Tailscale/go.mod
+          cache-dependency-path: src/Mira.Tailscale/go.sum
+      - name: XcodeGen
+        run: for attempt in 1 2 3; do brew install xcodegen && break; [ "$attempt" = 3 ] && exit 1; sleep 30; done
+      - name: Built-in Tailscale
+        run: tools/ios/tailscale.sh
+      - name: Generate the Xcode project
+        working-directory: src/Mira.iOS
+        run: xcodegen generate
+      - name: Simulator
+        id: simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          found = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              if "iOS" not in runtime: continue
+              version = tuple(int(x) for x in runtime.rsplit("iOS-", 1)[1].split("-"))
+              found += [(version, d["udid"]) for d in devices if d["name"] == "iPhone 17 Pro"]
+          print(max(found)[1])')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/ios/media/film.mp4
+          key: sintel-trailer-720p-v1
+      - name: Film for the player
+        run: |
+          film=tools/ios/media/film.mp4
+          [ -s "$film" ] || curl -fsSL --retry 3 --max-time 180 -o "$film" https://download.blender.org/durian/trailer/sintel_trailer-720p.mp4
+          ls -l tools/ios/media
+      - name: Long session
+        run: bash tools/ios/soak.sh "${{ steps.simulator.outputs.udid }}"
