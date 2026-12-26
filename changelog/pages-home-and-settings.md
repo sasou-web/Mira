@@ -10,5 +10,6 @@
 - **Your place among the episodes is kept (Windows, Mac)**: after an episode watched with the keyboard or a gamepad, the next arrow went back up to **Watch**. It now starts from that episode.
 - **Filters that find what they say (Windows, Mac)**: before Jellyfin 12, **Picture** and **Subtitles** could not look into a show's episodes and gave wrong lists. They are now offered on Movies only there; with Jellyfin 12, nothing changes.
 - **Every kept episode says which one it is (Windows, Mac)**: on **On this PC** and **On this Mac**, a show's episodes had the same name under the same poster. Each one now has its number and its title.
+- **Couch mode on a small screen (Mac)**: on a screen 1280 points wide or less, going down through a show's episodes could close Mira. It no longer does.
 - **Settings stays behind the film (Windows)**: opened just before the mini player went back to full size, Settings could come up over the film.
 - **Sign in on a small window (Mac)**: the sign-in form was cut and its button out of reach. It scrolls.

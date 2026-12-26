@@ -49,7 +49,10 @@ public sealed partial class MainWindow
         // After the sheets' and the player's own handler: the player keeps its arrows, a sheet its Escape.
         AddHandler(KeyDownEvent, CouchKeyDown, RoutingStrategies.Tunnel);
         // The ring under the notice, over the pages, the sheets and the player.
-        Grid.SetColumnSpan(_couchRing, 2); _root.Children.Insert(_root.Children.IndexOf(_toast), _couchRing);
+        // In a canvas, which asks for no room: a part of the grid, a ring below the window's bottom made the pages taller, so
+        // what it surrounds lower, so itself lower, until Avalonia gave up and Mira closed (a screen too small for the zoom).
+        var over = new Canvas { IsHitTestVisible = false, Children = { _couchRing } };
+        Grid.SetColumnSpan(over, 2); _root.Children.Insert(_root.Children.IndexOf(_toast), over);
         AddHandler(GotFocusEvent, (_, _) => PlaceRing(), RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(LostFocusEvent, (_, _) => Dispatcher.UIThread.Post(PlaceRing), RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => PlaceRing(), RoutingStrategies.Bubble, handledEventsToo: true);
