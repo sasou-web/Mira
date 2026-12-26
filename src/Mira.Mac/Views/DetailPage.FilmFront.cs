@@ -191,7 +191,7 @@ public sealed partial class DetailPage
     }
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Bitmap, System.Runtime.CompilerServices.StrongBox<bool>> DarkLogos = new();
-    /// <summary>The logo as it reads over the black veils of a film's page and of Home's banner: lightened where it is nearly black.</summary>
+    /// <summary>The logo as it reads over the black veils of a title's page and of Home's banner: lightened where it is nearly black.</summary>
     internal static Bitmap Readable(Bitmap logo) => DarkLogo(logo) ? LiftedLogo(logo) : logo;
     /// <summary>A film's logo too dark for its black veils (FilmFront.DarkLogo), read on a copy at most 256 wide, once per logo.</summary>
     private static bool DarkLogo(Bitmap logo) => DarkLogos.GetValue(logo, image =>

@@ -482,8 +482,8 @@ public sealed partial class DetailPage : Page
         if (_logo is { } logo)
         {
             // A film's: 112 × 640 at most (92 × 520 on a short window), as on Windows.
-            // A film's logo too dark for its black veils: its nearly black parts lightened, their colour kept (as on Windows).
-            var image = new Image { Source = Film ? Readable(logo) : logo, MaxWidth = !Film || _short ? 520 : 640, MaxHeight = Series ? _place?.Logo ?? SeriesFront.LogoUsual : !Film ? 160 : _short ? 92 : 112, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Margin = Film || Series ? new Thickness(0) : new Thickness(0, 2, 0, 4) };
+            // A logo too dark for the page's black veils: its nearly black parts lightened, their colour kept, whatever the title.
+            var image = new Image { Source = Readable(logo), MaxWidth = !Film || _short ? 520 : 640, MaxHeight = Series ? _place?.Logo ?? SeriesFront.LogoUsual : !Film ? 160 : _short ? 92 : 112, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Margin = Film || Series ? new Thickness(0) : new Thickness(0, 2, 0, 4) };
             Avalonia.Automation.AutomationProperties.SetName(image, _item.DisplayTitle);
             Avalonia.Automation.AutomationProperties.SetHeadingLevel(image, 1);
             return image;
