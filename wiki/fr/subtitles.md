@@ -13,9 +13,7 @@ Les sous-titres suivent une seule règle sur tous tes appareils. Un film dans ta
 
 Change l’audio ou les sous-titres d’un épisode, et Mira s’en souvient pour toute la série : les épisodes suivants reçoivent le même choix, reconnu par la langue et le nom de la piste (« Full » plutôt que « Signs », sous-titres coupés…). Un épisode sans piste semblable revient à tes langues préférées. Ces choix suivent ton compte sur tes autres appareils.
 
-La même page règle la taille et le style des sous-titres (fond sombre, blanc ou jaune, gras, hauteur à l’écran), avec un aperçu. Tous les sous-titres les suivent, ceux stylés des animes compris : seuls les panneaux et les karaokés posés sur l’image gardent leur look. Les sous-titres en images (Blu-ray, DVD) suivent la taille et la hauteur, pas la couleur, le gras ni le fond. {until 0.9.34}
-
-La même page règle la taille et le style des sous-titres (six aspects, ou ta propre police, couleur, contour et fond ; gras, hauteur à l’écran), avec un aperçu. Tous les sous-titres les suivent, ceux stylés des animes compris : seuls les panneaux et les karaokés posés sur l’image gardent leur look. Les sous-titres en images (Blu-ray, DVD) suivent la taille et la hauteur, rien d’autre. {since 0.9.34}
+La même page règle la taille et le style des sous-titres (six aspects, ou ta propre police, couleur, contour et fond ; gras, hauteur à l’écran), avec un aperçu. Tous les sous-titres les suivent, ceux stylés des animes compris : seuls les panneaux et les karaokés posés sur l’image gardent leur look. Les sous-titres en images (Blu-ray, DVD) suivent la taille et la hauteur, rien d’autre.
 
 ## Dans le lecteur
 
@@ -23,31 +21,26 @@ La même page règle la taille et le style des sous-titres (six aspects, ou ta p
 Le menu audio et sous-titres du lecteur : deux listes, et quelques outils dessous.
 1. **Audio** | Les langues du fichier
 2. **Sous-titres** | Celui qui s’affiche est coché
-3. **Taille et couleur** | Avec un aperçu {until 0.9.34}
-3. **Aspect** | Six aspects, ou le tien {since 0.9.34}
+3. **Aspect** | Six aspects, ou le tien
 4. **Charger un fichier…** | Un fichier de sous-titres à toi
 5. **Son de nuit** | Explosions adoucies, voix plus claires
 6. **Décalage** | En avance ou en retard, par demi-seconde
 7. **Synchroniser automatiquement** | Les remet sur les voix pour toi
 ```
 
-Le menu **audio et sous-titres** montre les deux listes côte à côte, la piste en cours cochée : sa langue d’abord, puis son nom, son codec et ses canaux. Sous un trait : **Son de nuit** sous l’audio, le **Décalage** des sous-titres et **Synchroniser automatiquement** sous les sous-titres. **Taille et couleur**, à côté du titre Sous-titres, règle leur taille et leur couleur avec un aperçu, gardées pour les vidéos suivantes. {until 0.9.34}
-
-Le menu **audio et sous-titres** montre les deux listes côte à côte, la piste en cours cochée : sa langue d’abord, puis son nom, son codec et ses canaux. Sous un trait : **Son de nuit** sous l’audio, le **Décalage** des sous-titres et **Synchroniser automatiquement** sous les sous-titres. **Aspect**, à côté du titre Sous-titres, règle leur allure : six aspects en un clic (un contour noir épais, un fond noir…), leur taille, et **Personnaliser** pour la police, la couleur, le contour et le fond. Le film change à mesure que tu choisis, et les vidéos suivantes le gardent. {since 0.9.34}
+Le menu **audio et sous-titres** montre les deux listes côte à côte, la piste en cours cochée : sa langue d’abord, puis son nom, son codec et ses canaux. Sous un trait : **Son de nuit** sous l’audio, le **Décalage** des sous-titres et **Synchroniser automatiquement** sous les sous-titres. **Aspect**, à côté du titre Sous-titres, règle leur allure : six aspects en un clic (un contour noir épais, un fond noir…), leur taille, et **Personnaliser** pour la police, la couleur, le contour et le fond. Le film change à mesure que tu choisis, et les vidéos suivantes le gardent.
 
 - **Charger un fichier…** lit un fichier de sous-titres à toi (`.srt`, `.ass`, `.vtt`). Avec **Garder sur Jellyfin les sous-titres chargés** allumé (Réglages → Lecture & sous-titres, c’est le réglage par défaut), Mira l’envoie à Jellyfin dès que tu le charges, pour que tes autres appareils l’aient aussi ; le lecteur dit quand Jellyfin l’a. Éteins-le pour garder un fichier pour la lecture seulement.
-- **La corbeille**, au bout de la ligne d’une piste (Windows et Mac) : supprime un fichier de sous-titres dont tu ne veux plus, un essai par exemple. Mira demande d’abord, car le fichier disparaît de ton serveur, pour tout le monde. Seuls les fichiers en ont une, jamais une piste contenue dans la vidéo, et seul l’administrateur de Jellyfin la voit. {since 0.9.34}
-- **Toute une saison d’un coup** : sur la fiche d’une série, le bouton sous-titres à côté de « x vus sur y » prend un `.zip` ou plusieurs fichiers. Mira range chaque fichier sur son épisode d’après son nom (`S02E05`, `E05`, `- 05`, ou un numéro compté depuis le début de la série) et te le montre avant l’envoi ; choisis l’épisode d’un fichier qu’il n’a pas su placer, puis **Garder sur Jellyfin**. {until 0.9.34}
-- **Toute une saison d’un coup** : sur la fiche d’une série, **⋮** au bout de la ligne des saisons, puis **Ajouter des sous-titres à la saison 2…**, prend un `.zip` ou plusieurs fichiers. Mira range chaque fichier sur son épisode d’après son nom (`S02E05`, `E05`, `- 05`, ou un numéro compté depuis le début de la série) et te le montre avant l’envoi ; choisis l’épisode d’un fichier qu’il n’a pas su placer, puis **Garder sur Jellyfin**. {since 0.9.34}
+- **La corbeille**, au bout de la ligne d’une piste (Windows et Mac) : supprime un fichier de sous-titres dont tu ne veux plus, un essai par exemple. Mira demande d’abord, car le fichier disparaît de ton serveur, pour tout le monde. Seuls les fichiers en ont une, jamais une piste contenue dans la vidéo, et seul l’administrateur de Jellyfin la voit.
+- **Toute une saison d’un coup** : sur la fiche d’une série, **⋮** au bout de la ligne des saisons, puis **Ajouter des sous-titres à la saison 2…**, prend un `.zip` ou plusieurs fichiers. Mira range chaque fichier sur son épisode d’après son nom (`S02E05`, `E05`, `- 05`, ou un numéro compté depuis le début de la série) et te le montre avant l’envoi ; choisis l’épisode d’un fichier qu’il n’a pas su placer, puis **Garder sur Jellyfin**.
 - **Chercher…**, à côté, apparaît quand Jellyfin a une extension de sous-titres, comme Open Subtitles ou les sous-titres automatiques de Mira. Mira dit d’abord ce qui sera envoyé au service.
-- **Aspect des sous-titres**, sur iPhone, dans le même menu quand des sous-titres s’affichent : les styles de ton iPhone, ceux que tu as créés compris. Le film change aussitôt, et toutes les apps de l’iPhone prennent celui que tu choisis. {since 0.9.34}
+- **Aspect des sous-titres**, sur iPhone, dans le même menu quand des sous-titres s’affichent : les styles de ton iPhone, ceux que tu as créés compris. Le film change aussitôt, et toutes les apps de l’iPhone prennent celui que tu choisis.
 - **Décalage**, sous les sous-titres, les décale par pas de 0,5 s s’ils arrivent trop tôt ou trop tard, pour cette vidéo seulement. Sur iPhone, il est aussi dans le menu des sous-titres.
 - **Synchroniser automatiquement** le fait pour toi : il cale les sous-titres sur une autre piste texte du fichier, ou sur les voix, en une ou deux minutes au plus. Il faut l’extension de Mira sur Jellyfin. S’il n’est pas sûr, il ne change rien et le dit.
 
 ## Synchroniser toute une saison
 
-Quand tous les épisodes d’une saison sont décalés, ouvre la fiche de la série sous Windows ou Mac et clique sur le bouton en forme d’onde, à côté de celui des sous-titres : **Synchroniser la saison 1**. Mira fait un épisode après l’autre et continue pendant que tu fais autre chose : un petit cercle dans la barre de gauche montre où il en est. {until 0.9.34}
-Quand tous les épisodes d’une saison sont décalés, ouvre la fiche de la série sous Windows ou Mac et ouvre **⋮** au bout de la ligne des saisons, puis **Synchroniser la saison 1**. Mira fait un épisode après l’autre et continue pendant que tu fais autre chose : un petit cercle dans la barre de gauche montre où il en est. {since 0.9.34}
+Quand tous les épisodes d’une saison sont décalés, ouvre la fiche de la série sous Windows ou Mac et ouvre **⋮** au bout de la ligne des saisons, puis **Synchroniser la saison 1**. Mira fait un épisode après l’autre et continue pendant que tu fais autre chose : un petit cercle dans la barre de gauche montre où il en est.
 
 À la fin, il dit ce qu’est devenu chaque épisode :
 

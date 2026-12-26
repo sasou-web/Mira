@@ -19,9 +19,9 @@ The **Downloads** button on the left bar lists the downloaders:
 
 ## Follow it from another device
 
-On Windows and Mac, **Downloads** on another PC than Jellyfin's shows what happens over there: what is downloading, the shows you follow with their next episode, the last titles sorted. Type a title, **Search**, then **Download** on the version you want. **+** takes a magnet link. {since 0.9.34}
+On Windows and Mac, **Downloads** on another PC than Jellyfin's shows what happens over there: what is downloading, the shows you follow with their next episode, the last titles sorted. Type a title, **Search**, then **Download** on the version you want. **+** takes a magnet link.
 
-Once all of it has come, a big download is still checked piece by piece, which can take an hour on a slow disk: its line says **Checking…**, how much is checked and the time left. Let it finish: a pause or a restart may start part of it over. {since 0.9.35}
+Once all of it has come, a big download is still checked piece by piece, which can take an hour on a slow disk: its line says **Checking…**, how much is checked and the time left. Let it finish: a pause or a restart may start part of it over.
 
 ## Sorted by themselves
 
@@ -29,6 +29,7 @@ Finished downloads go into the library without you touching anything:
 
 - films as `Title (Year)\Title (Year).mkv`;
 - episodes into their show and season;
+- specials and OVAs into their show, under the number their release gives; {since 1.0.0}
 - anime into `Anime`.
 
 Jellyfin is told, and a notice says when the title is in the library. Seeding stops as soon as a public torrent is done, and after 72 hours for a private one.
@@ -39,9 +40,9 @@ With qBittorrent on Jellyfin's PC, **Watch now** beside **Download** plays a fil
 
 Close the player halfway and the download goes on into your library. **Stop and delete** in the notice is the only way it is deleted. On a series with a single missing episode, **Watch E4** does the same.
 
-On the iPhone, a title still downloading comes first in **Movies** or **Shows**, with how far it is. Touch it, then **Play**: it starts once its beginning is here. For a season, Mira asks which episode. {since 0.9.34}
+On the iPhone, a title still downloading comes first in **Movies** or **Shows**, with how far it is. Touch it, then **Play**: it starts once its beginning is here. For a season, Mira asks which episode.
 
-On Windows and Mac, a season still downloading is in its show, with how far it is. Choose it to see its episodes: press one that is ready to watch it, or pause and cancel the download from **⋮**. {since 0.9.35}
+On Windows and Mac, a season still downloading is in its show, with how far it is. Choose it to see its episodes: press one that is ready to watch it, or pause and cancel the download from **⋮**.
 
 > [!PRIVACY]
 > Jellyfin's PC joins the torrent's peers as soon as you click, before the film starts.
@@ -49,8 +50,7 @@ On Windows and Mac, a season still downloading is in its show, with how far it i
 ## From a title's page
 
 - **Get E6–9** or **Get season 2** fetches missing episodes.
-- **Follow…** fetches a series' new episodes as they air. {until 0.9.34}
-- **Follow…** fetches a series' new episodes as they air (on Windows and Mac, in the **⋮** beside **Play**). {since 0.9.34}
+- **Follow…** fetches a series' new episodes as they air (on Windows and Mac, in the **⋮** beside **Play**).
 - **Find a better version** replaces a file with a better one, after checking it: same length, readable.
 
 From another device (Mac, iPhone, another PC), an administrator or a profile that **Can download** (see [Family & friends](family.md#can-download)) starts these on Jellyfin's PC through Mira's extension.
@@ -68,5 +68,4 @@ The Downloads page also gathers what Mira can't settle alone:
 
 ## Subtitles for a whole season
 
-On a series' page, the subtitles button beside "x of y watched" takes a `.zip` or several files and puts each one on its episode. See [Subtitles](subtitles.md). {until 0.9.34}
-On a series' page, **⋮** at the end of the line of its seasons, then **Add subtitles to Season 2…**, takes a `.zip` or several files and puts each one on its episode. See [Subtitles](subtitles.md). {since 0.9.34}
+On a series' page, **⋮** at the end of the line of its seasons, then **Add subtitles to Season 2…**, takes a `.zip` or several files and puts each one on its episode. See [Subtitles](subtitles.md).

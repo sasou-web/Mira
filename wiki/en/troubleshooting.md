@@ -22,8 +22,8 @@ Mira says what is wrong in its own words, with a button that helps when there is
 | "macOS blocks mira-tailscale" | The "downloaded from the Internet" mark stayed on Mira.app: **Copy the command** in Built-in Tailscale's settings, paste it in Terminal, restart Mira. |
 | The iPhone doesn't see Jellyfin at home | iOS's local network access is off: **Settings → Apps → Mira → Local Network**. |
 | "Jellyfin is stopped on this PC" | **Start Jellyfin**, in the notice or on the guide's card. If it stops again, Mira shows the cause from Jellyfin's log (port 8096 taken, disk full…). |
-| "The public link stays closed: its protection didn't start in Jellyfin" | Restart Jellyfin, then Mira. Your party link opens again once the protection is in place. | {since 0.9.34}
-| "The public link stays closed: Tailscale on this PC is too old to protect it" | Update Tailscale on the Jellyfin PC, then restart Mira. | {since 0.9.34}
+| "The public link stays closed: its protection didn't start in Jellyfin" | Restart Jellyfin, then Mira. Your party link opens again once the protection is in place. |
+| "The public link stays closed: Tailscale on this PC is too old to protect it" | Update Tailscale on the Jellyfin PC, then restart Mira. |
 
 ## Can't open Mira (Windows)
 

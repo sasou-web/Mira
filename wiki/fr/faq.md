@@ -22,7 +22,7 @@ Oui : Jellyfin est le serveur qui garde tes vidéos et les sert. Si tu ne l’as
 
 ## Mira marche avec Plex ou Emby ?
 
-Non, seulement avec Jellyfin (10.9 ou plus récent).
+Non, seulement avec Jellyfin (10.9 ou plus récent). Voir [Ce que Mira prend en charge](compatibility.md).
 
 ## Il y a Mira pour Android, une télé ou un navigateur ?
 

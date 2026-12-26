@@ -7,9 +7,7 @@ platforms: Windows, Mac, iPhone
 
 ## L’accueil
 
-L’accueil s’ouvre sur un grand bandeau : les deux premiers titres que tu regardes, puis les derniers ajouts (un par série). Vient ensuite **Continuer à regarder** : les films et les séries commencés, le plus récent d’abord, une carte par série, avec le temps qui reste. Dessous viennent les épisodes suivants, les titres ajoutés récemment et les rangées que tu as choisies. {until 0.9.34}
-
-L’accueil s’ouvre sur une grande image : un ajout récent d’abord, puis tour à tour un titre que tu regardes et un autre ajout (sur iPhone, tes deux premiers titres, puis les ajouts). Sur Windows et Mac, elle remplit la fenêtre et **Continuer à regarder** est posé dessus, en entier : les films et les séries commencés, le plus récent d’abord, une carte par série, avec le temps qui reste. Dessous viennent les titres ajoutés récemment et les rangées que tu as choisies. {since 0.9.34}
+L’accueil s’ouvre sur une grande image : un ajout récent d’abord, puis tour à tour un titre que tu regardes et un autre ajout (sur iPhone, tes deux premiers titres, puis les ajouts). Sur Windows et Mac, elle remplit la fenêtre et **Continuer à regarder** est posé dessus, en entier : les films et les séries commencés, le plus récent d’abord, une carte par série, avec le temps qui reste. Dessous viennent les titres ajoutés récemment et les rangées que tu as choisies.
 
 - **Rangées de l’accueil** (Réglages → Accueil & bibliothèque) permet de les remettre dans un autre ordre ou de les masquer, dont une rangée « Nouveau dans… » par bibliothèque. La disposition est gardée par appareil.
 - Clic droit sur une carte de Continuer à regarder (appui long sur iPhone), puis **Retirer de Continuer à regarder** pour l’oublier jusqu’à la prochaine lecture. **Annuler** la remet.
@@ -35,8 +33,7 @@ Si ton compte voit les Téléchargements, un titre encore en route vient en prem
 
 Sur l’affiche d’une série, un nombre dit combien d’épisodes restent à voir : un nouvel épisode d’une série que tu suis se voit dans la bibliothèque.
 
-La fiche d’un titre montre l’image du fichier que tu lirais (« 4K · HDR10 », « 1080p ») et l’heure de fin si tu lançais maintenant. Sur une série, elle montre l’épisode suivant (« Reprendre · S01 E07 »), et ses épisodes en grille d’images, les saisons en pastilles au-dessus : l’épisode que lance **Lecture** est encadré de blanc avec **À SUIVRE**, un épisode vu a une coche sur son image, un épisode commencé sa barre de progression. Un clic sur l’image lance l’épisode ; sur son nom, il ouvre sa page. Dessous : la distribution et l’équipe (un clic montre leurs titres dans ta bibliothèque), les bonus (making-of, scènes coupées ; les bandes-annonces ont [leur bouton](library.md#bandes-annonces)), les titres similaires et la collection du titre : tous ses titres dans ton ordre, celui-ci marqué **CE TITRE**, le suivant à voir **À SUIVRE**, et « 4 sur 9 » après le nom de la collection, qui ouvre sa page. {until 0.9.34}
-La fiche d’un titre montre l’image du fichier que tu lirais (« 4K · HDR10 », « 1080p ») et l’heure de fin si tu lançais maintenant. Sur une série, elle montre l’épisode suivant (« Reprendre · S01 E07 » ; sous Windows et Mac, survole le bouton pour voir l’heure de fin), son résumé sur deux lignes (**Lire la suite** l’ouvre), et ses épisodes en grille d’images, les saisons en pastilles au-dessus (un ▶ marque celle à reprendre) : l’épisode que lance **Lecture** est encadré de blanc avec **À SUIVRE**, un épisode vu a une coche sur son image, un épisode commencé sa barre de progression. Un clic sur l’image lance l’épisode ; sur son nom, il ouvre sa page. Dessous : la distribution et l’équipe (un clic montre leurs titres dans ta bibliothèque), les bonus (making-of, scènes coupées ; les bandes-annonces ont [leur bouton](library.md#bandes-annonces)), les titres similaires et la collection du titre : tous ses titres dans ton ordre, celui-ci marqué **CE TITRE**, le suivant à voir **À SUIVRE**, et « 4 sur 9 » après le nom de la collection, qui ouvre sa page. {since 0.9.34}
+La fiche d’un titre montre l’image du fichier que tu lirais (« 4K · HDR10 », « 1080p ») et l’heure de fin si tu lançais maintenant. Sur une série, elle montre l’épisode suivant (« Reprendre · S01 E07 » ; sous Windows et Mac, survole le bouton pour voir l’heure de fin), son résumé sur deux lignes (**Lire la suite** l’ouvre), et ses épisodes en grille d’images, les saisons en pastilles au-dessus (un ▶ marque celle à reprendre) : l’épisode que lance **Lecture** est encadré de blanc avec **À SUIVRE**, un épisode vu a une coche sur son image, un épisode commencé sa barre de progression. Un clic sur un épisode le lance, sur son nom comme sur son image (sur iPhone, toucher le nom ouvre la page de l’épisode). Dessous : la distribution et l’équipe (un clic montre leurs titres dans ta bibliothèque), les bonus (making-of, scènes coupées ; les bandes-annonces ont [leur bouton](library.md#bandes-annonces)), les titres similaires et la collection du titre : tous ses titres dans ton ordre, celui-ci marqué **CE TITRE**, le suivant à voir **À SUIVRE**, et « 4 sur 9 » après le nom de la collection, qui ouvre sa page.
 
 ```figure title
 La page d’un film : son image et son résumé, puis **Reprendre** et une rangée de boutons ronds.
@@ -47,12 +44,11 @@ La page d’un film : son image et son résumé, puis **Reprendre** et une rang�
 5. **Vu** | Pour marquer le titre toi-même
 6. [**Garder**](library.md#regarder-sans-connexion) | Sur ce PC, ce Mac ou cet iPhone, pour regarder sans connexion
 7. [**Bande-annonce**](library.md#bandes-annonces) | De ton serveur, ou dans ton navigateur
-8. **⋮** Plus | Tout le reste : collections, **Identifier…**
+8. **⋮** Plus | **Identifier…** et les fichiers ; sur iPhone, les collections
 9. **Ton fichier** | Son image et ses langues
 ```
 
-Les boutons à côté de **Lecture** gardent leur forme et ne changent que d’état : **Favori**, **Vu**, et **Garder sur ce PC** (Windows) ou **Garder sur ce Mac**. Leur nom s’affiche au survol. {until 0.9.34}
-Les boutons à côté de **Lecture** gardent leur forme et ne changent que d’état : **Favori**, **Vu**, et **Garder sur ce PC** (Windows) ou **Garder sur ce Mac**. Leur nom s’affiche au survol. Sur une série, sous Windows et Mac, **⋮** contient le reste : **Suivre…**, **Garder la saison 2 sur ce PC**, la bande-annonce. Le nombre de saisons, l’image et la taille sont plus bas sur la page, sous **TES FICHIERS**. {since 0.9.34}
+Les boutons à côté de **Lecture** gardent leur forme et ne changent que d’état : **Favori**, **Vu**, et **Garder sur ce PC** (Windows) ou **Garder sur ce Mac**. Leur nom s’affiche au survol. Sur une série, sous Windows et Mac, **⋮** contient le reste : **Suivre…**, **Garder la saison 2 sur ce PC**, la bande-annonce. Le nombre de saisons, l’image et la taille sont plus bas sur la page, sous **TES FICHIERS**.
 
 ```figure episodes
 Les épisodes d’une série, chacun avec son image, son nom et son résumé.
@@ -60,20 +56,18 @@ Les épisodes d’une série, chacun avec son image, son nom et son résumé.
 2. **2 vus sur 9** | Clique pour marquer toute la saison
 3. Une coche | Déjà vu
 4. **À SUIVRE** | Celui que **Lire** lance, et où tu en es
-5. Son nom | Ouvre la page de l’épisode
+5. Son nom | Le lit aussi ; sur iPhone, ouvre sa page
 ```
 
 ## Bandes-annonces
 
-Quand un titre a une bande-annonce, un bouton **Bande-annonce** apparaît sur sa fiche (sur iPhone, dans **…**). Une bande-annonce gardée sur ton serveur se lit dans Mira, comme un film : mets-la dans un dossier `trailers` à côté du film, ou nomme-la `Film (2020)-trailer.mkv`. Sinon, Jellyfin en connaît souvent une sur YouTube (par TMDb) : le bouton le dit (« Bande-annonce sur YouTube, dans ton navigateur ») et l’ouvre dans ton navigateur, jamais dans Mira. {until 0.9.34}
-Quand un titre a une bande-annonce, un bouton **Bande-annonce** apparaît sur sa fiche (dans **⋮** pour une série sous Windows et Mac ; sur iPhone, dans **…**). Une bande-annonce gardée sur ton serveur se lit dans Mira, comme un film : mets-la dans un dossier `trailers` à côté du film, ou nomme-la `Film (2020)-trailer.mkv`. Sinon, Jellyfin en connaît souvent une sur YouTube (par TMDb) : le bouton le dit (« Bande-annonce sur YouTube, dans ton navigateur ») et l’ouvre dans ton navigateur, jamais dans Mira. {since 0.9.34}
+Quand un titre a une bande-annonce, un bouton **Bande-annonce** apparaît sur sa fiche (dans **⋮** pour une série sous Windows et Mac ; sur iPhone, dans **…**). Une bande-annonce gardée sur ton serveur se lit dans Mira, comme un film : mets-la dans un dossier `trailers` à côté du film, ou nomme-la `Film (2020)-trailer.mkv`. Sinon, Jellyfin en connaît souvent une sur YouTube (par TMDb) : le bouton le dit (« Bande-annonce sur YouTube, dans ton navigateur ») et l’ouvre dans ton navigateur, jamais dans Mira.
 
 Avec **Réglages → Lecture & sous-titres → Bande-annonce avant le film** (Windows et Mac, coupé par défaut), un film lancé depuis le début passe d’abord sa bande-annonce gardée sur ton serveur, comme au cinéma ; **Passer la bande-annonce** va droit au film. Jamais une bande-annonce du web, jamais en reprise, jamais dans un groupe.
 
 ## Marquer comme vu
 
-Un titre compte comme vu quand il se termine, quand tu t’arrêtes après 90 %, ou quand tu passes à l’épisode suivant depuis le générique. Tu peux aussi le marquer à la main, depuis sa fiche ou son menu (clic droit ou appui long). Au-dessus des épisodes d’une saison, son compteur (« 2 vus sur 6 ») dit où tu en es ; un clic dessus marque toute la saison comme vue d’un coup, ou non vue une fois toute vue. {until 0.9.34}
-Un titre compte comme vu quand il se termine, quand tu t’arrêtes après 90 %, ou quand tu passes à l’épisode suivant depuis le générique. Tu peux aussi le marquer à la main, depuis sa fiche ou son menu (clic droit ou appui long). Au-dessus des épisodes d’une saison, son compteur (« 2 vus sur 6 », ou « 6 épisodes » avant de commencer) dit où tu en es ; un clic dessus marque toute la saison comme vue d’un coup, ou non vue une fois toute vue. **⋮** à côté contient le reste : la place de la saison sur le serveur, ses sous-titres et leur synchro. {since 0.9.34}
+Un titre compte comme vu quand il se termine, quand tu t’arrêtes après 90 %, ou quand tu passes à l’épisode suivant depuis le générique. Tu peux aussi le marquer à la main, depuis sa fiche ou son menu (clic droit ou appui long). Au-dessus des épisodes d’une saison, son compteur (« 2 vus sur 6 », ou « 6 épisodes » avant de commencer) dit où tu en es ; un clic dessus marque toute la saison comme vue d’un coup, ou non vue une fois toute vue. **⋮** à côté contient le reste : la place de la saison sur le serveur, ses sous-titres et leur synchro.
 
 ## Spoilers
 
@@ -97,7 +91,7 @@ Sous Windows et Mac, la page de recherche montre tes huit dernières recherches 
 
 ## Collections
 
-Sous Windows et Mac, le menu d’un film ou d’une série propose **Ajouter à une collection…** : coche les collections où il va, ou tape un nom pour en créer une (« Vendredis soir », « À montrer à Léa »). Une collection se renomme et se supprime depuis sa page ; ses titres restent dans ta bibliothèque et aucun fichier ne bouge. L’accueil a une rangée **Collections**, sur iPhone aussi, et une collection mise en favori apparaît dans **Tes favoris**.
+Clic droit sur l’affiche d’un film ou d’une série, puis **Ajouter à une collection…** (sur iPhone, appui long sur l’affiche, ou **…** sur sa fiche) : coche les collections où il va, ou tape un nom pour en créer une (« Vendredis soir », « À montrer à Léa »). Une collection se renomme et se supprime depuis sa page ; ses titres restent dans ta bibliothèque et aucun fichier ne bouge. L’accueil a une rangée **Collections**, sur iPhone aussi, et une collection mise en favori apparaît dans **Tes favoris**.
 
 Il faut le compte administrateur de Jellyfin, ou un compte que Jellyfin autorise à gérer les collections.
 
@@ -128,8 +122,7 @@ Sur le PC où tourne Jellyfin, avec le compte administrateur, le menu d’un fil
 
 ## Regarder sans connexion
 
-Sous Windows et Mac, **Garder sur ce PC** (ou **Garder sur ce Mac**) sur la fiche d’un titre télécharge le fichier d’origine depuis Jellyfin, avec ses sous-titres, pour le regarder dans un train ou un avion. Les titres gardés sont dans **Sur ce PC**, dans la barre de gauche. Mira les lit avant de demander à Jellyfin, et l’épisode suivant s’enchaîne si tu l’as gardé aussi. Ton compte Jellyfin doit avoir le droit de télécharger. {until 0.9.34}
-Sous Windows et Mac, **Garder sur ce PC** (ou **Garder sur ce Mac**) sur la fiche d’un titre (pour une saison, dans le **⋮** de la série) télécharge le fichier d’origine depuis Jellyfin, avec ses sous-titres, pour le regarder dans un train ou un avion. Les titres gardés sont dans **Sur ce PC**, dans la barre de gauche. Mira les lit avant de demander à Jellyfin, et l’épisode suivant s’enchaîne si tu l’as gardé aussi. Ton compte Jellyfin doit avoir le droit de télécharger. {since 0.9.34}
+Sous Windows et Mac, **Garder sur ce PC** (ou **Garder sur ce Mac**) sur la fiche d’un titre (pour une saison, dans le **⋮** de la série) télécharge le fichier d’origine depuis Jellyfin, avec ses sous-titres, pour le regarder dans un train ou un avion. Les titres gardés sont dans **Sur ce PC**, dans la barre de gauche. Mira les lit avant de demander à Jellyfin, et l’épisode suivant s’enchaîne si tu l’as gardé aussi. Ton compte Jellyfin doit avoir le droit de télécharger.
 
 Sur iPhone, **Garder sur cet iPhone** fait pareil pour un film ou un épisode. En données mobiles, il attend le Wi-Fi, et il laisse toujours 1,5 Go libres sur l’iPhone. Retrouve ce que tu as gardé dans **Réglages → Sur cet iPhone**. Te déconnecter l’efface.
 

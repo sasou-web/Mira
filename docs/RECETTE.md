@@ -1,6 +1,6 @@
 # Real-device checklist
 
-What CI can’t prove: each box is a feature that has never run on a real device. Tick it once you’ve seen it work; if it fails, say so in the thread with a screenshot (and, once it exists, the report from Settings → “Export a report”). Each failure becomes a PR. No need to do everything at once.
+What CI can’t prove: each box is a feature that has never run on a real device. Tick it once you’ve seen it work; if it fails, say so in the thread with a screenshot (and, once it exists, the report from Settings → “Export a report”). Each failure becomes a PR. No need to do everything at once. The wiki tells everyone what has never been tried (`wiki/en/compatibility.md`, `wiki/fr/compatibility.md`): a box ticked about HDR, an amplifier, several screens, a TV, an iPad, Windows 10, ARM or a screen reader takes its line off both pages.
 
 Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Mac · 👥 with Sam
 

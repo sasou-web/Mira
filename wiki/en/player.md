@@ -44,7 +44,7 @@ The bar shows the title and episode on the left, the chapter and time on the rig
 | Subtitles off / on | <kbd>C</kbd> | <kbd>C</kbd> |
 | Full screen | <kbd>F</kbd>, <kbd>F11</kbd>, double click | <kbd>F</kbd>, <kbd>⌃</kbd> + <kbd>⌘</kbd> + <kbd>F</kbd>, double click |
 | Mini player | <kbd>I</kbd> | <kbd>I</kbd>, <kbd>⌘</kbd> + <kbd>[</kbd> |
-| Close the mini player | <kbd>X</kbd> | <kbd>X</kbd> | {since 0.9.34}
+| Close the mini player | <kbd>X</kbd> | <kbd>X</kbd> |
 | Skip the intro, recap or credits | <kbd>S</kbd> | <kbd>S</kbd> |
 | Previous / next chapter | <kbd>Page Up</kbd> / <kbd>Page Down</kbd> | <kbd>fn</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> |
 | Next episode | <kbd>N</kbd> | <kbd>N</kbd> |
@@ -77,6 +77,8 @@ Tap to show the controls. Double tap on a side to go back or forward 10 seconds 
 **Skip intro**, **Skip credits** and recap buttons appear from Jellyfin's media segments (Jellyfin 10.10 or later, from the server or a plugin like Intro Skipper) or from the file's chapter names. A chapter named "Intro" followed by one named as the opening ("Opening", "OP") is the cold open, part of the episode: no button over it. With **Settings → Playback & subtitles → Skip intros and recaps** (on iPhone too), Mira skips them without asking, once each: going back into one plays it again.
 
 **Next episode** appears during the end credits or in the last 20 seconds. With **Play episodes back to back**, a 10-second countdown starts; **Cancel** stays on this episode, on Windows, Mac and iPhone. The mini player and picture in picture follow the same rule.
+
+A scene after the credits is part of the story: when the file's chapters name it ("Post-Credits"), Mira never skips it, and the next episode waits for its end. {since 1.0.0}
 
 After 3 episodes in a row with nothing touched (keyboard, mouse, trackpad, controller, or the screen on iPhone), Mira does not start the next one: it stops at the end of the episode and asks **Are you still watching?**, so a night asleep in front of a series does not mark ten episodes watched. **Keep watching** plays the next one. Never in a watch party. To turn it off: **Settings → Playback & subtitles → Ask if you’re still watching**.
 

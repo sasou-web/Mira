@@ -22,8 +22,8 @@ Mira dit ce qui ne va pas avec ses mots, avec un bouton qui aide quand il y en a
 | « macOS bloque mira-tailscale » | La marque « téléchargé depuis Internet » est restée sur Mira.app : **Copier la commande** dans les réglages de Tailscale intégré, colle-la dans le Terminal, relance Mira. |
 | L’iPhone ne voit pas Jellyfin à la maison | L’accès au réseau local d’iOS est coupé : **Réglages → Apps → Mira → Réseau local**. |
 | « Jellyfin est arrêté sur ce PC » | **Démarrer Jellyfin**, dans l’avis ou sur la carte du guide. S’il s’arrête encore, Mira montre la cause tirée du journal de Jellyfin (port 8096 pris, disque plein…). |
-| « Le lien public reste fermé : sa protection n’a pas démarré dans Jellyfin » | Redémarre Jellyfin, puis Mira. Ton lien de party se rouvre une fois la protection en place. | {since 0.9.34}
-| « Le lien public reste fermé : Tailscale est trop ancien sur ce PC pour le protéger » | Mets Tailscale à jour sur le PC de Jellyfin, puis redémarre Mira. | {since 0.9.34}
+| « Le lien public reste fermé : sa protection n’a pas démarré dans Jellyfin » | Redémarre Jellyfin, puis Mira. Ton lien de party se rouvre une fois la protection en place. |
+| « Le lien public reste fermé : Tailscale est trop ancien sur ce PC pour le protéger » | Mets Tailscale à jour sur le PC de Jellyfin, puis redémarre Mira. |
 
 ## Mira ne s’ouvre pas (Windows)
 

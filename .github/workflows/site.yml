@@ -12,7 +12,8 @@ on:
     branches: [main]
     paths: ["site/**", "wiki/**", "tools/site/**", ".github/workflows/site.yml"]
   pull_request:
-    paths: ["site/**", "wiki/**", "tools/site/**", ".github/workflows/site.yml"]
+    # The last five hold the versions the wiki tells (wiki/*/compatibility.md): one that changes alone is seen here.
+    paths: ["site/**", "wiki/**", "tools/site/**", ".github/workflows/site.yml", ".github/workflows/web.yml", "src/Mira.Core/ServerAddress.cs", "installer/Mira.iss", "tools/mac/package.sh", "src/Mira.iOS/project.yml"]
   release:
     types: [published]
   workflow_dispatch:
