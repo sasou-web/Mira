@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 
 namespace Mira.Core;
 
@@ -40,6 +41,16 @@ public static class ServerFile
                 Thread.Sleep(50);
             }
         }
+    }
+
+    /// <summary>
+    /// The lists of a file, once read: one missing, or holding nothing somewhere, was never written by Mira (changed by
+    /// hand, or half brought back). Said as a damaged file is, for its reader to put it aside: read as it is, it stopped
+    /// every request to Jellyfin.
+    /// </summary>
+    public static void Whole(params System.Collections.IEnumerable?[] lists)
+    {
+        foreach (var list in lists) if (list is null || list.Cast<object?>().Any(x => x is null)) throw new JsonException("Mira: a list of the file is not whole");
     }
 
     /// <summary>A damaged file (read, but not what Mira writes) put aside under « .bad-date », to be looked at by hand. Never throws.</summary>

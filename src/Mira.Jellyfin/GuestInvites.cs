@@ -616,6 +616,7 @@ public sealed partial class GuestInvites
         {
             ServerSecrets.Plain();
             _store = JsonSerializer.Deserialize<Store>(text, Json) ?? new Store();
+            ServerFile.Whole(_store.Invites, _store.Parties, _store.Gone, _store.GoneTokens);
             _store.Gone.RemoveAll(x => !GuestRoutes.IsId(x));
             foreach (var stale in _store.GoneTokens.Where(x => !GuestRoutes.IsId(x.Value)).Select(x => x.Key).ToList())
             {

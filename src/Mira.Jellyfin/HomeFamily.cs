@@ -600,6 +600,7 @@ public sealed class HomeFamily
         try
         {
             _store = JsonSerializer.Deserialize<Store>(text, Json) ?? new Store();
+            ServerFile.Whole(_store.Profiles, _store.Devices, _store.Downloaders);
             if (_store.Password is { } password && !password.Valid)
             {
                 _store.Password = null;

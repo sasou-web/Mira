@@ -156,6 +156,7 @@ public sealed class LocalProfile
         try
         {
             var settings = JsonSerializer.Deserialize<PlayerSettings>(File.ReadAllText(path), Json.Options) ?? new();
+            settings.FillMissing();
             // Written by 0.9.34 or before: the languages and the intros in it are the account's that was signed in then.
             if (settings.ChoicesOf.Length == 0) settings.ChoicesOf = LoadConnection()?.UserId ?? "";
             return settings;
@@ -181,9 +182,5 @@ public sealed class LocalProfile
         try { var copy = $"{path}.bad-{DateTime.Now:yyyyMMdd-HHmmss}"; File.Copy(path, copy, overwrite: true); SettingsCopy = copy; _keepBeforeSave = false; }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException) { }
     }
-    private void AtomicWrite(string file, byte[] bytes)
-    {
-        var target = Path.Combine(DirectoryPath, file);
-        File.WriteAllBytes(target + ".tmp", bytes); File.Move(target + ".tmp", target, true);
-    }
+    private void AtomicWrite(string file, byte[] bytes) => WholeFile.Write(Path.Combine(DirectoryPath, file), bytes);
 }

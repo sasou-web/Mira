@@ -91,11 +91,7 @@ public partial class MainWindow
             var imports = _torlink?.Importer.Entries ?? [];
             var catalog = await Task.Run(() => RescueCatalog.Build(server, now, titles, series, imports, CatalogVolume), ct);
             var text = RescueCatalog.Write(catalog);
-            await Task.Run(() =>
-            {
-                File.WriteAllText(path + ".tmp", text);
-                File.Move(path + ".tmp", path, overwrite: true);
-            }, ct);
+            await Task.Run(() => WholeFile.Write(path, text), ct);
             // Beside the backups' copies: where the person keeps what must outlive this PC's drives.
             if (_settings.JellyfinBackupFolder is { Length: > 0 } copies)
             {
