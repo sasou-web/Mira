@@ -542,6 +542,21 @@ internal static partial class WatchNowTests
             await paused.StepAsync();
             Assert(still.State == "stoppedDL" && Skipped(still) == "", $"As it was: {still.State}, skipped {Skipped(still)}");
 
+            // The file held by another program as Mira starts (B4-10): never written over, and put back once it can be read.
+            paused.Restart(); still.State = "stoppedDL";
+            await paused.AskAsync(Episode(Second, pack, 2));
+            await paused.StepAsync();
+            var ledgerFile = Path.Combine(folder, "paused.json"); var said = File.ReadAllText(ledgerFile);
+            using (new FileStream(ledgerFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                paused.Restart();
+                await paused.StepAsync();
+                Assert(Skipped(still) == "0,2", "Nothing known yet: " + Skipped(still));
+            }
+            Assert(File.ReadAllText(ledgerFile) == said, "Written over while held");
+            await paused.StepAsync();
+            Assert(still.State == "stoppedDL" && Skipped(still) == "", $"Read late: {still.State}, skipped {Skipped(still)}");
+
             // A file damaged: nothing to put back, nothing thrown.
             File.WriteAllText(Path.Combine(folder, "bad.json"), "{ not");
             Assert(new LiveLedger(Path.Combine(folder, "bad.json")).Load().Count == 0, "Damaged");

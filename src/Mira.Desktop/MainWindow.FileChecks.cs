@@ -33,8 +33,9 @@ public partial class MainWindow
     private FileCheckBook FileBook()
     {
         if (_fileBook is not null) return _fileBook;
-        try { _fileBook = File.Exists(FileBookPath) ? FileChecks.Read(File.ReadAllText(FileBookPath)) : null; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        try { _fileBook = ServerFile.Read(FileBookPath, TimeSpan.FromMilliseconds(150)) is { } text ? FileChecks.Read(text) : null; }
+        // Another program holds it: nothing to show for now, read again at the next use (never written over: _fileBook stays null).
+        catch (FileHeldException) { return new FileCheckBook(); }
         return _fileBook ??= new FileCheckBook();
     }
 
@@ -61,7 +62,9 @@ public partial class MainWindow
             var (items, _) = await client.CatalogItemsAsync(ct);
             var targets = items.Where(x => x.Type is "Movie" or "Episode" && x.LocationType != "Virtual")
                 .Select(x => new CheckTarget(x.Id, TitleUpgrade.Title(x), x.OwnSource?.Path is { Length: > 0 } own ? own : x.Path ?? "", MediaQuality.Label(x))).Where(x => x.Path.Length > 0).ToList();
-            var book = FileChecks.Prune(FileBook(), targets);
+            var kept = FileBook();
+            if (_fileBook is null) return;
+            var book = FileChecks.Prune(kept, targets);
             var now = DateTimeOffset.Now;
             var due = FileChecks.Due(book, targets, now);
             var troubled = book.Problems.Select(x => x.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);

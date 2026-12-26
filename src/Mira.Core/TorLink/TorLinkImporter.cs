@@ -181,7 +181,8 @@ public sealed class TorLinkImporter
     private readonly string _path;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _sync = new();
-    private readonly TorLinkImportLog _log;
+    private TorLinkImportLog _log;
+    private bool _held, _restarted;
     private MediaLibraries? _blockedWith;
     /// <summary>Raised on the worker thread after an entry changed and was saved.</summary>
     public event Action<TorLinkImportEntry>? Changed;
@@ -190,7 +191,31 @@ public sealed class TorLinkImporter
     {
         Directory.CreateDirectory(directory);
         _path = Path.Combine(directory, "torlink-imports.json");
-        _log = Load();
+        _log = Load(TimeSpan.FromMilliseconds(500));
+    }
+    /// <summary>The journal is held by another program and still to read.</summary>
+    public bool Held { get { lock (_sync) return _held; } }
+    /// <summary>
+    /// The journal was read. One held when Mira started (an antivirus, a backup) is read again here, and what was asked
+    /// meanwhile joins it; until then nothing is placed nor written: every title sorted was forgotten, and what had
+    /// finished with Mira closed never placed (B4-10).
+    /// </summary>
+    public bool Readable()
+    {
+        lock (_sync)
+        {
+            if (!_held) return true;
+            var log = Load(TimeSpan.Zero);
+            if (_held) return false;
+            var asked = _log;
+            log.Expected = [.. asked.Expected, .. log.Expected.Where(x => asked.Expected.All(y => y.Id != x.Id))];
+            log.Hints = [.. asked.Hints, .. log.Hints.Where(x => asked.Hints.All(y => y.Id != x.Id))];
+            log.Replacements = [.. asked.Replacements, .. log.Replacements.Where(x => asked.Replacements.All(y => y.Id != x.Id))];
+            if (_restarted) log.Baseline = asked.Baseline;
+            _log = log;
+            Write(log);
+            return true;
+        }
     }
     public DateTimeOffset Baseline { get { lock (_sync) return _log.Baseline; } }
     public IReadOnlyList<TorLinkImportEntry> Entries { get { lock (_sync) return _log.Entries.ToList(); } }
@@ -265,7 +290,7 @@ public sealed class TorLinkImporter
     }
 
     /// <summary>Automatic imports restart from now (used when the option is switched back on).</summary>
-    public void RestartBaseline() { lock (_sync) _log.Baseline = DateTimeOffset.UtcNow; Save(); }
+    public void RestartBaseline() { lock (_sync) { _log.Baseline = DateTimeOffset.UtcNow; _restarted = true; } Save(); }
 
     /// <summary>
     /// Imports the downloads TorLink finished since the baseline (when <paramref name="automatic"/>), retries the ones
@@ -276,6 +301,7 @@ public sealed class TorLinkImporter
         await _gate.WaitAsync(ct);
         try
         {
+            if (!Readable()) return 0;
             var history = await Task.Run(state.ReadHistory, ct);
             if (history is null) return 0;
             var baseline = Baseline; var processed = 0;
@@ -326,7 +352,7 @@ public sealed class TorLinkImporter
         var known = Entries.Where(x => x.Id != completion.Id).ToList();
         // « Classer comme… » another kind wins over the series it was sent for.
         if (entry.ForcedKind is { } forced && forced != target?.Kind) target = null;
-        var plan = await Task.Run(() => MediaPlanner.Plan(completion.Name, completion.Source, files, libraries, entry.ForcedKind, MediaPlanner.KnownShows(known), target, HintFor(completion.Id)), ct);
+        var plan = await Task.Run(() => MediaPlanner.Plan(completion.Name, completion.Source, files, libraries, entry.ForcedKind, MediaPlanner.KnownShows(known), target, HintFor(completion.Id), tracked), ct);
         if (plan.Ignored is { } reason) { Update(entry with { State = TorLinkImportState.Ignored, Message = reason, UpdatedAt = DateTimeOffset.UtcNow }); return; }
         if (plan.Problem is not null || !Directory.Exists(plan.LibraryRoot))
         {
@@ -347,7 +373,8 @@ public sealed class TorLinkImporter
         var result = await MediaImporter.ExecuteAsync(plan, mode, ct, ExtrasBatches.Size);
         // The download's folders in TorLink's, once emptied by the move, go too; TorLink's own folder stays.
         if (result.Moved) MediaImporter.PruneEmptyFolders(result.Placed.Select(x => Path.GetDirectoryName(x.Source)), [completion.Directory]);
-        var outcome = Outcome(entry, plan, result, tracked, mode);
+        // Episodes added to a pack already sorted: their numbers are looked at in their turn (RenumberAsync, B7-8).
+        var outcome = Outcome(entry, plan, result, tracked, mode) with { NumbersChecked = entry.NumbersChecked && !result.Placed.Any(x => x.Role == "video") };
         // Only for a download leaving TorLink: a reclassified file crossing drives says nothing about TorLink's folder.
         if (result.OtherDrive) outcome = outcome with { Message = string.Join(" · ", new[] { outcome.Message, OtherDriveHint }.OfType<string>()) };
         outcome = outcome with { Message = Noted(outcome.Message) };
@@ -522,7 +549,7 @@ public sealed class TorLinkImporter
                 Update(gone); return (gone, []);
             }
             var known = Entries.Where(x => x.Id != id).ToList();
-            var plan = await Task.Run(() => MediaPlanner.Plan(entry.Name, entry.Source, sources, libraries, kind, MediaPlanner.KnownShows(known)), ct);
+            var plan = await Task.Run(() => MediaPlanner.Plan(entry.Name, entry.Source, sources, libraries, kind, MediaPlanner.KnownShows(known), placed: entry.Files), ct);
             if (plan.Problem is not null || plan.Ignored is not null || !Directory.Exists(plan.LibraryRoot))
             {
                 // Ignored: the video was already in the library before Mira, so only side files would move.
@@ -565,14 +592,19 @@ public sealed class TorLinkImporter
 
     /// <summary>
     /// Whether the library still has what <paramref name="entry"/> says it has: a video it placed or found there, or the file
-    /// that took its place. Null when nothing tells: not placed, or the library's drive unplugged.
+    /// that took its place. Null when nothing tells: not placed, or the library's drive unplugged. A better version of a
+    /// title (<see cref="ReplaceAsync"/>) doesn't say its library: the one of <paramref name="libraries"/> that holds its file
+    /// does; it stayed among the titles sorted for good once deleted (A1-2).
     /// </summary>
-    public static bool? Present(TorLinkImportEntry entry)
+    public static bool? Present(TorLinkImportEntry entry, MediaLibraries? libraries = null)
     {
-        if (entry.State is not (TorLinkImportState.Imported or TorLinkImportState.Partial or TorLinkImportState.Conflict) || entry.LibraryRoot is not { Length: > 0 } root) return null;
+        if (entry.State is not (TorLinkImportState.Imported or TorLinkImportState.Partial or TorLinkImportState.Conflict)) return null;
         try
         {
-            if (!Directory.Exists(root)) return null;
+            var file = entry.Files.FirstOrDefault(f => f.Role == "video")?.Destination ?? entry.Replaced;
+            var root = entry.LibraryRoot is { Length: > 0 } own ? own : file is null || libraries is null ? null
+                : new[] { libraries.Movies, libraries.Series, libraries.Anime }.OfType<string>().Where(x => x.Length > 0 && Path.GetFullPath(file).StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(x)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).MaxBy(x => x.Length);
+            if (root is null || !Directory.Exists(root)) return null;
             var files = entry.State is TorLinkImportState.Conflict ? entry.Occupied ?? [] : entry.Files.Where(f => f.Role == "video").Select(f => f.Destination).ToList();
             if (files.Count > 0) return files.Any(File.Exists);
             if (entry.Folders.Count == 0) return null;
@@ -584,11 +616,11 @@ public sealed class TorLinkImporter
     /// The latest entries placed looked for in the library again (<see cref="Present"/>): one deleted since is marked
     /// <see cref="TorLinkImportEntry.Gone"/>, one restored from the Recycle Bin no longer is. Only the journal changes.
     /// </summary>
-    public void CheckPresent()
+    public void CheckPresent(MediaLibraries? libraries = null)
     {
         foreach (var entry in Entries.Take(60))
             // Placed again meanwhile: its new outcome stands.
-            if (Present(entry) is { } present && present == entry.Gone && Find(entry.Id) is { } now && now.State == entry.State && now.UpdatedAt == entry.UpdatedAt)
+            if (Present(entry, libraries) is { } present && present == entry.Gone && Find(entry.Id) is { } now && now.State == entry.State && now.UpdatedAt == entry.UpdatedAt)
                 Change(entry.Id, x => x with { Gone = !present });
     }
 
@@ -809,15 +841,17 @@ public sealed class TorLinkImporter
         Save(); Changed?.Invoke(entry);
     }
 
-    private TorLinkImportLog Load()
+    private TorLinkImportLog Load(TimeSpan patience)
     {
-        if (File.Exists(_path))
+        string? text;
+        try { text = ServerFile.Read(_path, patience); _held = false; }
+        catch (FileHeldException) { _held = true; return new() { Baseline = DateTimeOffset.UtcNow }; }
+        if (text is not null)
         {
-            for (var attempt = 1; ; attempt++)
+            try
             {
-                try
+                if (JsonSerializer.Deserialize<TorLinkImportLog>(text, Json.Options) is { } log)
                 {
-                    if (JsonSerializer.Deserialize<TorLinkImportLog>(File.ReadAllText(_path), Json.Options) is not { } log) break;
                     // An import interrupted by closing Mira is simply tried again; incomplete entries are dropped.
                     log.Entries = (log.Entries ?? []).Where(x => x is not null && x.Id is not null && TorLinkState.IsInfoHash(x.Id))
                         .Select(x => x with
@@ -833,10 +867,8 @@ public sealed class TorLinkImporter
                     log.Replacements = (log.Replacements ?? []).Where(x => x is { Id: not null, ItemId: not null, OldPath: not null } && TorLinkState.IsInfoHash(x.Id)).ToList();
                     return log;
                 }
-                // A scanner or a backup may hold the file for a moment.
-                catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < 4) { Thread.Sleep(150); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException) { break; }
             }
+            catch (Exception ex) when (ex is JsonException or NotSupportedException) { }
             // Unreadable: kept aside instead of being lost, then a new log starts.
             try { File.Copy(_path, _path + ".bad-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss"), true); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
@@ -846,7 +878,7 @@ public sealed class TorLinkImporter
         return created;
     }
 
-    private void Save() { lock (_sync) Write(_log); }
+    private void Save() { lock (_sync) if (Readable()) Write(_log); }
     private void Write(TorLinkImportLog log)
     {
         try

@@ -1,3 +1,4 @@
+using System.Globalization;
 namespace Mira.Core.TorLink;
 
 /// <summary>
@@ -249,13 +250,21 @@ public static class RemoteBoard
     {
         static string Name(RelayPlaced title) => title.Title.Split(" · ", 2)[0];
         static bool Grouped(RelayPlaced title) => title.Ok && title.ItemId is not null && title.Title.Contains(" · ", StringComparison.Ordinal);
-        var counts = placed.Where(Grouped).GroupBy(Name, StringComparer.OrdinalIgnoreCase).ToDictionary(x => x.Key, x => x.Count(), StringComparer.OrdinalIgnoreCase);
+        // « Arcane · 9 episodes », a season placed at once, is nine, « Arcane · S01E05-E06 » two: the digits alone, in whatever
+        // language the PC of Jellyfin wrote them (two seasons read « 2 episodes » before, A1-10).
+        static int Episodes(RelayPlaced title)
+        {
+            var what = title.Title.Split(" · ", 2)[1];
+            if (ReleaseName.Episode(what, allowAbsolute: false) is { } number) return Math.Max(1, (number.LastEpisode ?? number.Episode) - number.Episode + 1);
+            return int.TryParse(what.AsSpan(0, what.TakeWhile(char.IsAsciiDigit).Count()), NumberStyles.None, CultureInfo.InvariantCulture, out var count) && count > 0 ? count : 1;
+        }
+        var groups = placed.Where(Grouped).GroupBy(Name, StringComparer.OrdinalIgnoreCase).ToDictionary(x => x.Key, x => (Lines: x.Count(), Episodes: x.Sum(Episodes)), StringComparer.OrdinalIgnoreCase);
         var shown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var shelf = new List<RelayPlaced>();
         foreach (var title in placed)
         {
-            if (!Grouped(title) || counts[Name(title)] == 1) { shelf.Add(title); continue; }
-            if (shown.Add(Name(title))) shelf.Add(title with { Title = Name(title) + " · " + Lang.Count(counts[Name(title)], "épisode", "épisodes", "episode", "episodes") });
+            if (!Grouped(title) || groups[Name(title)].Lines == 1) { shelf.Add(title); continue; }
+            if (shown.Add(Name(title))) shelf.Add(title with { Title = Name(title) + " · " + Lang.Count(groups[Name(title)].Episodes, "épisode", "épisodes", "episode", "episodes") });
         }
         return shelf;
     }
