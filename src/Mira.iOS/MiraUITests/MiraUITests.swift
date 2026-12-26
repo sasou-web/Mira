@@ -1441,6 +1441,19 @@ final class MiraUITests: MiraUITestCase {
                       "The studio's page does not list Tears of Steel")
         settle()
         capture("61d-search-studio")
+
+        // Its next page fails: said under the titles with Try again, as Movies (the page stopped there before 2026-12-26).
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(studio.waitForExistence(timeout: 10), "Back from the studio, its button is gone")
+        mock("/Mock/Pages?size=2")
+        studio.tap()
+        let retry = app.buttons["studio.more.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 15), "A studio's next page that failed says nothing")
+        settle()
+        capture("61e-studio-next-failed")
+        retry.tap()
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 10), "Try again did not ask the studio's next page again")
+        XCTAssertTrue(waitFor({ titles.buttons.matching(NSPredicate(format: "label MATCHES '.*, [0-9]{4}'")).count > 2 }, timeout: 10), "Try again added no titles")
     }
 
     /// The README's and the site's captures of the app (gallery.yml, never ios.yml: skipped without MIRA_GALLERY_SERVER):
