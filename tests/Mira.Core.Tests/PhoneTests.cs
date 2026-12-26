@@ -547,7 +547,7 @@ internal static class PhoneTests
             string Plugins(params (string Version, string Status)[] mira) => "[" + string.Join(",", mira.Select(p => $$"""{"Name":"Mira","Version":"{{p.Version}}","Id":"{{MiraWeb.PluginId:N}}","Status":"{{p.Status}}"}""")) + "]";
             Assert(MiraWeb.AwaitsRestart(new(new(0, 9, 17), new(0, 9, 18))) && MiraWeb.AwaitsRestart(new(null, new(0, 9, 18)))
                 && !MiraWeb.AwaitsRestart(new(new(0, 9, 18), null)) && !MiraWeb.AwaitsRestart(new(null, null)) && !MiraWeb.AwaitsRestart(new(new(0, 9, 18), new(0, 9, 17))), "Waiting read wrong");
-            var plugins = Plugins(("0.9.17.0", "Superseded"), ("0.9.18.0", "Restart")); var watching = true; var admin = true; var down = false; var restarts = 0;
+            var plugins = Plugins(("0.9.17.0", "Superseded"), ("0.9.18.0", "Restart")); var watching = true; var admin = true; var down = false; var answers = false; var restarts = 0;
             const string sam = """{"Id":"s1","UserName":"Sam","DeviceName":"iPhone","Client":"Mira","DeviceId":"other","NowPlayingItem":{"Id":"i1","Name":"Film","Type":"Movie"},"PlayState":{"IsPaused":true}}""";
             const string idle = """{"Id":"s2","UserName":"Alex","DeviceName":"TV","Client":"Jellyfin","DeviceId":"tv"}""";
             using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
@@ -556,6 +556,7 @@ internal static class PhoneTests
                 HttpResponseMessage Json(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
                 if (down) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("<html>starting</html>", Encoding.UTF8, "text/html") });
                 if (path == "Plugins") return Task.FromResult(admin ? Json(plugins) : new HttpResponseMessage(HttpStatusCode.Forbidden));
+                if (path == "Mira/manifest.webmanifest") return Task.FromResult(answers ? Json("{}") : new HttpResponseMessage(HttpStatusCode.NotFound));
                 if (path == "Sessions") return Task.FromResult(Json(watching ? $"[{sam},{idle}]" : $"[{idle}]"));
                 if (path == "System/Restart" && request.Method == HttpMethod.Post)
                 {
@@ -579,6 +580,12 @@ internal static class PhoneTests
             plugins = Plugins(("0.9.17.0", "Superseded"), ("0.9.18.0", "Restart"));
             var stuck = client.RestartToLoadWebAppAsync(new(0, 9, 19), TimeSpan.FromSeconds(4));
             Assert(await stuck is null && restarts == 2, "A restart that never serves the version taken for done");
+            // Disabled in Jellyfin's dashboard: « Restart » as well, alone, while it still answers (12.4). Nothing new to load.
+            plugins = Plugins(("0.9.18.0", "Restart")); answers = true;
+            Assert(await client.WebAppAwaitingRestartAsync() is null, "Jellyfin restarted for an extension just disabled");
+            // Installed for the first time, or enabled again: alone too, but it does not answer yet.
+            answers = false;
+            Assert(await client.WebAppAwaitingRestartAsync() is { Viewers.Count: 0 }, "An extension just installed left waiting");
             // Not an administrator: nothing read, nothing said.
             admin = false; plugins = Plugins(("0.9.17.0", "Superseded"), ("0.9.18.0", "Restart"));
             Assert(await client.WebAppAwaitingRestartAsync() is null, "A guest told about Jellyfin’s plugins");

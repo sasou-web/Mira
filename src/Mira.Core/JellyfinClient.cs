@@ -2082,11 +2082,15 @@ public sealed partial class JellyfinClient : IDisposable
     }
     /// <summary>
     /// Mira's extension waiting for Jellyfin to restart (<see cref="MiraWeb.AwaitsRestart"/>), with who watches now (none:
-    /// it may restart). Null when nothing waits, or when this account may not read the plugins (not an administrator).
+    /// it may restart). Null when nothing waits, or when this account may not read the plugins (not an administrator); and
+    /// when it was just disabled in Jellyfin's dashboard: listed « Restart » too until Jellyfin restarts, but it replaces
+    /// none and still answers (12.4), where one just installed does not answer yet. That restart is not Mira's to make:
+    /// it would wait 90 s for an extension that will not be served.
     /// </summary>
     public async Task<(Version Waiting, List<Viewer> Viewers)?> WebAppAwaitingRestartAsync(CancellationToken ct = default)
     {
         if (await WebAppVersionsAsync(ct) is not { Waiting: { } waiting } versions || !MiraWeb.AwaitsRestart(versions)) return null;
+        if (versions.Alone && await WebAppAvailableAsync(ct)) return null;
         return (waiting, await ViewersAsync(ct));
     }
     /// <summary>

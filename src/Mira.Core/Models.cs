@@ -605,7 +605,9 @@ public sealed class PlayerSettings
     public bool GuideSeen { get; set; }
     /// <summary>Windows: a notice when an episode of a series this account follows arrives on Jellyfin (<see cref="NewEpisodes"/>).</summary>
     public bool EpisodeNotices { get; set; } = true;
-    /// <summary>The account (« server user ») and Jellyfin's date of the newest episode already looked at for those notices.</summary>
+    /// <summary>Where each account's last look for those notices stopped (<see cref="NewEpisodes.Look"/>), by « server user »: a profile opened again hears of what came meanwhile.</summary>
+    public Dictionary<string, EpisodeMark> EpisodeMarks { get; set; } = [];
+    /// <summary>Before 1.0, that mark for the last account looked at alone; still read for it (<see cref="NewEpisodes.MarkOf"/>). Its account, and Jellyfin's date of the newest episode seen.</summary>
     public string EpisodesSeenFor { get; set; } = "";
     public DateTimeOffset? EpisodesSeenUntil { get; set; }
     /// <summary>The episodes that look listed, dated up to a week before its mark (<see cref="NewEpisodes.Known"/>); null when it could not list them all.</summary>

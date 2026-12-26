@@ -84,7 +84,7 @@ public sealed partial class SettingsPage : Page
         Tab("general").Children.Add(SettingCard("", AppLanguage(settings),
             // A notification of the Mac (MainWindow.Notifications.cs). Switched back on, the next look only sets the mark
             // again: what came out meanwhile is not news.
-            Toggle("episode-notices", settings.EpisodeNotices, v => { if (v && !settings.EpisodeNotices) settings.EpisodesSeenFor = ""; settings.EpisodeNotices = v; if (v) shell.EpisodesMayHaveArrived(); }),
+            Toggle("episode-notices", settings.EpisodeNotices, v => { if (v && !settings.EpisodeNotices) NewEpisodes.ForgetMarks(settings); settings.EpisodeNotices = v; if (v) shell.EpisodesMayHaveArrived(); }),
             // « Mode canapé »: applied at once, the window full screen (MainWindow.Couch.cs).
             Toggle("couch", settings.CouchMode, shell.SetCouchMode)));
 

@@ -1,15 +1,49 @@
 namespace Mira.Core;
 
+/// <summary>Where an account's last look for new episodes stopped: Jellyfin's date of the newest one, and what it listed (<see cref="NewEpisodes.Known"/>; null when it could not list them all).</summary>
+public sealed record EpisodeMark(DateTimeOffset Until, List<string>? Known);
+
 /// <summary>
 /// « Nouvel épisode » notices of Mira for Windows: the episodes Jellyfin added since the last look, of the series this
 /// account follows (one already started, or a favourite), one notice for each series. The mark is Jellyfin's own date
-/// of the newest episode seen, never this PC's clock; the first look only sets it. With it, the episodes the last look
+/// of the newest episode seen, never this PC's clock, one for each account; its first look only sets it. With it, the episodes the last look
 /// listed (<see cref="Known"/>): Jellyfin dates an episode by its file, so one can arrive after the mark yet be dated
 /// before it (<see cref="Late"/>).
 /// </summary>
 public static class NewEpisodes
 {
     public const int MaxNotices = 3;
+    /// <summary>The account a mark is for (<see cref="PlayerSettings.EpisodeMarks"/>).</summary>
+    public static string Account(Connection connection) => connection.Account + " " + connection.UserId;
+    /// <summary>Where this account's last look stopped; null before its first one. The single mark Mira kept before 1.0 counts for the account it names.</summary>
+    public static EpisodeMark? MarkOf(PlayerSettings settings, string account) => settings.EpisodeMarks.GetValueOrDefault(account)
+        ?? (settings.EpisodesSeenFor == account && settings.EpisodesSeenUntil is { } until ? new(until, settings.EpisodesKnown) : null);
+    /// <summary>
+    /// One look of this account at the episodes Jellyfin lists down to its mark (JellyfinClient.RecentEpisodesAsync): what
+    /// to say of them (<see cref="Pick"/>), nothing the first time, and the mark moved on. Moved: the settings are to be saved.
+    /// </summary>
+    public static (List<Notice> Notices, string? More, bool Moved) Look(PlayerSettings settings, string account, IReadOnlyList<MediaItem> episodes, IReadOnlyDictionary<string, MediaItem> series, bool whole)
+    {
+        var last = MarkOf(settings, account);
+        var (notices, more) = last is null ? ([], null) : Pick(episodes, series, last.Until, last.Known);
+        // A library without an episode to watch yet: the next one is news.
+        var newest = Newest(episodes, last?.Until) ?? DateTimeOffset.MinValue;
+        // And what was there: an episode dated before the mark, but not among them, came since.
+        var known = whole ? Known(episodes, newest) : null;
+        if (last is not null && last.Until == newest && Same(known, last.Known)) return (notices, more, false);
+        settings.EpisodeMarks[account] = new(newest, known);
+        if (settings.EpisodesSeenFor == account) ForgetOld(settings);
+        return (notices, more, true);
+    }
+    /// <summary>The notices switched on again: what came while they were off is not news, for any account.</summary>
+    public static void ForgetMarks(PlayerSettings settings) { settings.EpisodeMarks.Clear(); ForgetOld(settings); }
+    /// <summary>This account's data erased from this computer: its mark too. True when there was one.</summary>
+    public static bool ForgetMark(PlayerSettings settings, string account)
+    {
+        var old = settings.EpisodesSeenFor == account; if (old) ForgetOld(settings);
+        return settings.EpisodeMarks.Remove(account) || old;
+    }
+    private static void ForgetOld(PlayerSettings settings) { settings.EpisodesSeenFor = ""; settings.EpisodesSeenUntil = null; settings.EpisodesKnown = null; }
     /// <summary>One series' notice: its name, what came out, and the episode to open (the first of them).</summary>
     public sealed record Notice(string SeriesId, string Title, string Text, MediaItem Episode, int Count);
     /// <summary>Started (part of it watched, a new episode makes it unwatched again) or in the favourites.</summary>
