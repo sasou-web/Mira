@@ -145,11 +145,9 @@ enum SeriesExtras {
         return whole < 60 ? "\(whole) s" : whole % 60 == 0 ? "\(whole / 60) min" : String(format: "%d min %02d", whole / 60, whole % 60)
     }
 
-    /// FormatDuration of Core: « 24 min », « 1 h 05 », « 1 hr 5 min ».
+    /// « 24 min », « 1 h 05 », « 1 hr 5 min ».
     private static func duration(_ seconds: Double, _ french: Bool) -> String {
-        let minutes = max(1, Int((seconds / 60).rounded(.toNearestOrAwayFromZero)))
-        if minutes < 60 { return "\(minutes) min" }
-        return french ? String(format: "%d h %02d", minutes / 60, minutes % 60) : minutes % 60 == 0 ? "\(minutes / 60) hr" : "\(minutes / 60) hr \(minutes % 60) min"
+        ItemText.duration(minutes: max(1, Int((seconds / 60).rounded(.toNearestOrAwayFromZero))), french: french)
     }
 
     /// Over the bonus: « Bonus · 48 · 1 h 12 », their count and their whole length.

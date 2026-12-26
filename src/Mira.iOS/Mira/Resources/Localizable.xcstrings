@@ -171,48 +171,6 @@
         }
       }
     },
-    "%lld h": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lldh"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld h"
-          }
-        }
-      }
-    },
-    "%lld h %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lldh %2$@m"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld h %2$@"
-          }
-        }
-      }
-    },
-    "%lld min": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld min"
-          }
-        }
-      }
-    },
     "%lld movies": {
       "localizations": {
         "en": {
@@ -5903,16 +5861,6 @@
         }
       }
     },
-    "Jellyfin says how it sends each title: the file as it is, or converted, and why. Converting on the processor can make playback stutter; Mira for Windows can hand it to the graphics card. « Stop » ends playback on the device that watches, without changing anything on its account.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jellyfin dit comment il envoie chaque titre : le fichier tel quel, ou converti, et pourquoi. Une conversion par le processeur peut faire ramer la lecture ; Mira pour Windows peut la confier à la carte graphique. « Arrêter » coupe la lecture sur l’appareil qui regarde, sans rien changer à son compte."
-          }
-        }
-      }
-    },
     "Reading Jellyfin’s sessions…": {
       "localizations": {
         "fr": {
@@ -5939,16 +5887,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Arrêter la lecture"
-          }
-        }
-      }
-    },
-    "« %@ » stops on %@, which says so on screen. Nothing else changes for this account.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "« %@ » s’arrête sur %@, qui le dit à l’écran. Rien d’autre ne change pour ce compte."
           }
         }
       }
@@ -6799,16 +6737,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "%lldh %@m": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld h %@"
           }
         }
       }
@@ -10641,6 +10569,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "vérification des morceaux avant le rangement…"
+          }
+        }
+      }
+    },
+    "This page couldn’t be loaded": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette page n’a pas pu être chargée"
+          }
+        }
+      }
+    },
+    "This title is no longer on Jellyfin": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce titre n’est plus sur Jellyfin"
+          }
+        }
+      }
+    },
+    "It was removed from your library.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il a été retiré de ta bibliothèque."
+          }
+        }
+      }
+    },
+    "Jellyfin says how it sends each title: the file as it is, or converted, and why. Converting on the processor can make playback stutter; Mira for Windows can hand it to the graphics card. “Stop” ends playback on the device that watches, without changing anything on its account.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfin dit comment il envoie chaque titre : le fichier tel quel, ou converti, et pourquoi. Une conversion par le processeur peut faire ramer la lecture ; Mira pour Windows peut la confier à la carte graphique. « Arrêter » coupe la lecture sur l’appareil qui regarde, sans rien changer à son compte."
+          }
+        }
+      }
+    },
+    "“%@” stops on %@, which says so on screen. Nothing else changes for this account.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » s’arrête sur %@, qui le dit à l’écran. Rien d’autre ne change pour ce compte."
           }
         }
       }

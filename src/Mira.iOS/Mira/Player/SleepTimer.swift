@@ -38,16 +38,12 @@ struct SleepTimer: Equatable, Sendable {
     /// Whether the minutes are over, nothing changed.
     func isOver(_ now: Date) -> Bool { until.map { now >= $0 } ?? false }
 
-    func status(_ now: Date) -> Status? {
+    func status(_ now: Date, french: Bool = RemoteLines.french) -> Status? {
         if chosen == 0 { return .endOfEpisode }
         guard let until else { return nil }
-        return .pause(Self.duration(max(1, Int((until.timeIntervalSince(now) / 60).rounded(.up)))))
+        return .pause(Self.duration(max(1, Int((until.timeIntervalSince(now) / 60).rounded(.up))), french: french))
     }
 
-    /// « 15 min », « 1 h », « 1 h 30 », « 2 h 05 », the same in English and French.
-    static func duration(_ minutes: Int) -> String {
-        if minutes < 60 { return "\(minutes) min" }
-        let rest = minutes % 60
-        return rest == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h " + (rest < 10 ? "0\(rest)" : "\(rest)")
-    }
+    /// « 15 min », « 1 h », « 1 h 30 »; « 1 hr », « 1 hr 30 min » in English.
+    static func duration(_ minutes: Int, french: Bool = RemoteLines.french) -> String { ItemText.duration(minutes: minutes, french: french) }
 }

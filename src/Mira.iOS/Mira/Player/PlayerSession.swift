@@ -112,7 +112,7 @@ final class PlayerSession: NSObject {
     // the group's play to come; a seek told once the finger stops; a stall told to the group.
     private var quietUntil = Date.distantPast
     private var readyPending = false
-    /// The Ready to come says « playing »: the stream was opened again while the group played.
+    /// The Ready to come follows a stream opened again while the group played.
     private var readyPlaying = false
     private var groupPlay: Task<Void, Never>?
     private var groupSeek: Task<Void, Never>?
@@ -601,8 +601,9 @@ final class PlayerSession: NSObject {
         return true
     }
 
-    /// The stream let go, the place kept.
+    /// The stream let go, the place kept, and whether it was paused there.
     private func letGo(_ at: Double) {
+        pendingPaused = wasHeld
         pendingStart = nil
         reopening = at
         player.replaceCurrentItem(with: nil)
@@ -745,6 +746,7 @@ final class PlayerSession: NSObject {
         } else {
             if start > 0 { land(start) }
             if pendingPaused { player.pause() } else { player.play() }
+            wasPaused = pendingPaused
         }
         pendingPaused = false
         begun = true
@@ -767,7 +769,7 @@ final class PlayerSession: NSObject {
             model.set(\.buffered, end.isFinite ? end : 0)
         }
         let status = player.timeControlStatus
-        let playing = pendingStart != nil || waitingForServer ? !pendingPaused : status != .paused
+        let playing = betweenStreams || askingServer ? !pendingPaused : status != .paused
         if playing != model.playing {
             model.playing = playing
             if playing { model.scheduleHide() } else { model.touched() }
@@ -979,9 +981,8 @@ final class PlayerSession: NSObject {
             let at = resumeSeconds
             kept = nil
             keptRefused = true
-            pendingStart = nil
-            player.replaceCurrentItem(with: nil)
-            reopen(at)
+            letGo(at)
+            reopen(at, paused: pendingPaused)
             return
         }
         if cutAtEdge() { return }
@@ -995,7 +996,7 @@ final class PlayerSession: NSObject {
         letGo(at)
         if let live, let stream = liveStream, stream.live != live.id {
             // The server PC has it under another number since: its stream is of the one before.
-            reopen(at)
+            reopen(at, paused: pendingPaused)
             return
         }
         let attempt = opening
@@ -1010,7 +1011,7 @@ final class PlayerSession: NSObject {
             }
             if cut, reopenedAt == nil {
                 reopenedAt = at
-                reopen(at)
+                reopen(at, paused: pendingPaused)
                 return
             }
             guard let next = PlaybackPlan.nextStage(stage) else {
@@ -1018,7 +1019,7 @@ final class PlayerSession: NSObject {
                 return
             }
             stage = next
-            reopen(at)
+            reopen(at, paused: pendingPaused)
         }
     }
 
@@ -1039,10 +1040,14 @@ final class PlayerSession: NSObject {
         return pendingStart ?? reopening ?? max(0, now.isFinite ? now : 0)
     }
 
+    /// No stream to pause or play: one opens, or the server is waited for. `pendingPaused` says then whether it stays paused.
+    private var betweenStreams: Bool { pendingStart != nil || reopening != nil || waitingForServer }
+
     /// Paused by whoever watches: its stream opening, or the server waited for, whether it stays so then.
-    private var isPaused: Bool {
-        pendingStart != nil || reopening != nil || waitingForServer ? pendingPaused : player.timeControlStatus == .paused
-    }
+    private var isPaused: Bool { betweenStreams || askingServer ? pendingPaused : player.timeControlStatus == .paused }
+
+    /// The same for a stream that just fell: how it was at the last tick, whatever the player's own rate becomes with it.
+    private var wasHeld: Bool { betweenStreams ? pendingPaused : wasPaused }
 
     private func reopen(_ at: Double, paused: Bool = false) {
         // In a group: it waits for this iPhone, then everyone goes on together.
@@ -1079,6 +1084,8 @@ final class PlayerSession: NSObject {
     private func stuck() {
         let attempt = opening, at = resumeSeconds, wasReopened = reopenedAt != nil
         look = StallWatch()
+        // It should play, or it would not be stuck; paused while the server is asked, it opens again paused.
+        if !betweenStreams { pendingPaused = false }
         askingServer = true
         Task {
             let up = await client.ping()
@@ -1086,12 +1093,13 @@ final class PlayerSession: NSObject {
             guard attempt == opening, !closed else { return }
             switch StallWatch.step(up: up, reopened: wasReopened) {
             case .wait:
-                player.pause()
+                // Not the person's pause: never the group's.
+                quietPause()
                 waitForServer(at)
             case .reopen:
                 reopenedAt = at
                 player.replaceCurrentItem(with: nil)
-                reopen(at)
+                reopen(at, paused: pendingPaused)
             case .fail:
                 fail(String(localized: "Jellyfin answers, but the video no longer reaches this iPhone. Try again, or choose a lower quality if the connection is slow."))
             }
@@ -1143,6 +1151,8 @@ final class PlayerSession: NSObject {
 
     /// Played to the end: watched; an episode goes on to the next one.
     private func ended() {
+        // Played on once over, « Are you still watching? » asked: that is the answer (Picture in Picture's button).
+        if waitingNext != nil { keepWatching() }
         guard !closed, !stopped, !askingServer, !waitingForServer else { return }
         let total = item.runTimeTicks ?? source?.runTimeTicks ?? position
         // Ended well before its end: the stream was cut, never watched nor followed by the next episode.
@@ -1582,16 +1592,21 @@ final class PlayerSession: NSObject {
     private func checkReady() {
         guard readyPending, inGroup, !closed, player.currentItem?.status == .readyToPlay else { return }
         readyPending = false
-        let reopened = readyPlaying
-        together?.ready(groupPosition, playing: reopened || player.timeControlStatus != .paused)
+        let reopened = readyPlaying, playing = player.timeControlStatus != .paused
         readyPlaying = false
+        // Never « playing » while it stands still: Jellyfin then starts the others only, and this iPhone stayed paused after a
+        // cut (C5-9). Told the truth, it sends this iPhone where the group is, then starts everyone (12.1 and 10.9.11,
+        // 2026-12-26).
+        together?.ready(groupPosition, playing: playing)
         // Its stream opened again while it played: the group plays from here, now (watchGroupStall).
-        if reopened { anchorGroupPlay(groupPosition) }
+        if reopened && playing { anchorGroupPlay(groupPosition) }
     }
 
     /// Paused or played in the player, from the Lock Screen or Control Center: for the whole group. Played, it waits
     /// until Jellyfin says when everyone plays.
     private func rateChanged() {
+        // Picture in Picture's button, whose window does not show « Are you still watching? ».
+        if waitingNext != nil, player.rate > 0 { keepWatching() }
         guard inGroup, !closed, pendingStart == nil, Date() >= quietUntil, player.currentItem?.status == .readyToPlay else { return }
         if player.rate == 0 {
             let total = player.currentItem?.duration.seconds ?? 0
@@ -1856,22 +1871,21 @@ final class PlayerSession: NSObject {
 extension PlayerSession: PlayerActions {
     func togglePlay() {
         guard !closed else { return }
-        if waitingForServer || pendingStart != nil {
-            pendingPaused.toggle()
-        } else if player.timeControlStatus == .paused {
-            player.play()
-        } else {
-            player.pause()
-        }
+        hold(waitingNext == nil && !isPaused)
         model.touched()
         refresh()
     }
 
-    /// Pause and play of the Lock Screen and the headphones. The server waited for: whether it plays once it answers.
+    /// Pause and play of the player, its bar, the Lock Screen and the headphones. Between two streams, or the server asked:
+    /// whether it plays once its stream is there. « Are you still watching? » asked: play is the answer, wherever it is.
     private func hold(_ paused: Bool) {
-        if waitingForServer {
-            pendingPaused = paused
-        } else if paused {
+        guard waitingNext == nil else {
+            if !paused { keepWatching() }
+            return
+        }
+        if betweenStreams || askingServer { pendingPaused = paused }
+        guard !betweenStreams else { return }
+        if paused {
             player.pause()
         } else {
             player.play()
@@ -2184,7 +2198,8 @@ extension PlayerSession: PlayerActions {
             picture = captured.image
         }
         guard let picture else {
-            app?.notice = String(localized: "The picture couldn’t be captured.")
+            // Over the film: said in the app, it waited under the player and came out on another page, the sign-in's too.
+            showSyncLine(SyncLine(text: String(localized: "The picture couldn’t be captured.")), seconds: 4)
             return
         }
         captured = (time.seconds, picture)
@@ -2210,8 +2225,12 @@ extension PlayerSession: PlayerActions {
         controller.leave()
     }
 
+    /// A friend's party guest leaves the party with its group, as on Windows: out of the group alone, they were back in it as
+    /// soon as the host played.
     func leaveGroup() {
-        Task { await together?.leave() }
+        Task {
+            if let party = app?.party, party.guest != nil { await party.leave() } else { await together?.leave() }
+        }
     }
 }
 
@@ -2380,6 +2399,12 @@ extension PlayerSession: GroupPlayer {
                 self.anchorGroupPlay(plan.position)
             }
         }
+    }
+
+    func groupChanges() {
+        groupPlay?.cancel()
+        groupSeek?.cancel()
+        endGroupCatchup()
     }
 
     func groupLeft() {

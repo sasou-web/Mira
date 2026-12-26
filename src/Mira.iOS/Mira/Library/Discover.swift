@@ -381,17 +381,11 @@ enum Discovery {
         title.coming(today) ? coming(title) : title.year.map(String.init) ?? ""
     }
 
-    /// A length as Core's `FormatDuration`: « 1 h 05 », « 2 hr », « 2 hr 5 min » (never « 2 hr 0 min »), « 45 min ».
-    static func duration(_ minutes: Int) -> String {
-        guard minutes >= 60 else { return "\(minutes) min" }
-        return words("\(minutes / 60) h \(String(format: "%02d", minutes % 60))", minutes % 60 == 0 ? "\(minutes / 60) hr" : "\(minutes / 60) hr \(minutes % 60) min")
-    }
-
     /// The line under a film's name: its year (or when it comes out), its length, two genres, its rating, TMDB's score.
     static func facts(_ title: DiscoverTitle, _ detail: DiscoverDetail?, today: String) -> String {
         var parts = [line(title, today: today)]
         if let seasons = detail?.seasons, seasons > 0 { parts.append(seasons == 1 ? words("1 saison", "1 season") : words("\(seasons) saisons", "\(seasons) seasons")) }
-        else if let minutes = detail?.runtime, minutes > 0 { parts.append(duration(minutes)) }
+        else if let minutes = detail?.runtime, minutes > 0 { parts.append(ItemText.duration(minutes: minutes)) }
         if let names = detail?.genreNames, !names.isEmpty { parts.append(names.prefix(2).joined(separator: ", ")) }
         if let rating = detail?.certification, !rating.isEmpty { parts.append(rating) }
         if title.votes >= minVotes, title.rating > 0 { parts.append("★ " + RemoteLines.decimal(title.rating, 1)) }

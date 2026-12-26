@@ -45,6 +45,18 @@ struct HiccupTests {
 
     private struct PlayerErrorOfTests: Error {}
 
+    @Test("Une page qui rate : « ne répond pas » pour un silence seulement ; un titre retiré se dit (B3-16)")
+    func pageFailure() {
+        let silent = Messages.title(JellyfinError.timeout)
+        for error in [JellyfinError.unreachable, .tailscale("offline"), .http(503)] as [any Error] + [URLError(.badURL)] { #expect(Messages.title(error) == silent, "\(error)") }
+        for error in [JellyfinError.http(500), .http(404), .forbidden, .notJellyfin] {
+            #expect(Messages.title(error) != silent, "\(error)")
+            #expect(Messages.symbol(error) != Messages.symbol(JellyfinError.timeout), "\(error)")
+        }
+        #expect(Hiccup.isGone(JellyfinError.http(404)))
+        for error in [JellyfinError.http(500), .forbidden, .unreachable] { #expect(!Hiccup.isGone(error), "\(error)") }
+    }
+
     @Test("Un épisode en route : une lecture ratée ne fige plus la tuile, un refus arrête le suivi (I-2)")
     func missingWatch() async throws {
         func underWay(_ percent: Int) throws -> RemoteLines.State {
