@@ -282,6 +282,12 @@ final class AppModel {
 
     var lastServer: String { UserDefaults.standard.string(forKey: Keys.lastServer) ?? "" }
 
+    /// Said where it is seen: over the tabs, or on the sign-in page while no account is open (it waited unseen, then came out
+    /// at the next sign-in).
+    func say(_ text: String) {
+        if session == nil { notice = text } else { together.notice = text }
+    }
+
     /// A mira:// link: a QR code of « Mira on your iPhone » (mira://connect), a group (mira://ensemble), a home link
     /// (mira://home#…), or a party.
     func open(_ url: URL) async {
@@ -312,7 +318,7 @@ final class AppModel {
             return
         }
         guard let link = ConnectLink.parse(url) else {
-            if session == nil { notice = String(localized: "Mira can’t open this link.") } else { together.notice = String(localized: "Mira can’t open this link.") }
+            say(String(localized: "Mira can’t open this link."))
             return
         }
         guard let session else {

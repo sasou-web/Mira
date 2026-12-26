@@ -175,6 +175,8 @@ struct CollectionSheet: View {
     /// The collections holding the title; nil while unknown (Jellyfin 10.9 and 10.10 cannot say).
     @State private var holding: Set<String>?
     @State private var loaded = false
+    /// The collections could not be read: said in their place with « Try again », never « No collections yet » (C4-7).
+    @State private var failure: Error?
     @State private var name = ""
     @State private var status = ""
     @State private var failed = false
@@ -191,6 +193,19 @@ struct CollectionSheet: View {
                         HStack(spacing: 10) {
                             ProgressView()
                             Text("Jellyfin is looking for your collections…").font(MiraFont.footnote).foregroundStyle(Palette.muted)
+                        }
+                    } else if let failure, collections.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(verbatim: Messages.text(failure)).font(MiraFont.footnote).foregroundStyle(Palette.muted).accessibilityIdentifier("collection.failure")
+                            Button("Try again") {
+                                Task {
+                                    loaded = false
+                                    await Way.shared.retry()
+                                    await load()
+                                }
+                            }
+                            .buttonStyle(.glass)
+                            .accessibilityIdentifier("collection.retry")
                         }
                     } else if collections.isEmpty {
                         Text("No collections yet: name the first one.").font(MiraFont.footnote).foregroundStyle(Palette.muted)
@@ -282,13 +297,17 @@ struct CollectionSheet: View {
             collections = try await all
             holding = try await held
             loaded = true
+            failure = nil
             // Jellyfin 10.9 and 10.10 cannot say which collections hold a title: a touch adds it, again harmlessly.
             if holding == nil, !collections.isEmpty { say(String(localized: "Your Jellyfin doesn’t say which collections it’s already in.")) }
         } catch JellyfinError.unauthorized {
             dismiss()
+        } catch is CancellationError {
         } catch {
             loaded = true
-            say(Messages.text(error), failed: true)
+            failure = error
+            // Said where the list would be; under the name when the list itself was read.
+            if !collections.isEmpty { say(Messages.text(error), failed: true) }
         }
     }
 

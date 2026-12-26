@@ -270,6 +270,34 @@ struct TextTests {
         #expect(ItemText.progress(episode) == 0)
     }
 
+    @Test("Saisons d'une série : ni ses épisodes spéciaux, ni un fichier hors saison (A3-6)")
+    func seasons() {
+        func season(_ number: Int?) -> Item {
+            var item = Item(id: "s\(number ?? -1)", type: "Season")
+            item.indexNumber = number
+            return item
+        }
+        #expect(ItemText.seasons([season(0), season(1)]) == 1)
+        #expect(ItemText.seasons([season(1), season(2), season(nil)]) == 2)
+        #expect(ItemText.seasons([season(0)]) == nil && ItemText.seasons([]) == nil)
+        // Jellyfin's number until the seasons are read, then theirs.
+        var series = Item(id: "x", type: "Series")
+        series.childCount = 2
+        #expect(ItemText.facts(series).contains("2"))
+        #expect(!ItemText.facts(series, seasons: 1).contains("2") && ItemText.facts(series, seasons: 1).contains("1"))
+    }
+
+    @Test("Un bouton que Jellyfin n'a pas pris : remis comme avant, sans toucher à l'autre (B3-6)")
+    func undone() {
+        let before = UserData(playbackPositionTicks: 900, playedPercentage: 40, played: false, isFavorite: false)
+        // Watched, then Favorite touched before Jellyfin refused the first.
+        var shown = UserData(playbackPositionTicks: 0, playedPercentage: nil, played: true, isFavorite: true)
+        shown.undo(to: before, played: true, favorite: false)
+        #expect(shown.playbackPositionTicks == 900 && shown.playedPercentage == 40 && shown.played == false && shown.isFavorite == true)
+        shown.undo(to: nil, played: false, favorite: true)
+        #expect(shown.isFavorite == nil && shown.played == false)
+    }
+
     @Test("BlurHash : une petite image de la bonne taille")
     func blurHash() throws {
         let image = try #require(BlurHash.image("LEHV6nWB2yk8pyo0adR*.7kCMdnj", size: CGSize(width: 24, height: 24)))

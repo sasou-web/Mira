@@ -1,0 +1,13 @@
+- **Back in step after a dropped connection (iPhone)**: watching together, an iPhone whose connection dropped came back paused while everyone else played on. It now catches up and plays with them.
+- **Paused stays paused (iPhone)**: a film paused while “Connection to the server lost” showed started again by itself once the server was back. It now waits for you.
+- **“Are you still watching?” from anywhere (iPhone)**: with the player shrunk, the screen locked or Picture in Picture, the play button did nothing once Mira asked. It now goes on with the next episode.
+- **Joining another group (iPhone)**: a friend's link opened while you were already in a group failed, and left you in none. You now move to theirs.
+- **Leaving a friend's party from the player (iPhone)**: “Leave the group” put you back in it as soon as your friend pressed play. It now leaves the party.
+- **Everything comes back with the connection (iPhone)**: when the way to your server changed while a page loaded, only part of it came back. The whole page now does, its pictures included, and Search and collections try again by themselves.
+- **Clearer words when something fails (iPhone)**: a title deleted from your library, a page Jellyfin answers with an error, the rest of a person's or a studio's titles, your collections, a link Mira can't open, a picture that couldn't be captured: each now says what happened, where you see it, and “Try again” shows it is trying.
+- **Favorite and Watched that tell the truth (iPhone)**: when your server didn't take the change, the button stayed lit. It now goes back.
+- **Search keeps its place (iPhone)**: back from a title, the list you had extended with “Show more” was cut to its first 48 titles. It now stays.
+- **Genre and Year always filled (iPhone)**: opened while the server was away, these two filters stayed empty until Mira was restarted. They now fill once it is back.
+- **Dark logos you can read (iPhone)**: a title whose logo is nearly black vanished on Home and on its page. Its dark parts are now lightened, their color kept, as on Windows and Mac.
+- **The right number of seasons (iPhone)**: a show with one season and its Specials said “2 seasons” on its page. Specials no longer count.
+- **One way to write a length (iPhone)**: “1h 05m”, “1 hr 5 min” and “1 h 30” were all used in English. Mira now always writes “1 hr 5 min”.

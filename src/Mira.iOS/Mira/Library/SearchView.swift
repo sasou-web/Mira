@@ -16,6 +16,8 @@ struct SearchView: View {
     @State private var searched: String?
     @State private var searching = false
     @State private var failure: Error?
+    /// « Show more » failed: said under the titles with Try again.
+    @State private var moreFailed = false
     @State private var recent: [String] = []
     @State private var width: CGFloat = 402
     /// On screen: a mark or a progress that changes is read again at once; otherwise the page searches again as it shows.
@@ -61,6 +63,10 @@ struct SearchView: View {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             await search(term)
+        }
+        // A way to Jellyfin found again: a search that failed is asked again.
+        .onChange(of: app.way) { _, way in
+            if way != nil, failure != nil, !term.isEmpty { Task { await search(term) } }
         }
         // « Mark as watched », a favorite, a title played: the results say it at once, as Movies and Shows do.
         .onChange(of: app.playback) {
@@ -129,15 +135,15 @@ struct SearchView: View {
         return (count, (inner - CGFloat(count - 1) * 12) / CGFloat(count))
     }
 
+    /// No result on screen.
+    private var nothing: Bool { titles.isEmpty && episodes.isEmpty && people.isEmpty && collections.isEmpty && studios.isEmpty }
+
     @ViewBuilder private func results(_ client: JellyfinClient) -> some View {
-        if titles.isEmpty && episodes.isEmpty && people.isEmpty && collections.isEmpty && studios.isEmpty {
+        if nothing {
             if searching || searched != term {
                 LoadingGrid(count: poster.count, width: poster.width, rows: 2).padding(.top, 8)
             } else if let failure {
-                EmptyState(symbol: "wifi.exclamationmark", title: Text("Jellyfin isn’t answering"), text: Text(Messages.text(failure))) {
-                    Button { Task { await search(term) } } label: { Text("Try again").font(MiraFont.headline).padding(.horizontal, 8) }
-                        .buttonStyle(.glass)
-                }
+                PageFailure(error: failure) { await search(term) }
             } else {
                 EmptyState(symbol: "magnifyingglass", title: Text("Nothing found for “\(term)”"), text: Text("Check the spelling, or try another word of the title."))
             }
@@ -198,7 +204,9 @@ struct SearchView: View {
                     }
                     .padding(.horizontal, 16)
                     .accessibilityIdentifier("search.titles")
-                    if titles.count < titlesTotal {
+                    if titles.count < titlesTotal, moreFailed {
+                        MoreFailure(id: "search") { await more() }
+                    } else if titles.count < titlesTotal {
                         Button {
                             Task { await more() }
                         } label: {
@@ -296,8 +304,10 @@ struct SearchView: View {
         var query = BrowseQuery(types: "Movie,Series")
         query.sort = .title
         query.search = asked
+        // The same words again (back from a title): as many titles as « Show more » brought.
+        let limit = searched == asked ? max(48, titles.count) : 48
         do {
-            async let found = client.browse(query, start: 0, limit: 48)
+            async let found = client.browse(query, start: 0, limit: limit)
             async let parts = client.searchEpisodes(asked)
             // People are a bonus: a Jellyfin that refuses them still finds the titles. Two letters at least, as on
             // Windows and Mac.
@@ -318,11 +328,14 @@ struct SearchView: View {
             collections = sets
             studios = houses.filter { !($0.name ?? "").isEmpty }
             failure = nil
+            moreFailed = false
             searched = asked
         } catch JellyfinError.unauthorized {
         } catch is CancellationError {
         } catch {
             guard asked == term else { return }
+            // What the same words found stays, as Movies and Shows keep their grid.
+            if searched == asked, !nothing { return }
             titles = []
             episodes = []
             people = []
@@ -377,9 +390,16 @@ struct SearchView: View {
         query.search = asked
         searching = true
         defer { searching = false }
-        guard let page = try? await client.browse(query, start: titles.count, limit: 48), asked == term else { return }
-        let known = Set(titles.map(\.id))
-        titles += (page.items ?? []).filter { !known.contains($0.id) }
+        do {
+            let page = try await client.browse(query, start: titles.count, limit: 48)
+            guard asked == term else { return }
+            let known = Set(titles.map(\.id))
+            titles += (page.items ?? []).filter { !known.contains($0.id) }
+            moreFailed = false
+        } catch is CancellationError {
+        } catch {
+            if asked == term { moreFailed = true }
+        }
     }
 
     private func remember(_ entry: String) {

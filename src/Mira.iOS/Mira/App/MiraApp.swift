@@ -235,6 +235,16 @@ private struct MainSheets: ViewModifier {
 
 /// What to tell someone when Jellyfin cannot be reached or refuses, in Mira's words (as ServerAddress.cs).
 enum Messages {
+    /// What a page that could not be read says first, above `text`: Jellyfin silent, or an answer that is not the page.
+    static func title(_ error: Error) -> String {
+        answered(error) ? String(localized: "This page couldn’t be loaded") : String(localized: "Jellyfin isn’t answering")
+    }
+
+    static func symbol(_ error: Error) -> String { answered(error) ? "exclamationmark.triangle" : "wifi.exclamationmark" }
+
+    /// Jellyfin (or something at its address) answered, with an error.
+    private static func answered(_ error: Error) -> Bool { error is JellyfinError && !Hiccup.isSilence(error) }
+
     static func text(_ error: Error) -> String {
         switch error {
         case let problem as ServerAddress.Problem:
