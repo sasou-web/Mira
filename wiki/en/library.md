@@ -20,7 +20,7 @@ Home opens on a large picture: a recent addition first, then by turns a title yo
 
 **Movies** and **Shows & anime** each have their own page, with genre chips, filters (genre, year, progress, library, picture, rating, audio language, subtitles) and sorting (added, title, year, rating, last played, shortest first). **Favorites** is a filter too. **Random**, beside it (on Your library too), opens the page of a title drawn among those of the page, with its filters, never the same twice in a row: nothing plays until you choose.
 
-Filters add up: "4K, not watched, French audio" is one list. **Picture** is 4K, HD (720p and 1080p) or SD; a show counts by its episodes. **Rating** is the community rating (TMDb's, out of 10) at least. **Audio language** and the languages under **Subtitles** need Jellyfin 12 or later (older versions can't filter by language, so Mira doesn't offer it); **With subtitles** and **Without subtitles** work everywhere, files beside the video included. A file whose audio has no language tag isn't found by a language.
+Filters add up: "4K, not watched, French audio" is one list. **Picture** is 4K, HD (720p and 1080p) or SD; a show counts by its episodes. **Rating** is the community rating (TMDb's, out of 10) at least. **Audio language** and the languages under **Subtitles** need Jellyfin 12 or later (older versions can't filter by language, so Mira doesn't offer it); **With subtitles** and **Without subtitles** count the files beside the video too. For movies, they and **Picture** work with every version; for shows, they need Jellyfin 12 or later as well. A file whose audio has no language tag isn't found by a language.
 
 ```figure movies
 The Movies page: a row of buttons, the genres, then the posters.

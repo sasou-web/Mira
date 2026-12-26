@@ -76,7 +76,7 @@ public sealed partial class DiscoverPage
     private void ChooseList()
     {
         if (_listOpen || !ListOffered) return;
-        _listOpen = true;
+        _listOpen = true; _listError = null;
         LightChips();
         if (_film is null) { RenderList(); _scroll.Offset = default; }
     }

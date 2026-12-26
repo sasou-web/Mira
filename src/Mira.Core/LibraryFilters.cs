@@ -43,6 +43,12 @@ public static class LibraryFilters
     /// before ignore them and would give the whole list. An unknown version: not offered.
     /// </summary>
     public static bool LanguagesSupported(string? serverVersion) => JellyfinReleases.ParseVersion(serverVersion) is { Major: >= 12 };
+    /// <summary>
+    /// Whether « Picture » and « Subtitles » are offered on a page of <paramref name="types"/>: they look at a title's file,
+    /// and before 12 Jellyfin looks at none of a series' episodes (10.9 to 10.11: no series in 4K, in HD, with or without
+    /// subtitles; all of them in SD on 10.11). There, on the films' page alone. An unknown version: as before 12.
+    /// </summary>
+    public static bool FilesSupported(string? serverVersion, string types) => types == "Movie" || LanguagesSupported(serverVersion);
 
     /// <summary>4K (3840 px or so), HD (720p and 1080p), SD (below): Jellyfin's is4K and isHd, a series by its episodes.</summary>
     public static IReadOnlyList<FilterChoice> Qualities() =>

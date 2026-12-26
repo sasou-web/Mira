@@ -113,6 +113,10 @@ public static partial class SelfCheck
             mock.ListDown = true; window.ForgetAnimePage();
             check(await Until(() => Words(discover).Contains(Lang.L("Ta liste n’a pas pu être lue", "Your list couldn’t be read"), StringComparison.Ordinal), 10), "listes d’anime : une liste illisible le dit", ""); await Task.Delay(300); capture(window, output, "31-anime-mylist-error");
             mock.ListDown = false; mock.ListPage = page;
+            // Gone to another page and back: read again, not left as it failed until Mira is restarted.
+            window.Go("home"); await Until(() => window.Current is Views.HomePage, 5); await Task.Delay(300);
+            window.Go("discover");
+            check(await Until(() => ReferenceEquals(window.Current, discover) && discover.ListRowsShown.Count == 4, 10), "listes d’anime : relue en revenant sur la page après un échec", Words(discover));
             await Take(two with { Choices = new(Discover: false) });
             check(!discover.ListShown && discover.BlocksShown.Count > 0 && !Words(discover).Contains(MyList.Tab, StringComparison.Ordinal), "listes d’anime : l’interrupteur coupé, « My list » part de Découvrir", "");
         }

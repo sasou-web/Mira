@@ -154,7 +154,7 @@ public partial class MainWindow
             var choices = new LibraryChoices(filters, version ?? _choicesKept?.ServerVersion);
             // The same as those kept from the last start, already offered: nothing redrawn, a genre already chosen stays.
             if (!choices.Same(_choicesKept)) PopulateFilters(filters, LibraryFilters.LanguagesSupported(choices.ServerVersion), keepChosen: _choicesKept is not null);
-            _choicesKept = choices;
+            _choicesKept = choices; ShowFileFilters();
             if (_store is { } kept) _ = Task.Run(() => TryCache(() => kept.SaveChoices(choices)));
             _choicesLoaded = true;
             // The libraries TorLink places into, now that Jellyfin says them.
@@ -228,6 +228,14 @@ public partial class MainWindow
     private readonly Dictionary<string, Task<CatalogFilters>> _filterChoices = [];
     private string _choicesShown = "";
     private string ChoiceTypes => _catalog.View switch { "Movie" => "Movie", "Series" => "Series", _ => "Movie,Series" };
+    /// <summary>« Picture » and « Subtitles » where Jellyfin can answer them (<see cref="LibraryFilters.FilesSupported"/>): before 12, on Films alone.</summary>
+    private void ShowFileFilters()
+    {
+        var offered = _demo || LibraryFilters.FilesSupported(_choicesKept?.ServerVersion, ChoiceTypes);
+        QualityField.Visibility = SubtitleField.Visibility = offered ? Visibility.Visible : Visibility.Collapsed;
+        if (offered || QualityFilter.SelectedIndex <= 0 && SubtitleFilter.SelectedIndex <= 0) return;
+        var busy = _filterBusy; _filterBusy = true; QualityFilter.SelectedIndex = SubtitleFilter.SelectedIndex = 0; _filterBusy = busy;
+    }
     /// <summary>
     /// Genre and Year offer what the page holds: on Films, the films' genres and years, never a series' one that gave an
     /// empty page (the Dell, 2026-11-14). The choice made stays, added back if this page's list lacks it.
@@ -396,7 +404,7 @@ public partial class MainWindow
         CatalogTools.Visibility = browsing ? Visibility.Visible : Visibility.Collapsed;
         CatalogFilters.Visibility = browsing && _filtersOpen ? Visibility.Visible : Visibility.Collapsed;
         FiltersSummary.Text = ItemCount.Text;
-        if (browsing) _ = ShowFilterChoicesAsync();
+        if (browsing) { ShowFileFilters(); _ = ShowFilterChoicesAsync(); }
         // « Dernière lecture » only on Films or Séries (CatalogQuery.Offered); a page that had it goes back to the default.
         if (SortFilter.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == "played") is { } played)
         {
@@ -713,7 +721,7 @@ public partial class MainWindow
             ClosePreview();
             if (item.Arriving is not null) await OpenArrivingAsync(card);
             else if (item.Type == "BoxSet") await ShowShelfAsync(item);
-            else if (found && item.Type == "Episode") await ShowDetailsAsync(await PageItemAsync(item), item);
+            else if (found && item.Type == "Episode") await ShowPageOfAsync(item, item);
             else if (wide || _catalog.View == "offline") await PlayAsync(item, chosen: true);
             else await ShowDetailsAsync(item);
         };
@@ -788,7 +796,7 @@ public partial class MainWindow
             var resume = item.Resumable && _settings.RememberPosition;
             menu.Items.Add(MenuAction(resume ? L("Reprendre", "Resume") : L("Regarder", "Watch"), "play", async () => await PlayAsync(item, chosen: true)));
             if (resume) menu.Items.Add(MenuAction(L("Lire depuis le début", "Play from the beginning"), "refresh", async () => await PlayAsync(item, fromStart: true, chosen: true)));
-            menu.Items.Add(MenuAction(item.Type == "Episode" ? L("Voir la série", "View show") : L("Voir la fiche", "View details"), "info", async () => await ShowDetailsAsync(await PageItemAsync(item))));
+            menu.Items.Add(MenuAction(item.Type == "Episode" ? L("Voir la série", "View show") : L("Voir la fiche", "View details"), "info", () => ShowPageOfAsync(item)));
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuAction(item.UserData.Played ? L("Marquer comme non vu", "Mark as unwatched") : item.Type == "Series" ? L("Marquer la série comme vue", "Mark show as watched") : L("Marquer comme vu", "Mark as watched"), item.UserData.Played ? "refresh" : "check", async () => await SetPlayedAsync(item, !item.UserData.Played)));
             menu.Items.Add(FavoriteEntry(menu, item));
@@ -922,6 +930,20 @@ public partial class MainWindow
         if (_client is { } client && await LoadHeroSeriesAsync(client, seriesId) is { } series) return series;
         return new MediaItem { Id = seriesId, Name = item.SeriesName ?? item.Name, Type = "Series" };
     }
+    private int _pageAsked;
+    /// <summary>
+    /// The page of an item opened (<see cref="PageItemAsync"/>), at <paramref name="atEpisode"/>. A slow Jellyfin answers
+    /// seconds later: nothing opens then over another page gone to meanwhile, a title asked after this one, or a film.
+    /// </summary>
+    private async Task ShowPageOfAsync(MediaItem item, MediaItem? atEpisode = null)
+    {
+        var asked = ++_pageAsked; var place = Place();
+        var page = await PageItemAsync(item);
+        if (asked == _pageAsked && place == Place()) await ShowDetailsAsync(page, atEpisode);
+        (JellyfinClient?, string, string?, string?, string?, bool, string, int, string) Place() =>
+            (_client, _catalog.View, _catalog.ParentId, _catalog.Person?.Id, _catalog.Studio?.Id, _catalog.AllCollections, SearchBox.Text, _detailPage,
+                string.Join(' ', new FrameworkElement[] { DetailOverlay, ShelfOverlay, DiscoverOverlay, TorLinkOverlay, SettingsOverlay, GuideOverlay, LoginOverlay, FamilyOverlay }.Where(Shown).Select(x => x.Name)) + (_playing && !_miniPlayer ? " player" : ""));
+    }
     /// <returns>False when Jellyfin refused it (said by the notice).</returns>
     private async Task<bool> SetPlayedAsync(MediaItem item, bool played)
     {
@@ -955,7 +977,7 @@ public partial class MainWindow
     private async void HeroDetails_Click(object sender, RoutedEventArgs e)
     {
         if (_hero is not { } hero) return;
-        await ShowDetailsAsync(await PageItemAsync(hero));
+        await ShowPageOfAsync(hero);
     }
     private async void HeroFavorite_Click(object sender, RoutedEventArgs e)
     {

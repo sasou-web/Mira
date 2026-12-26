@@ -139,14 +139,18 @@ public partial class MainWindow
         FamilyAsk.IsChecked = home.AskEveryOpening;
         RenderTiles(home);
         ShowFamilyPage(FamilyHall);
-        Dispatcher.BeginInvoke(() => (FamilyTiles.Children.OfType<Button>().FirstOrDefault(x => (x.Tag as HomeProfile)?.Id == home.Current) ?? FamilyTiles.Children.OfType<Button>().FirstOrDefault())?.Focus(), System.Windows.Threading.DispatcherPriority.Loaded);
+        Dispatcher.BeginInvoke(() => (FamilyTile(home.Current) ?? FamilyTiles.Children.OfType<Button>().FirstOrDefault())?.Focus(), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
+    /// <summary>The tiles drawn afresh (the home read again under the person's hand too): the keyboard stays on the profile it was on.</summary>
     private void RenderTiles(HomeMembership home)
     {
+        var held = FamilyTiles.Children.OfType<Button>().FirstOrDefault(x => x.IsFocused)?.Tag as HomeProfile;
         FamilyTiles.Children.Clear();
         foreach (var profile in home.Profiles) FamilyTiles.Children.Add(ProfileTile(home, profile));
+        if (held is not null && FamilyTiles.IsVisible) (FamilyTile(held.Id) ?? FamilyTile(home.Current) ?? FamilyTiles.Children.OfType<Button>().FirstOrDefault())?.Focus();
     }
+    private Button? FamilyTile(string? id) => FamilyTiles.Children.OfType<Button>().FirstOrDefault(x => (x.Tag as HomeProfile)?.Id == id);
 
     /// <summary>The hall's tile, ring included (A « Le hall, retouché », 2026-12-10), and the gap between two tiles.</summary>
     internal const double HallTile = 176, HallGap = 20;
@@ -238,7 +242,7 @@ public partial class MainWindow
     /// <summary>
     /// The home's profiles as it says now; the hall says why not when it cannot (the home's node, the network, out of the home).
     /// <paramref name="opened"/>: the new link of this home just opened, which brings this PC back when it is no longer in it.
-    /// The profile's session that ended (<see cref="HomeText.ProfileEnded"/>), if the hall says it, is still said once the profiles are there.
+    /// The profile's session that ended or was closed (<see cref="_hallKept"/>), if the hall says it, is still said once the profiles are there.
     /// </summary>
     private async Task RefreshHallAsync(HomeLink? opened = null)
     {
@@ -252,7 +256,7 @@ public partial class MainWindow
             if (!ReferenceEquals(_home, there)) return;
             _home = there with { Profiles = now.Profiles, Current = now.Current, DeviceId = now.DeviceId };
             SaveHome();
-            if (FamilyHall.Visibility == Visibility.Visible && FamilyOverlay.Visibility == Visibility.Visible) { RenderTiles(_home); FamilyHallStatus.Text = _home.Profiles.Count == 0 ? HomeText.NoProfiles : FamilyHallStatus.Text == HomeText.ProfileEnded ? HomeText.ProfileEnded : ""; }
+            if (FamilyHall.Visibility == Visibility.Visible && FamilyOverlay.Visibility == Visibility.Visible) { RenderTiles(_home); FamilyHallStatus.Text = _home.Profiles.Count == 0 ? HomeText.NoProfiles : FamilyHallStatus.Text == _hallKept ? _hallKept : ""; }
         }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.OutOfHome)
         {
@@ -270,6 +274,9 @@ public partial class MainWindow
     }
 
     private async void FamilyRetry_Click(object sender, RoutedEventArgs e) => await RefreshHallAsync();
+
+    /// <summary>What the hall says of the session just closed (over on Jellyfin, or signed out here): still said once the home's profiles are read again.</summary>
+    private string? _hallKept;
 
     private bool _profileEnding;
     /// <summary>
@@ -331,7 +338,7 @@ public partial class MainWindow
                 || FamilyPin.Visibility == Visibility.Visible && _pinProfile is not null)) return true;
             // Said by what was clicked too, over the hall that says it.
             WithdrawNotice(HomeText.ProfileEnded);
-            ShowHall(HomeText.ProfileEnded);
+            ShowHall(_hallKept = HomeText.ProfileEnded);
             await RefreshHallAsync();
             return true;
         }

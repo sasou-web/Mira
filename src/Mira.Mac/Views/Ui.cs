@@ -675,7 +675,7 @@ public static class Cards
     private static string Caption(MediaItem item) => item.Type switch
     {
         "Series" => string.Join(" · ", new[] { item.ProductionYear?.ToString(), L("Série", "Series") }.Where(x => x is not null)),
-        "Episode" => EpisodeCode(item),
+        "Episode" => string.Join(" · ", new[] { EpisodeCode(item), item.Name }.Where(x => !string.IsNullOrEmpty(x))),
         "BoxSet" => L("Collection", "Collection"),
         _ => string.Join(" · ", new[] { item.ExtraType is not null ? PlayerText.ExtraKind(item.ExtraType) : item.ProductionYear?.ToString(), item.DurationLabel }.Where(x => !string.IsNullOrEmpty(x)))
     };

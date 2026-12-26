@@ -235,6 +235,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         // The home's own answers take no session: the home token alone.
         if (Expired && path is not ("Sessions/Logout" or "Mira/home" or "Mira/home/join" or "Mira/home/profiles" or "Mira/home/open" or "Mira/home/close" or "Mira/home/leave")) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
         if (Refusing && !path.StartsWith("Mira/home", StringComparison.Ordinal)) return new HttpResponseMessage(HttpStatusCode.Forbidden);
+        if (await PagesAsync(request, path, query, cancellationToken) is { } paged) return paged;
         if (await SeasonLineAsync(request, path, query, cancellationToken) is { } line) return line;
         if (await ArrivingAsync(request, path, query, cancellationToken) is { } arriving) return arriving;
         if (path == "Playback/BitrateTest") return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[Math.Clamp(int.TryParse(query["size"], out var size) ? size : 0, 0, 10_000_000)]) };
@@ -681,7 +682,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
                     new { id = "user-sam", name = "Sam", imageTag = (string?)null, admin = false, disabled = false, offered = true, pin = false, allLibraries = true, maxRating = (string?)null },
                     new { id = "user-alex", name = "Alex", imageTag = (string?)null, admin = false, disabled = false, offered = true, pin = true, allLibraries = false, maxRating = "FR-12" },
                 },
-                devices = HomeOn ? new object[] { new { id = "device-1", name = "Mira on MAISON-PC", joined = DateTimeOffset.UtcNow.AddDays(-2), seen = DateTimeOffset.UtcNow.AddHours(-1), profile = "user-sam", profileName = "Sam", waiting = false }, new { id = "device-2", name = "Mira on iPhone de Sam", joined = DateTimeOffset.UtcNow.AddDays(-9), seen = DateTimeOffset.UtcNow.AddDays(-4), profile = (string?)null, profileName = (string?)null, waiting = true } } : [],
+                devices = HomeOn ? (HomeJoined ? new object[] { new { id = "device-3", name = "Mira on Alex’s Mac", joined = DateTimeOffset.UtcNow, seen = DateTimeOffset.UtcNow, profile = (string?)null, profileName = (string?)null, waiting = false } } : []).Concat(new object[] { new { id = "device-1", name = "Mira on MAISON-PC", joined = DateTimeOffset.UtcNow.AddDays(-2), seen = DateTimeOffset.UtcNow.AddHours(-1), profile = "user-sam", profileName = "Sam", waiting = false }, new { id = "device-2", name = "Mira on iPhone de Sam", joined = DateTimeOffset.UtcNow.AddDays(-9), seen = DateTimeOffset.UtcNow.AddDays(-4), profile = (string?)null, profileName = (string?)null, waiting = true } }) : [],
             });
         if (path == "Mira/home/tailnet" && request.Method == HttpMethod.Get)
             return PolicyFixed
@@ -701,6 +702,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         }
         if (request.Method == HttpMethod.Post && path == "Mira/home/link")
         {
+            lock (HomeAdmin) HomeAdmin.Add("POST " + path);
             var data = JsonSerializer.SerializeToUtf8Bytes(new { v = 1, name = "Jellyfin du contrôle", id = "check-server", url = "http://100.88.12.34:8096", key = "tskey-auth-check", until = DateTimeOffset.UtcNow.AddHours(48).ToUnixTimeSeconds() });
             return Json(new { link = Mira.Core.Family.HomeLink.Page + Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_'), expires = DateTimeOffset.UtcNow.AddHours(48) });
         }

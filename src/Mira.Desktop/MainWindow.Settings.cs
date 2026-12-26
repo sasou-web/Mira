@@ -127,20 +127,7 @@ public partial class MainWindow
         // steps of the measure under way.
         if (!FrameProbe.Measuring) FrameProbe.Begin("settings");
         _settingsBusy = true;
-        using (FrameProbe.Time("settings: values"))
-        {
-            HardwareCheck.IsChecked = _settings.HardwareDecoding; AutoNextCheck.IsChecked = _settings.AutoNext; StillWatchingCheck.IsChecked = _settings.StillWatching; TrailerFirstCheck.IsChecked = _settings.TrailerFirst; HideSpoilersCheck.IsChecked = _settings.HideSpoilers; ShowMissingCheck.IsChecked = _settings.ShowMissingEpisodes; AutoSkipCheck.IsChecked = _settings.AutoSkip;
-            SelectChoice(ResumeBackChoice, ResumeShown());
-            if (PictureChoice.Items.Count == 0) foreach (var (key, label, details) in PictureQuality.Choices) PictureChoice.Items.Add(new ComboBoxItem { Content = label, Tag = key, ToolTip = details });
-            SelectChoice(PictureChoice, PictureQuality.Known(_settings.Picture));
-            if (QualityChoice.Items.Count == 0) foreach (var (key, label, _, details) in StreamQuality.Choices) QualityChoice.Items.Add(new ComboBoxItem { Content = label, Tag = key, ToolTip = details });
-            SelectChoice(QualityChoice, StreamQuality.Known(_settings.Quality));
-            ReduceMotionCheck.IsChecked = _settings.ReduceMotion; CouchModeCheck.IsChecked = _settings.CouchMode;
-            HeroAutoPlayCheck.IsChecked = _settings.HeroAutoPlay; EpisodeNoticesCheck.IsChecked = _settings.EpisodeNotices; ShowHomeRowsSetting(); SelectChoice(MiraLanguageChoice, ShownLanguage);
-            AudioLanguageBox.Text = _settings.AudioLanguage; SubtitleLanguageBox.Text = _settings.SubtitleLanguage;
-            ShowLanguageChoices(); SelectChoice(DensityChoice, _settings.PosterDensity);
-            SubtitleSizeSlider.Value = _settings.SubtitleSize; ShowSubtitleStyle(); KeepSubtitleCheck.IsChecked = _settings.KeepLoadedSubtitles;
-        }
+        using (FrameProbe.Time("settings: values")) ShowSettingsValues();
         using (FrameProbe.Time("settings: engine")) { MpvPathBox.Text = MpvEngine.Found(_settings.MpvPath) ?? _settings.MpvPath; ShowEngineState(); }
         using (FrameProbe.Time("settings: torlink"))
         {
@@ -163,6 +150,21 @@ public partial class MainWindow
         using (FrameProbe.Time("settings: languages")) { _settingsBusy = false; LanguageChoice_Changed(this, null!); }
         using (FrameProbe.Time("settings: section")) { SelectSettingsTab(SettingsList.First, animate: false); UpdateNavigation(); }
         _ = Dispatcher.BeginInvoke(() => GeneralSettingsNav.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+    }
+    /// <summary>What the player's panel can change too, as the settings have it now: read as Réglages opens, and as it comes back after the player.</summary>
+    private void ShowSettingsValues()
+    {
+        HardwareCheck.IsChecked = _settings.HardwareDecoding; AutoNextCheck.IsChecked = _settings.AutoNext; StillWatchingCheck.IsChecked = _settings.StillWatching; TrailerFirstCheck.IsChecked = _settings.TrailerFirst; HideSpoilersCheck.IsChecked = _settings.HideSpoilers; ShowMissingCheck.IsChecked = _settings.ShowMissingEpisodes; AutoSkipCheck.IsChecked = _settings.AutoSkip;
+        SelectChoice(ResumeBackChoice, ResumeShown());
+        if (PictureChoice.Items.Count == 0) foreach (var (key, label, details) in PictureQuality.Choices) PictureChoice.Items.Add(new ComboBoxItem { Content = label, Tag = key, ToolTip = details });
+        SelectChoice(PictureChoice, PictureQuality.Known(_settings.Picture));
+        if (QualityChoice.Items.Count == 0) foreach (var (key, label, _, details) in StreamQuality.Choices) QualityChoice.Items.Add(new ComboBoxItem { Content = label, Tag = key, ToolTip = details });
+        SelectChoice(QualityChoice, StreamQuality.Known(_settings.Quality));
+        ReduceMotionCheck.IsChecked = _settings.ReduceMotion; CouchModeCheck.IsChecked = _settings.CouchMode;
+        HeroAutoPlayCheck.IsChecked = _settings.HeroAutoPlay; EpisodeNoticesCheck.IsChecked = _settings.EpisodeNotices; ShowHomeRowsSetting(); SelectChoice(MiraLanguageChoice, ShownLanguage);
+        AudioLanguageBox.Text = _settings.AudioLanguage; SubtitleLanguageBox.Text = _settings.SubtitleLanguage;
+        ShowLanguageChoices(); SelectChoice(DensityChoice, _settings.PosterDensity);
+        SubtitleSizeSlider.Value = _settings.SubtitleSize; ShowSubtitleStyle(); KeepSubtitleCheck.IsChecked = _settings.KeepLoadedSubtitles;
     }
     private const string ResumeOff = "off";
     /// <summary>The resume choice the saved settings make: off, else a distance the list has (5 s otherwise).</summary>

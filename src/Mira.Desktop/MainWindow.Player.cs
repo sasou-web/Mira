@@ -887,7 +887,14 @@ public partial class MainWindow
         }
         else _returnToDetail = null;
         if (settings && SettingsOverlay.Visibility != Visibility.Visible)
-            _ = Dispatcher.BeginInvoke(() => { if (SettingsOverlay.Visibility != Visibility.Visible && (!_playing || _miniPlayer)) ShowSheet(SettingsOverlay, at); }, System.Windows.Threading.DispatcherPriority.Loaded);
+            _ = Dispatcher.BeginInvoke(() =>
+            {
+                if (SettingsOverlay.Visibility == Visibility.Visible || _playing && !_miniPlayer) return;
+                // What the player's panel changed meanwhile (languages, subtitles): shown as it is now. Réglages kept what it
+                // showed before, and wrote it back as it closed.
+                _settingsBusy = true; ShowSettingsValues(); _settingsBusy = false; LanguageChoice_Changed(this, null!);
+                ShowSheet(SettingsOverlay, at);
+            }, System.Windows.Threading.DispatcherPriority.Loaded);
         static void Show(FrameworkElement overlay, bool at)
         {
             if (!at) { Motion.Reveal(overlay, 260, 10); return; }
@@ -1051,8 +1058,8 @@ public partial class MainWindow
         if (DiscoverOpen && (!_playing || _miniPlayer)) { _ = BackFromDiscoverAsync(); return true; }
         if (_filtersOpen && CatalogFilters.IsVisible && (!_playing || _miniPlayer)) { CloseFilters(focusToggle: true); return true; }
         if (_playing && !_miniPlayer) { BackFromPlayer_Click(this, new()); return true; }
-        // A person's titles, opened from a title page or a search: back to it.
-        if ((_catalog.Person is not null || _catalog.Saga is not null) && (_personFrom is not null || _personSearch is not null)) { _ = BackFromPersonAsync(); return true; }
+        // A person's or a studio's titles, opened from a title page or a search: back to it.
+        if ((_catalog.Person is not null || _catalog.Studio is not null) && (_personFrom is not null || _personSearch is not null)) { _ = BackFromPersonAsync(); return true; }
         // A row's « See all »: back to Home, where it was.
         if (_seeAllFromHome && _catalog.View == "library") { _ = BackFromPersonAsync(); return true; }
         return false;

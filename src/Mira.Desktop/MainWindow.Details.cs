@@ -873,6 +873,17 @@ public partial class MainWindow
     private void Season_Changed(object sender, SelectionChangedEventArgs e) { if (!_seasonBusy) { RenderEpisodes(); ShowOfflineButton(); Motion.Reveal(EpisodesPanel, Motion.Normal, 7); } }
     private void RenderEpisodes()
     {
+        var held = FocusManager.GetFocusedElement(this) is Button { Tag: MediaItem on } tile && EpisodesPanel.IsAncestorOf(tile) ? (Tile: tile, on.Id) : default;
+        DrawEpisodes();
+        // The tile that had the keyboard was made again (its episode watched, or under way): the new one takes it.
+        if (held.Tile is null || EpisodesPanel.IsAncestorOf(held.Tile) || EpisodeTileOf(held.Id) is not { } same) return;
+        // Without the page going back to it, scrolled elsewhere meanwhile.
+        static void Still(object sender, RequestBringIntoViewEventArgs e) => e.Handled = true;
+        same.RequestBringIntoView += Still; same.Focus(); FocusManager.SetFocusedElement(this, same); same.RequestBringIntoView -= Still;
+    }
+    private Button? EpisodeTileOf(string id) => _tiles.Select(x => x.Tile).OfType<Button>().FirstOrDefault(x => x.Tag is MediaItem episode && episode.Id == id);
+    private void DrawEpisodes()
+    {
         _episodeCopyLabels.Clear(); _tiles.Clear(); _episodeMeta.Clear(); _missingViews.RemoveAll(x => !x.Pill);
         // The tiles drawn last, to keep those that would be drawn the same (EpisodeTiles.Key); the others go with this drawing.
         // Another connection meanwhile: its pictures come from another cache, none kept.

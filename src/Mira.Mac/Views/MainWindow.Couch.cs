@@ -31,6 +31,8 @@ public sealed partial class MainWindow
     private readonly System.Diagnostics.Stopwatch _padClock = System.Diagnostics.Stopwatch.StartNew();
     private bool _padOffered, _padConnected;
     private WeakReference<Control>? _couchLast;
+    /// <summary>The episode of the tile that had it: the tiles are made again once an episode was watched.</summary>
+    private string? _couchEpisode;
     /// <summary>A controller is connected (read at the last look): for the self-check.</summary>
     public bool PadConnected => _padConnected;
     private WindowState _beforeCouch = WindowState.Normal;
@@ -60,7 +62,7 @@ public sealed partial class MainWindow
             if (InCouchMode && e.OldItems is not null) Dispatcher.UIThread.Post(RestoreFocus, DispatcherPriority.Background);
         };
         // The page's control that had the focus: given back once what covered it is gone.
-        AddHandler(GotFocusEvent, (_, e) => { if (InCouchMode && CurrentSheet is null && e.Source is Control control && Current is { } page && (page.IsVisualAncestorOf(control) || _rail.IsVisualAncestorOf(control)) && CouchScope().Contains(page)) _couchLast = new(control); }, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(GotFocusEvent, (_, e) => { if (InCouchMode && CurrentSheet is null && e.Source is Control control && Current is { } page && (page.IsVisualAncestorOf(control) || _rail.IsVisualAncestorOf(control)) && CouchScope().Contains(page)) (_couchLast, _couchEpisode) = (new(control), (control as Button)?.Tag is MediaItem on ? on.Id : null); }, RoutingStrategies.Bubble, handledEventsToo: true);
         // The controller is read 60 times a second while one is connected and Mira is in front; otherwise asked for every 2 s.
         _pad.Tick += (_, _) => ReadPad();
         Activated += (_, _) => { if (MacGamepad.Read() is { } state) _padReader.Reset(state); _pad.Start(); };
@@ -239,8 +241,10 @@ public sealed partial class MainWindow
     }
     private bool FocusLast(List<(Control Control, CoreGrid.Box Box)> targets)
     {
-        if (_couchLast?.TryGetTarget(out var last) != true || !targets.Any(x => x.Control == last)) return false;
-        Give(last!); return true;
+        var last = _couchLast?.TryGetTarget(out var held) == true ? targets.FirstOrDefault(x => x.Control == held).Control : null;
+        last ??= _couchEpisode is { } id ? targets.FirstOrDefault(x => x.Control is Button { Tag: MediaItem episode } && episode.Id == id).Control : null;
+        if (last is null) return false;
+        Give(last); return true;
     }
     /// <summary>The ring kept on its control while a sheet rises: a move lays nothing out, so nothing else would place it again.</summary>
     private void HoldRing(TimeSpan time)

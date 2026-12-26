@@ -176,7 +176,7 @@ public sealed partial class FamilySection
     {
         var status = Note("");
         var result = new StackPanel();
-        if (_link is { } kept && kept.Expires > DateTimeOffset.UtcNow) Show(kept); else _ = MakeAsync();
+        _ = OfferAsync();
         await _shell.CardAsync(L("Lien du foyer", "Home link"),
             L("Pour un appareil loin de chez toi : le lien emmène Mira jusqu’à ton Jellyfin par Tailscale, sans adresse ni compte Tailscale à créer. Il sert une seule fois et finit au bout de 48 heures ; le mot de passe reste demandé.",
                 "For a device away from home: the link takes Mira to your Jellyfin through Tailscale, with no address to type and no Tailscale account to make. It works once and ends after 48 hours; the password is still asked."),
@@ -192,6 +192,19 @@ public sealed partial class FamilySection
                 return false;
             });
 
+        // The one made before, unless a device came into the home since: it works once.
+        async Task OfferAsync()
+        {
+            if (_link is { } kept)
+            {
+                _link = null;
+                try { if (await client.HomeSettingsAsync() is { } now && kept.Waits(now.Devices, DateTimeOffset.UtcNow) && _link is null) { Show(_link = kept); return; } }
+                catch (Exception ex) when (Expected(ex)) { }
+                // « New link » clicked meanwhile.
+                if (_link is not null) return;
+            }
+            await MakeAsync();
+        }
         async Task MakeAsync()
         {
             Say(status, L("Création du lien…", "Making the link…"), false);

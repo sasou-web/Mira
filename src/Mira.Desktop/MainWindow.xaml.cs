@@ -916,7 +916,9 @@ public partial class MainWindow : Window
     private async void CloseAccount_Click(object sender, RoutedEventArgs e) { if (_signingOut) return; PasswordBox.Clear(); await Motion.HideAsync(LoginOverlay); UpdateHeroClock(); }
     /// <summary>
     /// « Déconnecter ce compte »: the session ends on this PC and on Jellyfin, and with the switch beside it, this
-    /// account's data leaves this PC (other accounts' and the settings stay).
+    /// account's data leaves this PC (other accounts' and the settings stay). A home's profile goes back to « Who's
+    /// watching? », as when its session ends: Jellyfin's form asked for a password the family does not have, and the home
+    /// came back only once Mira was opened again.
     /// </summary>
     private async void Logout_Click(object sender, RoutedEventArgs e)
     {
@@ -940,6 +942,16 @@ public partial class MainWindow : Window
             _loginPicture = null; ComposeLoginBackdrop();
             LogoutButton.Visibility = BackToLibrary.Visibility = Visibility.Collapsed; SignInHeading();
             var said = connection is null ? L("Session déconnectée sur ce PC.", "Signed out on this PC.") : AccountData.SignedOut(L("ce PC", "this PC"), closed, erased);
+            if (_home is not null && connection is not null && Mira.Core.Family.HomeStart.IsProfileSession(connection))
+            {
+                LoginError.Text = LoginSignedIn.Text = ""; LoginSignedIn.Visibility = Visibility.Collapsed;
+                ShowHall(_hallKept = said);
+                // The hall rises over the account page: never the library, empty now, between the two.
+                await Task.Delay(Motion.Normal);
+                LoginOverlay.Visibility = Visibility.Collapsed;
+                _ = RefreshHallAsync();
+                return;
+            }
             // Done as asked: under the heading, where it said who was signed in. What is left to do, in the errors' place.
             if (connection is null || closed && erased is not false) { LoginError.Text = ""; LoginSignedIn.Text = said; LoginSignedIn.Visibility = Visibility.Visible; }
             else LoginError.Text = said;

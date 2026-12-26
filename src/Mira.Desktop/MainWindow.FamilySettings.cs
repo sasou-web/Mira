@@ -23,6 +23,8 @@ public partial class MainWindow
     private JellyfinClient? _familyProbed;
     private int _familyDraw;
     private HomeLinkMade? _familyLink;
+    /// <summary>The account it was made with: another one's home has its own.</summary>
+    private JellyfinClient? _familyLinkOf;
 
     /// <summary>Réglages opened: « Foyer » listed when this account administers a Jellyfin whose extension has the home.</summary>
     private async Task ProbeFamilySettingsAsync()
@@ -152,8 +154,7 @@ public partial class MainWindow
     {
         var status = FamilyNote("");
         var result = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-        var shown = _familyLink is { } kept && kept.Expires > DateTimeOffset.UtcNow ? kept : null;
-        if (shown is null) _ = MakeAsync(); else Show(shown);
+        _ = OfferAsync();
         await CardAsync(L("Lien du foyer", "Home link"),
             L("Pour un appareil loin de chez toi : le lien emmène Mira jusqu’à ton Jellyfin par Tailscale, sans adresse ni compte Tailscale à créer. Il sert une seule fois et finit au bout de 48 heures ; le mot de passe reste demandé.", "For a device away from home: the link takes Mira to your Jellyfin through Tailscale, with no address to type and no Tailscale account to make. It works once and ends after 48 hours; the password is still asked for."),
             new StackPanel { Children = { result, status } },
@@ -167,10 +168,23 @@ public partial class MainWindow
                 return false;
             });
 
+        // The one made before, unless a device came into the home since: it works once.
+        async Task OfferAsync()
+        {
+            var kept = ReferenceEquals(_familyLinkOf, client) ? _familyLink : null; _familyLink = null;
+            if (kept is not null)
+            {
+                try { if (await client.HomeSettingsAsync(_connectionLifetime.Token) is { } now && kept.Waits(now.Devices, DateTimeOffset.UtcNow) && _familyLink is null) { Show(_familyLink = kept); return; } }
+                catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { }
+                // « New link » clicked meanwhile.
+                if (_familyLink is not null) return;
+            }
+            await MakeAsync();
+        }
         async Task MakeAsync()
         {
             FamilySay(status, L("Création du lien…", "Making the link…"), false);
-            try { Show(_familyLink = await client.HomeLinkAsync(_connectionLifetime.Token)); FamilySay(status, "", false); }
+            try { Show(_familyLink = await client.HomeLinkAsync(_connectionLifetime.Token)); _familyLinkOf = client; FamilySay(status, "", false); }
             catch (HomeLinkRefusedException ex) { FamilySay(status, ex.Policy is { } verdict ? HomeText.Policy(verdict) : ex.Message, true); }
             catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilySay(status, FamilyProblem(ex), true); }
         }

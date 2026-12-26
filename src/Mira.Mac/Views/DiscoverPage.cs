@@ -102,6 +102,8 @@ public sealed partial class DiscoverPage : Page
     public override Task RefreshAsync()
     {
         // What was watched meanwhile moves « My list » on: drawn from what is known, asked again when it is old.
+        // It failed the last time: asked again, never left there until Mira is restarted.
+        _listError = null;
         if (ListShown && _film is null) RenderList();
         return DateTimeOffset.UtcNow - _readAt > Age ? ReadAsync() : Task.CompletedTask;
     }

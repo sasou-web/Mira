@@ -340,7 +340,7 @@ public sealed partial class SettingsPage : Page
         var settings = Shell.Settings;
         var rows = HomeLayout.Rows(settings.HomeRows, _libraries);
         Control? focused = null;
-        void Apply(string value, string key, string part) { settings.HomeRows = value; Save(); DrawHome(key + part); }
+        void Apply(string value, string key, string part) { settings.HomeRows = HomeLayout.KeepUnread(value, settings.HomeRows, _libraries); Save(); DrawHome(key + part); }
         var list = new StackPanel { Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
         for (var i = 0; i < rows.Count; i++)
         {

@@ -825,7 +825,7 @@ public partial class MainWindow
     /// <summary>The page of the group's title: its series' for an episode, opened at it.</summary>
     private async Task OpenGroupTitleAsync(MediaItem title)
     {
-        try { await ShowDetailsAsync(await PageItemAsync(title), title.Type == "Episode" ? title : null); }
+        try { await ShowPageOfAsync(title, title.Type == "Episode" ? title : null); }
         catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); }
     }
 

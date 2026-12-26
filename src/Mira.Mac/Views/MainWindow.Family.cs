@@ -196,7 +196,7 @@ public sealed partial class MainWindow
     /// <summary>
     /// The home's profiles as it says now; the hall says why not when it cannot (the home's node, the network, out of the home).
     /// <paramref name="opened"/>: the new link of this home just opened, which brings this Mac back when it is no longer in it.
-    /// The profile's session that ended (<see cref="HomeText.ProfileEnded"/>), if the hall says it, is still said once the profiles are there.
+    /// The profile's session that ended or was closed (<see cref="_hallKept"/>), if the hall says it, is still said once the profiles are there.
     /// </summary>
     private async Task RefreshHallAsync(HomeLink? opened = null)
     {
@@ -210,7 +210,7 @@ public sealed partial class MainWindow
             if (!ReferenceEquals(_home, there)) return;
             Home = there with { Profiles = now.Profiles, Current = now.Current, DeviceId = now.DeviceId };
             await SaveHomeAsync();
-            if (_family is { Shown: FamilyView.Stage.Hall, Parent: not null } hall) ShowHall(_home?.Profiles.Count > 0 && hall.HallStatus == HomeText.ProfileEnded ? HomeText.ProfileEnded : null);
+            if (_family is { Shown: FamilyView.Stage.Hall, Parent: not null } hall) ShowHall(_home?.Profiles.Count > 0 && hall.HallStatus == _hallKept ? _hallKept : null);
         }
         catch (HomeRefusedException ex) when (ex.Kind is HomeRefusal.OutOfHome)
         {
@@ -233,7 +233,21 @@ public sealed partial class MainWindow
         if (_family is { Shown: FamilyView.Stage.Join or FamilyView.Stage.Friend, Parent: not null } || _family is { Shown: FamilyView.Stage.Pin, Parent: not null } && _pinProfile is not null) return;
         // Said by what was clicked too, over the hall that says it.
         WithdrawNotice(HomeText.ProfileEnded);
-        ShowHall(HomeText.ProfileEnded);
+        ShowHall(_hallKept = HomeText.ProfileEnded);
+        await RefreshHallAsync();
+    }
+
+    /// <summary>What the hall says of the session just closed: still said once the home's profiles are read again.</summary>
+    private string? _hallKept;
+    /// <summary>
+    /// « Sign out » pressed in a home's profile: « Who's watching? », which says <paramref name="said"/>. Jellyfin's sign-in
+    /// form asked for a password the family does not have, and the home came back only once Mira was opened again.
+    /// </summary>
+    private async Task SignedOutOfProfileAsync(string said)
+    {
+        if (CurrentSheet is { } card && card != _whatsNew) CloseSheet(card);
+        DropPages();
+        ShowHall(_hallKept = said);
         await RefreshHallAsync();
     }
 

@@ -1,0 +1,13 @@
+- **Signing out of a profile goes back to “Who’s watching?” (Windows, Mac)**: on a PC or a Mac that belongs to a home, **Sign out** led to Jellyfin's sign-in form, with no way back to the family's profiles. And with a keyboard or a gamepad, your place among the profiles is no longer lost when Jellyfin answers.
+- **A slow page no longer opens over another (Windows)**: with a Jellyfin that takes its time, a show you had asked for could come up seconds later over the page you had gone to since.
+- **Back works from a studio's titles (Windows)**: Escape and the back button of the mouse did nothing there. They go back to the title you came from.
+- **Collections keep up with you (Windows, Mac)**: renamed, deleted or given a new title, a collection shows it at once on its page and in your library, instead of up to 10 minutes later.
+- **What you choose in the player stays in Settings (Windows)**: Settings left open under a film kept showing the old quality, sound and subtitle size, and could put them back.
+- **Settings no longer forgets while Jellyfin is away (Windows, Mac)**: one missed answer hid your friends behind “No friends yet”, and on the Mac, changing Home's rows at that moment removed your “New in…” rows for good.
+- **A home link that was used is not offered again (Windows, Mac)**: **Send a home link…** makes a new one once a device came in with the last one.
+- **“My list” comes back by itself (Windows, Mac)**: after one failure it stayed on its error until Mira was restarted. It is read again each time you open it.
+- **Watch pressed twice plays one film (Mac)**: with a film already in the mini player, a double click on **Watch** played two at once.
+- **Your place among the episodes is kept (Windows, Mac)**: after an episode watched with the keyboard or a gamepad, the next arrow went back up to **Watch**. It now starts from that episode.
+- **Filters that find what they say (Windows, Mac)**: before Jellyfin 12, **Picture** and **Subtitles** could not look into a show's episodes and gave wrong lists. They are now offered on Movies only there; with Jellyfin 12, nothing changes.
+- **Every kept episode says which one it is (Windows, Mac)**: on **On this PC** and **On this Mac**, a show's episodes had the same name under the same poster. Each one now has its number and its title.
+- **Sign in on a small window (Mac)**: the sign-in form was cut and its button out of reach. It scrolls.

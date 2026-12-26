@@ -303,6 +303,7 @@ public sealed partial class SettingsPage
     {
         if (Shell.Session is not { } session) return;
         if (!Friend.Offered) _ = Friend.LoadAsync();
+        if (!Friend.Lines.IsVisible) _ = Friend.ShowLinesAsync();
         if (!Guests.Shown || Guests.Failed) _ = Guests.LoadAsync();
         if (!_devices.IsVisible) _ = ShowWhenEnabledAsync(session.Client, _devices);
         if (!Fix.Section.IsVisible) _ = Fix.LoadAsync();

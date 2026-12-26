@@ -28,6 +28,8 @@ public partial class MainWindow
     private bool _padOffered, _padConnected;
     private static bool _menuKeys;
     private WeakReference<FrameworkElement>? _couchLast;
+    /// <summary>The episode of the tile that had it: the tile is made again once its episode was watched.</summary>
+    private string? _couchEpisode;
 
     private void InitializeCouch()
     {
@@ -41,7 +43,7 @@ public partial class MainWindow
         // The page's control that had the focus: given back once what covered it is gone (« What's new », the account…).
         AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, e) =>
         {
-            if (InCouchMode && e.NewFocus is FrameworkElement control && !Covers.Any(Shown) && CouchScope().Any(control.IsDescendantOf)) _couchLast = new(control);
+            if (InCouchMode && e.NewFocus is FrameworkElement control && !Covers.Any(Shown) && CouchScope().Any(control.IsDescendantOf)) (_couchLast, _couchEpisode) = (new(control), (control as Button)?.Tag is Core.MediaItem on ? on.Id : null);
         }), handledEventsToo: true);
         foreach (var cover in Covers)
             cover.IsVisibleChanged += (_, e) => { if (InCouchMode && e.NewValue is false) Dispatcher.BeginInvoke(RestoreFocus, DispatcherPriority.Background); };
@@ -278,8 +280,10 @@ public partial class MainWindow
     }
     private bool FocusLast(List<(FrameworkElement Control, CardGrid.Box Box)> targets)
     {
-        if (_couchLast?.TryGetTarget(out var last) != true || !targets.Any(x => ReferenceEquals(x.Control, last))) return false;
-        Give(last!); return true;
+        var last = _couchLast?.TryGetTarget(out var held) == true ? targets.FirstOrDefault(x => ReferenceEquals(x.Control, held)).Control : null;
+        last ??= _couchEpisode is { } id ? targets.FirstOrDefault(x => x.Control is Button { Tag: Core.MediaItem episode } && episode.Id == id).Control : null;
+        if (last is null) return false;
+        Give(last); return true;
     }
     private bool FocusFirst() => FocusFirst(CouchTargets(CouchScope()));
     private bool FocusFirst(List<(FrameworkElement Control, CardGrid.Box Box)> targets)

@@ -321,6 +321,16 @@ internal static class FamilyTests
             Assert(HomeText.Policy("too-open") != HomeText.Policy("ok") && HomeText.Policy(null).Length > 0, "Each verdict said");
         });
 
+        await Test("Foyer : un lien fait est montré à nouveau tant qu’il attend, plus une fois qu’un appareil est entré", () =>
+        {
+            var made = new DateTimeOffset(2026, 12, 26, 9, 0, 0, TimeSpan.Zero); var link = new HomeLinkMade("https://miracinema.app/join#x", made.AddHours(48));
+            HomeDeviceInfo Device(DateTimeOffset joined) => new("d", "Mira on MAISON-PC", joined, joined, null, null);
+            Assert(link.Waits([], made.AddHours(1)) && link.Waits([Device(made.AddDays(-2))], made.AddHours(47)), "Nobody came in since: still the one to send");
+            Assert(!link.Waits([Device(made.AddDays(-2)), Device(made.AddMinutes(10))], made.AddHours(1)), "A device came in since: a link works once");
+            Assert(!link.Waits([], made.AddHours(48)), "Ended");
+            return Task.CompletedTask;
+        });
+
         await Test("Ami : un serveur d’ami muet se dit pour l’ami, jamais « ton réseau Tailscale » ni « Jellyfin met trop de temps »", () =>
         {
             var was = Lang.Code;

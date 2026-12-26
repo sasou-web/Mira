@@ -1141,7 +1141,17 @@ public sealed partial class DetailPage : Page
         _filling = false;
     }
     /// <summary>The episodes drawn again; while an episode's menu shows, once it closes (<see cref="Menus.WhenClosed"/>).</summary>
-    private void RenderEpisodes() => Menus.WhenClosed(DrawEpisodes);
+    private void RenderEpisodes() => Menus.WhenClosed(() =>
+    {
+        // The tiles are made again: the keyboard goes back on the same episode's, its ring as it was, the page where it is.
+        var held = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Button;
+        if (held?.Tag is not MediaItem on || !_episodes.IsVisualAncestorOf(held)) { DrawEpisodes(); return; }
+        var ring = held.Classes.Contains(":focus-visible");
+        DrawEpisodes();
+        if (_episodes.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => x.Tag is MediaItem episode && episode.Id == on.Id) is not { } same) return;
+        Scroll?.UpdateLayout();
+        same.Focus(ring ? NavigationMethod.Directional : NavigationMethod.Unspecified);
+    });
     private void DrawEpisodes()
     {
         _episodes.Children.Clear(); _tiles.Clear(); _tileGrid = null; _episodeMeta.Clear(); _comingTiles.Clear();
@@ -1486,7 +1496,7 @@ public sealed partial class DetailPage : Page
             root.Children.Add(new TextBlock { Text = overview, FontSize = 13, FontStyle = hidden ? FontStyle.Italic : FontStyle.Normal, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.WordEllipsis, LineHeight = 19, Margin = new Thickness(0, 6, 0, 0) });
         // « Sur ce Mac », « 42 % », « En attente »: a copy kept on this Mac.
         if (Shell.CopyState(episode.Id) is { } kept) root.Children.Add(new TextBlock { Text = kept, FontSize = 12, Foreground = Ui.Brush("#DCDCDC"), Margin = new Thickness(0, 6, 0, 0) });
-        var button = SlidingText.Zone(new Button { Content = root, Classes = { "card" }, VerticalContentAlignment = VerticalAlignment.Top });
+        var button = SlidingText.Zone(new Button { Content = root, Classes = { "card" }, VerticalContentAlignment = VerticalAlignment.Top, Tag = episode });
         // As a poster: the still zooms inside its rounded frame (its marks stay still), the ring and play come.
         Cards.Hover(button, ring, [image], up => { if (!isNext) play.Opacity = up ? 1 : 0; });
         button.Click += (_, _) => _ = Shell.PlayAsync(episode);

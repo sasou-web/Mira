@@ -1,0 +1,220 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
+using Mira.Core;
+using Mira.Core.Family;
+using Mira.Mac.Views;
+
+namespace Mira.Mac.Checks;
+
+public static partial class SelfCheck
+{
+    /// <summary>
+    /// The pages kept in step with what was just done (bug hunt of 2026-12-24, lot B): a collection changed shows at once in
+    /// the library, a film asked twice plays once, an episode's tile keeps the keyboard when the grid is drawn again, Home's
+    /// rows survive libraries not read, the friends' lines and a home link follow Jellyfin, the sign-in form scrolls.
+    /// Called on Home; the window is left there.
+    /// </summary>
+    private static async Task PagesAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        await CollectionsShownAsync(window, mock, check);
+        await PlayedOnceAsync(window, mock, check);
+        await TileKeyboardAsync(window, mock, check);
+        await SettingsKeptAsync(window, mock, check);
+        await FileFiltersAsync(window, check);
+        // « On this Mac »: a series' episodes under the same poster, each with its number and its name.
+        var copy = Cards.Poster(new MediaItem { Id = "copy", Type = "Episode", SeriesName = "Dark", Name = "Part three", ParentIndexNumber = 2, IndexNumber = 3 }, null, _ => { });
+        var said = AutomationProperties.GetName(copy) ?? "";
+        check(said.Contains("Part three") && copy.GetLogicalDescendants().OfType<TextBlock>().Any(x => x.Text?.EndsWith("3 · Part three") == true), "cartes : un épisode montre son numéro et son nom", said);
+        await LoginReachedAsync(window, mock, output, check, capture);
+    }
+
+    /// <summary>Jellyfin before 12 (the stand-in is a 10.10) does not see the files of a series' episodes: « Picture » and « Subtitles » filter the films' page alone.</summary>
+    private static async Task FileFiltersAsync(MainWindow window, Action<bool, string, string> check)
+    {
+        async Task<string> OfferedAsync(string page)
+        {
+            window.Go(page); await Until(() => window.Current is BrowsePage { Items.Count: > 0 }, 10); await Task.Delay(600);
+            return string.Join(", ", new[] { Lang.L("Image", "Picture"), Lang.L("Note", "Rating"), Lang.L("Langue audio", "Audio language"), Lang.L("Sous-titres", "Subtitles") }
+                .Where(name => window.Current!.GetLogicalDescendants().OfType<ComboBox>().FirstOrDefault(x => AutomationProperties.GetName(x) == name)?.Parent is Control { IsVisible: true }));
+        }
+        var films = await OfferedAsync("Movie"); var series = await OfferedAsync("Series");
+        check(films == string.Join(", ", Lang.L("Image", "Picture"), Lang.L("Note", "Rating"), Lang.L("Sous-titres", "Subtitles")) && series == Lang.L("Note", "Rating"),
+            "filtres : avant Jellyfin 12, l’image et les sous-titres se filtrent sur les films, pas sur les séries", $"Films : {films} ; Séries : {series}");
+        window.Go("home"); await Until(() => window.Current is HomePage, 5);
+    }
+
+    /// <summary>A saga's card in Films, then its titles: deleted, renamed, one taken out and put back.</summary>
+    private static async Task CollectionsShownAsync(MainWindow window, MockJellyfin mock, Action<bool, string, string> check)
+    {
+        const string what = "collections : ";
+        List<string> Films() => window.Current is BrowsePage page ? [.. page.Items.Select(x => x.Name).Order(StringComparer.Ordinal)] : [];
+        string Said() => $"{window.Current?.GetType().Name} : {string.Join(", ", Films())}";
+        async Task<MediaItem?> CardAsync()
+        {
+            window.ForgetGrouping(); window.Go("home"); await Until(() => window.Current is HomePage, 5);
+            window.Go("Movie");
+            await Until(() => window.Current is BrowsePage page && page.Items.Any(x => x.Type == "BoxSet"), 10);
+            return (window.Current as BrowsePage)?.Items.FirstOrDefault(x => x.Type == "BoxSet");
+        }
+
+        mock.Saga = new();
+        var box = await CardAsync();
+        check(box is not null && Films().Count == 1, what + "une saga groupe ses films dans une carte", Said());
+        if (box is null) { mock.Saga = null; return; }
+
+        // One film taken out from the saga's page, then « Undo ».
+        window.Open(box);
+        await Until(() => window.Current is ShelfPage { TitlesRead: true }, 10);
+        var film = await window.Session!.Client.ItemAsync("movie-3");
+        var entry = window.Menu(film).Items.OfType<MenuItem>().FirstOrDefault(x => x.Header as string == Lang.L("Retirer de la collection", "Remove from collection"));
+        entry?.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        await Until(() => !mock.Saga.Titles.Contains("movie-3") && window.NoticeText is not null, 5); await Task.Delay(500);
+        window.Go("Movie"); await Until(() => window.Current is BrowsePage { Items.Count: > 0 }, 10);
+        check(await Until(() => Films().Contains("Ciel ouvert"), 4), what + "un film retiré revient dans Films", Said());
+        window.PressNotice();
+        await Until(() => mock.Saga.Titles.Contains("movie-3"), 5);
+        check(await Until(() => Films().Count == 1, 4), what + "« Annuler » le remet dans la carte", Said());
+
+        // Deleted from its card's menu: its films come back out.
+        box = await CardAsync();
+        window.AskDeleteCollection(box!); window.PressNotice();
+        await Until(() => mock.Saga is null, 5);
+        check(await Until(() => Films().Count == 3, 4), what + "supprimée, ses films reviennent dans Films", Said());
+        mock.Saga = null; window.ForgetGrouping(); window.HideNotice();
+        window.Go("home"); await Until(() => window.Current is HomePage, 5);
+    }
+
+    /// <summary>A film small in the corner, another asked by a double click while the page under it is read again: one film plays, and closing it leaves none.</summary>
+    private static async Task PlayedOnceAsync(MainWindow window, MockJellyfin mock, Action<bool, string, string> check)
+    {
+        const string what = "lecture demandée deux fois : ";
+        async Task<bool> PlaysAsync(string id) => await Until(() => window.Player is { PlayingAt: > 0.2 } player && player.Now is not null && Told("start", id) > 0, 20);
+        int Told(string kind, string id) { lock (mock.Reports) return mock.Reports.Count(x => x.Kind == kind && x.Body.GetProperty("ItemId").GetString() == id); }
+        var first = await window.Session!.Client.ItemAsync("movie-1"); var second = await window.Session.Client.ItemAsync("movie-2");
+        lock (mock.Reports) mock.Reports.Clear();
+        await window.PlayAsync(first);
+        var under = await PlaysAsync("movie-1");
+        window.Player?.SetMini(true); await Task.Delay(1200);
+        // Away from home: each answer takes its time, the page's own too.
+        mock.SlowResume = TimeSpan.FromMilliseconds(700);
+        var one = window.PlayAsync(second); await Task.Delay(80); var two = window.PlayAsync(second);
+        await Task.WhenAll(one, two);
+        mock.SlowResume = default;
+        var plays = await PlaysAsync("movie-2"); await Task.Delay(1500);
+        var started = Told("start", "movie-2");
+        await window.StopPlaybackAsync(); await Task.Delay(1500);
+        check(under && plays && started == 1 && Told("stop", "movie-2") == 1, what + "un seul film, rien ne joue une fois le lecteur fermé", $"premier film {under}, second {plays}, commencés {started}, finis {Told("stop", "movie-2")}");
+    }
+
+    /// <summary>The keyboard on an episode's tile: there after the grid is drawn again (watched elsewhere), and back from the player in couch mode.</summary>
+    private static async Task TileKeyboardAsync(MainWindow window, MockJellyfin mock, Action<bool, string, string> check)
+    {
+        const string what = "vignettes des épisodes : ";
+        Control? Focused() => window.FocusManager?.GetFocusedElement() as Control;
+        string On() => Focused() is { } control ? AutomationProperties.GetName(control) ?? control.GetType().Name : "rien";
+        Button? Tile(int number) => window.Current?.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => AutomationProperties.GetName(x)?.StartsWith($"{Lang.L("Épisode", "Episode")} {number}, ", StringComparison.Ordinal) == true);
+        bool OnTile(int number) => On().StartsWith($"{Lang.L("Épisode", "Episode")} {number}, ", StringComparison.Ordinal);
+        try
+        {
+            window.Open(await window.Session!.Client.ItemAsync("series-2"));
+            await Until(() => Tile(9) is not null, 10); await Task.Delay(500);
+            Tile(9)!.Focus(NavigationMethod.Directional); await Task.Delay(300);
+            var scroll = Tile(9)!.FindAncestorOfType<ScrollViewer>()!; var at = scroll.Offset.Y;
+            mock.Places["series-2-e4"] = (0, true, DateTimeOffset.UtcNow);
+            var old = Tile(9);
+            await window.RefreshPagesAsync(); await Until(() => Tile(9) is { } fresh && fresh != old, 5); await Task.Delay(400);
+            check(Tile(9) != old && OnTile(9) && Focused()!.Classes.Contains(":focus-visible"), what + "un épisode vu ailleurs, le clavier reste sur la sienne", On());
+            check(Math.Abs(scroll.Offset.Y - at) < 2, what + "la page ne bouge pas", $"{at:0} → {scroll.Offset.Y:0}");
+
+            // Focused by a click or by the page (no ring): given back without one.
+            Tile(5)!.Focus(); mock.Places["series-2-e4"] = (0, false, DateTimeOffset.UtcNow); old = Tile(9);
+            await window.RefreshPagesAsync(); await Until(() => Tile(9) is { } fresh && fresh != old, 5); await Task.Delay(400);
+            check(OnTile(5) && !Focused()!.Classes.Contains(":focus-visible"), what + "sans contour s’il n’en avait pas", On());
+
+            // Couch mode: an episode watched from its tile, then the player closed; the next arrow starts from that tile.
+            window.SetCouchMode(true); await Task.Delay(1200);
+            Tile(9)!.Focus(NavigationMethod.Directional); await Task.Delay(300);
+            Press(window, Avalonia.Input.Key.Enter);
+            await Until(() => window.Player is { PlayingAt: > 0.2 }, 20);
+            mock.Places["series-2-e9"] = (2 * TimeSpan.TicksPerSecond, false, DateTimeOffset.UtcNow);
+            await window.StopPlaybackAsync(); await Task.Delay(1500);
+            var back = OnTile(9); var where = On();
+            Press(window, Avalonia.Input.Key.Right); await Task.Delay(400);
+            check(back && OnTile(10), "mode canapé : le lecteur fermé, le clavier revient sur l’épisode regardé, → va au suivant", $"au retour : {where}, puis → : {On()}");
+        }
+        finally
+        {
+            window.SetCouchMode(false); mock.Places.Clear(); await Task.Delay(800);
+            window.Go("home"); await Until(() => window.Current is HomePage, 5);
+        }
+    }
+
+    /// <summary>Settings: Home's rows while Jellyfin gives no library, the friends' lines through a cut, a home link once it was used.</summary>
+    private static async Task SettingsKeptAsync(MainWindow window, MockJellyfin mock, Action<bool, string, string> check)
+    {
+        var (rows, home) = (window.Settings.HomeRows, mock.HomeOn);
+        try
+        {
+            const string films = HomeLayout.LibraryPrefix + "view-movies", series = HomeLayout.LibraryPrefix + "view-series";
+            window.Settings.HomeRows = $"{HomeLayout.Continue},{films},{series},{HomeLayout.Latest},{HomeLayout.Favorites},{HomeLayout.Collections}";
+            mock.ViewsDown = true; mock.HomeOn = true;
+            window.Go("settings"); await Until(() => window.Current is SettingsPage, 5);
+            var page = (SettingsPage)window.Current!;
+            page.Show("library"); await Task.Delay(300);
+            foreach (var fold in page.GetLogicalDescendants().OfType<SettingFold>().Where(x => x.Title == Lang.L("Rangées de l’accueil", "Home rows")).ToList()) fold.IsExpanded = true;
+            await Task.Delay(500);
+            var name = HomeLayout.Rows(window.Settings.HomeRows, []).First(x => x.Key == HomeLayout.Favorites).Title;
+            var favorites = page.GetLogicalDescendants().OfType<ToggleSwitch>().FirstOrDefault(x => AutomationProperties.GetName(x) == Lang.L($"Afficher « {name} »", $"Show “{name}”"));
+            if (favorites is not null) favorites.IsChecked = false;
+            var kept = window.Settings.HomeRows.Split(',');
+            check(favorites is not null && kept.Contains("-" + HomeLayout.Favorites) && kept.Contains(films) && kept.Contains(series), "réglages : une rangée de l’accueil coupée, celles des bibliothèques pas encore lues restent", $"rangée trouvée {favorites is not null} : {window.Settings.HomeRows}");
+            mock.ViewsDown = false;
+
+            // The friends' lines: one answer that does not come changes nothing, and the reading goes on.
+            mock.FriendKnocking = true;
+            page.Show("sharing");
+            var knocks = await Until(() => page.Friend.Lines.IsVisible && page.Friend.LinesText.Any(x => x.Contains(FriendText.LetIn)), 10);
+            mock.FriendsDown = true; await page.Friend.ShowLinesAsync();
+            check(knocks && page.Friend.Lines.IsVisible && page.Friend.LinesText.Any(x => x.Contains(FriendText.LetIn)) && page.Friend.LinesWatching, "réglages : une réponse de Jellyfin manquée, les amis restent affichés",
+                $"avant {knocks}, visibles {page.Friend.Lines.IsVisible}, relues {page.Friend.LinesWatching} : {string.Join(" / ", page.Friend.LinesText)}");
+            mock.FriendsDown = false; mock.FriendKnocking = false;
+            check(await Until(() => page.Friend.LinesText.Any(x => x.Contains(FriendText.RemoveDevice)) && !page.Friend.LinesText.Any(x => x.Contains(FriendText.LetIn)), 9), "réglages : les amis se relisent seuls ensuite", string.Join(" / ", page.Friend.LinesText));
+
+            // A home link waits for its device: shown again until one came in, then another is made.
+            int Made() { lock (mock.HomeAdmin) return mock.HomeAdmin.Count(x => x == "POST Mira/home/link"); }
+            page.Show("family"); await Until(() => page.Family.Section.IsVisible && page.Family.Said.Contains("Alex"), 10);
+            async Task OpenLinkAsync() { page.Family.SendLinkForCheck(); await Task.Delay(700); await Until(() => page.Family.LinkShown, 5); Press(window, Avalonia.Input.Key.Escape); await Task.Delay(400); }
+            var before = Made(); await OpenLinkAsync(); await OpenLinkAsync();
+            check(Made() == before + 1, "réglages : le lien du foyer pas encore utilisé est montré à nouveau", $"{Made() - before} liens faits");
+            mock.HomeJoined = true; await OpenLinkAsync();
+            check(Made() == before + 2, "réglages : un appareil est entré, un nouveau lien du foyer est fait", $"{Made() - before} liens faits");
+        }
+        finally
+        {
+            mock.ViewsDown = mock.FriendsDown = mock.HomeJoined = false; mock.FriendKnocking = true; mock.HomeOn = home; window.Settings.HomeRows = rows;
+            window.Go("home"); await Until(() => window.Current is HomePage, 5);
+        }
+    }
+
+    /// <summary>The sign-in form in the smallest window, with all it can say: « Sign in » can be scrolled to.</summary>
+    private static async Task LoginReachedAsync(MainWindow window, MockJellyfin mock, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        var (session, high) = (window.Session!.Connection, window.Height);
+        window.Height = window.MinHeight;
+        window.ShowLogin(string.Join('\n', Enumerable.Repeat(Lang.L("Mira n’a trouvé aucun Jellyfin sur ce réseau.", "Mira found no Jellyfin on this network."), 16)));
+        await Until(() => window.Login is not null, 5); await Task.Delay(1200);
+        var login = window.Login!;
+        var connect = login.GetVisualDescendants().OfType<Button>().First(x => x.Classes.Contains("primary"));
+        connect.BringIntoView(); await Task.Delay(500);
+        capture(window, output, "01c-login-low");
+        var bottom = connect.TranslatePoint(new Point(0, connect.Bounds.Height), window)?.Y ?? double.NaN;
+        check(bottom <= window.ClientSize.Height, "connexion : dans une petite fenêtre, « Se connecter » s’atteint en défilant", $"bas du bouton à {bottom:0}, fenêtre {window.ClientSize.Height:0}");
+        window.Height = high;
+        await window.ActivateAsync(session, mock); await Until(() => window.Current is HomePage, 10);
+    }
+}

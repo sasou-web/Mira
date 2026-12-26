@@ -395,7 +395,12 @@ internal static class LibraryTests
                 foreach (var name in new[] { "sortBy", "sortOrder" }) Assert(sort.GetValueOrDefault(name) == row.GetProperty(name).GetString(), $"Tri : {row} → {name}={sort.GetValueOrDefault(name)}");
             }
             foreach (var row in root.GetProperty("languages").EnumerateArray())
+            {
                 Assert(LibraryFilters.LanguagesSupported(row[0].GetString()) == row[1].GetBoolean(), "Langues offertes avec Jellyfin " + row[0]);
+                // The files of a series are its episodes': before 12, Jellyfin looks at none of them (0 series in 4K, all of them in SD).
+                Assert(LibraryFilters.FilesSupported(row[0].GetString(), "Movie") && LibraryFilters.FilesSupported(row[0].GetString(), "Series") == row[1].GetBoolean()
+                    && LibraryFilters.FilesSupported(row[0].GetString(), "Movie,Series") == row[1].GetBoolean(), "Image et sous-titres offerts avec Jellyfin " + row[0]);
+            }
             var offered = root.GetProperty("offered");
             Assert(LibraryFilters.Audio().Skip(1).Select(x => x.Key).SequenceEqual(offered.GetProperty("audio").EnumerateArray().Select(x => x.GetString())), "Langues de l’audio.");
             Assert(LibraryFilters.Ratings().Skip(1).Select(x => int.Parse(x.Key)).SequenceEqual(offered.GetProperty("ratings").EnumerateArray().Select(x => x.GetInt32())), "Notes.");

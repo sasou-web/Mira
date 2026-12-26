@@ -179,6 +179,15 @@ public partial class MainWindow
             await RunPipChecksAsync(output, checks, Require, Until);
             // From the library, the keyboard alone: Esc never stops the film in the mini-player, X closes it and keeps the keyboard's place.
             await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && !_videoWaits); SetMiniPlayer(true);
+            // Réglages left open for the whole player, something changed there: Réglages comes back with it, and closing it undoes nothing.
+            var (autoNext, subtitleSize) = (_settings.AutoNext, _settings.SubtitleSize); var larger = subtitleSize + (subtitleSize < SubtitleSizeSlider.Maximum - 4 ? 4 : -4);
+            Settings_Click(this, new()); await Task.Delay(400);
+            SetMiniPlayer(false); _settings.AutoNext = !autoNext; _settings.SubtitleSize = larger;
+            SetMiniPlayer(true); await Until(() => SettingsOverlay.IsVisible); await Task.Delay(400);
+            Require(SettingsOverlay.IsVisible && AutoNextCheck.IsChecked == !autoNext && (int)SubtitleSizeSlider.Value == larger, $"Settings back after the player shows what was changed there (next episode {AutoNextCheck.IsChecked}, subtitles {SubtitleSizeSlider.Value:0} for {larger})");
+            await CloseSettingsAnimatedAsync();
+            Require(_settings.AutoNext == !autoNext && _settings.SubtitleSize == larger, $"Settings closed after the player undoes nothing changed there (next episode {_settings.AutoNext}, subtitles {_settings.SubtitleSize})");
+            (_settings.AutoNext, _settings.SubtitleSize) = (autoNext, subtitleSize); TrySaveSettings();
             SearchNav.Focus(); var placed = SearchNav.IsKeyboardFocused;
             Press(Key.Escape); await Task.Delay(300); Require(_playing && _miniPlayer, "Esc in the library leaves the mini-player playing");
             Press(Key.X); await Until(() => !_playing && !_miniPlayer); await Task.Delay(500);
