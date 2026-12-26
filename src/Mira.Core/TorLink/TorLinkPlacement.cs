@@ -42,7 +42,7 @@ public sealed class TorLinkPlacement : IDisposable
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException) { }
     }
     /// <summary>The safety net for missed file events: the history changed since the last round, or a download still waits.</summary>
-    public bool PlacementDue() => HistoryStamp() != _historyStamp || Importer.Entries.Any(x => TorLinkImporter.RetryDue(x, DateTimeOffset.UtcNow) || TorLinkImporter.RootBack(x));
+    public bool PlacementDue() => Importer.Held || HistoryStamp() != _historyStamp || Importer.Entries.Any(x => TorLinkImporter.RetryDue(x, DateTimeOffset.UtcNow) || TorLinkImporter.RootBack(x));
     private (DateTime, long) HistoryStamp()
     {
         try { var file = new FileInfo(State.HistoryFile); return file.Exists ? (file.LastWriteTimeUtc, file.Length) : default; }
@@ -96,6 +96,8 @@ public sealed class TorLinkPlacement : IDisposable
             do
             {
                 _again = false;
+                // What was asked waits for a journal held by another program.
+                if (!await Task.Run(Importer.Readable, token)) return;
                 _historyStamp = HistoryStamp();
                 var libraries = Libraries; var (automatic, mode) = options();
                 var requested = _requested.ToList(); _requested.Clear();
@@ -199,7 +201,7 @@ public sealed class TorLinkPlacement : IDisposable
     {
         if (_presence) return;
         _presence = true;
-        try { await Task.Run(Importer.CheckPresent, token); }
+        try { var libraries = Libraries; await Task.Run(() => Importer.CheckPresent(libraries), token); }
         catch (OperationCanceledException) { }
         finally { _presence = false; }
     }

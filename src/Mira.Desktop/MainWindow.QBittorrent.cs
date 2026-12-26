@@ -165,6 +165,8 @@ public partial class MainWindow
         var ct = _torlinkLifetime.Token;
         try
         {
+            // Its journal held by another program: nothing is known of what was placed, so nothing is (B4-10).
+            if (!await Task.Run(torlink.Importer.Readable, ct)) return;
             // Settled ones are never looked at again; a download waiting for its files, or tried again later, is, with its files.
             var settled = torlink.Importer.Entries.Where(x => !TorLinkImporter.NeedsFiles(x)).Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var history = await QBittorrentHistory.ReadAsync(torrents, client.FilesAsync, settled, ct);

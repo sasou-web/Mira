@@ -49,29 +49,33 @@ public sealed class LiveTorrent
 public sealed class LiveLedger(string? path)
 {
     private string _written = "[]";
+    private bool _held;
 
-    public List<LiveTorrent> Load()
+    public List<LiveTorrent> Load() => Load(TimeSpan.FromMilliseconds(500));
+    private List<LiveTorrent> Load(TimeSpan patience)
     {
-        if (path is null || !File.Exists(path)) return [];
-        for (var attempt = 1; ; attempt++)
+        try
         {
-            try
-            {
-                _written = File.ReadAllText(path);
-                var kept = JsonSerializer.Deserialize<List<LiveTorrent?>>(_written, Json.Options) ?? [];
-                return kept.OfType<LiveTorrent>().Where(x => RemoteDownloads.IsInfoHash(x.Hash)).DistinctBy(x => x.Hash)
-                    .Select(x => { x.Held ??= []; x.Raised ??= []; x.Left = true; return x; }).ToList();
-            }
-            // A scanner or a backup may hold the file for a moment.
-            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < 4) { Thread.Sleep(150); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException) { return []; }
+            var text = ServerFile.Read(path, patience);
+            _held = false;
+            if (text is null) return [];
+            _written = text;
+            var kept = JsonSerializer.Deserialize<List<LiveTorrent?>>(text, Json.Options) ?? [];
+            return kept.OfType<LiveTorrent>().Where(x => RemoteDownloads.IsInfoHash(x.Hash)).DistinctBy(x => x.Hash)
+                .Select(x => { x.Held ??= []; x.Raised ??= []; x.Left = true; return x; }).ToList();
         }
+        // Another program holds it: read again at the next step (Late), never written over meanwhile.
+        catch (FileHeldException) { _held = true; return []; }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException) { return []; }
     }
+
+    /// <summary>What a file held when Mira started says, once it can be read; null when there is nothing more to read.</summary>
+    public List<LiveTorrent>? Late() => _held && Load(TimeSpan.Zero) is { Count: > 0 } late ? late : null;
 
     /// <summary>Written only when something changed.</summary>
     public void Save(IEnumerable<LiveTorrent> torrents)
     {
-        if (path is null) return;
+        if (path is null || _held) return;
         var text = JsonSerializer.Serialize(torrents.Where(x => x.Pending).ToList(), Json.Options);
         if (text == _written) return;
         try

@@ -1,0 +1,7 @@
+- **Packs sorted in several goes (Windows)**: when you download more episodes of a pack, the ones already in your library keep their place and their numbers, and the new ones follow on. Some used to end up in your library twice, or under a new number each time.
+- **Openings and endings of every season (Windows)**: the second season's now arrive beside the first season's (“Jujutsu Kaisen S2 - NCOP01”), instead of being left out because the names were the same.
+- **Shows that share a name (Windows)**: Netflix's “One Piece (2023)” gets a page of its own instead of joining the anime you already have.
+- **Full Blu-ray discs (Windows)**: a film downloaded as a whole disc is now added as a film, no longer as a show without episodes.
+- **Double episodes (Windows)**: when one of the two is already in your library, Mira now tells you which one you're still missing.
+- **Recently added downloads (Windows, Mac)**: two whole seasons now show all their episodes (“18 episodes”, no longer “2 episodes”), and a title you deleted after getting a better version leaves the list.
+- **A safer list of sorted downloads (Windows)**: if another program, such as an antivirus, is using it when Mira starts, Mira now waits and reads it again. It used to start over from an empty list.

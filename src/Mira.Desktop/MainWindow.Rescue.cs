@@ -58,9 +58,9 @@ public partial class MainWindow
     private RescueList? ReadRescueList()
     {
         if (_rescueListRead) return _rescueList;
-        _rescueListRead = true;
-        try { _rescueList = File.Exists(RescueListPath) ? RescueCatalog.ReadList(File.ReadAllText(RescueListPath)) : null; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _rescueList = null; }
+        // Held by another program: read again at the next use, the drive never asked about again meanwhile (WatchDrivesAsync).
+        try { _rescueList = ServerFile.Read(RescueListPath, TimeSpan.FromMilliseconds(150)) is { } text ? RescueCatalog.ReadList(text) : null; _rescueListRead = true; }
+        catch (FileHeldException) { }
         return _rescueList;
     }
 
@@ -84,6 +84,7 @@ public partial class MainWindow
     {
         if (_demo || _rescueCatalog is not { } catalog || OwnClient is not { } client || catalog.Server != client.Connection.Server) return;
         var rescue = ReadRescueList();
+        if (!_rescueListRead) return;
         var lost = await Task.Run(() => LostDrives(catalog, rescue));
         var now = DateTimeOffset.Now;
         if (_rescueWatch.Seen([.. lost.Select(x => x.Drive)], _settings, now)) TrySaveSettings();

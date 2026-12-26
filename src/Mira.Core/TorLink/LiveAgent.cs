@@ -61,6 +61,13 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         // What nobody watches any more and still has something to put back (a Mira closed on the way, TorLink that didn't
         // answer, the rest of a season), even when Jellyfin doesn't answer.
         List<LiveTorrent> left;
+        lock (_gate)
+            foreach (var late in ledger?.Late() ?? [])
+            {
+                if (_torrents.FirstOrDefault(x => x.Hash == late.Hash) is not { } known) { _torrents.Add(late); continue; }
+                foreach (var (file, priority) in late.Held) known.Held.TryAdd(file, priority);
+                known.Raised = [.. known.Raised.Union(late.Raised)]; known.More |= late.More;
+            }
         lock (_gate) left = _torrents.Where(x => x.Pending && !_sessions.Any(s => s.Torrent == x)).ToList();
         if (left.Count > 0) await SettleAsync(left.Any(x => x.Left || x.Coming) ? await ClientAsync(ct) : null, ct);
         LiveAgentWork? work;

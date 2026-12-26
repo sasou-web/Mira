@@ -210,7 +210,7 @@ internal static class TorLinkTests
             string Target(ImportOperation x) => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/');
             var targets = string.Join(" | ", plan.Operations.Select(Target));
             Assert(plan.Kind == MediaKind.Anime && plan.Operations.Count == 27, targets);
-            foreach (var expected in new[] { "ANIME/Haikyuu!!/Season 02/Haikyuu!! - S02E01.mkv", "ANIME/Haikyuu!!/Season 02/Haikyuu!! - S02E25.mkv", "ANIME/Haikyuu!!/Extras/Haikyuu!! - NCOP01.mkv", "ANIME/Haikyuu!!/Extras/Haikyuu!! - NCED01.mkv" })
+            foreach (var expected in new[] { "ANIME/Haikyuu!!/Season 02/Haikyuu!! - S02E01.mkv", "ANIME/Haikyuu!!/Season 02/Haikyuu!! - S02E25.mkv", "ANIME/Haikyuu!!/Extras/Haikyuu!! S2 - NCOP01.mkv", "ANIME/Haikyuu!!/Extras/Haikyuu!! S2 - NCED01.mkv" })
                 Assert(plan.Operations.Any(x => Target(x) == expected), $"Missing {expected}: {targets}");
             // Seasons 1, 3 and 4 already in « SERIES/Haikyu!! » (one u): season 2 joins them.
             Directory.CreateDirectory(Path.Combine(dir, "SERIES", "Haikyu!!", "Season 01"));
@@ -843,8 +843,9 @@ internal static class TorLinkTests
             Make("ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E01.mkv"); Make("ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E02 - Other.mkv");
             const string Lost = "x/[Judas] Shingeki no Kyojin - Lost Girls - 0";
             Same(Plan("[Judas] Shingeki no Kyojin - Lost Girls (OVA) [BD 1080p]", Lost + "1.mkv", Lost + "2.mkv", Lost + "2.en.ass"), "ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E03.mkv | ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E04.mkv | ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E04.en.ass");
-            System.IO.File.WriteAllBytes(Path.Combine(dir, "ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E03.mkv"), new byte[11]);
-            var again = MediaPlanner.Plan("[Judas] Shingeki no Kyojin - Lost Girls (OVA) [BD 1080p]", null, [new SourceFile(Path.Combine(dir, "downloads", Lost + "1.mkv"), Lost + "1.mkv", 11), new SourceFile(Path.Combine(dir, "downloads", Lost + "2.mkv"), Lost + "2.mkv", 12)], libraries);
+            Make("ANIME/Shingeki no Kyojin/Season 00/Shingeki no Kyojin - S00E03.mkv");
+            var again = MediaPlanner.Plan("[Judas] Shingeki no Kyojin - Lost Girls (OVA) [BD 1080p]", null, [new SourceFile(Path.Combine(dir, "downloads", Lost + "1.mkv"), Lost + "1.mkv", 11), new SourceFile(Path.Combine(dir, "downloads", Lost + "2.mkv"), Lost + "2.mkv", 12)], libraries,
+                placed: [new TorLinkImportedFile(Lost + "1.mkv", Path.Combine(dir, "ANIME", "Shingeki no Kyojin", "Season 00", "Shingeki no Kyojin - S00E03.mkv"), "video")]);
             Assert(again.Operations.Select(x => Path.GetFileNameWithoutExtension(x.Destination)).SequenceEqual(["Shingeki no Kyojin - S00E03", "Shingeki no Kyojin - S00E04"]), "Tried again: " + string.Join(" | ", again.Operations.Select(x => x.Destination)));
             Same(Plan("[Grp] Naruto Shippuden - OVA [1080p]", "x/[Grp] Naruto Shippuden - OVA - 01.mkv"), "ANIME/Naruto Shippuden/Season 00/Naruto Shippuden - S00E01.mkv");
             Same(Plan("[Grp] Naruto: Shippuden - 01 [1080p]", "x/[Grp] Naruto Shippuden - 01.mkv"), "ANIME/Naruto - Shippuden/Season 01/Naruto - Shippuden - S01E01.mkv");
@@ -870,6 +871,86 @@ internal static class TorLinkTests
             // A slash without spaces is the title's own; what names nothing is no title.
             Assert(ReleaseName.Show("Fate/stay night - 05").Title == "Fate/stay night" && ReleaseName.Show("Show Name (2011) | Other Name - S01") == ("Show Name", 2011) && ReleaseName.Show("Show Name | Other Name (2011) - S01") == ("Show Name", 2011)
                 && ReleaseName.AlternateTitles("[Grp] Show Name S01 | 1080p | Dual Audio | Other Name").SequenceEqual(["Other Name"]), "Two titles");
+            return Task.CompletedTask;
+        });
+        await Test("TorLink : un pack pris en plusieurs fois : un fichier déjà rangé garde sa place et son numéro, les suivants le suivent (B4-7, B7-8)", async () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-pack-again"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data")); var downloads = Path.Combine(dir, "downloads");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, downloads, libraries.Movies!, libraries.Series!, libraries.Anime! }) Directory.CreateDirectory(folder);
+            var importer = new TorLinkImporter(Path.Combine(dir, "profile")); var history = new List<object>(); var size = 20;
+            async Task<TorLinkImportEntry> Place(char c, string pack, params string[] files)
+            {
+                foreach (var file in files) { var path = Path.Combine(downloads, pack, file); Directory.CreateDirectory(Path.GetDirectoryName(path)!); System.IO.File.WriteAllBytes(path, new byte[size++]); }
+                var id = new string(c, 40);
+                if (importer.Find(id) is null) history.Add(new { id, name = pack, source = "nyaa", sizeBytes = 20, dir = downloads, completedAt = importer.Baseline.AddSeconds(5).ToUnixTimeMilliseconds() });
+                System.IO.File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(history));
+                await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true, requested: new HashSet<string> { id });
+                return importer.Find(id)!;
+            }
+            string All(string show) => string.Join(" | ", Directory.EnumerateFiles(Path.Combine(libraries.Anime!, show), "*", SearchOption.AllDirectories).Select(x => Path.GetRelativePath(Path.Combine(libraries.Anime!, show), x).Replace('\\', '/')).Order(StringComparer.Ordinal));
+            // « Season 1-2 » numbered 1 to 5, a first season of 2: once the third is Jellyfin's S02E01, the next ones follow it.
+            const string Pack = "[Grp] Show Name (Season 1-2) [Batch]";
+            var entry = await Place('a', Pack, "[Grp] Show Name - 01.mkv", "[Grp] Show Name - 02.mkv", "[Grp] Show Name - 03.mkv", "[Grp] Show Name - 03.en.ass");
+            Assert(All("Show Name") == "Season 01/Show Name - S01E01.mkv | Season 01/Show Name - S01E02.mkv | Season 01/Show Name - S01E03.en.ass | Season 01/Show Name - S01E03.mkv", "First: " + All("Show Name") + " " + entry.Message);
+            var renames = entry.Files.Where(x => x.Destination.Contains("S01E03")).Select(x => (x.Destination, x.Destination.Replace("Season 01", "Season 02").Replace("S01E03", "S02E01"))).ToList();
+            foreach (var (from, to) in renames) { Directory.CreateDirectory(Path.GetDirectoryName(to)!); System.IO.File.Move(from, to); }
+            importer.MarkRenumbered(entry.Id, renames);
+            const string Whole = "Season 01/Show Name - S01E01.mkv | Season 01/Show Name - S01E02.mkv | Season 02/Show Name - S02E01.en.ass | Season 02/Show Name - S02E01.mkv | Season 02/Show Name - S02E02.en.ass | Season 02/Show Name - S02E02.mkv";
+            entry = await Place('a', Pack, "[Grp] Show Name - 04.mkv", "[Grp] Show Name - 04.en.ass");
+            Assert(All("Show Name") == Whole && entry.State == TorLinkImportState.Imported && !entry.NumbersChecked, "Second: " + All("Show Name") + " " + entry.State + " " + entry.Message);
+            // Asked again with nothing new: nothing moves, nothing doubles, its numbers stay as they are.
+            importer.MarkNumbersChecked(entry.Id);
+            entry = await Place('a', Pack);
+            Assert(All("Show Name") == Whole && entry.State == TorLinkImportState.Imported && entry.NumbersChecked && entry.Files.Count == 6, "Third: " + All("Show Name") + " " + entry.State + " " + entry.Files.Count);
+            // « Classer comme série »: the same numbers there.
+            var (moved, _) = await importer.ReclassifyAsync(entry.Id, MediaKind.Series, libraries);
+            Assert(string.Join(" | ", moved!.Files.Select(x => Path.GetRelativePath(Path.Combine(libraries.Series!, "Show Name"), x.Destination).Replace('\\', '/')).Order(StringComparer.Ordinal)) == Whole, "Reclassified: " + string.Join(" | ", moved.Files.Select(x => x.Destination)));
+            // Specials without a number: each keeps the one Mira gave it, a new one comes after them, whatever its name.
+            foreach (var x in new[] { "Season 01/Other Show - S01E01.mkv", "Season 00/Other Show - S00E01.mkv" }) { var path = Path.Combine(libraries.Anime!, "Other Show", x); Directory.CreateDirectory(Path.GetDirectoryName(path)!); System.IO.File.WriteAllBytes(path, new byte[5]); }
+            await Place('b', "[Grp] Other Show - OVA [1080p]", "[Grp] Other Show - OVA - Beach.mkv");
+            await Place('b', "[Grp] Other Show - OVA [1080p]", "[Grp] Other Show - OVA - Arcade.mkv", "[Grp] Other Show - OVA - Winter.mkv");
+            var specials = importer.Find(new string('b', 40))!;
+            string Number(string name) => ReleaseName.Episode(Path.GetFileName(specials.Files.Single(x => x.RelativePath.Contains(name)).Destination), allowAbsolute: false)!.Label;
+            Assert(All("Other Show").Split(" | ").Length == 5 && (Number("Beach"), Number("Arcade"), Number("Winter")) == ("S00E02", "S00E03", "S00E04"), "Specials: " + All("Other Show"));
+        });
+        await Test("TorLink : les bonus de deux saisons, un Blu-ray complet, une série homonyme, un épisode double à moitié là", () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-second-wave");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            void Make(string relative, string text = "") { var path = Path.Combine(dir, relative); Directory.CreateDirectory(Path.GetDirectoryName(path)!); System.IO.File.WriteAllText(path, text); }
+            ImportPlan Read(string name, params (string Path, long Size)[] files) => MediaPlanner.Plan(name, null, files.Select(x => new SourceFile(Path.Combine(dir, "downloads", x.Path), x.Path, x.Size * 1_000_000)).ToList(), libraries);
+            string Plan(string name, params string[] files) => Targets(Read(name, [.. files.Select(x => (x, 1_400L))]));
+            string Targets(ImportPlan plan) => string.Join(" | ", plan.Operations.Select(x => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/')));
+            void Same(string got, string expected) => Assert(got == expected, $"{got}\nexpected: {expected}");
+            // Jujutsu Kaisen's seasons 2 and 3 in one evening (Dell, 2026-12-24): two « NCOP01 », the second never placed.
+            Same(Plan("[Grp] Jujutsu Kaisen S2 [BD 1080p]", "x/[Grp] Jujutsu Kaisen S2 - 01.mkv", "x/NC/[Grp] Jujutsu Kaisen S2 - NCOP1.mkv"), "ANIME/Jujutsu Kaisen/Season 02/Jujutsu Kaisen - S02E01.mkv | ANIME/Jujutsu Kaisen/Extras/Jujutsu Kaisen S2 - NCOP01.mkv");
+            Same(Plan("[Grp] Jujutsu Kaisen S01-S02 [BD 1080p]", "x/Season 1/[Grp] Jujutsu Kaisen S01E01.mkv", "x/Season 2/[Grp] Jujutsu Kaisen S02E01.mkv", "x/Season 1/NC/Jujutsu Kaisen - NCOP1.mkv", "x/Season 2/NC/Jujutsu Kaisen - NCOP1.mkv"),
+                "ANIME/Jujutsu Kaisen/Season 01/Jujutsu Kaisen - S01E01.mkv | ANIME/Jujutsu Kaisen/Season 02/Jujutsu Kaisen - S02E01.mkv | ANIME/Jujutsu Kaisen/Extras/Jujutsu Kaisen - NCOP01.mkv | ANIME/Jujutsu Kaisen/Extras/Jujutsu Kaisen S2 - NCOP01.mkv");
+            Assert(SeriesExtras.Read("Jujutsu Kaisen S2 - NCOP01", "Jujutsu Kaisen") is { Kind: "opening", Number: 1, From: "Jujutsu Kaisen S2" }, "What the page says of it");
+            // A film's whole disc: the film, never an empty show with a hundred extras (B7-7).
+            var disc = Read("Some.Film.2010.COMPLETE.BLURAY-GRP", ("Some.Film.2010.COMPLETE.BLURAY-GRP/BDMV/STREAM/00001.m2ts", 40), ("Some.Film.2010.COMPLETE.BLURAY-GRP/BDMV/STREAM/00002.m2ts", 21_000), ("Some.Film.2010.COMPLETE.BLURAY-GRP/BDMV/STREAM/00800.m2ts", 34_000),
+                ("Some.Film.2010.COMPLETE.BLURAY-GRP/BDMV/index.bdmv", 1), ("Some.Film.2010.COMPLETE.BLURAY-GRP/CERTIFICATE/id.bdmv", 1));
+            Assert(disc.Kind == MediaKind.Movie && disc.Operations is [{ RelativePath: var clip }] && clip.EndsWith("00800.m2ts") && Targets(disc) == "FILMS/Some Film (2010)/Some Film (2010).m2ts", "Disc: " + disc.Kind + " " + Targets(disc) + " " + string.Join(" · ", disc.Notes));
+            Assert(Read("Some.Show.S01.COMPLETE.BLURAY-GRP", ("x/D1/BDMV/STREAM/00001.m2ts", 9_000), ("x/D1/BDMV/STREAM/00002.m2ts", 9_000)).Kind == MediaKind.Series, "A season's disc stays a show's");
+            // « One Piece » of Netflix, the anime there in a folder without its year: a show of its own (B7-5).
+            Make("ANIME/One Piece/Season 01/One Piece - S01E01.mkv"); Make("ANIME/One Piece/tvshow.nfo", "<?xml version=\"1.0\"?><tvshow><title>One Piece</title><year>1999</year><premiered>1999-10-20</premiered></tvshow>");
+            Same(Plan("One.Piece.2023.S01E01.1080p.WEB.h264-GRP", "One.Piece.2023.S01E01.1080p.WEB.h264-GRP.mkv"), "SERIES/One Piece (2023)/Season 01/One Piece (2023) - S01E01.mkv");
+            Same(Plan("[Grp] One Piece (1999) - 1100 [1080p]", "[Grp] One Piece (1999) - 1100 [1080p].mkv"), "ANIME/One Piece/Season 01/One Piece - S01E1100.mkv");
+            Same(Plan("One.Piece.S01E02.1080p", "One.Piece.S01E02.1080p.mkv"), "ANIME/One Piece/Season 01/One Piece - S01E02.mkv");
+            // Its first episodes sorted into the anime's folder by an older Mira: the next one joins them, the show is never cut in two.
+            Same(Targets(MediaPlanner.Plan("One.Piece.2023.S01.1080p", null, [new SourceFile(Path.Combine(dir, "ANIME", "One Piece", "Season 01", "One Piece - S01E01.mkv"), "x/One.Piece.2023.S01E01.mkv", 9), new SourceFile(Path.Combine(dir, "downloads", "x", "One.Piece.2023.S01E02.mkv"), "x/One.Piece.2023.S01E02.mkv", 9)], libraries,
+                placed: [new TorLinkImportedFile("x/One.Piece.2023.S01E01.mkv", Path.Combine(dir, "ANIME", "One Piece", "Season 01", "One Piece - S01E01.mkv"), "video")])), "ANIME/One Piece/Season 01/One Piece - S01E01.mkv | ANIME/One Piece/Season 01/One Piece - S01E02.mkv");
+            // A season's own year, one year off, or nothing that says when the show began: the show already there.
+            Make("SERIES/Some Show/Season 01/Some Show - S01E01.mkv"); Make("SERIES/Some Show/tvshow.nfo", "<tvshow><title>Some Show</title><year>2019</year></tvshow>"); Make("SERIES/Bare Show/Season 01/Bare Show - S01E01.mkv");
+            Same(Plan("Some.Show.2024.S03E01.1080p", "Some.Show.2024.S03E01.1080p.mkv"), "SERIES/Some Show/Season 03/Some Show - S03E01.mkv");
+            Same(Plan("Some.Show.2020.S01E02.1080p", "Some.Show.2020.S01E02.1080p.mkv"), "SERIES/Some Show/Season 01/Some Show - S01E02.mkv");
+            Same(Plan("Bare.Show.2010.S01E02.1080p", "Bare.Show.2010.S01E02.1080p.mkv"), "SERIES/Bare Show/Season 01/Bare Show - S01E02.mkv");
+            // A double episode whose first is there: left, saying what is still missing (B7-10).
+            Make("SERIES/Pair Show/Season 01/Pair Show - S01E06.mkv");
+            Assert(Read("Pair.Show.S01E06-E07.1080p", ("Pair.Show.S01E06-E07.1080p.mkv", 900)).Ignored is { } alone && alone.Contains("S01E06-E07") && alone.EndsWith("S01E07."), "Half there");
+            var pack = Read("Pair.Show.S01.1080p", ("x/Pair.Show.S01E06-E07.mkv", 900), ("x/Pair.Show.S01E08.mkv", 900));
+            Assert(Targets(pack) == "SERIES/Pair Show/Season 01/Pair Show - S01E08.mkv" && pack.Notes.Any(x => x.Contains("S01E07.")), "Half there, in a pack: " + string.Join(" · ", pack.Notes));
             return Task.CompletedTask;
         });
         await Test("TorLink : un fichier qui n’a pas pu être placé (pris, disque plein) est réessayé seul, de plus en plus tard", async () =>
@@ -1123,6 +1204,47 @@ internal static class TorLinkTests
             var older = new TorLinkImportEntry { State = TorLinkImportState.Conflict, LibraryRoot = films, Folders = [title] };
             Assert(Present(older) == true && Present(older with { Folders = [Path.Combine(films, "Kraken (2026)")] }) == false && Present(older with { Folders = [] }) is null
                 && Present(older with { LibraryRoot = Path.Combine(dir, "nowhere") }) is null && Present(older with { Occupied = [Path.Combine(title, "other.mkv")] }) == false, "Older journal");
+            // A better version took an episode's place, then the whole show was deleted (A1-2): the entry names no library, the one that held it does.
+            var better = Path.Combine(films, "Show", "Season 01", "Show - S01E01.mkv");
+            var swapped = new TorLinkImportEntry { State = TorLinkImportState.Imported, Folders = [Path.GetDirectoryName(better)!], Files = [new("x.mkv", better, "video")], Replaced = better };
+            bool? In(MediaLibraries where) => TorLinkImporter.Present(swapped, where);
+            Assert(In(libraries) == false && In(new(Path.Combine(dir, "nowhere"), films, null)) == false && In(new(films + "2", null, null)) is null && TorLinkImporter.Present(swapped) is null, "A better version deleted");
+            Directory.CreateDirectory(Path.GetDirectoryName(better)!); File.WriteAllBytes(better, new byte[3]);
+            Assert(In(libraries) == true, "A better version there");
+        });
+        await Test("TorLink : le journal des titres rangés tenu par un autre programme au démarrage : rien d’oublié, rien d’écrit, repris dès qu’il se lit (B4-10)", async () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-journal-held"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));
+            var downloads = Path.Combine(dir, "downloads"); var films = Path.Combine(dir, "FILMS"); var profile = Path.Combine(dir, "profile"); var journal = Path.Combine(profile, "torlink-imports.json");
+            foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, downloads, films }) Directory.CreateDirectory(folder);
+            var libraries = new MediaLibraries(films, null, null);
+            var before = new TorLinkImporter(profile); var baseline = before.Baseline;
+            object Item(char c, string name, int second) => new { id = new string(c, 40), name, source = "yts", sizeBytes = 10, dir = downloads, completedAt = baseline.AddSeconds(second).ToUnixTimeMilliseconds() };
+            var history = new List<object> { Item('a', "First.Film.2005.1080p.mkv", 1) };
+            void Finished() => File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(history));
+            File.WriteAllBytes(Path.Combine(downloads, "First.Film.2005.1080p.mkv"), new byte[10]); Finished();
+            await before.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
+            before.Hint(new string('d', 40), MediaKind.Anime);
+            // Finished with Mira closed; the journal held as Mira starts again.
+            File.WriteAllBytes(Path.Combine(downloads, "Second.Film.2006.1080p.mkv"), new byte[10]); history.Add(Item('b', "Second.Film.2006.1080p.mkv", 2)); Finished();
+            var said = File.ReadAllText(journal);
+            TorLinkPlacement torlink;
+            using (new FileStream(journal, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                torlink = new TorLinkPlacement(state, new TorLinkImporter(profile)); torlink.Choose(films, "", "");
+                Assert(torlink.Importer.Held && torlink.PlacementDue(), "Held, not said");
+                Assert(await torlink.Importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true, requested: [new string('a', 40)]) == 0 && Directory.GetDirectories(films).Length == 1, "Placed without its journal");
+                torlink.Importer.Hint(new string('c', 40), MediaKind.Movie);
+            }
+            using (torlink)
+            {
+                var importer = torlink.Importer;
+                Assert(File.ReadAllText(journal) == said && Directory.GetFiles(profile, "*.bad-*").Length == 0, "Written over, or put aside");
+                await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
+                Assert(!importer.Held && importer.Baseline == baseline && importer.Find(new string('a', 40)) is { State: TorLinkImportState.Imported } && importer.Find(new string('b', 40)) is { State: TorLinkImportState.Imported }
+                    && importer.HintFor(new string('c', 40)) == MediaKind.Movie && importer.HintFor(new string('d', 40)) == MediaKind.Anime, $"Read late: {string.Join(", ", importer.Entries.Select(x => x.Id[0] + " " + x.State))}, {importer.Baseline} for {baseline}");
+                Assert(new TorLinkImporter(profile) is { Entries.Count: 2 } again && again.HintFor(new string('c', 40)) == MediaKind.Movie, "Kept");
+            }
         });
         await Test("TorLink : une plateforme entre parenthèses (« (WKN) ») n’est pas un autre nom de série", () =>
         {
