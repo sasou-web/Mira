@@ -225,8 +225,9 @@ public sealed record CatalogFilters
 /// <param name="Audio">A language of <see cref="LibraryFilters.Languages"/> the title can be heard in.</param>
 /// <param name="Subtitles">« any », « none » or a language.</param>
 /// <param name="MinRating">The community rating at least, out of 10.</param>
+/// <param name="StudioName">The name of <paramref name="StudioId"/>: Jellyfin finds nothing by the number of a studio it has no page for yet, and makes that page when asked by name.</param>
 public sealed record CatalogQuery(string? Genre = null, int? Year = null, bool? Played = null, string Sort = "recent", string? PersonId = null, string? StudioId = null,
-    string? Quality = null, string? Audio = null, string? Subtitles = null, int? MinRating = null)
+    string? Quality = null, string? Audio = null, string? Subtitles = null, int? MinRating = null, string? StudioName = null)
 {
     public string CacheKey => $"{Genre}|{Year}|{Played}|{Sort}|{PersonId}|{StudioId}|{Quality}|{Audio}|{Subtitles}|{MinRating}";
     /// <summary>How many of the filters of <see cref="LibraryFilters"/> narrow the list.</summary>
@@ -250,7 +251,7 @@ public sealed record CatalogQuery(string? Genre = null, int? Year = null, bool? 
     public string Narrowing(string types) =>
         (string.IsNullOrWhiteSpace(Genre) ? "" : "&genres=" + Uri.EscapeDataString(Genre)) +
         (string.IsNullOrWhiteSpace(PersonId) ? "" : "&personIds=" + Uri.EscapeDataString(PersonId)) +
-        (string.IsNullOrWhiteSpace(StudioId) ? "" : "&studioIds=" + Uri.EscapeDataString(StudioId)) +
+        (string.IsNullOrWhiteSpace(StudioId) ? "" : "&studioIds=" + Uri.EscapeDataString(StudioId) + (string.IsNullOrWhiteSpace(StudioName) || StudioName.Contains('|') ? "" : "&studios=" + Uri.EscapeDataString(StudioName))) +
         (Year is null ? "" : "&years=" + Year.Value) +
         (Played is null ? "" : "&isPlayed=" + Played.Value.ToString().ToLowerInvariant()) +
         LibraryFilters.Parameters(Quality, Audio, Subtitles, MinRating);

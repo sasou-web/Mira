@@ -334,7 +334,7 @@ public sealed partial class BrowsePage : Page
         Year: _year.SelectedIndex > 0 && int.TryParse(_year.SelectedItem as string, out var year) ? year : null,
         Played: _state.SelectedIndex switch { 1 => false, 2 => true, _ => null },
         Sort: _sort.SelectedIndex > 0 && _sort.SelectedIndex < _sorts.Count ? _sorts[_sort.SelectedIndex] : _saga is not null ? "saga" : _studio is not null ? "year" : _collections ? "title" : "recent",
-        PersonId: _person?.Id, StudioId: _studio?.Id,
+        PersonId: _person?.Id, StudioId: _studio?.Id, StudioName: _studio?.Name,
         Quality: Chosen(_quality), Audio: Chosen(_audio), Subtitles: Chosen(_subtitles), MinRating: int.TryParse(Chosen(_rating), out var rating) ? rating : null);
     private string? Library => _saga?.Id ?? (_library.SelectedIndex > 0 && _library.SelectedIndex <= _libraries.Count ? _libraries[_library.SelectedIndex - 1].Id : _openedLibrary);
     private bool Filtered => _library.SelectedIndex > 0 || _genre.SelectedIndex > 0 || _year.SelectedIndex > 0 || _state.SelectedIndex > 0 || _sort.SelectedIndex > 0 || _favoritesOnly || Query.MoreFilters > 0;

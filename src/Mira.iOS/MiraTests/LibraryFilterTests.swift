@@ -53,6 +53,20 @@ struct LibraryFilterTests {
         }
     }
 
+    /// As Core's CatalogQuery (LibraryTests.cs, « Studios »): a studio Jellyfin has no page for yet is found by its name only.
+    @Test("Un studio demandé par son numéro et par son nom")
+    func studioByName() {
+        var query = BrowseQuery(types: "Movie,Series")
+        query.studioName = "Toei & Co, Arts"
+        #expect((query.parameters["studios"] ?? nil) == nil)
+        query.studio = "st 1"
+        #expect((query.parameters["studioIds"] ?? nil) == "st 1" && (query.parameters["studios"] ?? nil) == "Toei & Co, Arts")
+        for name in ["A|B", " ", ""] {
+            query.studioName = name
+            #expect((query.parameters["studios"] ?? nil) == nil, "« \(name) »")
+        }
+    }
+
     /// Jellyfin 12.1 with « Group movies into collections » (or shows) on lists a collection in place of its titles
     /// unless asked not to, for Movie or Series alone sorted by date added, name, year or last played.
     @Test("Chaque film et chaque série, même sur un serveur qui les regroupe en collections")

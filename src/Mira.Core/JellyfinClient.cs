@@ -266,7 +266,7 @@ public sealed partial class JellyfinClient : IDisposable
     public async Task<(StudioInfo Studio, List<MediaItem> Items)?> StudioTitlesAsync(MediaItem title, Task<IReadOnlySet<string>> except, CancellationToken ct = default)
     {
         var studios = title.Studios.Where(x => x.Id is { Length: > 0 }).Take(3).ToList();
-        var asked = studios.Select(x => BrowseAsync(ct: ct, filters: new CatalogQuery(Sort: "year", StudioId: x.Id), limit: 21)).ToList();
+        var asked = studios.Select(x => BrowseAsync(ct: ct, filters: new CatalogQuery(Sort: "year", StudioId: x.Id, StudioName: x.Name), limit: 21)).ToList();
         var left = await except;
         for (var i = 0; i < studios.Count; i++)
         {

@@ -25,6 +25,7 @@ struct StudioView: View {
         var query = BrowseQuery(types: "Movie,Series")
         query.sort = .year
         query.studio = route.id
+        query.studioName = route.name
         return query
     }
 

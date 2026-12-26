@@ -23,6 +23,13 @@ extension CollectionShelf {
 struct Studio: Codable, Sendable, Hashable {
     var name: String?
     var id: String?
+
+    /// A studio's name as Jellyfin's Items takes it (« studios »), as Core's CatalogQuery.StudioName: it finds nothing by
+    /// the number of a studio it has no page for yet, and makes that page when asked by name. « | » parts two names for it.
+    static func asked(_ name: String?) -> String? {
+        guard let name, !name.trimmingCharacters(in: .whitespaces).isEmpty, !name.contains("|") else { return nil }
+        return name
+    }
 }
 
 /// The rows under a title's page, in the order of Windows (MainWindow.Details.cs): its collection, more from its studio,
@@ -82,8 +89,7 @@ extension JellyfinClient {
         var pages: [Int: [Item]] = [:]
         try await withThrowingTaskGroup(of: (Int, [Item]).self) { group in
             for (index, studio) in studios.enumerated() {
-                let id = studio.id ?? ""
-                group.addTask { (index, try await self.studioPage(id)) }
+                group.addTask { (index, try await self.studioPage(studio)) }
             }
             for try await (index, items) in group { pages[index] = items }
         }
@@ -95,9 +101,9 @@ extension JellyfinClient {
     }
 
     /// A studio's films and series, newest first (Core's CatalogQuery with the year sort), 21 at most.
-    private func studioPage(_ studioId: String) async throws -> [Item] {
+    private func studioPage(_ studio: Studio) async throws -> [Item] {
         try await get("Items", [
-            "userId": userId, "recursive": "true", "includeItemTypes": "Movie,Series", "studioIds": studioId,
+            "userId": userId, "recursive": "true", "includeItemTypes": "Movie,Series", "studioIds": studio.id, "studios": Studio.asked(studio.name),
             "sortBy": "ProductionYear,SortName", "sortOrder": "Descending,Ascending", "collapseBoxSetItems": "false",
             "startIndex": "0", "limit": "21", "fields": "ChildCount,RecursiveItemCount",
             "enableImageTypes": "Primary,Backdrop,Thumb,Logo", "imageTypeLimit": "1", "enableTotalRecordCount": "false",

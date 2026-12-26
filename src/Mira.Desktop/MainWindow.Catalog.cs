@@ -17,7 +17,7 @@ public partial class MainWindow
     private CatalogQuery CurrentQuery() => new(Choice(GenreFilter) is { Length: > 0 } genre ? genre : null,
         int.TryParse(Choice(YearFilter), out var year) ? year : null,
         Choice(WatchedFilter) switch { "played" => true, "unplayed" => false, _ => null }, _catalog.Sort(Choice(SortFilter)), _catalog.Person?.Id, _catalog.Studio?.Id,
-        Some(QualityFilter), Some(AudioFilter), Some(SubtitleFilter), int.TryParse(Choice(RatingFilter), out var rating) ? rating : null);
+        Some(QualityFilter), Some(AudioFilter), Some(SubtitleFilter), int.TryParse(Choice(RatingFilter), out var rating) ? rating : null, _catalog.Studio?.Name);
     private static string? Some(ComboBox box) => Choice(box) is { Length: > 0 } key ? key : null;
     /// <summary>The title page a person's titles were chosen from (<see cref="Catalog.Person"/>).</summary>
     private MediaItem? _personFrom;
