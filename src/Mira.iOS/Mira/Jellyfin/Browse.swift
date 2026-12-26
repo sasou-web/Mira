@@ -31,8 +31,9 @@ struct BrowseQuery: Sendable, Hashable {
     /// the titles never played; checked on Jellyfin 12.1).
     static func offered(_ sort: Sort, types: String) -> Bool { sort != .played || types == "Movie" || types == "Series" }
 
-    /// Only the titles of this studio (a studio found by Search).
+    /// Only the titles of this studio (a studio found by Search), and its name, asked too (Studio.asked).
     var studio: String?
+    var studioName: String?
 
     var filtered: Bool { genre != nil || year != nil || played != nil || favorite || quality != nil || audio != nil || subtitles != nil || minRating != nil }
 
@@ -52,6 +53,7 @@ struct BrowseQuery: Sendable, Hashable {
             "recursive": "true", "includeItemTypes": types, "sortBy": sortBy, "sortOrder": order,
             "genres": genre, "years": year, "isPlayed": played.map { $0 ? "true" : "false" }, "isFavorite": favorite ? "true" : nil,
             "parentId": library, "searchTerm": search, "personIds": person, "studioIds": studio,
+            "studios": studio == nil ? nil : Studio.asked(studioName),
             // Every film and every series, even on a server set to « Group movies into collections » (or shows, from
             // Jellyfin 12; its dashboard, Libraries → Display): Jellyfin would otherwise list a collection in place of
             // its titles in Movies or Shows, sorted by date added, name, year or last played. Mira groups a collection

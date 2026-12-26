@@ -1,0 +1,1 @@
+- **A studio's page shows its movies and shows (Windows, Mac, iPhone)**: for some studios it said “0 titles”, and **More from** that studio was missing from their movies. Both now find everything your library has.

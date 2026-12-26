@@ -1029,6 +1029,11 @@ internal static class LibraryTests
             Assert(item.Studios.Select(x => (x.Id, x.Name)).SequenceEqual([("st1", "Studio Test"), ("st2", "Vide")]), "Studios read from the single-item answer");
             var query = new CatalogQuery(Sort: "year", StudioId: "st 1");
             Assert(query.Parameters.Contains("&studioIds=st%201") && query.CacheKey != (query with { StudioId = null }).CacheKey && !new CatalogQuery().Parameters.Contains("studioIds"), "Studio filter: " + query.Parameters);
+            // Jellyfin finds nothing by the number of a studio it has no page for yet: asked by its name too, it makes it.
+            var named = query with { StudioName = "Toei & Co, Arts" };
+            Assert(named.Parameters.Contains("&studioIds=st%201&studios=Toei%20%26%20Co%2C%20Arts") && !query.Parameters.Contains("studios=") && named.CacheKey == query.CacheKey, "Studio asked by its name: " + named.Parameters);
+            // « | » parts two names for Jellyfin, and no name at all would give the whole library.
+            Assert(!(query with { StudioName = "A|B" }).Parameters.Contains("studios=") && !(query with { StudioName = " " }).Parameters.Contains("studios=") && !new CatalogQuery(StudioName: "Toei").Parameters.Contains("studios="), "A name Jellyfin cannot take is left out");
             var catalog = new Catalog { View = "search" };
             catalog.Studios = [new() { Id = "st1", Name = "Studio Test", Type = "Studio" }];
             Assert(catalog.FoundBeside("Studio") && catalog.SearchesPeople("Studio"), "A studio found by a search shows without titles.");
@@ -1051,7 +1056,7 @@ internal static class LibraryTests
             var found = await client.StudioTitlesAsync(item, new HashSet<string> { "f2" });
             var asked = requested.FirstOrDefault(x => x.Contains("studioIds=st1")) ?? "";
             Assert(found is { Studio.Id: "st1" } titles && titles.Items.Select(x => x.Id).SequenceEqual(["f3"]), "The first studio with other titles, without the title and its saga's");
-            Assert(requested.Count == 2 && asked.Contains("sortBy=ProductionYear,SortName&sortOrder=Descending") && asked.Contains("limit=21"), "Requests: " + string.Join(" ; ", requested));
+            Assert(requested.Count == 2 && asked.Contains("sortBy=ProductionYear,SortName&sortOrder=Descending") && asked.Contains("limit=21") && asked.Contains("&studios=Studio%20Test"), "Requests: " + string.Join(" ; ", requested));
             Assert(await client.StudioTitlesAsync(item, new HashSet<string> { "f2", "f3" }) is { Studio.Id: "st2" } && await client.StudioTitlesAsync(new MediaItem { Id = "x" }, new HashSet<string>()) is null, "The next studio, or none");
             // Mira for Mac asks them beside the title's collection: asked at once, its titles left out once it is known.
             requested.Clear();
