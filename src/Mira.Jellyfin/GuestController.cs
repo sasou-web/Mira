@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -175,11 +176,12 @@ public sealed partial class GuestController : ControllerBase
                     {
                         await _sessions.ReportSessionEnded(earlier.Id).ConfigureAwait(false);
                     }
-                    catch (SynchronizationLockException error)
+                    catch (Exception error) when (error is SynchronizationLockException or WebSocketException)
                     {
-                        // Jellyfin 12.1 closing a WebSocket it is still using (its WebSocketController, 2026-12-21): the
-                        // guest was refused for it. If its session is still there after all, Jellyfin says so below.
-                        _logger.LogDebug(error, "Mira: Jellyfin was still using the WebSocket of a guest's earlier session");
+                        // Jellyfin 12.1 closing a WebSocket it is still using (its WebSocketController, 2026-12-21), or
+                        // 10.10 one the guest's app just cut (« invalid state ('Aborted') », 2026-12-26): the guest was
+                        // refused for it. If its session is still there after all, Jellyfin says so below.
+                        _logger.LogDebug(error, "Mira: Jellyfin could not close the WebSocket of a guest's earlier session");
                     }
                 }
 
