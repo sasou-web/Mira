@@ -179,10 +179,19 @@ public partial class MainWindow
             await RunPipChecksAsync(output, checks, Require, Until);
             // From the library, the keyboard alone: Esc never stops the film in the mini-player, X closes it and keeps the keyboard's place.
             await PlayAsync(DemoLibrary.Items()[0]); await Until(() => _loaded && !_videoWaits); SetMiniPlayer(true);
+            // Paused: the clip is short, and must not end meanwhile on a slow runner.
+            _mpv!.Set("pause", "yes");
+            // Réglages still drawing when the whole player comes: it does not come back over the film once drawn.
+            Settings_Click(this, new()); SetMiniPlayer(false); await Task.Delay(900);
+            Require(_playing && !_miniPlayer && !SettingsOverlay.IsVisible, $"Settings still opening does not come over the whole player (playing {_playing}, mini-player {_miniPlayer}, Settings there {SettingsOverlay.IsVisible})");
+            SetMiniPlayer(true); await Until(() => SettingsOverlay.IsVisible); await Task.Delay(400);
+            await CloseSettingsAnimatedAsync();
             // Réglages left open for the whole player, something changed there: Réglages comes back with it, and closing it undoes nothing.
             var (autoNext, subtitleSize) = (_settings.AutoNext, _settings.SubtitleSize); var larger = subtitleSize + (subtitleSize < SubtitleSizeSlider.Maximum - 4 ? 4 : -4);
             Settings_Click(this, new()); await Task.Delay(400);
-            SetMiniPlayer(false); _settings.AutoNext = !autoNext; _settings.SubtitleSize = larger;
+            var opened = SettingsOverlay.IsVisible; SetMiniPlayer(false);
+            Require(opened && _playing && !_miniPlayer && !SettingsOverlay.IsVisible, $"the whole player takes the place of Settings (opened {opened}, playing {_playing}, mini-player {_miniPlayer}, Settings still there {SettingsOverlay.IsVisible})");
+            _settings.AutoNext = !autoNext; _settings.SubtitleSize = larger;
             SetMiniPlayer(true); await Until(() => SettingsOverlay.IsVisible); await Task.Delay(400);
             Require(SettingsOverlay.IsVisible && AutoNextCheck.IsChecked == !autoNext && (int)SubtitleSizeSlider.Value == larger, $"Settings back after the player shows what was changed there (next episode {AutoNextCheck.IsChecked}, subtitles {SubtitleSizeSlider.Value:0} for {larger})");
             await CloseSettingsAnimatedAsync();
