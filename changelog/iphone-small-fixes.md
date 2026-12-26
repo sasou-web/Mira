@@ -1,0 +1,9 @@
+- **A friend's new party link (iPhone)**: opened after the party before it had ended, the new link offered no way to join. It now asks for your name and lets you in.
+- **A show opened while Jellyfin was away (iPhone)**: “Try again” brought the page back without its seasons or episodes. They now come with it.
+- **Marked from Search (iPhone)**: “Mark as watched” from a long press on a result changed nothing on screen. The result now says it at once.
+- **The end of a page, clear of the tab bar (iPhone)**: the last row of a collection and of Settings → Family stayed under the tabs. You can now scroll it into view.
+- **“New in…” rows that stay (iPhone)**: hiding or moving a Home row while Jellyfin wasn't answering could remove your “New in…” rows for good. They now stay where you put them.
+- **“I have my own account” in a home (iPhone)**: it reopened the profile you had just left. It now leads to the sign-in screen.
+- **Shows filters that always answer (iPhone)**: with a Jellyfin older than 12, the Picture and Subtitles filters gave wrong answers in Shows. They now only show where they work.
+- **Air dates with another calendar (iPhone)**: on an iPhone set to a Buddhist or Japanese calendar, episodes still to come were taken for missing ones. Their dates are now right.
+- **A film finishes even if your session ends (iPhone)**: signed out from Jellyfin in the middle of a film, Mira closed it at once. It now plays on, and asks you to sign in once you leave the player.

@@ -216,16 +216,18 @@ enum EpisodeShelf {
 }
 
 extension EpisodeShelf {
-    /// This series' virtual episodes, nothing when Jellyfin is out of reach (the episodes say it), as on Windows and Mac.
+    /// This series' virtual episodes; nil when Jellyfin is out of reach (the episodes say it), asked again once it answers.
     @MainActor
-    static func virtuals(of series: Item, app: AppModel) async -> [Item] {
+    static func virtuals(of series: Item, app: AppModel) async -> [Item]? {
         // A friend's party's guest reaches only what the party lets through.
         guard let client = app.client, app.party.guest == nil else { return [] }
         do {
             return try await VirtualEpisodes.of(series: series.id, client: client)
         } catch JellyfinError.unauthorized {
-        } catch {}
-        return []
+            return []
+        } catch {
+            return nil
+        }
     }
 }
 

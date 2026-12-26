@@ -92,6 +92,14 @@ struct Item: Codable, Sendable, Identifiable, Hashable {
     var ownSource: MediaSource? { MediaSource.own(mediaSources, of: id) }
 }
 
+extension [Item] {
+    /// The same titles, each as Jellyfin gives it now when it is among `fresh`: none added, moved or taken away.
+    func renewed(by fresh: [Item]) -> [Item] {
+        let now = Dictionary(fresh.map { ($0.id, $0) }) { first, _ in first }
+        return map { now[$0.id] ?? $0 }
+    }
+}
+
 /// Someone in a title's credits, as Jellyfin lists them: an actor and their role, a director.
 struct Person: Codable, Sendable, Hashable {
     var id: String?

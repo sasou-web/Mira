@@ -18,6 +18,8 @@ struct SearchView: View {
     @State private var failure: Error?
     @State private var recent: [String] = []
     @State private var width: CGFloat = 402
+    /// On screen: a mark or a progress that changes is read again at once; otherwise the page searches again as it shows.
+    @State private var shown = false
     /// The field, ready to type in as Search opens (as iOS's own Search tab).
     @FocusState private var typing: Bool
     @Namespace private var zoom
@@ -60,7 +62,13 @@ struct SearchView: View {
             guard !Task.isCancelled else { return }
             await search(term)
         }
+        // « Mark as watched », a favorite, a title played: the results say it at once, as Movies and Shows do.
+        .onChange(of: app.playback) {
+            if shown { Task { await refresh() } }
+        }
+        .onDisappear { shown = false }
         .onAppear {
+            shown = true
             recent = RecentSearches.load(app.session?.userId)
             // A moment after the page is in place: the field takes no focus before.
             if term.isEmpty { Task { try? await Task.sleep(for: .milliseconds(350)); typing = true } }
@@ -323,6 +331,25 @@ struct SearchView: View {
             failure = error
             searched = asked
         }
+    }
+
+    /// The results read again in place, as many as shown: their marks and progress change, none moves or leaves. Jellyfin
+    /// silent, or other letters typed meanwhile: they stay as they are.
+    private func refresh() async {
+        let asked = term
+        guard let client = app.client, !asked.isEmpty, searched == asked, failure == nil else { return }
+        var query = BrowseQuery(types: "Movie,Series")
+        query.sort = .title
+        query.search = asked
+        let shown = max(48, titles.count)
+        async let found = try? client.browse(query, start: 0, limit: shown)
+        async let parts = try? client.searchEpisodes(asked)
+        async let boxes = Self.collections(asked, client)
+        let (page, list, sets) = await (found, parts, boxes)
+        guard asked == term, searched == asked else { return }
+        titles = titles.renewed(by: page?.items ?? [])
+        episodes = episodes.renewed(by: list ?? [])
+        collections = collections.renewed(by: sets)
     }
 
     /// The actors and directors of that name; none rather than an error.

@@ -81,6 +81,7 @@ struct ShelfView: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .foldsTabBar()
         .ignoresSafeArea(edges: .top)
         .background(Palette.bg)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

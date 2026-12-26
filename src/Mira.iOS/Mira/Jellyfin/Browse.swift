@@ -87,6 +87,12 @@ enum LibraryFilters {
         return major >= 12
     }
 
+    /// Whether « Picture » and « Subtitles » are offered on a page of `types` (FilesSupported of Core): they look at a
+    /// title's file, and before 12 Jellyfin looks at none of a series' episodes (10.9 to 10.11: no series in 4K, in HD,
+    /// with or without subtitles; all of them in SD on 10.11). There, on the films' page alone. An unknown version: as
+    /// before 12.
+    static func filesSupported(_ version: String?, types: String) -> Bool { types == "Movie" || languagesSupported(version) }
+
     static func parameters(quality: String?, audio: String?, subtitles: String?, minRating: Int?) -> [String: String] {
         var asked: [String: String] = [:]
         switch quality {
