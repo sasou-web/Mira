@@ -119,6 +119,7 @@ public static partial class SelfCheck
         string On() => Focused() is { } control ? AutomationProperties.GetName(control) ?? control.GetType().Name : "rien";
         Button? Tile(int number) => window.Current?.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => AutomationProperties.GetName(x)?.StartsWith($"{Lang.L("Épisode", "Episode")} {number}, ", StringComparison.Ordinal) == true);
         bool OnTile(int number) => On().StartsWith($"{Lang.L("Épisode", "Episode")} {number}, ", StringComparison.Ordinal);
+        var size = (window.Width, window.Height);
         try
         {
             window.Open(await window.Session!.Client.ItemAsync("series-2"));
@@ -136,20 +137,29 @@ public static partial class SelfCheck
             await window.RefreshPagesAsync(); await Until(() => Tile(9) is { } fresh && fresh != old, 5); await Task.Delay(400);
             check(OnTile(5) && !Focused()!.Classes.Contains(":focus-visible"), what + "sans contour s’il n’en avait pas", On());
 
-            // Couch mode: an episode watched from its tile, then the player closed; the next arrow starts from that tile.
+            // A small screen (GitHub's Macs), where couch mode does not enlarge: the ring on a tile below the window's bottom made
+            // the pages taller, the tile lower, and so on until Mira closed.
+            window.Width = 1024; window.Height = 768; await Task.Delay(500);
             window.SetCouchMode(true); await Task.Delay(1200);
-            Tile(9)!.Focus(NavigationMethod.Directional); await Task.Delay(300);
+            var below = 0d;
+            foreach (var number in new[] { 1, 9, 10, 14 }) { below = Math.Max(below, Tile(number)!.TranslatePoint(default, window)!.Value.Y); Tile(number)!.Focus(NavigationMethod.Directional); await Task.Delay(300); }
+            check(OnTile(14) && Math.Abs(window.Current!.Bounds.Height - window.ClientSize.Height / window.CouchZoom) < 1, "mode canapé : petit écran, l’anneau sur un épisode sous le bas de la fenêtre laisse la page à sa taille",
+                $"épisode à {below:0}, page de {window.Current!.Bounds.Height:0}, fenêtre de {window.ClientSize.Height:0} (zoom {window.CouchZoom:0.00})");
+
+            // Couch mode: an episode watched from its tile, then the player closed; the next arrow starts from that tile.
+            Tile(10)!.Focus(NavigationMethod.Directional); await Task.Delay(300);
             Press(window, Avalonia.Input.Key.Enter);
             await Until(() => window.Player is { PlayingAt: > 0.2 }, 20);
-            mock.Places["series-2-e9"] = (2 * TimeSpan.TicksPerSecond, false, DateTimeOffset.UtcNow);
+            mock.Places["series-2-e10"] = (2 * TimeSpan.TicksPerSecond, false, DateTimeOffset.UtcNow);
             await window.StopPlaybackAsync(); await Task.Delay(1500);
-            var back = OnTile(9); var where = On();
+            var back = OnTile(10); var where = On();
             Press(window, Avalonia.Input.Key.Right); await Task.Delay(400);
-            check(back && OnTile(10), "mode canapé : le lecteur fermé, le clavier revient sur l’épisode regardé, → va au suivant", $"au retour : {where}, puis → : {On()}");
+            check(back && OnTile(11), "mode canapé : le lecteur fermé, le clavier revient sur l’épisode regardé, → va au suivant", $"au retour : {where}, puis → : {On()}");
         }
         finally
         {
             window.SetCouchMode(false); mock.Places.Clear(); await Task.Delay(800);
+            await Until(() => window.WindowState != WindowState.FullScreen, 3); (window.Width, window.Height) = size;
             window.Go("home"); await Until(() => window.Current is HomePage, 5);
         }
     }
