@@ -167,7 +167,7 @@ public partial class MainWindow
             PlayingSubtitle.Content = _demo ? L("Vidéo locale · mode démonstration", "Local video · demo mode") : film is not null ? Trailers.Playing : _parts is { } parts ? parts.Subtitle(item.Id) : PlayerText.Subtitle(item);
             ShowPlayingLinks(shown); FrameProbe.Mark("title written");
             // The next episode can start while the settings page is open over the mini-player: it leaves it.
-            AutoSaveSettings(); DetailOverlay.Visibility = ShelfOverlay.Visibility = Visibility.Collapsed; SettingsOverlay.Visibility = Visibility.Collapsed;
+            AutoSaveSettings(); DetailOverlay.Visibility = ShelfOverlay.Visibility = Visibility.Collapsed; Motion.Hide(SettingsOverlay);
             if (_lights is not null) { ReleaseLitPage(); _videoHost?.Conceal(true); }
             HidePlayerError();
             // Another title chosen in the library while one plays in « Image dans l’image »: it opens in the player.
@@ -488,7 +488,7 @@ public partial class MainWindow
         PlayerErrorHeading.Text = heading; PlayerErrorIcon.Kind = icon;
         if (_fullscreen) ToggleFullscreen();
         ClosePlayerPopups(); _miniPlayer = false; ResetMiniPlacement(); ClosePreview();
-        DetailOverlay.Visibility = ShelfOverlay.Visibility = SettingsOverlay.Visibility = Visibility.Collapsed;
+        DetailOverlay.Visibility = ShelfOverlay.Visibility = Visibility.Collapsed; Motion.Hide(SettingsOverlay);
         LibraryShell.Visibility = NavigationRail.Visibility = Visibility.Collapsed;
         // The window's own buttons stay reachable: the player's are in its overlay, closed with the playback.
         PlayerShell.Visibility = TitleBar.Visibility = Visibility.Visible;

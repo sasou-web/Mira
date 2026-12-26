@@ -600,7 +600,10 @@ public partial class MainWindow
         if (DetailOverlay.Visibility == Visibility.Visible && _detail is not null) _returnToDetail = _detail;
         if (ShelfOverlay.Visibility == Visibility.Visible && _shelfBox is not null) _returnToShelf = true;
         _returnToSettings = SettingsOverlay.Visibility == Visibility.Visible;
-        DetailOverlay.Visibility = ShelfOverlay.Visibility = SettingsOverlay.Visibility = LoginOverlay.Visibility = Visibility.Collapsed;
+        DetailOverlay.Visibility = ShelfOverlay.Visibility = LoginOverlay.Visibility = Visibility.Collapsed;
+        // Réglages may still be drawing (Motion.RevealDrawn, 0.6 s at most): only collapsed, it came back over the film once
+        // drawn, then stayed there with its old values as the mini-player returned (CI, 2026-12-26).
+        Motion.Hide(SettingsOverlay);
     }
     private async void StopPlayer_Click(object sender, RoutedEventArgs e)
     { await LeavePlayerAsync(); if (!_demo) await RefreshAsync(quiet: true); else RenderDemo(); FrameProbe.Mark("refreshed"); }
