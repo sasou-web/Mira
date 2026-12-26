@@ -1043,7 +1043,12 @@ internal static class SubtitleTests
             var full = new SubtitleQueue(null, () => now);
             full.Add("early", "fre"); full.AddBacklog(Enumerable.Range(0, SubtitleQueue.Keep).Select(i => ("old" + i, "fre"))); full.Add("late", "fre");
             now += SubtitleQueue.FirstDelay;
-            Assert(full.Count == SubtitleQueue.Keep && full.Due(3).Select(x => x.ItemId).SequenceEqual(["early", "late", "old1"]), "Full: " + string.Join(", ", full.Due(3).Select(x => x.ItemId)));
+            Assert(full.Count == SubtitleQueue.Keep + 2 && full.Due(3).Select(x => x.ItemId).SequenceEqual(["early", "late", "old0"]), "Full: " + string.Join(", ", full.Due(3).Select(x => x.ItemId)));
+            // Full of new titles alone: the oldest gives way.
+            var news = new SubtitleQueue(null, () => now);
+            using (news.Hold()) for (var i = 0; i <= SubtitleQueue.Keep; i++) news.Add("n" + i, "fre");
+            now += SubtitleQueue.FirstDelay;
+            Assert(news.Count == SubtitleQueue.Keep && news.Due(1)[0].ItemId == "n1", "Nothing but new titles: " + news.Count);
             // A film's other version waits as the film does: asked for once with the backlog, again and again when new.
             var versions = new SubtitleQueue(null, () => now);
             versions.Add("v", "fre", backlog: true); versions.Add("w", "fre"); versions.Add("v", "fre");
@@ -1074,6 +1079,35 @@ internal static class SubtitleTests
             Assert(new SubtitleQueue(batch).Count == 1 && held.Count == 1, "Written once released");
             held.Add("p", "fre");
             Assert(new SubtitleQueue(batch).Count == 2, "Written each time again");
+            return Task.CompletedTask;
+        });
+        await Test("Sous-titres : une bibliothèque plus grande que la file passe en entier, une fois par langue, redémarrage compris", () =>
+        {
+            var now = new DateTimeOffset(2026, 12, 27, 12, 0, 0, TimeSpan.Zero);
+            var folder = Path.Combine(run.Root, "large-library"); Directory.CreateDirectory(folder);
+            var file = Path.Combine(folder, "Mira.subtitles-queue.json");
+            var titles = Enumerable.Range(0, 7000).SelectMany(i => new[] { ("t" + i, "fre"), ("t" + i, "eng") }).ToList();
+            var queue = new SubtitleQueue(file, () => now);
+            Assert(queue.AddBacklog(titles) == 14000 && queue.Count == 14000, "Said as they are: " + queue.Count);
+            Assert(queue.AddBacklog(titles) == 0 && queue.Count == 14000, "Pressed again: nothing twice");
+            queue.Forget("t6000"); queue.Add("t6500", "fre"); queue.Add("tonight", "fre");
+            Assert(queue.Count == 13999, "One gone (two languages), one arrived");
+            var searched = new List<string>(); var restarted = false; now += SubtitleQueue.FirstDelay;
+            while (queue.Due(200) is { Count: > 0 } due)
+            {
+                using (queue.Hold())
+                    foreach (var wait in due)
+                    {
+                        searched.Add(wait.Language + wait.ItemId);
+                        // Not read by Jellyfin yet: it waits, and must not hold back the rest of the library.
+                        if (wait.ItemId == "t1") queue.NotReady(wait.ItemId, wait.Language, now + TimeSpan.FromDays(1)); else queue.Done(wait.ItemId, wait.Language);
+                    }
+                now += TimeSpan.FromMinutes(1);
+                if (!restarted && searched.Count > 6000) { restarted = true; queue = new SubtitleQueue(file, () => now); }
+            }
+            Assert(searched[0] == "fretonight" || searched[1] == "fretonight", "The new ones first: " + searched[0]);
+            Assert(restarted && searched.Count == searched.Distinct().Count() && titles.All(x => x.Item1 == "t6000" || searched.Contains(x.Item2 + x.Item1)), "Every title once: " + searched.Count);
+            Assert(queue.Count == 2 && new SubtitleQueue(file, () => now).Count == 2, "The two of the unread title left: " + queue.Count);
             return Task.CompletedTask;
         });
         await Test("Sous-titres : la pause d'un quota épuisé finit quand un compte ou une source change, pas au moindre réglage", () =>

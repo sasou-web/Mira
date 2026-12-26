@@ -415,7 +415,12 @@ internal static class GuestTests
             Assert(again.Code != party.Code && invites.Party(party.Code) is null && invites.ByToken("token-a") is null && invites.Guests(again.Code).Count == 0, "Old link and guests gone");
             Assert(invites.IsGuestToken("token-a"), "Their sessions still a guest's until their accounts are deleted");
             Assert(invites.Sweep().Count == GuestInvites.MaxPartyGuests + 3 && invites.Sweep().Contains(Item), "Their accounts to delete");
+            invites.Add("Mia", Guid.NewGuid().ToString("N"), "host-id", "ogsas", again.Code, "device-m");
             Assert(invites.PartyOf("host-id", "ogsas-renamed") is { HostName: "ogsas-renamed" } p && p.Code == again.Code, "A host renamed keeps the link");
+            var let = invites.Guests(again.Code);
+            Assert(let.Count > 0 && let.All(x => x.HostName == "ogsas-renamed"), "The guests already there look for their group under the new name");
+            Assert(invites.HostNamed("host-id", "ogsas") && !invites.HostNamed("host-id", "ogsas") && !invites.HostNamed("host-id", "") && invites.Guests(again.Code).All(x => x.HostName == "ogsas")
+                && invites.PartyOf("other", "Alex").HostName == "Alex", "Its own guests only, nothing without a name");
 
             // A host deleted from Jellyfin: their party and the guests it let in go; nothing goes when the accounts are unread.
             var hosts = new GuestInvites(Path.Combine(run.Root, "party-gone", "Mira.invites.json"), () => now);

@@ -338,14 +338,36 @@ public sealed partial class GuestInvites
                 _store.Parties.Add(party);
                 Save();
             }
-            else if (party.HostName != hostName)
+
+            HostNamed(hostId, hostName);
+            return party.Copy();
+        }
+    }
+
+    /// <summary>
+    /// A host's name as Jellyfin has it now. Renamed: their groups carry the new name, so their party and every guest they
+    /// already let in follow it, or those guests would no longer find the group. True when it changed anything.
+    /// </summary>
+    public bool HostNamed(string hostId, string hostName)
+    {
+        if (string.IsNullOrEmpty(hostName))
+        {
+            return false;
+        }
+
+        lock (_gate)
+        {
+            var parties = _store.Parties.Where(x => SameId(x.HostId, hostId) && x.HostName != hostName).ToList();
+            var guests = _store.Invites.Where(x => SameId(x.HostId, hostId) && x.HostName != hostName).ToList();
+            if (parties.Count + guests.Count == 0)
             {
-                // Renamed on Jellyfin: their groups carry the new name.
-                party.HostName = hostName;
-                Save();
+                return false;
             }
 
-            return party.Copy();
+            parties.ForEach(x => x.HostName = hostName);
+            guests.ForEach(x => x.HostName = hostName);
+            Save();
+            return true;
         }
     }
 
@@ -369,6 +391,7 @@ public sealed partial class GuestInvites
             var party = new GuestParty { Code = GuestRoutes.NewCode(), HostId = hostId, HostName = hostName, Created = _now() };
             _store.Parties.Add(party);
             Save();
+            HostNamed(hostId, hostName);
             return party.Copy();
         }
     }

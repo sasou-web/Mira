@@ -35,6 +35,18 @@ internal static class GuestAccounts
         return status == (int)HttpStatusCode.NotFound;
     }
 
+    /// <summary>The name an account has now, with the plugin's key; null when Jellyfin does not say.</summary>
+    public static async Task<string?> NameAsync(HttpClient client, IEnumerable<string> roots, string key, string userId, CancellationToken cancellationToken)
+    {
+        if (!GuestRoutes.IsId(userId))
+        {
+            return null;
+        }
+
+        var (status, text) = await JellyfinLoopback.CallAsync(client, roots, HttpMethod.Get, $"Users/{userId}", WithKey(key), null, cancellationToken, TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        return status == (int)HttpStatusCode.OK ? Text(Parse(text)?["Name"]) : null;
+    }
+
     /// <summary>The person's own session, as this request carried it: what the plugin's calls to Jellyfin for them use.</summary>
     public static IReadOnlyList<(string, string)> SessionOf(HttpRequest request)
     {
