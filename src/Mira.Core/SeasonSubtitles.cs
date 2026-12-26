@@ -17,49 +17,82 @@ public static class SeasonSubtitles
 {
     /// <summary>Most files a pack is read for: more is no season's subtitles.</summary>
     public const int MaxFiles = 400;
-    private static readonly Regex SeasonEpisode = new(@"(?<![a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,4})(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex Crossed = new(@"(?<![a-z0-9])(\d{1,2})x(\d{2,4})(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex EpisodeTag = new(@"(?<![a-z0-9])(?:e|ep|episode|épisode)[ ._-]?(\d{1,4})(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex Dashed = new(@"\s-\s(\d{1,4})(?:v\d)?(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex Bare = new(@"(?<![a-z0-9])(?<!\d\.)(\d{1,4})(?:v\d)?(?![0-9]|p\b|bit|x|\.\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    // [0-9], never \d: it takes every alphabet's digits, which int.Parse refuses.
+    private static readonly Regex SeasonEpisode = new(@"(?<![a-z0-9])s([0-9]{1,2})[ ._-]?e([0-9]{1,4})(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex Crossed = new(@"(?<![a-z0-9])([0-9]{1,2})x([0-9]{2,4})(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex EpisodeTag = new(@"(?<![a-z0-9])(?:e|ep|episode|épisode)[ ._-]?([0-9]{1,4})(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex Dashed = new(@"\s-\s([0-9]{1,4})(?:v[0-9])?(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex Bare = new(@"(?<![a-z0-9])(?<![0-9]\.)([0-9]{1,4})(?:v[0-9])?(?![0-9]|p\b|bit|x|\.[0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    // « Season 2 », « 2nd Season », « Saison 2 »: the season's own number, never the episode's.
+    private static readonly Regex SeasonWord = new(@"(?<![a-z0-9])(?:(?:season|saison)[ ._-]*[0-9]{1,2}(?![0-9])|[0-9]{1,2}(?:st|nd|rd|th|er|re|ere|ère|e|eme|ème)[ ._-]+(?:season|saison)(?![a-z]))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex Digits = new("[0-9]+", RegexOptions.CultureInvariant);
     private static readonly Regex Bracketed = new(@"\[[^\]]*\]|\([^)]*\)", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// The season and episode a file's name gives: « S10E03 » or « 10x03 » (season and episode), else « E03 », « Ep 3 »,
-    /// else « - 03 », else the first number standing alone outside brackets that is no year, resolution or codec (« Show - 03 [1080p] »).
-    /// Null when it gives none.
+    /// else « - 03 », else the first number standing alone outside brackets that is no season (« 2nd Season »), year,
+    /// resolution or codec (« Show - 03 [1080p] »). Null when it gives none.
     /// </summary>
     public static (int? Season, int Episode)? Number(string fileName)
     {
-        var name = Path.GetFileNameWithoutExtension(fileName);
+        var name = Stem(fileName);
+        if (Tagged(name) is { } tagged) return tagged;
+        if (Dashed.Match(name) is { Success: true } d && int.Parse(d.Groups[1].Value) is > 0 and < 1900 and var dashed) return (null, dashed);
+        return Alone(name).Select(x => ((int?, int)?)(null, x.Value)).FirstOrDefault();
+    }
+    /// <summary>
+    /// The same for files chosen together: without « S10E03 » or « E03 », the episode is the number that changes from one
+    /// name to the next, not the one of the title (« Show 2 01 », « Show 2 02 »: twelve files all went on episode 2). The
+    /// most varied of them when several do (« Show 1 01 »… « Show 2 12 »), else the name read alone (<see cref="Number"/>).
+    /// </summary>
+    public static IReadOnlyList<(int? Season, int Episode)?> Numbers(IReadOnlyList<string> fileNames)
+    {
+        var read = fileNames.Select(x => Stem(x) is var name && Tagged(name) is null ? Alone(name).ToList() : []).ToList();
+        var values = read.SelectMany(x => x).GroupBy(x => x.Before, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Value).Distinct().Count(), StringComparer.OrdinalIgnoreCase);
+        return fileNames.Select((name, i) => read[i].Where(x => values[x.Before] > 1).ToList() is { Count: > 0 } changing
+            ? (null, changing.MaxBy(x => values[x.Before]).Value) : Number(name)).ToList();
+    }
+    private static string Stem(string fileName) => string.Concat(Path.GetFileNameWithoutExtension(fileName).Select(c => c is >= '０' and <= '９' ? (char)(c - '０' + '0') : c));
+    private static (int? Season, int Episode)? Tagged(string name)
+    {
         if (SeasonEpisode.Match(name) is { Success: true } se) return (int.Parse(se.Groups[1].Value), int.Parse(se.Groups[2].Value));
         if (Crossed.Match(name) is { Success: true } x) return (int.Parse(x.Groups[1].Value), int.Parse(x.Groups[2].Value));
-        if (EpisodeTag.Match(name) is { Success: true } e) return (null, int.Parse(e.Groups[1].Value));
-        if (Dashed.Match(name) is { Success: true } d && int.Parse(d.Groups[1].Value) is > 0 and < 1900 and var dashed) return (null, dashed);
-        foreach (Match m in Bare.Matches(Bracketed.Replace(name, " ")))
+        return EpisodeTag.Match(name) is { Success: true } e ? (null, int.Parse(e.Groups[1].Value)) : null;
+    }
+    /// <summary>The numbers standing alone in a name, each with the text before it (its own numbers as « # »): the same place in another file's name.</summary>
+    private static IEnumerable<(string Before, int Value)> Alone(string name)
+    {
+        var text = SeasonWord.Replace(Bracketed.Replace(name, " "), " ");
+        foreach (Match m in Bare.Matches(text))
         {
             var n = int.Parse(m.Groups[1].Value);
             if (n is >= 1900 and <= 2099 || n is 264 or 265 or 480 or 576 or 720 or 1080 or 2160 || n == 0) continue;
-            return (null, n);
+            yield return (Digits.Replace(text[..m.Index], "#"), n);
         }
-        return null;
     }
 
     /// <summary>
-    /// Each file on its episode of <paramref name="season"/>: by its episode number, else (a number past the season's)
+    /// Each file on its episode of <paramref name="season"/>: by its episode number (<see cref="Numbers"/>), else (a number past the season's)
     /// counted from the start of the series, <paramref name="before"/> being the episodes of the seasons before it. A
     /// file that names another season, or no episode of this one, is left without one.
     /// </summary>
-    public static IReadOnlyList<PackMatch> Match(IEnumerable<PackFile> files, IReadOnlyList<MediaItem> episodes, int season, int before, string? preferences) =>
-        files.Select(file =>
+    public static IReadOnlyList<PackMatch> Match(IEnumerable<PackFile> files, IReadOnlyList<MediaItem> episodes, int season, int before, string? preferences)
+    {
+        var chosen = files.ToList(); var numbers = Numbers([.. chosen.Select(x => x.Name)]);
+        return chosen.Select((file, i) =>
         {
             var guess = JellyfinSubtitles.Guess(file.Name, preferences)!.Value;
             MediaItem? episode = null;
-            if (Number(file.Name) is { } number && (number.Season is null || number.Season == season))
+            if (numbers[i] is { } number && (number.Season is null || number.Season == season))
                 episode = episodes.FirstOrDefault(x => x.IndexNumber == number.Episode)
                     ?? (before > 0 && number.Episode > before ? episodes.FirstOrDefault(x => x.IndexNumber == number.Episode - before) : null);
             return new PackMatch(file, episode, guess);
         }).OrderBy(x => x.Episode is null).ThenBy(x => x.Episode?.IndexNumber).ThenBy(x => x.File.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+    /// <summary>Two files of the same language and kind on one episode: a name Mira read wrong, or a file too many.</summary>
+    public static bool Doubled(IEnumerable<PackMatch> matches) =>
+        matches.Where(x => x.Episode is not null).GroupBy(x => (x.Episode!.Id, x.Guess.Language, x.Guess.Forced, x.Guess.HearingImpaired)).Any(g => g.Count() > 1);
 
     /// <summary>
     /// The subtitle files among those chosen: each file of a format Jellyfin keeps, and each such entry of a .zip
@@ -108,11 +141,13 @@ public static class SeasonSubtitles
     /// <summary>The languages of the files sent, by name (« French »), for the lead line.</summary>
     public static string Languages(IEnumerable<PackMatch> matches) =>
         string.Join(", ", matches.Select(x => PlayerText.Language(x.Guess.Language) ?? x.Guess.Language).Distinct());
-    /// <summary>« 6 of 7 files match an episode · French ».</summary>
+    /// <summary>« 6 of 7 files match an episode · French »; never « each on its episode » when two share one (<see cref="Doubled"/>).</summary>
     public static string Lead(IReadOnlyList<PackMatch> matches)
     {
         var matched = matches.Count(x => x.Episode is not null);
-        var said = matched == matches.Count
+        var said = Doubled(matches)
+            ? L($"{Count(matches.Count, "fichier", "fichiers", "file", "files")}, dont plusieurs pour le même épisode : vérifie la liste", $"{Count(matches.Count, "fichier", "fichiers", "file", "files")}, several for the same episode: check the list")
+            : matched == matches.Count
             ? L($"{Count(matches.Count, "fichier", "fichiers", "file", "files")}, chacun sur son épisode", $"{Count(matches.Count, "fichier", "fichiers", "file", "files")}, each on its episode")
             : matched == 0 ? L("Aucun nom ne donne un épisode de cette saison : choisis-le pour chaque fichier", "No name gives an episode of this season: choose one for each file")
             : L($"{matched} fichiers sur {matches.Count} correspondent à un épisode", $"{matched} of {matches.Count} files match an episode");

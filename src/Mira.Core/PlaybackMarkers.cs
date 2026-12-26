@@ -43,6 +43,9 @@ public static class PlaybackMarkers
     private static readonly Regex IntroWord = new(@"\b(intro|introduction)\b", Options);
     // The cold open, before the opening: part of the story, never skipped (« Avant-générique », « Pre-OP », « Prologue »).
     private static readonly Regex ColdOpen = new(@"\b(cold open|prologue|avant generique|(pre|before|avant)\s*(l.|le\s+|the\s+)?(opening|op|intro|generique))\b", Options);
+    // After the credits, or in the middle of them: a scene of its own (« Post-Credits Scene », « Post-ED », « After the Credits »,
+    // « Scène post-générique »), never a passage: the next episode would start before it. « Post-OP » is the story too.
+    private static readonly Regex AfterCredits = new(@"\b(stinger|(post|after|mid|apres)\s*(l.|le\s+|the\s+)?(end\s+)?(credits?|ending|outro|ed\s?\d{0,2}|opening|op\s?\d{0,2}|intro|generique))\b", Options);
     private static readonly Regex Outro = new(@"\b(ending|outro|credits|end credits|ed\s?\d{0,2}|generique (de )?fin)\b", Options);
     private static readonly Regex Generic = new(@"\bgenerique\b", Options);
 
@@ -88,7 +91,7 @@ public static class PlaybackMarkers
         var text = Plain(title);
         if (Recap.IsMatch(text)) return SkipKind.Recap;
         if (Preview.IsMatch(text)) return SkipKind.Preview;
-        if (ColdOpen.IsMatch(text)) return null;
+        if (ColdOpen.IsMatch(text) || AfterCredits.IsMatch(text)) return null;
         if (Opening.IsMatch(text) || IntroWord.IsMatch(text)) return SkipKind.Intro;
         if (Outro.IsMatch(text)) return SkipKind.Outro;
         // A bare "Générique" is the opening near the start and the credits near the end.

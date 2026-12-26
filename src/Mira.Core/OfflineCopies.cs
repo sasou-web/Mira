@@ -136,10 +136,26 @@ public static class OfflineCopies
         System.IO.File.WriteAllText(temporary, JsonSerializer.Serialize(copy, Options));
         System.IO.File.Move(temporary, path, overwrite: true);
     }
-    /// <summary>Removes a copy and its folder. False when a file is still in use (playing).</summary>
-    public static bool Delete(OfflineCopy copy)
+    /// <summary>
+    /// Removes a copy and its folder. False when a file is still in use (playing, or open in another program): the copy then
+    /// still reads (<see cref="Read"/>), to be listed and removed later.
+    /// </summary>
+    public static bool Delete(OfflineCopy copy) => DeleteTitle(copy.Folder, copy.VideoPaths);
+    /// <summary>
+    /// The videos first, the manifests last: a video that will not go keeps its manifest. Without it, its gigabytes stayed
+    /// on the disk with nothing left in Mira to say so, nor to remove them (B4-5).
+    /// </summary>
+    private static bool DeleteTitle(string folder, IEnumerable<string> videos)
     {
-        try { if (Directory.Exists(copy.Folder)) Directory.Delete(copy.Folder, recursive: true); return true; }
+        try
+        {
+            if (!Directory.Exists(folder)) return true;
+            // System.IO.File.Delete says nothing of a file that isn't there, but throws for a folder that isn't.
+            foreach (var video in videos) if (System.IO.File.Exists(video)) System.IO.File.Delete(video);
+            foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Where(x => Path.GetFileName(x) != Manifest).ToList()) System.IO.File.Delete(file);
+            Directory.Delete(folder, recursive: true);
+            return true;
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
     /// <summary>Every copy of an account, as its other data on sign-out (<see cref="AccountData"/>). False when one stayed.</summary>
@@ -149,7 +165,13 @@ public static class OfflineCopies
         foreach (var root in roots.Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var folder = AccountFolder(root, connection);
-            try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+            try
+            {
+                if (!Directory.Exists(folder)) continue;
+                var stayed = false;
+                foreach (var title in Directory.EnumerateDirectories(folder).ToList()) stayed |= !DeleteTitle(title, Read(title)?.VideoPaths ?? []);
+                if (stayed) erased = false; else Directory.Delete(folder, recursive: true);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { erased = false; }
         }
         return erased;

@@ -88,6 +88,22 @@ internal static partial class WatchNowTests
                 .Append(new LinkFile(9, "Arcane.S02/Arcane.S02E04.fr.srt", 40_000)).ToList();
             Assert(WatchNow.FileOf(pack, 2, 4) == 3, "E04");
             Assert(WatchNow.FileOf(pack, 2, 12) is null, "An episode the pack hasn't");
+            // Files with only a number, or two episodes in one: read as they are placed (A1-5: « No video to play in this link »).
+            static List<LinkFile> Named(params string[] paths) => [.. paths.Select((p, i) => new LinkFile(i, p, 900 * Mb))];
+            foreach (var (files, name) in new (List<LinkFile>, string?)[]
+            {
+                (Named("Show Season 2/01 - One.mkv", "Show Season 2/02 - Two.mkv", "Show Season 2/03 - Three.mkv"), null),
+                (Named("Show Season 2\\01 - One.mkv", "Show Season 2\\02 - Two.mkv", "Show Season 2\\03 - Three.mkv"), "Show Season 2"),
+                (Named("Show Season 2/Episode 1.mkv", "Show Season 2/Episode 2.mkv", "Show Season 2/Episode 3.mkv"), null),
+                (Named("Show.S02.1080p/E01.mkv", "Show.S02.1080p/E02.mkv"), "Show.S02.1080p"),
+                (Named("Show S02/show.201.mkv", "Show S02/show.202.mkv", "Show S02/show.203.mkv"), null),
+                (Named("Show.S02/Show.S02E03.mkv", "Show.S02/Show.S02E01E02.mkv"), null),
+                (Named("Complete/Season 1/01 - A.mkv", "Complete/Season 2/02 - B.mkv", "Complete/Season 1/02 - C.mkv"), "Show Complete Series")
+            })
+            {
+                Assert(WatchNow.FileOf(files, 2, 2, name) == 1, $"« {files[1].Path} », E02: {WatchNow.FileOf(files, 2, 2, name)}");
+                Assert(WatchNow.FileOf(files, 2, 9, name) is null && WatchNow.FileOf(files, 3, 2, name) is null, $"« {files[1].Path} »: neither E09 nor season 3");
+            }
             var film = new List<LinkFile> { new(0, "Film.2001/Sample/sample.mkv", 30 * Mb), new(1, "Film.2001/Film.2001.1080p.mkv", 8000 * Mb), new(2, "Film.2001/Film.2001-sample.mkv", 40 * Mb), new(3, "Film.2001/readme.txt", 10) };
             Assert(WatchNow.FileOf(film, null, null) == 1, "The film, not the samples");
             Assert(WatchNow.FileOf([new(0, "notes.txt", 10)], null, null) is null, "No video");

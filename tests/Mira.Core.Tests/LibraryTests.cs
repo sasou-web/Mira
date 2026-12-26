@@ -2648,7 +2648,20 @@ internal static class LibraryTests
             Assert(OfflineCopies.SizeText(850L << 20) == "850 Mo" && OfflineCopies.SizeText((long)(4.2 * (1L << 30))) == "4,2 Go" && OfflineCopies.SizeText(12L << 30) == "12 Go", "Sizes");
             Assert(OfflineCopies.Extension(new MediaSource { Container = "mov,mp4,m4a" }) == "mov" && OfflineCopies.Extension(new MediaSource { Path = "/x/a.WEBM" }) == "webm" && OfflineCopies.Extension(new MediaSource { Path = "/x/a.b/c", Container = "../x" }) == "mkv", "Extension");
             Assert(OfflineCopies.SubtitleExtension("ass") == "ass" && OfflineCopies.SubtitleExtension("PGSSUB") == "srt" && OfflineCopies.SubtitleExtension("webvtt") == "vtt", "Subtitle formats");
-            Assert(OfflineCopies.Erase([root, other], connection) && OfflineCopies.List([root, other], connection).Count == 0, "Erased with the account");
+            // Its video open in a program that does not let it go (Windows only: elsewhere an open file can be deleted): the copy
+            // stays whole and still reads, to be removed later. Its manifest went without it, and its gigabytes stayed (B4-5).
+            if (OperatingSystem.IsWindows())
+            {
+                var held = OfflineCopies.Plan(other, connection, film with { Id = "held" }, source, DateTimeOffset.UnixEpoch);
+                File.WriteAllBytes(held.VideoPath, new byte[10]); File.WriteAllText(Path.Combine(held.Folder, "subtitle-2.srt"), "x");
+                using (File.Open(held.VideoPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    Assert(!OfflineCopies.Delete(held) && OfflineCopies.Read(held.Folder) is not null && File.Exists(Path.Combine(held.Folder, "subtitle-2.srt")), "Held: no longer listed, or part of it gone");
+                    Assert(!OfflineCopies.Erase([root, other], connection) && OfflineCopies.List([root, other], connection).Single().Item.Id == "held", "Erased with the account, but for the one held");
+                }
+                Assert(OfflineCopies.Delete(held) && !Directory.Exists(held.Folder), "Let go: removed");
+            }
+            Assert(OfflineCopies.Erase([root, other], connection) && OfflineCopies.List([root, other], connection).Count == 0 && !Directory.Exists(OfflineCopies.AccountFolder(root, connection)), "Erased with the account");
         });
         await Test("Place libre : celle du disque du dossier lui-même, disque monté dans un dossier compris (« /Volumes/Disque », lecteur monté dans C:\\…), jamais celle de la racine du chemin", () =>
         {

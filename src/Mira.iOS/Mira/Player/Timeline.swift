@@ -112,6 +112,8 @@ enum Timeline {
     private static let introWord = "intro|introduction"
     // The cold open, before the opening: part of the story, never skipped (« Avant-générique », « Pre-OP », « Prologue »).
     private static let coldOpen = "cold open|prologue|avant generique|(?:pre|before|avant)\\s*(?:l[^\\n]|le\\s+|the\\s+)?(?:opening|op|intro|generique)"
+    // After the credits, or in the middle of them: a scene of its own, never a passage (« Post-Credits Scene », « Post-ED »).
+    private static let afterCredits = "stinger|(?:post|after|mid|apres)\\s*(?:l[^\\n]|le\\s+|the\\s+)?(?:end\\s+)?(?:credits?|ending|outro|ed\\s?\\p{Nd}{0,2}|opening|op\\s?\\p{Nd}{0,2}|intro|generique)"
     private static let outro = "ending|outro|credits|end credits|ed\\s?\\p{Nd}{0,2}|generique (?:de )?fin"
     private static let generic = "generique"
 
@@ -132,7 +134,7 @@ enum Timeline {
         let text = plain(title)
         if finds(recap, text) { return "Recap" }
         if finds(preview, text) { return "Preview" }
-        if finds(coldOpen, text) { return nil }
+        if finds(coldOpen, text) || finds(afterCredits, text) { return nil }
         if finds(opening, text) || finds(introWord, text) { return "Intro" }
         if finds(outro, text) { return "Outro" }
         if finds(generic, text) { return duration > 0 && start > duration / 2 ? "Outro" : "Intro" }

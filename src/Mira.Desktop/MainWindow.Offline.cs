@@ -162,6 +162,7 @@ public partial class MainWindow
     private async Task ForgetOfflineAsync(IReadOnlyList<OfflineCopy> copies)
     {
         if (_playing && copies.Any(x => x.VideoPaths.Contains(_playLocation))) { SetNotice(L("Ferme le lecteur avant de retirer de ce PC le titre qu’il lit.", "Close the player before removing the title it’s playing from this PC.")); return; }
+        var client = _client;
         foreach (var copy in copies) _offline.Remove(copy);
         if (_offlineProgress is { } running && copies.Any(x => x.Item.Id == running.Id))
         {
@@ -181,7 +182,16 @@ public partial class MainWindow
             }
             return stayed;
         });
-        if (left.Count > 0) SetNotice(L("Un fichier gardé sur ce PC est encore utilisé par un autre programme : Mira n’a pas pu le retirer. Réessaie après l’avoir fermé.", "A file kept on this PC is still in use by another program: Mira couldn’t remove it. Try again once it’s closed."));
+        if (left.Count > 0)
+        {
+            // What stayed is still on the disk: back in the list, to be removed later (only in this account's).
+            if (ReferenceEquals(client, _client))
+            {
+                _offline = [.. _offline.Concat(left.Where(x => CopyOf(x.Item.Id) is null && OfflineCopies.Read(x.Folder) is not null)).OrderByDescending(x => x.Added)];
+                OfflineChanged();
+            }
+            SetNotice(L("Un fichier gardé sur ce PC est encore utilisé par un autre programme : Mira n’a pas pu le retirer. Réessaie après l’avoir fermé.", "A file kept on this PC is still in use by another program: Mira couldn’t remove it. Try again once it’s closed."));
+        }
         PumpOffline();
     }
 

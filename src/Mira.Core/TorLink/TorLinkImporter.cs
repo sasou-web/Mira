@@ -528,6 +528,9 @@ public sealed class TorLinkImporter
             var result = await MediaImporter.ExecuteAsync(plan, ImportMode.Move, ct, ExtrasBatches.Size);
             var moved = result.Placed.Select(x => x.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var stayed = entry.Files.Where(f => !moved.Contains(f.Destination)).ToList();
+            // Stopped halfway, Jellyfin's files wait for the rest: choosing the same kind again finishes the move.
+            if (!result.Canceled) TitleFiles.Follow([.. result.Placed.Where(x => ReleaseName.IsVideo(x.Source)).Select(x => (x.Source, x.Destination))],
+                [libraries.Movies, libraries.Series, libraries.Anime, entry.LibraryRoot], (entry.Kind == MediaKind.Movie) == (kind == MediaKind.Movie), stayed.Select(f => f.Destination));
             MediaImporter.PruneEmptyFolders(entry.Files.Select(f => Path.GetDirectoryName(f.Destination)), [libraries.Movies, libraries.Series, libraries.Anime, entry.LibraryRoot]);
             // Moving Mira's own link or copy does not change how the file first arrived. Interrupted by closing Mira:
             // every file stays tracked where it now is, and choosing the same kind again finishes the move.

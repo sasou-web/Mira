@@ -489,7 +489,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
                 else session.Refresh();
                 return;
             }
-            var chosen = WatchNow.FileOf(layout.Select(x => new LinkFile(x.Index, x.Path, x.Size)).ToList(), session.Work.Season, session.Work.Episode);
+            var chosen = WatchNow.FileOf(layout.Select(x => new LinkFile(x.Index, x.Path, x.Size)).ToList(), session.Work.Season, session.Work.Episode, torrent.Name);
             if (chosen is not { } index || layout.FirstOrDefault(x => x.Index == index) is not { } file)
             {
                 await LeaveAsync(qb, session, keep: false, ct);

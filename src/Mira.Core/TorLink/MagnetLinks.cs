@@ -48,14 +48,15 @@ public static class MagnetLinks
 
     /// <summary>
     /// What <paramref name="files"/> hold, as Mira will place them: episodes by their numbers (with the subtitles that go with
-    /// each), or films. A sample, a file of another kind and an extra are never part of what is proposed.
+    /// each), or films. A sample, a file of another kind and an extra are never part of what is proposed. <paramref name="hint"/>:
+    /// what was asked for, when it is known.
     /// </summary>
-    public static LinkContents Read(string name, IReadOnlyList<LinkFile> files)
+    public static LinkContents Read(string name, IReadOnlyList<LinkFile> files, MediaKind? hint = null)
     {
         // Libraries that are nowhere: the plan only names files, it never looks at a folder that would exist.
         var nowhere = Path.Combine(Path.GetTempPath(), "mira-nowhere-" + Guid.NewGuid().ToString("N"));
         var sources = files.Select(f => new SourceFile("#" + f.Index.ToString(CultureInfo.InvariantCulture), f.Path, Math.Max(0, f.Size))).ToList();
-        var plan = MediaPlanner.Plan(name, null, sources, new MediaLibraries(Path.Combine(nowhere, "M"), Path.Combine(nowhere, "S"), Path.Combine(nowhere, "A")));
+        var plan = MediaPlanner.Plan(name, null, sources, new MediaLibraries(Path.Combine(nowhere, "M"), Path.Combine(nowhere, "S"), Path.Combine(nowhere, "A")), hint: hint);
         var total = files.Sum(f => Math.Max(0, f.Size));
         var sizes = files.ToDictionary(f => f.Index, f => Math.Max(0, f.Size));
         var samples = files.Any(f => ReleaseName.IsVideo(f.Path) && ReleaseName.IsSample(f.Path));

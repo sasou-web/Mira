@@ -39,6 +39,21 @@
     ["Avant l’opening", null],
     ["Cold Open", null],
     ["Prologue", null],
+    ["Post-Credits Scene", null],
+    ["Post Credit Scene", null],
+    ["Postcredits", null],
+    ["Mid-Credits Scene", null],
+    ["After the Credits", null],
+    ["After Credits", null],
+    ["Post-ED", null],
+    ["After ED1", null],
+    ["Post-OP", null],
+    ["Scène post-générique", null],
+    ["Après le générique", null],
+    ["Après l’ending", null],
+    ["Stinger", null],
+    ["Post-Credits Preview", "Preview"],
+    ["Mid", null],
     ["Partie A", null],
     ["Part B", null],
     ["Chapitre 4", null],
@@ -140,6 +155,18 @@
       "duration": 1420,
       "chapters": [[0, "Intro"], [90, "Part A"], [600, "OP"], [610, "Part B"]],
       "passages": [["Intro", 0, 90]]
+    },
+    {
+      "about": "A scene after the credits, by its name: only the credits are a passage, and the next episode waits for the scene.",
+      "duration": 2600,
+      "chapters": [[0, "Part 1"], [1200, "Part 2"], [2400, "End Credits"], [2520, "Post-Credits Scene"]],
+      "passages": [["Outro", 2400, 2520]]
+    },
+    {
+      "about": "The same with « ED » and « Post-ED ».",
+      "duration": 1440,
+      "chapters": [[0, "OP"], [90, "Part A"], [1290, "ED"], [1380, "Post-ED"]],
+      "passages": [["Intro", 0, 90], ["Outro", 1290, 1380]]
     },
     {
       "about": "A short « Opening » at the start stays the opening.",
