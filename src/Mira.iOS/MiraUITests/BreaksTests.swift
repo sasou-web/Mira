@@ -2,8 +2,9 @@ import XCTest
 
 /// What happens around a playback that does not go straight on: Jellyfin away for a moment (alone, paused meanwhile, or
 /// in a group), « Are you still watching? » answered from the reduced player, a group or a party left for another or for
-/// good, a link Mira cannot open. An extension of MiraUITests, so that testTailscale stays the last test.
-extension MiraUITests {
+/// good, a link Mira cannot open. ios.yml runs them in the `recette` job, after RecetteTests: the build's own tests already
+/// take most of its time.
+final class BreaksTests: MiraUITestCase {
     static let spriteFright = "b8c7d0e9f2a31b4c5d6e7f8a9b0c1d2e"
 
     /// Jellyfin away while a film plays; paused meanwhile in the reduced player: back, the film waits paused where it was,
@@ -17,7 +18,7 @@ extension MiraUITests {
         // The stand-in's clip runs out after 10 s of a film of 10 min: a cut, and Jellyfin asked does not answer.
         mock("/Mock/Down")
         XCTAssertTrue(app.descendants(matching: .any)["player.waiting"].waitForExistence(timeout: 45), "Jellyfin away, the player does not say it waits")
-        capture("71-break")
+        capture("B1-break")
         let minimize = app.buttons["player.minimize"]
         XCTAssertTrue(reveal(minimize, app), "The player shows no Reduce button")
         minimize.tap()
@@ -37,7 +38,7 @@ extension MiraUITests {
         XCTAssertTrue(reveal(big, app), "The player did not come back")
         let left = try XCTUnwrap(seconds(app), "The timeline says no time")
         XCTAssertEqual(left, 10, accuracy: 3, "The film is not where Jellyfin left it")
-        capture("71b-break-over")
+        capture("B1-break-over")
         big.tap()
         XCTAssertTrue(waitFor({ (seconds(app) ?? 0) > left + 2 }, timeout: 30), "The film does not go on at Play")
         closePlayer(app)
@@ -64,7 +65,7 @@ extension MiraUITests {
                       "Back in the group, the film does not play on: \(big.exists ? big.label : "no Play") at \(seconds(app) ?? -1) s. \(lastAsked())")
         let at = seconds(app) ?? 0
         XCTAssertTrue(waitFor({ (seconds(app) ?? 0) > at + 2 }, timeout: 15), "Said to be playing, the film stands still at \(at) s")
-        capture("72-break-group")
+        capture("B2-break-group")
         closePlayer(app)
         leaveGroup(app)
     }
@@ -77,17 +78,19 @@ extension MiraUITests {
         openFilm(app, "Sprite Fright, 2021")
         makeGroup(app)
         mock("/Mock/OtherGroup")
-        app.open(URL(string: "mira://ensemble/0a1b2c3d4e5f60718293a4b5c6d7e8f9?server="
+        let joins = syncs("Join").count
+        openLink(app, URL(string: "mira://ensemble/0a1b2c3d4e5f60718293a4b5c6d7e8f9?server="
             + "http://\(Self.server)".addingPercentEncoding(withAllowedCharacters: .alphanumerics)! + "&hote=Alex")!)
         let button = app.buttons["tab.group"]
         let alex = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'group.person' AND label BEGINSWITH 'Alex'")).firstMatch
+        XCTAssertTrue(waitFor({ syncs("Join").count > joins }, timeout: 15), "The link asked for no group. \(shown(app))")
         // Past the 6 s it waits for Jellyfin's word, then said out of both.
         Thread.sleep(forTimeInterval: 8)
         XCTAssertTrue(button.waitForExistence(timeout: 5), "The link left Mira in no group. \(lastAsked())")
         button.tap()
         XCTAssertTrue(alex.waitForExistence(timeout: 10), "The link did not join Alex's group. \(shown(app, ["Other", "Button"]))")
         settle()
-        capture("73-other-group")
+        capture("B3-other-group")
         app.buttons["group.leave"].tap()
         XCTAssertTrue(button.waitForNonExistence(timeout: 15), "Leaving Alex's group did not take the button away")
     }
@@ -104,7 +107,7 @@ extension MiraUITests {
         let message = app.descendants(matching: .any)["login.message"]
         XCTAssertTrue(message.waitForExistence(timeout: 10), "A link that opens nothing says nothing on the sign-in screen")
         XCTAssertTrue(message.label.contains("can’t open this link"), "Not said: \(message.label)")
-        capture("74-bad-link")
+        capture("B4-bad-link")
         app.open(URL(string: "mira://party/samsam-party-link-0001?server=" + "http://\(Self.server)".addingPercentEncoding(withAllowedCharacters: .alphanumerics)!)!)
         let name = app.textFields["party.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 15), "The party's screen did not open")
@@ -121,7 +124,7 @@ extension MiraUITests {
         options.tap()
         let leave = app.buttons["Leave the group"]
         XCTAssertTrue(leave.waitForExistence(timeout: 5), "The player's options have no Leave the group")
-        capture("75-party-player")
+        capture("B4-party-player")
         leave.tap()
         XCTAssertTrue(app.textFields["login.address"].waitForExistence(timeout: 15), "Leaving the group from the player did not leave the party. \(lastAsked())")
         XCTAssertTrue(waitFor({ syncs("GuestLogout").count > logouts }, timeout: 10), "The guest's session was not ended")
@@ -161,10 +164,9 @@ extension MiraUITests {
         Thread.sleep(forTimeInterval: 5)
         XCTAssertEqual(reports("/Start", item: ids[2]), starts[2], "After three episodes with nothing touched, the next one did not wait")
         XCTAssertTrue(waitForLabel(play, "Play", timeout: 5), "The reduced player does not offer to play on: \(play.label)")
-        capture("76-still-watching-reduced")
+        capture("B5-still-watching-reduced")
         play.tap()
         XCTAssertTrue(waitForReport("/Start", item: ids[2], timeout: 20, after: starts[2]), "Play did not start the next episode. \(lastAsked())")
-        app.buttons["mini.close"].tap()
     }
 
     /// A title removed from Jellyfin since its card was drawn: its page says so, with nothing to ask again.
@@ -179,7 +181,7 @@ extension MiraUITests {
         XCTAssertTrue(app.staticTexts["This title is no longer on Jellyfin"].waitForExistence(timeout: 20), "A title removed from Jellyfin is not said. \(shown(app, ["StaticText"]))")
         XCTAssertFalse(app.buttons["Try again"].exists, "A title removed from Jellyfin can be asked again")
         settle()
-        capture("77-removed-title")
+        capture("B6-removed-title")
     }
 
     // MARK: Helpers
@@ -200,6 +202,16 @@ extension MiraUITests {
         XCTAssertTrue(card.waitForExistence(timeout: 15), "No card for \(name)")
         tapCard(app, card)
         XCTAssertTrue(app.buttons["title.play"].waitForExistence(timeout: 10), "\(name)'s page has no Play")
+    }
+
+    /// A link touched in another app while Mira runs: XCUIApplication.open starts Mira again, out of its group and its
+    /// account. iOS may ask first whether to open it in Mira.
+    @MainActor
+    private func openLink(_ app: XCUIApplication, _ link: URL) {
+        XCUIDevice.shared.system.open(link)
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        if ask.waitForExistence(timeout: 5) { ask.tap() }
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), "The link did not bring Mira back")
     }
 
     /// Play on the title's page, until Jellyfin hears of it, the player sideways.
