@@ -32,11 +32,15 @@ struct HomeMembership: Codable, Sendable, Hashable {
     /// address when one of the two has no id. Another home starts afresh (HomeMembership.WithChoicesOf of Core).
     func withChoices(of before: HomeMembership?) -> HomeMembership {
         guard let before else { return self }
-        let sameHome = if let id = serverId, let known = before.serverId { HomeLink.plain(id) == HomeLink.plain(known) } else { WayPlan.same(server, before.server) }
-        guard sameHome else { return self }
+        guard isAt(before.server, id: before.serverId) else { return self }
         var home = self
         home.askEveryOpening = before.askEveryOpening
         return home
+    }
+
+    /// Whether this home is that Jellyfin's: the same id, the same address when one of the two has no id.
+    func isAt(_ address: URL, id: String?) -> Bool {
+        if let id, let known = serverId { HomeLink.plain(id) == HomeLink.plain(known) } else { WayPlan.same(address, server) }
     }
 }
 

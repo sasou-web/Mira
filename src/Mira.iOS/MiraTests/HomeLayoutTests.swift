@@ -50,4 +50,20 @@ struct HomeLayoutTests {
             #expect(HomeLayout.seeAll(key, received: Int(received), shown: Int(shown)) == expected, "\(key) \(received) of \(shown)")
         }
     }
+
+    /// As Core's « Accueil à ta main »: Jellyfin has not answered, so Settings shows the built-in rows alone.
+    @Test("Une rangée déplacée ou montrée pendant que Jellyfin se tait : celles des bibliothèques restent")
+    func unread() {
+        let saved = "continue,latest,favorites,library:L1,collections,-library:L2"
+        let shown = HomeLayout.show(saved, libraries: [], key: HomeLayout.favoritesKey, shown: false)
+        #expect(HomeLayout.keepUnread(shown, saved: saved, libraries: []) == "continue,latest,-favorites,collections,library:L1,-library:L2")
+        let moved = HomeLayout.move(saved, libraries: [], key: HomeLayout.collectionsKey, step: -1)
+        #expect(HomeLayout.keepUnread(moved, saved: saved, libraries: []) == "continue,latest,collections,favorites,library:L1,-library:L2")
+        // Music alone is no answer about films: kept too. Once Jellyfin gives a library, a row gone with its own goes.
+        #expect(HomeLayout.keepUnread(shown, saved: saved, libraries: [HomeLibrary(id: "M", name: "Music", collectionType: "music")]).contains("library:L1"))
+        let known = [HomeLibrary(id: "L1", name: "Films", collectionType: "movies")]
+        #expect(HomeLayout.keepUnread(HomeLayout.show(saved, libraries: known, key: HomeLayout.favoritesKey, shown: false), saved: saved, libraries: known)
+            == "continue,latest,-favorites,library:L1,collections")
+        #expect(HomeLayout.keepUnread("continue,latest", saved: "", libraries: []) == "continue,latest")
+    }
 }

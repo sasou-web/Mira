@@ -89,6 +89,8 @@ final class PlayerSession: NSObject {
     private var restoring = false
     /// Reduced to the bar over the tabs: the player left the screen, the title goes on.
     private(set) var minimized = false
+    /// Over Mira's pages: neither reduced nor in Picture in Picture.
+    var coversMira: Bool { !minimized && !inPictureInPicture }
     private var minimizing = false
     private var failure: String?
     /// The stream watched for stalls; the server asked about one, or waited for.

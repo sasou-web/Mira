@@ -72,4 +72,18 @@ struct GridWatchTests {
         grid.read(asked: at(11))
         #expect(!grid.due(at(12)))
     }
+
+    @Test("Les résultats de la recherche relus en place : la marque change, rien n'est ajouté, déplacé ni retiré")
+    func renewed() throws {
+        func item(_ id: String, played: Bool) throws -> Item {
+            try JSON.decoder.decode(Item.self, from: Data(#"{"Id":"\#(id)","Type":"Movie","UserData":{"Played":\#(played)}}"#.utf8))
+        }
+        let shown = try [item("a", played: false), item("b", played: false), item("c", played: true)]
+        let fresh = try [item("new", played: false), item("c", played: true), item("a", played: true)]
+        let now = shown.renewed(by: fresh)
+        #expect(now.map(\.id) == ["a", "b", "c"])
+        #expect(now.map { $0.userData?.played } == [true, false, true])
+        // Jellyfin silent: as they were.
+        #expect(shown.renewed(by: []).map { $0.userData?.played } == [false, false, true])
+    }
 }

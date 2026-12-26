@@ -109,6 +109,10 @@ struct LibraryFilterTests {
             let version = row[0] as? String
             let wanted = try #require(row[1] as? Bool)
             #expect(LibraryFilters.languagesSupported(version) == wanted, "\(version ?? "null")")
+            // A series' files are its episodes': before 12, Jellyfin looks at none of them (0 series in 4K, all in SD).
+            #expect(LibraryFilters.filesSupported(version, types: "Movie"), "\(version ?? "null")")
+            #expect(LibraryFilters.filesSupported(version, types: "Series") == wanted, "\(version ?? "null")")
+            #expect(LibraryFilters.filesSupported(version, types: "Movie,Series") == wanted, "\(version ?? "null")")
         }
         let offered = try #require(try fixture()["offered"] as? [String: Any])
         #expect(LibraryFilters.languages.map(\.key) == offered["audio"] as? [String])

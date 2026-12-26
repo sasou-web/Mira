@@ -225,6 +225,7 @@ final class MiraUITests: MiraUITestCase {
                       "Search did not find The Man from Mars")
         settle()
         capture("08-search")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "tears")
         // Out of the search field: the tab bar comes back in place of the keyboard (scrolling the results puts it away).
         field.typeText("\n")
         let settings = app.buttons["tab.settings"]
@@ -232,6 +233,17 @@ final class MiraUITests: MiraUITestCase {
         if !settings.waitForExistence(timeout: 5) {
             capture("08-search-left")
             XCTFail("No Settings tab; buttons: \(app.buttons.allElementsBoundByIndex.map { "\($0.label)|\($0.identifier)|\($0.frame)" })")
+        }
+        // A result marked from its long press says it at once, on the results already there.
+        let result = app.buttons["Tears of Steel, 2012"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 15), "Search did not find Tears of Steel")
+        for (menu, value) in [("Mark as watched", "Watched"), ("Mark as unwatched", "")] {
+            result.press(forDuration: 1.2)
+            let mark = app.buttons[menu].firstMatch
+            XCTAssertTrue(mark.waitForExistence(timeout: 5), "The long press of a result has no \(menu)")
+            mark.tap()
+            XCTAssertTrue(waitFor({ result.exists && (result.value as? String ?? "") == value }, timeout: 10),
+                          "« \(menu) » changed nothing in Search: \(result.value ?? "no value")")
         }
         settings.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "Settings did not open")
@@ -319,6 +331,21 @@ final class MiraUITests: MiraUITestCase {
         let first = app.buttons["episode.play.1"]
         for _ in 0..<4 where !first.waitForExistence(timeout: 4) { app.swipeUp() }
         XCTAssertTrue(first.exists, "Seasons answered after the page: no episodes")
+
+        // Its page opened with Jellyfin away, then Jellyfin back: its episodes too, not its title alone.
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(series.waitForExistence(timeout: 10), "Shows did not come back")
+        mock("/Mock/Down")
+        tapCard(app, series)
+        let again = app.buttons["Try again"].firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 30), "A series' page opened with Jellyfin away does not say so")
+        XCTAssertFalse(first.exists, "Episodes listed with Jellyfin away")
+        capture("13d-series-away")
+        mock("/Mock/Up")
+        // The page asks again on its own once a way to Jellyfin is found, within a few seconds; else « Try again ».
+        if !again.waitForNonExistence(timeout: 15) { again.tap() }
+        for _ in 0..<4 where !first.waitForExistence(timeout: 4) { app.swipeUp() }
+        XCTAssertTrue(first.exists, "Jellyfin back, the page came back without its episodes")
     }
 
     /// « Keep on this iPhone »: a film kept as its file (Tears of Steel), another as Jellyfin's conversion (Cosmos
@@ -988,6 +1015,37 @@ final class MiraUITests: MiraUITestCase {
         app.buttons["login.continue"].tap()
         signInAccount(app, password: "mira")
         XCTAssertTrue(app.staticTexts["Continue watching"].waitForExistence(timeout: 20), "Signing in again did not bring Home back")
+        dismissSavePassword(app)
+
+        // Ended again while a film plays: the film stays, the sign-in screen comes once its player is reduced. Sintel, whose
+        // trailer lasts, and paused first: at the end of the others' 10 s clip the stream is asked for again, which a
+        // session ended closes.
+        app.buttons["tab.movies"].tap()
+        let film = app.buttons["Sintel, 2010"].firstMatch
+        XCTAssertTrue(film.waitForExistence(timeout: 15), "No card for Sintel")
+        tapCard(app, film)
+        let start = app.buttons["title.play"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "Sintel's page has no Play")
+        let before = reports("/Start", item: Self.sintel)
+        start.tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitForReport("/Start", item: Self.sintel, timeout: 30, after: before), "Jellyfin never heard that Sintel started")
+        let play = app.buttons["player.play"]
+        XCTAssertTrue(reveal(play, app), "The player shows no Play button")
+        if play.label == "Pause" { play.tap() }
+        XCTAssertTrue(waitForLabel(play, "Play", timeout: 5), "Sintel is not paused: \(play.label)")
+        mock("/Mock/Revoke")
+        // Paused too, Jellyfin is told every 10 s where the film is: it refuses.
+        let closed = address.waitForExistence(timeout: 12)
+        capture("53b-session-ended-film")
+        XCTAssertFalse(closed, "The session ended in the middle of the film closed its player")
+        XCTAssertTrue(reveal(play, app), "The player went with the session")
+        let minimize = app.buttons["player.minimize"]
+        XCTAssertTrue(reveal(minimize, app), "The player shows no Reduce button")
+        minimize.tap()
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(address.waitForExistence(timeout: 15), "The session ended during the film is not said once its player is reduced")
+        XCTAssertTrue(why.waitForExistence(timeout: 5), "The sign-in screen does not say the session ended during the film")
     }
 
     /// The film of Mira's opening (ios.yml's film: testOpeningFilm records the simulator meanwhile; skipped otherwise):
@@ -1116,6 +1174,16 @@ final class MiraUITests: MiraUITestCase {
         app.buttons["party.join"].tap()
         XCTAssertTrue(waitForLabel(heading, "Sam hasn’t started movie night yet", timeout: 15), "Not waiting for the host: \(heading.label)")
         capture("48-party-waiting")
+        // The party ends and the host sends another link: the same screen offers to join the new one.
+        mock("/Mock/PartyAgain")
+        XCTAssertTrue(waitForLabel(heading, "This link’s party is over", timeout: 20), "The party's end is not said: \(heading.label)")
+        app.open(URL(string: link.replacingOccurrences(of: "link-0001", with: "link-0002"))!)
+        XCTAssertTrue(waitForLabel(heading, "Join Sam’s party", timeout: 15), "The new link is not offered: \(heading.label)")
+        let next = app.buttons["party.join"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "The new link has no Join")
+        capture("48b-party-again")
+        tapWhenEnabled(next)
+        XCTAssertTrue(waitForLabel(heading, "Sam hasn’t started movie night yet", timeout: 15), "Not waiting for the host again: \(heading.label)")
         // The host opens their group: this iPhone joins it within a few seconds.
         mock("/Mock/PartyGroup")
         XCTAssertTrue(waitForSync("GuestJoin", timeout: 20), "The guest never joined the host's group")

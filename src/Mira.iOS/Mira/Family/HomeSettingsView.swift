@@ -61,6 +61,7 @@ struct HomeSettingsView: View {
         }
         .font(MiraFont.body)
         .scrollContentBackground(.hidden)
+        .foldsTabBar()
         .background(Palette.bg)
         .navigationTitle(Text("Family"))
         .disabled(working)

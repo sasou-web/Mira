@@ -25,7 +25,11 @@ struct EpisodeList: View {
     /// The season whose episodes are on screen: the one before, dimmed and untouchable, until the one chosen is read,
     /// so that « Mark » or « Keep the season » never acts on a season no longer chosen (audit I1).
     @State private var onScreen: String?
-    @State private var failed = false
+    /// What Jellyfin was asked for and could not give (out of reach): read again once it answers (`readAgain`), so that a
+    /// page opened during an outage gets its seasons, its episodes and its extras with « Try again », never its title alone.
+    @State private var unread: Set<Part> = []
+    private enum Part { case seasons, episodes, extras, virtuals }
+    private var failed: Bool { unread.contains(.seasons) || unread.contains(.episodes) }
     /// A season chosen by hand: the episode to watch next no longer moves the list.
     @State private var picked = false
     @State private var marking = false
@@ -106,8 +110,19 @@ struct EpisodeList: View {
             KeepSeasonButton(episodes: episodes)
                 .disabled(stale)
                 .opacity(stale ? 0.45 : 1)
-            if failed && episodes.isEmpty {
-                Text(verbatim: Messages.text(JellyfinError.unreachable)).font(MiraFont.footnote).foregroundStyle(Palette.muted)
+            // The page itself not read: it says so above, with its own « Try again ».
+            if ready, failed, stale || episodes.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(verbatim: Messages.text(JellyfinError.unreachable)).font(MiraFont.footnote).foregroundStyle(Palette.muted)
+                    Button {
+                        Task {
+                            await Way.shared.retry()
+                            readAgain()
+                        }
+                    } label: { Text("Try again").font(MiraFont.headline).padding(.horizontal, 8) }
+                        .buttonStyle(.glass)
+                        .accessibilityIdentifier("series.tryAgain")
+                }
             }
             if season == Self.extrasId {
                 ExtrasPage(series: series, extras: extras, columns: typeSize.isAccessibilitySize ? 1 : 2)
@@ -159,12 +174,16 @@ struct EpisodeList: View {
         }
         .task(id: season) { await loadEpisodes() }
         .onChange(of: season) { _, chosen in
+            // Said of the season left, not of this one, being read.
+            unread.remove(.episodes)
             // A season read before: on screen at once (read again behind).
             if let chosen, loaded[chosen] != nil { onScreen = chosen }
             placePill()
         }
         .onChange(of: chipFrames) { placePill() }
         .onChange(of: ready) {
+            // The page read after an outage: with it, what could not be read before it.
+            if ready { readAgain() }
             // Nothing to choose (no season, none known to TheTVDB): no episodes to wait for.
             if !chooseSeason(), season == nil, seasonsLoaded, ready { episodesShown?() }
         }
@@ -174,6 +193,10 @@ struct EpisodeList: View {
         // episodes at all (README's gallery, 2026-12-05).
         .onChange(of: seasonsLoaded) { _ = chooseSeason() }
         .onChange(of: tvdb.count) { _ = chooseSeason() }
+        // A way to Jellyfin found again: what could not be read is asked again, as the page's title is (TitleView).
+        .onChange(of: app.way) { _, way in
+            if way != nil { readAgain() }
+        }
         // A title stopped or marked: the season shown is read again in place (same episodes, same rows), with the page.
         .onChange(of: round) { Task { await loadEpisodes() } }
         // The episode to watch next, known after the seasons: its season comes first.
@@ -287,14 +310,24 @@ struct EpisodeList: View {
         guard let client = app.client else { return }
         do {
             seasons = try await client.seasons(series.id)
+            unread.remove(.seasons)
             seasonsLoaded = true
             // The season unchanged and already read (the page shown again): `.task(id: season)` reads it again, once
             // (audit I1-2).
             if !chooseSeason(), season.map({ loaded[$0] == nil }) ?? true { await loadEpisodes() }
-        } catch JellyfinError.unauthorized {} catch {
-            failed = true
+        } catch JellyfinError.unauthorized {} catch is CancellationError {} catch {
+            unread.insert(.seasons)
             episodesShown?()
         }
+    }
+
+    /// What could not be read while Jellyfin was out of reach, asked again (a season's episodes come with its seasons).
+    private func readAgain() {
+        let parts = unread
+        unread = []
+        if parts.contains(.seasons) { Task { await loadSeasons() } } else if parts.contains(.episodes) { Task { await loadEpisodes() } }
+        if parts.contains(.extras) { Task { await loadExtras() } }
+        if parts.contains(.virtuals) { Task { await loadVirtuals() } }
     }
 
     /// The season to show, unless one was chosen by hand and is still there: the season of the episode to watch next,
@@ -437,7 +470,10 @@ struct EpisodeList: View {
     /// The series' bonus videos, when Jellyfin counts some (or did not say).
     private func loadExtras() async {
         guard let client = app.client, series.specialFeatureCount != 0 else { return }
-        if let found = try? await client.extras(series.id) { extras = found }
+        do {
+            extras = try await client.extras(series.id)
+            unread.remove(.extras)
+        } catch JellyfinError.unauthorized {} catch is CancellationError {} catch { unread.insert(.extras) }
     }
 
     /// The episodes of the seasons before `season`, the library's and TheTVDB's (MissingDownloads.before).
@@ -453,7 +489,11 @@ struct EpisodeList: View {
 
     /// TheTVDB's episodes of this series, and the library's numbers when there are some (one light request).
     private func loadVirtuals() async {
-        let found = await EpisodeShelf.virtuals(of: series, app: app)
+        guard let found = await EpisodeShelf.virtuals(of: series, app: app) else {
+            unread.insert(.virtuals)
+            return
+        }
+        unread.remove(.virtuals)
         if !found.isEmpty, let client = app.client, let numbers = try? await client.episodeNumbers(series.id) { held = numbers }
         tvdb = found
     }
@@ -465,7 +505,7 @@ struct EpisodeList: View {
             return
         }
         // A season the library has none of: nothing to ask Jellyfin.
-        if absentSeason != nil || season == Self.extrasId { failed = false; episodesShown?(); return }
+        if absentSeason != nil || season == Self.extrasId { unread.remove(.episodes); episodesShown?(); return }
         do {
             let found = try await client.episodes(series.id, season: season)
             // Jellyfin's specials « aired during » the season come with it (Display specials within seasons): they stay
@@ -474,12 +514,12 @@ struct EpisodeList: View {
             // A late answer for a season left meanwhile is kept for later, never shown in place of the one chosen.
             if self.season == season {
                 onScreen = season
-                failed = false
+                unread.remove(.episodes)
                 episodesShown?()
             }
         } catch JellyfinError.unauthorized {} catch is CancellationError {} catch {
             if self.season == season {
-                failed = true
+                unread.insert(.episodes)
                 episodesShown?()
             }
         }

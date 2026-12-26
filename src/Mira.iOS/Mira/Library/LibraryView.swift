@@ -26,6 +26,8 @@ struct LibraryView: View {
     @State private var years: [String] = []
     /// Audio and subtitle languages offered: Jellyfin 12 or later (LibraryFilters.languagesSupported).
     @State private var languages = false
+    /// Picture and Subtitles offered: on Movies, and on Shows with Jellyfin 12 or later (LibraryFilters.filesSupported).
+    @State private var files: Bool
     @State private var width: CGFloat = 402
     /// On screen: a change of progress or of a mark is read again at once; otherwise once the grid shows again.
     @State private var shown = false
@@ -52,6 +54,7 @@ struct LibraryView: View {
         // The sort kept for this page from the last launch (SavedSorts), as on Windows and Mac.
         query.sort = BrowseQuery.Sort(rawValue: SavedSorts.of(Preferences.savedSorts, page: SavedSorts.page(kind), types: query.types)) ?? .recent
         _query = State(initialValue: query)
+        _files = State(initialValue: LibraryFilters.filesSupported(nil, types: query.types))
     }
 
     private var title: LocalizedStringKey { kind == .movies ? "Movies" : "Shows" }
@@ -188,15 +191,17 @@ struct LibraryView: View {
                 } label: {
                     chip(query.year.map { Text(verbatim: $0) } ?? Text("Year"), on: query.year != nil, menu: true)
                 }
-                Menu {
-                    Picker("Picture", selection: $query.quality) {
-                        Text("All").tag(String?.none)
-                        ForEach(LibraryFilters.qualities, id: \.self) { key in qualityText(key, short: false).tag(String?.some(key)) }
+                if files {
+                    Menu {
+                        Picker("Picture", selection: $query.quality) {
+                            Text("All").tag(String?.none)
+                            ForEach(LibraryFilters.qualities, id: \.self) { key in qualityText(key, short: false).tag(String?.some(key)) }
+                        }
+                    } label: {
+                        chip(query.quality.map { qualityText($0, short: true) } ?? Text("Picture"), on: query.quality != nil, menu: true)
                     }
-                } label: {
-                    chip(query.quality.map { qualityText($0, short: true) } ?? Text("Picture"), on: query.quality != nil, menu: true)
+                    .accessibilityIdentifier("library.picture")
                 }
-                .accessibilityIdentifier("library.picture")
                 Menu {
                     Picker("Rating", selection: $query.minRating) {
                         Text("All").tag(Int?.none)
@@ -215,17 +220,19 @@ struct LibraryView: View {
                         chip(query.audio.map { Text("Audio · \(languageText($0))") } ?? Text("Audio language"), on: query.audio != nil, menu: true)
                     }
                 }
-                Menu {
-                    Picker("Subtitles", selection: $query.subtitles) {
-                        Text("With or without").tag(String?.none)
-                        Text("With subtitles").tag(String?.some("any"))
-                        Text("Without subtitles").tag(String?.some("none"))
-                        if languages {
-                            ForEach(LibraryFilters.languages.map(\.key), id: \.self) { key in languageText(key).tag(String?.some(key)) }
+                if files {
+                    Menu {
+                        Picker("Subtitles", selection: $query.subtitles) {
+                            Text("With or without").tag(String?.none)
+                            Text("With subtitles").tag(String?.some("any"))
+                            Text("Without subtitles").tag(String?.some("none"))
+                            if languages {
+                                ForEach(LibraryFilters.languages.map(\.key), id: \.self) { key in languageText(key).tag(String?.some(key)) }
+                            }
                         }
+                    } label: {
+                        chip(subtitlesChip, on: query.subtitles != nil, menu: true)
                     }
-                } label: {
-                    chip(subtitlesChip, on: query.subtitles != nil, menu: true)
                 }
                 // Unwatched or Watched, one at a time (Played of Core: all, unwatched, watched).
                 Button { query.played = query.played == false ? nil : false } label: { chip(Text("Unwatched"), on: query.played == false) }
@@ -557,7 +564,9 @@ struct LibraryView: View {
         libraries = found?.filter { Library.holds($0.kind, series: series) } ?? []
         genres = (await foundGenres) ?? []
         years = (await foundYears) ?? []
-        languages = LibraryFilters.languagesSupported(await version)
+        let jellyfin = await version
+        languages = LibraryFilters.languagesSupported(jellyfin)
+        files = LibraryFilters.filesSupported(jellyfin, types: types)
     }
 
     /// « 4K », « HD », « SD » on the chip; the list says what HD is.

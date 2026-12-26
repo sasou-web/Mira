@@ -79,6 +79,14 @@ enum HomeLayout {
             return row
         })
     }
+
+    /// What a gesture made of the rows, `value`, with the saved libraries' rows it could not show: Jellyfin has given no
+    /// library (it does not answer, or not yet), so theirs are kept as they were, after the others. Core's KeepUnread.
+    static func keepUnread(_ value: String, saved: String, libraries: [HomeLibrary]) -> String {
+        guard !libraries.contains(where: offered) else { return value }
+        let kept = saved.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { ($0.hasPrefix("-") ? String($0.dropFirst()) : $0).hasPrefix(libraryPrefix) }
+        return ([value] + kept).filter { !$0.isEmpty }.joined(separator: ",")
+    }
 }
 
 extension JellyfinClient {
@@ -101,20 +109,20 @@ struct HomeRowsView: View {
             Section {
                 ForEach(rows) { row in
                     Toggle(isOn: Binding(get: { row.shown }, set: { shown in
-                        app.preferences.homeRows = HomeLayout.show(app.preferences.homeRows, libraries: libraries, key: row.key, shown: shown)
+                        keep(HomeLayout.show(app.preferences.homeRows, libraries: libraries, key: row.key, shown: shown))
                     })) {
                         Text(verbatim: row.title).font(MiraFont.body).foregroundStyle(Palette.ink)
                     }
                     .accessibilityIdentifier("homeRows.\(row.key)")
                     .accessibilityActions {
-                        Button("Move up") { app.preferences.homeRows = HomeLayout.move(app.preferences.homeRows, libraries: libraries, key: row.key, step: -1) }
-                        Button("Move down") { app.preferences.homeRows = HomeLayout.move(app.preferences.homeRows, libraries: libraries, key: row.key, step: 1) }
+                        Button("Move up") { keep(HomeLayout.move(app.preferences.homeRows, libraries: libraries, key: row.key, step: -1)) }
+                        Button("Move down") { keep(HomeLayout.move(app.preferences.homeRows, libraries: libraries, key: row.key, step: 1)) }
                     }
                 }
                 .onMove { from, to in
                     var moved = rows
                     moved.move(fromOffsets: from, toOffset: to)
-                    app.preferences.homeRows = HomeLayout.save(moved)
+                    keep(HomeLayout.save(moved))
                 }
             } footer: {
                 if loaded {
@@ -136,5 +144,10 @@ struct HomeRowsView: View {
             if let client = app.client, let found = try? await client.homeLibraries() { libraries = found }
             loaded = true
         }
+    }
+
+    /// Until Jellyfin gives the libraries, their rows are not in the list: a row touched meanwhile keeps them.
+    private func keep(_ rows: String) {
+        app.preferences.homeRows = HomeLayout.keepUnread(rows, saved: app.preferences.homeRows, libraries: libraries)
     }
 }

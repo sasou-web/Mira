@@ -350,7 +350,7 @@ final class Family {
         await forget(home)
         guard let app else { return }
         // The profile's session ended with the home, on the server.
-        if let session = app.session, session.deviceId?.hasPrefix(Self.devicePrefix) == true { app.refused(session.token) }
+        if let session = app.session, session.deviceId?.hasPrefix(Self.devicePrefix) == true { app.refused(session.token, atOnce: true) }
         let text = HomeText.turnedOffSignIn(home.name)
         if app.session == nil {
             app.notice = text
@@ -408,13 +408,25 @@ final class Family {
 
     /// « I have my own account »: the usual sign-in (or the account open), the home left aside (a home of this iPhone stays).
     func ownAccount() {
-        // The home found at the address typed, set aside: not offered again this time (a link's card may come back).
-        if case let .join(card) = stage, !card.fromLink { declined = true }
+        // The link of another home set aside: a profile open under its card goes on.
+        var profileStays = false
+        if case let .join(card) = stage {
+            // The home found at the address typed, set aside: not offered again this time (a link's card may come back).
+            if !card.fromLink { declined = true }
+            profileStays = membership?.isAt(card.server, id: card.serverId) == false
+        }
         // From the hall: the sign-in looks for its own server. From the card of a server found, its way stays.
         let fromHall = waiting != nil
         said = nil
         stage = .none
-        node.route(nil)
+        // The last profile's library is under « Who's watching? » (« Ask every time Mira opens », the home's link opened
+        // again): that profile signed out here, or its library would open in place of the sign-in.
+        if !profileStays, isHomeSession(app?.session) {
+            app?.signOut(hall: false)
+            return
+        }
+        // An account of one's own on the home's Jellyfin may be reached through the home's node: its way stays.
+        if app?.session == nil { node.route(nil) }
         if fromHall { app?.followServer() }
     }
 
@@ -449,14 +461,15 @@ final class Family {
         stage = .none
     }
 
-    /// The profile's session ended (signed out here, or Jellyfin refused its token): the hall again.
-    func sessionClosed(_ text: String? = nil) {
+    /// The profile's session ended (signed out here, or Jellyfin refused its token): the hall again, unless the sign-in was
+    /// asked for (« I have my own account »).
+    func sessionClosed(_ text: String? = nil, hall: Bool = true) {
         guard membership != nil else { return }
         node.route(nil)
         var home = membership
         home?.current = nil
         if let home { save(home) }
-        showHall(text)
+        if hall { showHall(text) }
     }
 
     // MARK: Mira on and off the screen

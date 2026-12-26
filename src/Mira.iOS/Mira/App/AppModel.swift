@@ -89,6 +89,8 @@ final class AppModel {
     private(set) var cost = NetworkWatch.Cost()
     @ObservationIgnored private var costSettling: Task<Void, Never>?
     @ObservationIgnored private var inBackground = false
+    /// The session's token Jellyfin refused while a title played: ended once the player has closed or is reduced (`refused`).
+    @ObservationIgnored private var refusedWhilePlaying: String?
     /// Players closed whose stop Jellyfin has not heard yet (Built-in Tailscale stays on for it).
     @ObservationIgnored private var closing = 0
     /// Mira froze for long last time (FreezeWatch): said once the opening has gone.
@@ -483,6 +485,7 @@ final class AppModel {
             player = nil
             sleep.clear()
             closing += 1
+            endRefusedSession()
         }
         if minimizedPlayer === session { minimizedPlayer = nil }
     }
@@ -500,6 +503,15 @@ final class AppModel {
     func playerMinimized(_ session: PlayerSession, _ minimized: Bool) {
         guard player === session else { return }
         minimizedPlayer = minimized ? session : nil
+        if minimized { endRefusedSession() }
+    }
+
+    /// The session refused while a title played (`refused`): ended now that the pages are back, once the
+    /// player is done leaving.
+    private func endRefusedSession() {
+        guard let token = refusedWhilePlaying else { return }
+        refusedWhilePlaying = nil
+        Task { refused(token) }
     }
 
     func playbackChanged() { playback += 1 }
@@ -567,8 +579,9 @@ final class AppModel {
         }
     }
 
-    /// Signed out on this iPhone at once, then on Jellyfin; the account's Home kept for a quick start goes too.
-    func signOut() {
+    /// Signed out on this iPhone at once, then on Jellyfin; the account's Home kept for a quick start goes too. A profile of
+    /// the home signed out: « Who's watching? » again, or the sign-in page (`hall` false).
+    func signOut(hall: Bool = true) {
         let client = client
         player?.close()
         arriving.leave()
@@ -592,8 +605,7 @@ final class AppModel {
         let homeSession = family.isHomeSession(session)
         if friend.isFriendSession(session) { friend.signedOut() }
         session = nil
-        // A profile of the home signed out: « Who's watching? » again.
-        if homeSession { family.sessionClosed() }
+        if homeSession { family.sessionClosed(hall: hall) }
         // Told to Jellyfin on the way taken, then the way forgotten with the server's other addresses.
         Task {
             await client?.signOut()
@@ -608,11 +620,20 @@ final class AppModel {
     /// The guest's token of a friend's party: the party is over. A token of before (signed in again since) changes nothing:
     /// a page that catches the refusal itself (JellyfinError.unauthorized) only stops, since a late answer to the account
     /// left (a home profile opened after a sign-in of one's own) would otherwise end the new session (GPT-I02).
-    func refused(_ token: String) {
+    ///
+    /// A title playing goes on, as on Windows and the Mac: a kept copy needs nothing from Jellyfin, and a stream plays as
+    /// long as Jellyfin gives it (asked for again, it closes). The sign-in screen comes once Mira's pages show again, its
+    /// player closed, reduced or in Picture in Picture (they would stay empty without a word). In a group it ends at once:
+    /// a group needs Jellyfin. `atOnce`: the home was turned off.
+    func refused(_ token: String, atOnce: Bool = false) {
         if let guest = party.guest {
             if guest.token == token { sessionEnded() }
         } else if session?.token == token {
-            sessionEnded()
+            if let player, together.group == nil, player.coversMira || inBackground, !atOnce {
+                refusedWhilePlaying = token
+            } else {
+                sessionEnded()
+            }
         }
     }
 
@@ -624,6 +645,7 @@ final class AppModel {
             return
         }
         guard let session else { return }
+        refusedWhilePlaying = nil
         player?.close()
         arriving.leave()
         together.signedOut()

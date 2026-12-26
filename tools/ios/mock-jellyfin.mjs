@@ -123,9 +123,12 @@ const marks = [];
 
 const port = Number(process.argv[2] ?? 18097);
 const TOKEN = 'mock-token';
-// A friend's party on this Jellyfin (Mira's extension): its link's code, and the session of the guest it opens.
-const PARTY = 'samsam-party-link-0001';
-const GUEST_TOKEN = 'mock-guest-token', GUEST_ID = 'c0ffee00c0ffee00c0ffee00c0ffee00';
+// A friend's party on this Jellyfin (Mira's extension): its link's code, and the session of the guest it opens. POST
+// /Mock/PartyAgain: Sam makes a new link (…0002, …0003), and the party of the one before is over, its guest with it (401);
+// /Mock/Up back to the first one.
+let partyMade = 1;
+const partyCode = () => `samsam-party-link-000${partyMade}`, guestToken = () => `mock-guest-token-${partyMade}`;
+const GUEST_ID = 'c0ffee00c0ffee00c0ffee00c0ffee00';
 let guestName = '';
 const SERVER_ID = 'b6c2f1a0d4e94c0a9f3e2d1c0b9a8f7e';
 const tick = 10_000_000;
@@ -517,7 +520,7 @@ const server = http.createServer(async (req, res) => {
     if (down) for (const socket of sockets) socket.destroy();
     if (path === '/Mock/Up') {
       administrator = extension = homeOn = homeGone = discoverOn = seasonSync = false; homeTries = 5; arriving = live = null; arrivingLog.length = 0; lists = null; listsLog.length = 0; moved = false;
-      if (shortEpisodes) { shortEpisodes = false; for (const [n, x] of episodes.entries()) Object.assign(x, episodesAsMade[n]); } homeDevices.clear(); pageSize = pageFails = lateSeasons = subtitleMisses = 0;
+      if (shortEpisodes) { shortEpisodes = false; for (const [n, x] of episodes.entries()) Object.assign(x, episodesAsMade[n]); } homeDevices.clear(); pageSize = pageFails = lateSeasons = subtitleMisses = 0; partyMade = 1;
       boxSets.splice(0, boxSets.length, ...firstBoxSets());
     }
     return send(res, 204, undefined);
@@ -659,13 +662,14 @@ const server = http.createServer(async (req, res) => {
     const ids = (q.get('ids') ?? '').split(',').filter((id) => episodes.some((x) => x.Id === id));
     return send(res, 200, Object.fromEntries(ids.map((id) => [id, [{ stream: 3, shift: -0.3, ratio: 1 }]])));
   }
-  if (url.pathname === `/Mira/party/${PARTY}`) return send(res, 200, { host: 'Sam' });
+  if (url.pathname.startsWith('/Mira/party/')) return url.pathname.endsWith(`/${partyCode()}`) ? send(res, 200, { host: 'Sam' }) : send(res, 404, undefined);
   if (url.pathname === '/Mira/guest/open' && req.method === 'POST') {
     const body = JSON.parse(raw || '{}');
-    if (body.party !== PARTY || !/^[A-Za-z0-9_-]{16,64}$/.test(body.device ?? '')) return send(res, 404, { error: 'This party link no longer exists.' });
+    if (body.party !== partyCode() || !/^[A-Za-z0-9_-]{16,64}$/.test(body.device ?? '')) return send(res, 404, { error: 'This party link no longer exists.' });
     guestName = body.guest || 'Guest';
-    return send(res, 200, { token: GUEST_TOKEN, userId: GUEST_ID, userName: guestName, serverId: SERVER_ID, host: 'Sam' });
+    return send(res, 200, { token: guestToken(), userId: GUEST_ID, userName: guestName, serverId: SERVER_ID, host: 'Sam' });
   }
+  if (path === '/Mock/PartyAgain' && req.method === 'POST') { partyMade++; group = queue = null; return send(res, 204, undefined); }
   // The host, Sam, opens their group (the test says when).
   if (path === '/Mock/PartyGroup' && req.method === 'POST') {
     group = { GroupId: randomUUID().replaceAll('-', ''), GroupName: "Sam's group", State: 'Idle', Participants: ['Sam'], LastUpdatedAt: jellyfinDate(Date.now()) };
@@ -726,7 +730,7 @@ const server = http.createServer(async (req, res) => {
     revoked = false;
     return send(res, 200, { User: { Id: 'f0e1d2c3b4a5968778695a4b3c2d1e0f', Name: body.Username, ServerId: SERVER_ID }, AccessToken: TOKEN, ServerId: SERVER_ID });
   }
-  if ((revoked && !guest) || !(req.headers.authorization ?? '').includes(`Token="${guest ? GUEST_TOKEN : TOKEN}"`)) return send(res, 401, undefined);
+  if ((revoked && !guest) || !(req.headers.authorization ?? '').includes(`Token="${guest ? guestToken() : TOKEN}"`)) return send(res, 401, undefined);
   if (slow) await new Promise((resolve) => setTimeout(resolve, slow));
   if (path === '/Sessions/Logout') { if (guest) syncLog.push({ what: 'GuestLogout', body: {} }); return send(res, 204, undefined); }
   if (path === '/Sessions/Capabilities') return send(res, 204, undefined);
@@ -990,7 +994,7 @@ server.on('upgrade', (req, socket) => {
   const url = new URL(req.url, 'http://localhost');
   const key = req.headers['sec-websocket-key'];
   const guest = url.pathname === '/Mira/guest/socket';
-  if ((url.pathname !== '/socket' && !guest) || !key || (revoked && !guest) || !(req.headers.authorization ?? '').includes(`Token="${guest ? GUEST_TOKEN : TOKEN}"`)) { socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n'); return; }
+  if ((url.pathname !== '/socket' && !guest) || !key || (revoked && !guest) || !(req.headers.authorization ?? '').includes(`Token="${guest ? guestToken() : TOKEN}"`)) { socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n'); return; }
   const accept = createHash('sha1').update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
   sockets.add(socket);

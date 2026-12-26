@@ -35,9 +35,12 @@ enum EpisodeCalendar {
             self.init(year: parts[0], month: parts[1], day: parts[2])
         }
 
-        /// Today on this iPhone, as a day.
-        static func today(_ now: Date = .now) -> Day {
-            let parts = Calendar.current.dateComponents([.year, .month, .day], from: now)
+        /// Today on this iPhone, as a day: Gregorian as Jellyfin's, whatever calendar the iPhone is set to (the year 2569
+        /// of a Buddhist one made every episode to come a missing one).
+        static func today(_ now: Date = .now, calendar: Calendar = .current) -> Day {
+            var gregorian = Calendar(identifier: .gregorian)
+            gregorian.timeZone = calendar.timeZone
+            let parts = gregorian.dateComponents([.year, .month, .day], from: now)
             return Day(year: parts.year ?? 1970, month: parts.month ?? 1, day: parts.day ?? 1) ?? Day(number: 0)
         }
 

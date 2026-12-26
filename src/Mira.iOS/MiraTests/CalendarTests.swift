@@ -73,6 +73,21 @@ struct CalendarTests {
         #expect(EpisodeCalendar.dayText(thursday, today: today, french: false) == "Thursday, November 5")
     }
 
+    /// Jellyfin's days are Gregorian: counted in the year of a Buddhist calendar (2569), every episode to come had aired.
+    @Test("Aujourd'hui, quel que soit le calendrier choisi sur l'iPhone")
+    func todayInAnyCalendar() throws {
+        let now = Date(timeIntervalSince1970: 1_792_800_000) // 2026-10-24, 00:00 UTC
+        let paris = try #require(TimeZone(identifier: "Europe/Paris")), losAngeles = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        for identifier in [Calendar.Identifier.gregorian, .buddhist, .japanese, .persian, .islamicUmmAlQura, .hebrew] {
+            var calendar = Calendar(identifier: identifier)
+            calendar.timeZone = paris
+            #expect(EpisodeCalendar.Day.today(now, calendar: calendar) == EpisodeCalendar.Day("2026-10-24"), "\(identifier)")
+            // The day of where the iPhone is, not UTC's.
+            calendar.timeZone = losAngeles
+            #expect(EpisodeCalendar.Day.today(now, calendar: calendar) == EpisodeCalendar.Day("2026-10-23"), "\(identifier)")
+        }
+    }
+
     // MARK: « À leur place » (EpisodeShelf), the « shelf » cases
 
     @Test("Manquants et à venir à leur place : lignes, saisons absentes, textes")

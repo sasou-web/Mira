@@ -25,6 +25,8 @@ final class Party {
     @ObservationIgnored private var asked: (server: URL, code: String)?
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var leaving = false
+    /// The sign-out of a guest let go for another link (`letGo`), told to its Jellyfin.
+    @ObservationIgnored private var goodbye: Task<Void, Never>?
 
     init() {
         name = UserDefaults.standard.string(forKey: Keys.name) ?? ""
@@ -46,9 +48,12 @@ final class Party {
     /// A party of another Jellyfin: its card, the first name asked; who invites named once its page says.
     func open(code: String, server: URL) async {
         guard let app else { return }
-        if guest != nil, asked?.code == code {
-            shown = true
-            return
+        if guest != nil {
+            if asked?.code == code, stage != .ended {
+                shown = true
+                return
+            }
+            letGo()
         }
         asked = (server, code)
         host = nil
@@ -79,6 +84,7 @@ final class Party {
         }
         stage = .opening
         error = nil
+        await goodbye?.value
         let opened: Opened
         do {
             opened = try await Self.openGuest(server: asked.server, code: asked.code, name: typed, device: device(app.device))
@@ -151,6 +157,23 @@ final class Party {
         app?.together.signedOut()
     }
 
+    /// Another link opened while this iPhone is still a guest, its party over or not: that guest goes at once, or the card
+    /// would stay the one of its party, without « Join the party ». Its Jellyfin is told meanwhile, and `join` waits for it:
+    /// it knows both guests by the same device, whose session a sign-out come late would end.
+    private func letGo() {
+        waiting?.cancel()
+        waiting = nil
+        let client = app?.client
+        app?.player?.close()
+        let before = leaving
+        leaving = true
+        app?.together.signedOut()
+        leaving = before
+        guest = nil
+        app?.leftGuest()
+        goodbye = Task { await client?.signOut() }
+    }
+
     /// « Leave the party », « Close », « Cancel »: out of the group, the guest's session ended, this iPhone's own account back.
     func leave() async {
         guard guest != nil else {
@@ -163,10 +186,12 @@ final class Party {
         defer { leaving = false }
         waiting?.cancel()
         waiting = nil
-        let client = app?.client
+        let client = app?.client, left = guest
         app?.player?.close()
         if app?.together.group != nil { await app?.together.leave() } else { app?.together.signedOut() }
         await client?.signOut()
+        // Another link opened meanwhile (`letGo`): the card is that one's now.
+        guard guest == left else { return }
         guest = nil
         asked = nil
         host = nil
