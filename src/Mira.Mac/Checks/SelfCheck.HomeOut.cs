@@ -60,7 +60,10 @@ public static partial class SelfCheck
         await Sam();
 
         // « Sign out » of a home's profile: the hall, which says it and goes on saying it once the home has answered; it was
-        // Jellyfin's form, whose password the family does not have, and « Who's watching? » only after Mira was closed.
+        // Jellyfin's form, whose password the family does not have, and « Who's watching? » only after Mira was closed. From
+        // Settings, where the button is: they go with the session, as on Windows (still open over the next profile's Home).
+        window.OpenSheet(); await Task.Delay(700);
+        var fromSettings = window.Current is SettingsPage;
         await window.SignOutAsync();
         var signedOut = Mira.Core.AccountData.SignedOut(Mira.Core.Lang.L("ce Mac", "this Mac"), closedOnServer: true, erased: null);
         await Until(() => window.Family is { Shown: FamilyView.Stage.Hall, Tiles.Count: 2 }, 5);
@@ -72,7 +75,7 @@ public static partial class SelfCheck
         window.Family?.PressForCheck("retry");
         await Task.Delay(1200);
         check(window.Family?.FocusedTile == "Alex", "« Qui regarde ? » relue : le clavier reste sur le profil où il était", $"clavier sur {window.Family?.FocusedTile ?? "rien"}");
-        check(await Sam(), "« Qui regarde ? » après « Se déconnecter » : un profil se rouvre d’un clic", State());
+        check(await Sam() && fromSettings && window.PageUnderSheet is null && window.SheetBackdrop is null, "« Qui regarde ? » après « Se déconnecter » depuis les Réglages : un profil se rouvre d’un clic, sur son Accueil, les Réglages fermés", $"{State()}, page {window.Current?.GetType().Name}, depuis les Réglages {fromSettings}");
 
         // Found out by what is clicked, not a minute later by Mira's own refresh: a title opened, then « Play ».
         foreach (var press in new[] { false, true })

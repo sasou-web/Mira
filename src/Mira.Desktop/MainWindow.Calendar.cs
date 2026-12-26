@@ -19,7 +19,7 @@ public partial class MainWindow
     private readonly HashSet<string> _shelfOpen = [];
     // Those the library holds under a number from the series' start (« S02E26 » for S02E01) left out: not missing.
     private List<MediaItem> ShelfVirtuals => AbsoluteNumbers.Unheld(_seriesVirtuals, _episodes);
-    private bool _episodesRead, _tvdbBusy;
+    private bool _episodesRead, _tvdbBusy, _tvdbAgain, _tvdbWorking;
     // The virtual episodes of every series, kept a minute for this connection (one request for the whole library).
     private (JellyfinClient Client, DateTime At, List<MediaItem> Episodes)? _virtualEpisodes;
 
@@ -124,10 +124,12 @@ public partial class MainWindow
     }
 
     /// <summary>« Épisodes manquants et sorties », for an administrator: where TheTVDB's plugin is, and the button that moves it on.</summary>
+    /// <param name="said">As for Intro Skipper (<see cref="ShowIntroSkipperAsync"/>): said at once and kept, the row read again.</param>
     private async Task ShowTvdbAsync(string? said = null)
     {
         if (_demo || _client is not { } client) { TvdbRow.Visibility = Visibility.Collapsed; return; }
-        if (_tvdbBusy) return;
+        if (said is not null) TvdbStatus.Text = said;
+        if (_tvdbBusy) { _tvdbAgain |= said is not null; return; }
         _tvdbBusy = true;
         try
         {
@@ -135,7 +137,7 @@ public partial class MainWindow
             if (!ReferenceEquals(client, _client)) return;
             TvdbRow.Visibility = Visibility.Visible;
             TvdbPrivacy.Text = TvdbExtension.Privacy; TvdbRow.State = ExtensionState(state);
-            TvdbButton.Visibility = Visibility.Visible; TvdbButton.IsEnabled = true;
+            TvdbButton.Visibility = Visibility.Visible; TvdbButton.IsEnabled = !_tvdbWorking;
             switch (state)
             {
                 case TvdbExtension.State.Absent:
@@ -159,12 +161,11 @@ public partial class MainWindow
                     TvdbButton.Visibility = Visibility.Collapsed;
                     break;
             }
-            TvdbStatus.Text = said ?? "";
         }
         catch (OperationCanceledException) when (_connectionLifetime.IsCancellationRequested) { }
         // Jellyfin out of reach: the rest of the tab says so already; this comes back with it.
         catch (Exception ex) when (IsExpected(ex)) { }
-        finally { _tvdbBusy = false; }
+        finally { _tvdbBusy = false; if (_tvdbAgain) { _tvdbAgain = false; _ = ShowTvdbAsync(); } }
     }
 
     /// <summary>
@@ -173,8 +174,8 @@ public partial class MainWindow
     /// </summary>
     private async void Tvdb_Click(object sender, RoutedEventArgs e)
     {
-        if (_client is not { } client) return;
-        TvdbButton.IsEnabled = false;
+        if (_client is not { } client || _tvdbWorking) return;
+        _tvdbWorking = true; TvdbButton.IsEnabled = false; TvdbStatus.Text = "";
         try
         {
             if (await client.TvdbStateAsync() == TvdbExtension.State.Absent)
@@ -183,7 +184,6 @@ public partial class MainWindow
                 if (!await client.InstallTvdbAsync())
                 {
                     TvdbStatus.Text = L("Jellyfin n’a pas pu l’installer : son dépôt d’extensions ne répond peut-être pas. Réessaie plus tard.", "Jellyfin couldn’t install it: its plugin repository may not be answering. Try again later.");
-                    TvdbButton.IsEnabled = true;
                     return;
                 }
             }
@@ -204,7 +204,8 @@ public partial class MainWindow
             _virtualEpisodes = null;
             await ShowTvdbAsync(L("Jellyfin analyse ta bibliothèque : les épisodes manquants et les prochaines sorties arrivent d’ici quelques minutes.", "Jellyfin is scanning your library: missing episodes and coming ones show up within a few minutes."));
         }
-        catch (OperationCanceledException) when (_connectionLifetime.IsCancellationRequested) { TvdbButton.IsEnabled = true; }
-        catch (Exception ex) when (IsExpected(ex)) { TvdbStatus.Text = ServerError(ex); TvdbButton.IsEnabled = true; }
+        catch (OperationCanceledException) when (_connectionLifetime.IsCancellationRequested) { }
+        catch (Exception ex) when (IsExpected(ex)) { TvdbStatus.Text = ServerError(ex); }
+        finally { _tvdbWorking = false; TvdbButton.IsEnabled = true; }
     }
 }

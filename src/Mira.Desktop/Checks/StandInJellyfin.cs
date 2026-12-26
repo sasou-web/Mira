@@ -42,6 +42,8 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
     public TimeSpan ItemDelay { get; set; }
     /// <summary>A friend's device at the door (Mira/friend), then the extension that does not answer.</summary>
     public bool Friends { get; set; }
+    /// <summary>Intro Skipper loaded, its analysis at rest: what an administrator's « Skip intro and credits » reads.</summary>
+    public bool IntroSkipper { get; set; }
     public bool FriendsDown { get; set; }
     /// <summary>What it did not know (« GET path » and how many times): the report lists them.</summary>
     public ConcurrentDictionary<string, int> Unknown { get; } = new();
@@ -285,6 +287,8 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
             case ["QuickConnect", "Enabled"]: return Json(false);
             // Asked of every account, answered to administrators only; no Mira extension on this one.
             case ["System", "Logs"] or ["Library", "VirtualFolders"]: return new HttpResponseMessage(HttpStatusCode.Forbidden);
+            case ["Plugins"] when IntroSkipper: return Json(new[] { new { Id = IntroSkipperExtension.PluginId, Name = IntroSkipperExtension.PluginName, Version = "1.0.0.0", Status = "Active" } });
+            case ["ScheduledTasks"] when IntroSkipper: return Json(Array.Empty<object>());
             case ["Mira", ..]: return new HttpResponseMessage(HttpStatusCode.NotFound);
             case ["Playback", "BitrateTest"]: return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[Math.Clamp(int.TryParse(query["size"], out var size) ? size : 0, 0, 10_000_000)]) };
             case ["Items", var id, "Similar"]:

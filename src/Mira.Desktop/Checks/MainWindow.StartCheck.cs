@@ -230,7 +230,9 @@ public partial class MainWindow
         Expect(atStart && FamilyHallStatus.Text == HomeText.ProfileEnded && LoginOverlay.Visibility != Visibility.Visible, "found out as Mira opens, it shows " + Shown() + ", not « Who's watching? » with why.");
         jellyfin.SessionOver = false;
         Expect(await OpenAsync(), "a profile did not open again after that start: " + Shown());
-        // « Sign out » of that profile: « Who's watching? », which says it and goes on saying it once the home has answered.
+        // « Sign out » of that profile, from Settings: « Who's watching? », which says it and goes on saying it once the home has answered.
+        Settings_Click(this, new());
+        await CheckExtensionRowAsync(jellyfin, until, Expect);
         Account_Click(this, new());
         Logout_Click(LogoutButton, new());
         var closing = AccountData.SignedOut(L("ce PC", "this PC"), true, null);
@@ -245,6 +247,7 @@ public partial class MainWindow
         await Task.Delay(300);
         Expect(FamilyTiles.Children.OfType<System.Windows.Controls.Button>().FirstOrDefault(x => x.IsFocused)?.Tag is HomeProfile { Name: "Alex" }, "« Who's watching? » read again, the keyboard left the profile it was on.");
         Expect(await OpenAsync(), "a profile did not open again after « Sign out »: " + Shown());
+        Expect(SettingsOverlay.Visibility != Visibility.Visible, "signed out from Settings, they are still open over the Home of the profile opened next.");
 
         // Found out by what is clicked, not a minute later by the page's own refresh: a title opened, then its « Watch » (only
         // with mpv there: without it, Mira offers to install it before it asks Jellyfin anything).
@@ -320,9 +323,11 @@ public partial class MainWindow
             jellyfin.SessionOver = false;
             _profile.SaveConnection(own); await ActivateConnectionAsync(own); LoginOverlay.Visibility = Visibility.Collapsed;
         }
+        Settings_Click(this, new());
         Account_Click(this, new());
         Logout_Click(LogoutButton, new());
         var signedOut = await until(() => !_signingOut);
+        Expect(SettingsOverlay.Visibility != Visibility.Visible, "an account of one's own signed out from Settings, they stay open under the form, for whoever signs in next.");
         var done = AccountData.SignedOut(L("ce PC", "this PC"), true, null);
         Expect(signedOut && LoginHeading.Text == L("Se connecter", "Sign in") && LoginSignedIn.Visibility == Visibility.Visible && LoginSignedIn.Text == done && LoginError.Text.Length == 0, $"signed out, the form says « {LoginHeading.Text} », « {LoginSignedIn.Text} », and as an error « {LoginError.Text} ».");
 
@@ -336,6 +341,34 @@ public partial class MainWindow
             $"the home turned off, Mira shows {Shown()}, « {LoginSignedIn.Text} », server « {ServerBox.Text} », name « {UsernameBox.Text} ».");
         jellyfin.HomeOff = jellyfin.SessionOver = false;
         lines.Add(string.Create(CultureInfo.InvariantCulture, $"{name}: « Who's watching? » {(hall ? "with why" : "missing")}, found out by {string.Join(", ", clicks)}, out of the home its card {(card ? "asked" : "missing")}, « Offline » {(lifted ? $"gone {after.TotalSeconds:0.0} s after Jellyfin answered" : "still there")}, signed out: « {done} », the home turned off: « {LoginSignedIn.Text} »"));
+    }
+
+    /// <summary>
+    /// « Turn on » of « Skip intro and credits » (and of the missing episodes, the same code): what it says once Jellyfin is
+    /// back stays under the button, while Settings reads its rows again. Said while the row was being read, it never showed;
+    /// said just before, it went two seconds later (Dell, 2026-12-26).
+    /// </summary>
+    private async Task CheckExtensionRowAsync(StandInJellyfin jellyfin, Func<Func<bool>, Task<bool>> until, Action<bool, string> expect)
+    {
+        const string said = "Jellyfin is listening";
+        var before = _adminOf; _adminOf = (_client!, true); jellyfin.IntroSkipper = true;
+        try
+        {
+            await until(() => !_introBusy);
+            foreach (var reading in new[] { false, true })
+            {
+                Settings_Click(this, new());
+                await until(() => !_introBusy && IntroRow.Visibility == Visibility.Visible);
+                expect(IntroStatus.Text.Length == 0, $"Settings opened again, « Skip intro and credits » still says « {IntroStatus.Text} ».");
+                if (reading) _ = ShowIntroSkipperAsync();
+                await ShowIntroSkipperAsync(said);
+                await until(() => !_introBusy);
+                ReadMissingSettings(); SelectSettingsTab("care");
+                await until(() => !_introBusy);
+                expect(IntroStatus.Text == said && IntroRow.Visibility == Visibility.Visible, $"« Turn on » of « Skip intro and credits » done{(reading ? " while its row was being read" : "")}, the row says « {IntroStatus.Text} », not « {said} ».");
+            }
+        }
+        finally { _adminOf = before; jellyfin.IntroSkipper = false; }
     }
 
     /// <summary>How a case of <see cref="RunStartCheckAsync"/> opens: as the others, or under the start's black (the Home kept, another account).</summary>

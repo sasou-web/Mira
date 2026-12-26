@@ -1,4 +1,5 @@
 - **Signing out of a profile goes back to “Who’s watching?” (Windows, Mac)**: on a PC or a Mac that belongs to a home, **Sign out** led to Jellyfin's sign-in form, with no way back to the family's profiles. And with a keyboard or a gamepad, your place among the profiles is no longer lost when Jellyfin answers.
+- **Signing out closes Settings (Windows)**: signed out from Settings, they were still open over the Home of the profile you opened next.
 - **A slow page no longer opens over another (Windows)**: with a Jellyfin that takes its time, a show you had asked for could come up seconds later over the page you had gone to since.
 - **Back works from a studio's titles (Windows)**: Escape and the back button of the mouse did nothing there. They go back to the title you came from.
 - **Collections keep up with you (Windows, Mac)**: renamed, deleted or given a new title, a collection shows it at once on its page and in your library, instead of up to 10 minutes later.
