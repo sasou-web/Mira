@@ -8,6 +8,7 @@
 - **A link opened during a movie (Windows, Mac)**: a party, a home or a friend's link brought Mira to the front and nothing happened. The movie now goes to the mini player and Mira asks what it has to.
 - **Away from home tells the truth (Windows, Mac)**: one missed answer said “Only at home for now” with everything set up, and an expired Tailscale sign-in still said “Ready”.
 - **Your own subtitle file stays (Windows, Mac)**: a file loaded from your computer went without a word after sleep, a cut or another quality. It is still there, and still shown.
+- **The subtitles you picked are the ones shown (Windows)**: on a movie Jellyfin converts, picking subtitles while others were still on their way could show the wrong language, with the right one ticked in the menu.
 - **No more black window (Windows)**: Escape pressed at the very moment a movie appeared left the whole window black, with the sound going on.
 - **Deleting a subtitle file (Windows)**: the question could stay stuck on “Deleting…” if you opened another page of the menu meanwhile.
 - **A movie still downloading keeps your place (Windows)**: closed, then played again, it started over from the beginning.

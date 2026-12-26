@@ -336,9 +336,12 @@ public partial class MainWindow
         try { added = await mpv.CommandAsync("sub-add", url, "select", track.AddedTitle, track.Language ?? ""); }
         finally { _textFetching.Remove((converted, chosen)); }
         if (!added || generation != _playGeneration || !ReferenceEquals(converted, _converted) || _mpv is null) return;
-        if (_mpv.Get("sid") is { } sid && !ConvertedTracks.Off(sid)) converted.Added(chosen, sid);
+        var id = ConvertedTracks.IdOf(_mpv.Get("track-list"), url);
+        if (id is not null) converted.Added(chosen, id);
         // Chosen again in the meantime (none, or other subtitles): that choice stands.
-        if (_textChosen != chosen) ShowConvertedText(_textChosen);
-        else if (remember) RememberTracks();
+        if (_textChosen != chosen) { ShowConvertedText(_textChosen); return; }
+        // Another asked for before it, arrived after: mpv shows the last one to come.
+        if (id is not null && _mpv.Get("sid") != id) _mpv.Set("sid", id);
+        if (remember) RememberTracks();
     }
 }
