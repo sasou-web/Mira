@@ -162,6 +162,7 @@ public static partial class MediaPlanner
         if (context.Code is { } code && mains.Select(v => BareNumber(v, context)).OfType<EpisodeNumber>().Select(x => x.Episode).Order().ToList() is { Count: > 0 } bare
             && (code.LastEpisode ?? code.Episode) - code.Episode + 1 is var length && bare.Count >= length)
             context.FirstNumber = bare.Count > length ? code.Episode : bare.Count == mains.Count && bare.SequenceEqual(Enumerable.Range(bare[0], length)) ? bare[0] : null;
+        context.Dashed = DashedSeasons(mains, context);
         // « monk.101 », « monk.102 » in « Monk.S01 »: season 1's episodes 1 and 2, as old season packs number them.
         // Not when the name gives the episodes' own numbers past 100 (« Naruto Season 1 (101-110) »).
         context.Compact = mains.Count > 1 && ReleaseName.EpisodeSpanStart(torrentName) is not >= 100 && mains.Select(v => NumberOf(v, context, single)).ToList() is var compact
@@ -209,6 +210,8 @@ public static partial class MediaPlanner
         public Dictionary<string, TorLinkImportedFile> Placed = [];
         /// <summary>Their numbers when one of them has another in the library than its own (« - 26 » as S02E01): its own, then the library's.</summary>
         public List<(EpisodeNumber Own, EpisodeNumber There)> Kept = [];
+        /// <summary>The seasons whose files are named « season-episode » (« 5-01 - Title » in season 5).</summary>
+        public HashSet<int> Dashed = [];
         public ImportTarget? Target;
         /// <summary>What the search that found it said it is (films, shows, anime): after a show already there and the source, before any guess.</summary>
         public MediaKind? Hint;
@@ -378,6 +381,7 @@ public static partial class MediaPlanner
         var name = Path.GetFileName(file.RelativePath);
         var folder = Path.GetFileName(Path.GetDirectoryName(file.RelativePath) ?? "") ?? "";
         var season = SeasonAround(file, folder, context);
+        if (season is { } dashed && context.Dashed.Contains(dashed) && ReleaseName.DashedNumbers(name, context.Show) is { } two && two.First == dashed) return new(dashed, two.Second);
         // The season known, a number alone is the episode's: "Show - 05", or the number the file starts with ("05 - Title").
         var episode = ReleaseName.Episode(name, context.AbsoluteAllowed || season is not null)
             ?? (season is not null ? ReleaseName.LeadingEpisode(name, context.Show) : null)
@@ -397,6 +401,25 @@ public static partial class MediaPlanner
     /// </summary>
     private static int? SeasonAround(SourceFile file, string folder, Context context) => ReleaseName.InSpecialsFolder(file.RelativePath) ? 0
         : ReleaseName.SeasonOfFolder(folder) ?? ReleaseName.Code(folder)?.Season ?? ReleaseName.Season(folder) ?? context.PackSeason;
+
+    /// <summary>
+    /// The seasons whose files are named « 5-01 - Title », their season then their episode: every pair of numbers starts with
+    /// the season's own, on half its files at least, and they can't all be two episodes in one file (« 01-02 - Pilot », then
+    /// « 03 »): the second number is no later one, is too far, or changes from a file to the next. Read as « episodes 5 to 1 »
+    /// before, which stopped the download on « Importing » for good (S-C1).
+    /// </summary>
+    private static HashSet<int> DashedSeasons(List<SourceFile> videos, Context context)
+    {
+        var seasons = new HashSet<int>();
+        foreach (var season in videos.GroupBy(v => SeasonAround(v, Path.GetFileName(Path.GetDirectoryName(v.RelativePath) ?? "") ?? "", context)))
+        {
+            if (season.Key is not { } number) continue;
+            var pairs = season.Select(v => ReleaseName.DashedNumbers(Path.GetFileName(v.RelativePath), context.Show)).OfType<(int First, int Second)>().ToList();
+            if (pairs.Count > 0 && pairs.Count * 2 >= season.Count() && pairs.All(x => x.First == number)
+                && (pairs.Any(x => x.Second <= number || x.Second > number + 2) || pairs.Distinct().Count() > 1)) seasons.Add(number);
+        }
+        return seasons;
+    }
 
     /// <summary>The number a file gives without any season (« Show - 01 », « 01 - Title »); null when it says one, or none.</summary>
     private static EpisodeNumber? BareNumber(SourceFile file, Context context)

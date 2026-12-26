@@ -1,3 +1,4 @@
+- **Season packs named “5-01 - Title” (Windows)**: they're now sorted as season 5, episode 1. Such a download used to stay on “Importing” forever. If a download can't be sorted, Mira now says so and carries on with the others.
 - **Packs sorted in several goes (Windows)**: when you download more episodes of a pack, the ones already in your library keep their place and their numbers, and the new ones follow on. Some used to end up in your library twice, or under a new number each time.
 - **Openings and endings of every season (Windows)**: the second season's now arrive beside the first season's (“Jujutsu Kaisen S2 - NCOP01”), instead of being left out because the names were the same.
 - **Shows that share a name (Windows)**: Netflix's “One Piece (2023)” gets a page of its own instead of joining the anime you already have.

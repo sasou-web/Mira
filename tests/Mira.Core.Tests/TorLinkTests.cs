@@ -914,6 +914,47 @@ internal static class TorLinkTests
             string Number(string name) => ReleaseName.Episode(Path.GetFileName(specials.Files.Single(x => x.RelativePath.Contains(name)).Destination), allowAbsolute: false)!.Label;
             Assert(All("Other Show").Split(" | ").Length == 5 && (Number("Beach"), Number("Arcade"), Number("Winter")) == ("S00E02", "S00E03", "S00E04"), "Specials: " + All("Other Show"));
         });
+        await Test("TorLink : « 5-01 - Titre » est l’épisode 1 de la saison 5, et un téléchargement que Mira n’arrive pas à ranger n’arrête pas les autres (S-C1)", async () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-season-dash");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            foreach (var folder in new[] { libraries.Movies!, libraries.Series!, libraries.Anime! }) Directory.CreateDirectory(folder);
+            string Plan(string name, params string[] files)
+            {
+                var plan = MediaPlanner.Plan(name, null, files.Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 400_000_000)).ToList(), libraries);
+                return string.Join(" | ", plan.Operations.Select(x => Path.GetFileNameWithoutExtension(x.Destination).Split(" - ")[^1] + (x.Role == "subtitle" ? " sub" : "")));
+            }
+            void Same(string got, string expected) => Assert(got == expected, $"{got}\nexpected: {expected}");
+            // « Episodes 5 to 1 »: the whole download stayed on « Importing » for good.
+            Same(Plan("Friends Season 5", "Friends Season 5/5-01 - The One After Ross Says Rachel.mkv", "Friends Season 5/5-02 - The One with All the Kissing.mkv", "Friends Season 5/5-07 - The One Where Ross Moves In.mkv", "Friends Season 5/5-07 - The One Where Ross Moves In.en.srt"), "S05E01 | S05E02 | S05E07 | S05E07.en sub");
+            Same(Plan("The.Simpsons.S12", "The.Simpsons.S12/12-01 Treehouse of Horror XI.mkv", "The.Simpsons.S12/12-02 A Tale of Two Springfields.mkv"), "S12E01 | S12E02");
+            Same(Plan("Doctor Who Season 4", "4-1 Partners in Crime.avi"), "S04E01");
+            // Every one was episode 3: one placed, the others left as its doubles.
+            Same(Plan("Buffy Season 3", "Buffy Season 3/03-01 - Anne.mkv", "Buffy Season 3/03-02 - Dead Man's Party.mkv", "Buffy Season 3/03-03 - Faith, Hope and Trick.mkv", "Buffy Season 3/03-04 - Beauty and the Beasts.mkv"), "S03E01 | S03E02 | S03E03 | S03E04");
+            Same(Plan("Buffy Season 1", "Buffy - 1-01 - Welcome.mkv", "Buffy - 1-02 - The Harvest.mkv", "Buffy - 1-03 - The Witch.mkv"), "S01E01 | S01E02 | S01E03");
+            Same(Plan("Buffy Complete", "Buffy/Season 1/1-01 Welcome.mkv", "Buffy/Season 1/1-02 The Harvest.mkv", "Buffy/Season 2/2-01 When She Was Bad.mkv", "Buffy/Season 2/2-02 Some Assembly Required.mkv"), "S01E01 | S01E02 | S02E01 | S02E02");
+            // Two episodes in one file stay so.
+            Same(Plan("Buffy Season 1", "01-02 - Welcome to the Hellmouth.mkv", "03 - The Witch.mkv", "04 - Teacher's Pet.mkv"), "S01E01-E02 | S01E03 | S01E04");
+            Same(Plan("Buffy Season 1", "01-03 - Long Pilot.mkv", "04 - Teacher's Pet.mkv", "05 - Never Kill a Boy.mkv"), "S01E01-E03 | S01E04 | S01E05");
+            Same(Plan("Buffy Season 3", "01-02 - A.mkv", "03-04 - B.mkv", "05-06 - C.mkv"), "S03E01-E02 | S03E03-E04 | S03E05-E06");
+            Same(Plan("Buffy Season 3", "03-04 - B.mkv"), "S03E03-E04");
+            // A second number that can be neither: the first one alone, never an error.
+            Same(Plan("Buffy Season 3", "07-02 - A.mkv"), "S03E07");
+            Assert(ReleaseName.Episode("Show - 07-02", allowAbsolute: true) is { Episode: 7, LastEpisode: null } && ReleaseName.Episode("Show.E07-E02", allowAbsolute: true) is { Episode: 7, LastEpisode: null }, "A range the wrong way round");
+            // An error nobody foresaw in one download: said, kept, and the next one is placed.
+            var downloads = Path.Combine(dir, "downloads"); var importer = new TorLinkImporter(Path.Combine(dir, "profile"));
+            foreach (var name in new[] { "Bad.Film.2010.mkv", "Good.Film.2011.mkv" }) { Directory.CreateDirectory(downloads); System.IO.File.WriteAllBytes(Path.Combine(downloads, name), new byte[7]); }
+            var source = new BrokenDownload([new(new string('a', 40), "Bad.Film.2010.mkv", "yts", 7, downloads, importer.Baseline.AddSeconds(5)), new(new string('b', 40), "Good.Film.2011.mkv", "yts", 7, downloads, importer.Baseline.AddSeconds(6))]);
+            Assert(await importer.ProcessAsync(source, libraries, ImportMode.KeepSeeding, automatic: true) == 2, "Both looked at");
+            var (bad, good) = (importer.Find(new string('a', 40))!, importer.Find(new string('b', 40))!);
+            Assert(good.State == TorLinkImportState.Imported && System.IO.File.Exists(good.Files[0].Destination), "The next one: " + good.State);
+            Assert(bad.State == TorLinkImportState.Failed && bad.RetryAt is null && bad.Message is { Length: > 0 } && !TorLinkImporter.RetryDue(bad, DateTimeOffset.UtcNow.AddDays(1)), "The first one: " + bad.State + " " + bad.Message);
+            Assert(System.IO.File.ReadAllText(Path.Combine(dir, "profile", "errors.log")).Contains("InvalidOperationException"), "Written down");
+            // Asked again once it can be read (« Try again », a newer Mira): placed.
+            source.Broken = false;
+            await importer.ProcessAsync(source, libraries, ImportMode.KeepSeeding, automatic: true, requested: new HashSet<string> { bad.Id });
+            Assert(importer.Find(bad.Id)!.State == TorLinkImportState.Imported, "Tried again");
+        });
         await Test("TorLink : les bonus de deux saisons, un Blu-ray complet, une série homonyme, un épisode double à moitié là", () =>
         {
             var dir = Path.Combine(testRoot, "torlink-second-wave");
@@ -1452,5 +1493,17 @@ internal static class TorLinkTests
             Assert(files is { Count: 2 } && files.Any(x => x.RelativePath == Path.Combine(name, "Subs", "English.srt")) && files.All(x => x.Path.StartsWith(downloads, StringComparison.OrdinalIgnoreCase)), "Torrent file list not used exactly");
             return Task.CompletedTask;
         });
+    }
+
+    /// <summary>Finished downloads whose first one can't be read, in a way nobody foresaw.</summary>
+    private sealed class BrokenDownload(List<TorLinkCompletion> history) : IDownloadSource
+    {
+        public bool Broken = true;
+        public List<TorLinkCompletion>? ReadHistory() => history;
+        public TorrentInfo? ReadTorrent(string id, out bool refused)
+        {
+            refused = false;
+            return Broken && id == history[0].Id ? throw new InvalidOperationException("Unforeseen") : null;
+        }
     }
 }
