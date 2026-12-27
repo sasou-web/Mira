@@ -341,13 +341,15 @@ enum RemoteLines {
     }
 
     /// Seconds a download still needs: TorLink's own guess, or what is left of its size at its speed; nil when nothing
-    /// comes or the size is unknown. While its pieces are checked, what the check needs, nil when nobody says how far it is.
+    /// comes, the size is unknown or it would take over a month. While its pieces are checked, what the check needs, nil when nobody says how far it is.
     static func timeLeft(_ download: Download) -> Double? {
         guard download.status == "downloading", !checking(download) || download.checked != nil else { return nil }
         if let eta = download.eta, eta > 0 { return eta }
         let total = Double(download.size ?? 0), rate = download.speed ?? 0
         guard total > 0, rate > 0 else { return nil }
-        return max(0, total - Double(download.downloaded ?? 0)) / rate
+        // Over a month at a trickle: the speed says it (RemoteDownloads.MaxEta on Windows and Mac).
+        let left = max(0, total - Double(download.downloaded ?? 0)) / rate
+        return left <= 30 * 24 * 3600 ? left : nil
     }
 
     /// « 1.2 GB of 2.9 GB », or « 2.9 GB » before anything came; empty when TorLink does not know the size yet.

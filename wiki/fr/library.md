@@ -120,6 +120,8 @@ Jellyfin prend parfois un film pour un autre. Dans le menu du titre, **Identifie
 
 Sur le PC où tourne Jellyfin, avec le compte administrateur, le menu d’un film, d’une série, d’une saison ou d’un épisode propose **Mettre à la Corbeille…** : ses fichiers vont dans la Corbeille de Windows, jamais effacés pour de bon, donc tu peux les reprendre. Mira refuse sur un disque qui n’a pas de Corbeille. **Afficher dans l’explorateur** ouvre le dossier.
 
+Un titre arrivé par qBittorrent garde sa place sur le disque, même la Corbeille vidée, tant que qBittorrent a son propre fichier. Pour rendre la place, ouvre qBittorrent par son icône près de l’horloge, fais un clic droit sur le titre, choisis **Retirer**, coche **Retirer également les fichiers de contenu**, puis **Supprimer le torrent et son contenu**.
+
 ## Regarder sans connexion
 
 Sous Windows et Mac, **Garder sur ce PC** (ou **Garder sur ce Mac**) sur la fiche d’un titre (pour une saison, dans le **⋮** de la série) télécharge le fichier d’origine depuis Jellyfin, avec ses sous-titres, pour le regarder dans un train ou un avion. Les titres gardés sont dans **Sur ce PC**, dans la barre de gauche. Mira les lit avant de demander à Jellyfin, et l’épisode suivant s’enchaîne si tu l’as gardé aussi. Ton compte Jellyfin doit avoir le droit de télécharger.
