@@ -43,6 +43,15 @@ internal static class InstallerTests
             Assert(Regex.IsMatch(script, @"if HighContrastActive then Exit;\s+DressPages\(\);\s+Dressed := True;"), "A contrast theme keeps Windows' colours");
             return Task.CompletedTask;
         });
+        await test("Installateur : une mise à jour ne s’annule plus pendant la copie, avec un thème contrasté aussi", () =>
+        {
+            // Real updates, 2026-12-27: cancelled halfway, Inno Setup keeps the files already replaced: two versions mixed.
+            var pages = Regex.Match(script, @"procedure CurPageChanged\(CurPageID: Integer\);.*?^end;", RegexOptions.Singleline | RegexOptions.Multiline).Value;
+            var greyed = Regex.Match(pages, @"if Updating and \(CurPageID = wpInstalling\) then WizardForm\.CancelButton\.Enabled := False;");
+            Assert(greyed.Success && greyed.Index < pages.IndexOf("if not Dressed then", StringComparison.Ordinal), "Cancel while the files change");
+            Assert(Regex.Matches(script, @"CancelButton\.Enabled").Count == 1 && !script.Contains("AllowCancelDuringInstall", StringComparison.Ordinal), "A first installation can still be cancelled");
+            return Task.CompletedTask;
+        });
         await test("Installateur : ce sur quoi une Mira déjà installée compte ne bouge pas", () =>
         {
             // The identity, the folder and the rights: an update finds the copy already there, without a question.

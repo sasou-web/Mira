@@ -95,7 +95,8 @@ public static class MediaImporter
     /// Removes the folders a move left empty, walking up to the nearest library root. A root is never removed,
     /// even when one library folder sits inside another (an anime folder inside the series one).
     /// </summary>
-    public static void PruneEmptyFolders(IEnumerable<string?> folders, IEnumerable<string?> roots)
+    /// <param name="leftover">A file that goes with its folder when nothing else is in it (<see cref="TorLinkState.Playlist"/>).</param>
+    public static void PruneEmptyFolders(IEnumerable<string?> folders, IEnumerable<string?> roots, string? leftover = null)
     {
         var limits = roots.OfType<string>().Where(x => x.Trim().Length > 0).Select(x => Path.GetFullPath(x).TrimEnd('\\', '/')).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         bool Inside(string folder) => limits.Any(root => folder.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
@@ -107,7 +108,10 @@ public static class MediaImporter
             {
                 try
                 {
-                    if (!Directory.Exists(folder) || Directory.EnumerateFileSystemEntries(folder).Any()) break;
+                    if (!Directory.Exists(folder)) break;
+                    var left = Directory.EnumerateFileSystemEntries(folder).Take(2).ToList();
+                    if (left is [var only] && string.Equals(Path.GetFileName(only), leftover, StringComparison.OrdinalIgnoreCase) && File.Exists(only)) File.Delete(only);
+                    else if (left.Count > 0) break;
                     Directory.Delete(folder);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { break; }

@@ -107,14 +107,17 @@ public static class TorLinkRemote
             ? downloads.EnumerateArray().Select(Download).OfType<RelayDownload>().DistinctBy(x => x.Id).Take(60).ToList() : [];
 
     /// <summary>The same from queue.json, which TorLink writes at each change: no speed nor peers while it is closed.</summary>
-    public static List<RelayDownload> ParseQueue(string json, bool running)
+    public static List<RelayDownload> ParseQueue(string json, bool running) => Saved(json).Take(60).Select(x => x.Line with { Name = ChosenName.Of(x.Line.Name, x.Chosen) })
+        .Select(x => running ? x : x with { Speed = 0, Peers = 0, Eta = null, Status = x.Status is "downloading" or "queued" ? "stopped" : x.Status }).ToList();
+
+    /// <summary>The downloads of queue.json, each with the name its link gives it.</summary>
+    private static List<(RelayDownload Line, string? Chosen)> Saved(string json)
     {
         try
         {
             using var document = JsonDocument.Parse(json);
             return document.RootElement.ValueKind == JsonValueKind.Array
-                ? document.RootElement.EnumerateArray().Select(Download).OfType<RelayDownload>()
-                    .Select(x => running ? x : x with { Speed = 0, Peers = 0, Eta = null, Status = x.Status is "downloading" or "queued" ? "stopped" : x.Status }).DistinctBy(x => x.Id).Take(60).ToList()
+                ? document.RootElement.EnumerateArray().Select(x => (Line: Download(x)!, Chosen: x.ValueKind == JsonValueKind.Object ? RemoteDownloads.DisplayName(Text(x, "magnet")) : null)).Where(x => x.Line is not null).DistinctBy(x => x.Line.Id).ToList()
                 : [];
         }
         catch (JsonException) { return []; }
@@ -129,15 +132,30 @@ public static class TorLinkRemote
             : null;
 
     /// <summary>
-    /// TorLink's API leaves out why a download failed; queue.json, which it writes at each change, says it: taken from there
-    /// for the failed ones <paramref name="live"/> lists.
+    /// <paramref name="live"/>, from TorLink's API, with what it leaves out and queue.json says: why a download failed, its
+    /// size (what came and the time left then follow from the percent and the speed; queue.json keeps both at 0 while it
+    /// downloads), the name chosen (<see cref="ChosenName"/>).
     /// </summary>
-    public static List<RelayDownload> WithErrors(List<RelayDownload> live, string? queue)
+    public static List<RelayDownload> WithQueue(List<RelayDownload> live, string? queue)
     {
-        if (queue is null || !live.Any(x => x is { Status: "failed", Error: null })) return live;
-        var saved = ParseQueue(queue, running: true).Where(x => x.Error is not null).ToDictionary(x => x.Id, x => x.Error);
-        return live.Select(x => x is { Status: "failed", Error: null } && saved.TryGetValue(x.Id, out var error) ? x with { Error = error } : x).ToList();
+        if (queue is null || live.Count == 0) return live;
+        var saved = Saved(queue).ToDictionary(x => x.Line.Id);
+        return live.Select(x =>
+        {
+            if (!saved.TryGetValue(x.Id, out var known)) return x;
+            var size = x.Size > 0 ? x.Size : known.Line.Size;
+            return x with
+            {
+                Name = ChosenName.Of(x.Name, known.Chosen),
+                Error = x.Status == "failed" ? x.Error ?? known.Line.Error : x.Error,
+                Size = size,
+                Downloaded = x.Size > 0 || x.Downloaded > 0 ? x.Downloaded : (long)(size / 100.0 * x.Progress)
+            };
+        }).ToList();
     }
+
+    /// <summary>queue.json, as TorLink left it, has downloads that were under way: they go on once it runs, never what the person paused.</summary>
+    public static bool LeftUnderWay(string? queue) => queue is not null && ParseQueue(queue, running: false).Any(x => x.Status == "stopped");
 
     /// <summary>
     /// Of <paramref name="wanted"/> (<see cref="TorLinkImporter.SeedsToStop"/>), what TorLink without a window shares now,

@@ -166,9 +166,23 @@ internal static class RemoteDownloadTests
             // Why a download failed: in queue.json, never in TorLink's API; taken from there for the failed ones listed live.
             var queue = $$"""[{"id":"{{Hash}}","name":"Dune","status":"failed","progress":3,"error":"ENOSPC: no space left on device"},{"id":"{{new string('b', 40)}}","name":"Autre","status":"downloading","progress":5,"error":"old"}]""";
             var live = new List<RelayDownload> { new(Hash, "Dune", "failed", 3, 0, 0), new(new string('b', 40), "Autre", "downloading", 5, 10, 1) };
-            var merged = TorLinkRemote.WithErrors(live, queue);
+            var merged = TorLinkRemote.WithQueue(live, queue);
             Assert(merged[0].Error == "ENOSPC: no space left on device" && merged[1].Error is null && TorLinkRemote.ParseQueue(queue, true)[1].Error is null
-                && ReferenceEquals(TorLinkRemote.WithErrors(merged, queue), merged) && TorLinkRemote.WithErrors(live, null)[0].Error is null, "Failure reason from queue.json");
+                && TorLinkRemote.WithQueue(live, null)[0].Error is null && TorLinkRemote.WithQueue(live, "{")[0] == live[0], "Failure reason from queue.json");
+            // Its size too, which the API leaves out: received and time left follow from the percent and the speed (Dell, 2026-12-27).
+            // In queue.json the percent and the bytes received stay at 0 while it comes; the name chosen is in its link.
+            var link = "magnet:?xt=urn:btih:" + Hash + "&dn=" + Uri.EscapeDataString("Big Buck Bunny (2008) 1080p");
+            var sized = $$"""[{"id":"{{Hash}}","name":"Nishant BBB NhaNc3","status":"downloading","progress":0,"downloadedBytes":0,"totalBytes":2000000000,"magnet":"{{link}}"}]""";
+            RelayDownload Sized(string status, int progress, long speed) => TorLinkRemote.WithQueue([new(Hash, "Nishant BBB NhaNc3", status, progress, speed, 3)], sized).Single();
+            Assert(Sized("downloading", 25, 5_000_000) is { Name: "Big Buck Bunny (2008) 1080p", Size: 2_000_000_000, Downloaded: 500_000_000, Progress: 25, Speed: 5_000_000, Peers: 3 } coming
+                && RemoteLines.Download(coming).Contains("reste 5 min", StringComparison.Ordinal) && RemoteLines.Download(coming).Contains("477 Mo sur 1,9 Go", StringComparison.Ordinal), "Size and time left: " + RemoteLines.Download(Sized("downloading", 25, 5_000_000)));
+            Assert(RemoteLines.TimeLeft(Sized("downloading", 25, 0)) is null && RemoteLines.TimeLeft(Sized("paused", 25, 0)) is null && Sized("downloading", 100, 0).Downloaded == 2_000_000_000, "No time left when nothing comes");
+            Assert(TorLinkRemote.WithQueue([new(Hash, "Dune", "downloading", 40, 10, 1, Size: 1000, Downloaded: 410)], sized)[0] is { Size: 1000, Downloaded: 410 }, "A TorLink that says its size is believed");
+            Assert(TorLinkRemote.ParseQueue(sized, running: false)[0] is { Name: "Big Buck Bunny (2008) 1080p", Status: "stopped", Size: 2_000_000_000 }, "The name chosen while TorLink is closed");
+            // Left under way when Mira closed: it goes on by itself once Mira is open again; never what the person paused.
+            string Left(params string[] status) => "[" + string.Join(",", status.Select((x, i) => $$"""{"id":"{{new string((char)('a' + i), 40)}}","name":"x","status":"{{x}}"}""")) + "]";
+            Assert(TorLinkRemote.LeftUnderWay(Left("paused", "downloading")) && TorLinkRemote.LeftUnderWay(Left("queued")), "Under way when Mira closed");
+            foreach (var still in new[] { null, "", "{", "[]", Left("paused"), Left("failed", "completed", "paused") }) Assert(!TorLinkRemote.LeftUnderWay(still), "TorLink started for nothing: " + still);
             Assert(RemoteLines.TimeLeft(download) is null && RemoteLines.TimeLeft(download with { Status = "downloading", Eta = null, Speed = 10 }) is null, "No time left while paused, nor without a size");
             // The thin column beside a search: no size, no peers.
             var going = new RelayDownload(Hash, "Dune", "downloading", 62, 11_400_000, 38, Size: 8_600_000_000, Downloaded: 5_300_000_000, Eta: 300);

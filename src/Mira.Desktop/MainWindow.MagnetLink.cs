@@ -237,14 +237,15 @@ public partial class MainWindow
         if (group is null) return;
         try
         {
-            var items = await OwnedTitles.FindAsync(OwnedTitles.Lookups([group])[0].Title, [group], async text => (await client.OwnedAsync(text, ct)).Items);
+            // Without what was just sent to the Recycle Bin: Jellyfin lists it until its next scan.
+            var items = _catalog.WithoutTrashed(await OwnedTitles.FindAsync(OwnedTitles.Lookups([group])[0].Title, [group], async text => (await client.OwnedAsync(text, ct)).Items));
             if (ct.IsCancellationRequested || link.LookedFor != name) return;
             var line = OwnedTitles.Line(group, items);
             link.InLibrary = line is not null;
             link.Item = line is null ? null : items.FirstOrDefault(x => x.Id == line.ItemId);
             HashSet<(int, int)> owned = [];
             if (link.Item is { Type: "Series" } series && !group.Release.Absolute)
-                foreach (var episode in (await client.OwnedEpisodesAsync(series.Id, ct)).Items)
+                foreach (var episode in _catalog.WithoutTrashed((await client.OwnedEpisodesAsync(series.Id, ct)).Items))
                     if (episode.ParentIndexNumber is { } season && episode.IndexNumber is { } first)
                         for (var n = first; n <= (episode.IndexNumberEnd ?? first); n++) owned.Add((season, n));
             if (ct.IsCancellationRequested || link.LookedFor != name) return;

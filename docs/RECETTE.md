@@ -20,6 +20,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Jellyfin update in one click (when a version comes out): service back, Jellyfin answers (seen on the same clean Windows, 12.1 to 12.4 in 34 s; left: a real library)
 - [ ] Restart the PC (or after a Windows update) then sign in: Mira comes back on its own near the clock, no window in front nor in the taskbar; a download asked from the iPhone starts without opening Mira; click on the icon = window in its usual place (maximized if it was); Settings → Server → Jellyfin says “Ready”
 - [ ] Downloads: a public magnet through TorLink, sorted into the library
+- [ ] Mira closed during a TorLink download (from 1.0.0): open Mira again and stay on Home; a minute later, Downloads shows it further along, and a download you had paused is still paused
 - [ ] A two-season pack numbered end to end (“(Season 1-2) [Batch]”, “- 01” to “- 37”): first everything in season 1, then within the next 10 to 20 minutes (TheTVDB on) the season 2 episodes renamed into `Season 02`, and season 2 is no longer “missing”
 - [ ] A `.torrent` from C411 through qBittorrent, sorted (hard link), qBittorrent keeps seeding
 - [ ] qBittorrent and a USB drive: unplug the drive of its download folder during a download, the line says “disk probably unplugged” (the queue stays); plug it back, it resumes on its own in under a minute (Downloads page open)

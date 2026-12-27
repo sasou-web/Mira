@@ -9,7 +9,7 @@ namespace Mira.Core;
 /// </summary>
 public sealed class TorLinkPlacement : IDisposable
 {
-    private readonly HashSet<string> _requested = [], _announced = [];
+    private readonly HashSet<string> _requested = [], _announced = [], _left = [];
     private FileSystemWatcher? _watcher;
     private (DateTime Stamp, long Length) _historyStamp;
     private bool _busy, _again, _checking, _numbering, _extras, _presence, _collecting;
@@ -393,8 +393,20 @@ public sealed class TorLinkPlacement : IDisposable
     }
 
     /// <summary>An outcome not told yet (one message per outcome, not one per step): false while it is still being placed, or once deleted from the library.</summary>
-    public bool FirstOutcome(TorLinkImportEntry entry) =>
-        !entry.Gone && entry.State is not (TorLinkImportState.Importing or TorLinkImportState.Waiting) && _announced.Add($"{entry.Id}:{entry.State}:{entry.JellyfinId is not null}");
+    /// <remarks>
+    /// Taken up again (deleted then asked for, downloaded once more), what comes of it is told again. Not one whose file
+    /// only came back (put back from the Recycle Bin), nor a file in use at each new attempt.
+    /// </remarks>
+    public bool FirstOutcome(TorLinkImportEntry entry)
+    {
+        if (entry.Gone) { _left.Add(entry.Id); return false; }
+        if (entry.State is TorLinkImportState.Importing or TorLinkImportState.Waiting)
+        {
+            if (_left.Remove(entry.Id) | entry is { State: TorLinkImportState.Waiting, Attempts: 0 }) _announced.RemoveWhere(x => x.StartsWith(entry.Id + ":", StringComparison.Ordinal));
+            return false;
+        }
+        return _announced.Add($"{entry.Id}:{entry.State}:{entry.JellyfinId is not null}");
+    }
     /// <summary>What Mira says of an outcome, if anything.</summary>
     public static string? Outcome(TorLinkImportEntry entry) => entry.State switch
     {

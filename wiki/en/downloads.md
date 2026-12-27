@@ -17,6 +17,8 @@ The **Downloads** button on the left bar lists the downloaders:
 - **TorLink**, turned on in one click: Mira installs Node.js and TorLink, checked, in its own folder. Its interface runs inside Mira.
 - **qBittorrent**, for private trackers, which only accept known clients. **Install qBittorrent** uses the official installer, checked; Mira runs it with a profile of its own and hands it the magnet links and `.torrent` files you paste.
 
+At TorLink's first download, Windows may ask whether **Node.js JavaScript Runtime** can use the network: that is TorLink. Choose **Cancel**, downloads work all the same.
+
 ## Follow it from another device
 
 On Windows and Mac, **Downloads** on another PC than Jellyfin's shows what happens over there: what is downloading, the shows you follow with their next episode, the last titles sorted. Type a title, **Search**, then **Download** on the version you want. **+** takes a magnet link.
