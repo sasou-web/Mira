@@ -47,6 +47,8 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
     public bool FriendsDown { get; set; }
     /// <summary>What it did not know (« GET path » and how many times): the report lists them.</summary>
     public ConcurrentDictionary<string, int> Unknown { get; } = new();
+    /// <summary>What was asked of it, pictures aside, to the letter (« GET path?query »), and how many times: the same twice while an account opens is one too many.</summary>
+    public ConcurrentDictionary<string, int> Asked { get; } = new();
     public int Requests => _requests;
     public int Pictures => _pictures;
     /// <summary>How many times this account (Users/Me) and its libraries (UserViews) were asked: the report says them.</summary>
@@ -174,6 +176,7 @@ internal sealed partial class StandInJellyfin : HttpMessageHandler
                 : await Task.Run(() => Picture(pictured, type, width)).ConfigureAwait(false);
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) { Headers = { ContentType = new(type == "Logo" ? "image/png" : "image/jpeg") } } };
         }
+        Asked.AddOrUpdate($"{request.Method} {request.RequestUri.PathAndQuery}", 1, (_, count) => count + 1);
         if (Discover && parts is ["Mira", "discover", ..] or ["Persons", _]) return await AnswerDiscoverAsync(parts, query, cancellationToken).ConfigureAwait(false);
         if (Home && parts is ["Mira", "home", ..]) return await AnswerHomeAsync(request, parts, cancellationToken).ConfigureAwait(false);
         if (_sessionOver && parts is not ["System", "Info", "Public"] and not ["System", "Ping"]) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
