@@ -143,6 +143,8 @@ public static class FriendReach
         $"{name} signs in with their name and this password. Send it to them: Mira doesn’t keep it.");
     public static string Party => L("Juste pour ce soir ? Ton lien de party ne demande ni compte ni Tailscale : qui l’ouvre rejoint ton groupe en invité.",
         "Only for tonight? Your party link needs no account and no Tailscale: whoever opens it joins your group as a guest.");
+    /// <summary>The same with what the link still lacks: one that only works at home is no use to a friend somewhere else.</summary>
+    public static string PartyLine(PartyLink party) => party.Everywhere || string.IsNullOrWhiteSpace(party.Said) ? Party : $"{Party} {party.Said}";
     // Aide → « Inviter un ami »: the same guide at any time, for « ton ami », whose account may already exist (ogsas, 2026-11-18).
     /// <summary>The friend of Aide's guide, who has no name there.</summary>
     public static string AFriend => L("ton ami", "your friend");

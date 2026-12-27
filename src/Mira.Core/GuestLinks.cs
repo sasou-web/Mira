@@ -74,8 +74,8 @@ public static class GuestLinks
     /// What Funnel means, said before it is turned on: the guest's traffic passes through Tailscale's servers (still
     /// encrypted end to end), and the PC's name becomes public.
     /// </summary>
-    public static string FunnelPrivacy => L("Funnel fait passer la vidéo de ton invité par les serveurs de Tailscale, chiffrée de bout en bout : Tailscale ne la voit pas. Le nom de ce PC dans Tailscale devient public (son certificat HTTPS est publié). Seul Mira est ouvert, jamais le reste de Jellyfin.",
-        "Funnel sends your guest’s video through Tailscale’s servers, encrypted end to end: Tailscale can’t see it. This PC’s Tailscale name becomes public (its HTTPS certificate is published). Only Mira is opened, never the rest of Jellyfin.");
+    public static string FunnelPrivacy => L("Pour que ton lien s’ouvre de partout, la vidéo de ton invité passe par les serveurs de Tailscale (Funnel), chiffrée de bout en bout : Tailscale ne la voit pas. Le nom de ce PC dans Tailscale devient public (son certificat HTTPS est publié). Seul Mira est ouvert, jamais le reste de Jellyfin.",
+        "For your link to open from anywhere, your guest’s video goes through Tailscale’s servers (Funnel), encrypted end to end: Tailscale can’t see it. This PC’s Tailscale name becomes public (its HTTPS certificate is published). Only Mira is opened, never the rest of Jellyfin.");
 
     /// <summary>Where a link is: not opened yet, or on which device and since when it served.</summary>
     public static string State(GuestLink link, DateTimeOffset now)
