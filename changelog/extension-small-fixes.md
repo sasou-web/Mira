@@ -1,0 +1,8 @@
+- **A party link always has its picture**: when the show being watched has no poster in Jellyfin, the link and its page showed a broken picture. They now show the episode's own picture, or Mira's logo.
+- **Automatic subtitles, tried again for real**: when Jellyfin couldn't write a subtitle beside the video, Mira took it for done and never tried that title again. It now does.
+- **Automatic subtitles for dubbed anime**: a track that only translates signs and songs no longer counts as subtitles, so Mira looks for the full ones.
+- **Anime lists, seasons linked by hand**: when several seasons are one long anime on AniList or MyAnimeList, the next season now always counts on from the one before, whichever you linked first, and even if Mira found the first by itself. Seasons you already linked are put right too.
+- **Automatic subtitles for very large libraries**: “Also search for what is already there” stopped at 5,000 titles and never reached the rest. It now goes through the whole library.
+- **Party guests after a new name**: when the host's account is renamed in Jellyfin, guests who had already joined can still find the party.
+- **A download while Mira is closed on the server PC**: its speed and time left stayed frozen on your other devices. They now go away until Mira is back there.
+- **Episode order from TheTVDB**: a show added while Jellyfin was scanning, or that you identified afterwards, could keep the wrong episode order until a file changed. It now follows its files.

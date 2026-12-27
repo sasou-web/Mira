@@ -623,6 +623,8 @@ public sealed class PlayerSettings
     public string RescueCatalogFor { get; set; } = "";
     /// <summary>Drives said « only unplugged » in the rescue guide: not asked again until they answer, then stop again.</summary>
     public List<string> RescueUnplugged { get; set; } = [];
+    /// <summary>Drives said gone for good (<see cref="RescueWatch.Gone"/>): never asked about nor catalogued again, until one answers.</summary>
+    public List<string> RescueGone { get; set; } = [];
     /// <summary>Files checked over time (<see cref="FileChecks"/>), on Jellyfin's PC: on unless turned off in Library care.</summary>
     public bool FileChecksOn { get; set; } = true;
     /// <summary>Disk health (<see cref="DiskHealth"/>): each disk's damaged sectors, one sample a day; « Later » on the Home banner, for which disk and state, until when.</summary>

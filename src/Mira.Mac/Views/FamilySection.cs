@@ -89,9 +89,14 @@ public sealed partial class FamilySection
             if (ex is UnauthorizedAccessException && await _shell.SessionOverAsync(session)) return;
             // Shown already (a change that failed to read back): said there, with « Try again »; never shown for it otherwise.
             if (draw != _draw || !_body.IsVisible) return;
-            _body.Children.Clear();
-            var again = SettingAction(L("Réessayer", "Try again"), () => _ = LoadAsync()); again.HorizontalAlignment = HorizontalAlignment.Left; again.Margin = new Thickness(0, 12, 0, 0);
-            _body.Children.Add(SettingCard("", SettingBody(SettingNote(Words(ex), problem: true), again)));
+            Control Problem()
+            {
+                var again = SettingAction(L("Réessayer", "Try again"), () => _ = LoadAsync()); again.HorizontalAlignment = HorizontalAlignment.Left; again.Margin = new Thickness(0, 12, 0, 0);
+                return SettingCard("", SettingBody(SettingNote(Words(ex), problem: true), again));
+            }
+            _body.Children.Clear(); _body.Children.Add(Problem());
+            // The guide's buttons are on « Away from home »: said there too, or they did nothing.
+            if (_guide > 0 || _away.Child is not null) { _away.Child = Problem(); ShowAwayCard(_awayWanted || _guide > 0); }
             return;
         }
         if (draw != _draw || !ReferenceEquals(session, _shell.Session)) return;

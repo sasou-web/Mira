@@ -10,6 +10,21 @@ internal static class DiagnosticsTests
     public static async Task RunAsync(TestRun run)
     {
         var Test = run.Test;
+        await Test("Rapport de diagnostic : les dates du calendrier de tous, même sur un ordinateur réglé en Thaïlande, en Iran ou en Arabie saoudite", () =>
+        {
+            var at = new DateTimeOffset(2026, 12, 24, 21, 5, 0, TimeSpan.Zero); var before = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                foreach (var region in new[] { "th-TH", "fa-IR", "ar-SA", "en-TH" })
+                {
+                    System.Globalization.CultureInfo.CurrentCulture = new(region);
+                    Assert(DiagnosticReport.FileName(at) == "mira-report-20261224-2105.txt", $"{region}: {DiagnosticReport.FileName(at)}");
+                    Assert(new PlaybackTrace(at, "Movie", null, null, null, "file as it is", null).Line == "2026-12-24 21:05 Movie · file as it is", $"{region}: another calendar in the playbacks");
+                }
+            }
+            finally { System.Globalization.CultureInfo.CurrentCulture = before; }
+            return Task.CompletedTask;
+        });
         await Test("Rapport de diagnostic : rien de privé ne sort, réseau nommé par sa sorte, lignes du groupe (tests/fixtures/diagnostics.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
@@ -34,6 +49,19 @@ internal static class DiagnosticsTests
                 var found = DiagnosticReport.NetworkOf(row[0].GetString());
                 Assert(found == (row[1].ValueKind == JsonValueKind.Null ? null : row[1].GetString()), $"{row[0]} → {found}");
             }
+            return Task.CompletedTask;
+        });
+
+        await Test("Rapport de diagnostic : un nom de compte en deux mots part en entier du chemin", () =>
+        {
+            foreach (var (line, expected) in new[]
+            {
+                (@"Cannot open file 'C:\Users\Jean Dupont\Videos\x.mkv': Permission denied", @"Cannot open file 'C:\Users\…\Videos\x.mkv': Permission denied"),
+                (@"C:\Users\Shaun O'Hara Smith\Videos and C:\Users\Alex", @"C:\Users\…\Videos and C:\Users\…"),
+                ("/Users/Jean Dupont/Library/Mira", "/Users/…/Library/Mira"),
+                ("'/home/alex' opened, '/mnt/films/x.mkv' not", "'/home/…' opened, '/mnt/films/x.mkv' not"),
+            })
+                Assert(DiagnosticReport.Redact(line) == expected, $"{line} → {DiagnosticReport.Redact(line)}");
             return Task.CompletedTask;
         });
 

@@ -34,11 +34,13 @@ public static class DownloadPlays
 
     /// <summary>
     /// Whether a download can be played while it comes: under way, waiting or paused (never failed, never finished, which
-    /// is in the library or about to be), and a video by its name (a film, an episode or a pack of them).
+    /// is in the library or about to be), and a video by its name (a film, an episode or a pack of them). One that came whole
+    /// and whose pieces are still checked (<see cref="RemoteLines.Checking"/>: an hour for a big film on a slow disk) is
+    /// neither: what is checked of it plays.
     /// </summary>
     public static bool Playable(RelayDownload download) =>
         download.Status is "downloading" or "queued" or "paused" or "stopped" or "checking" or "metadata"
-        && download.Progress < 100 && Of(download) is not null;
+        && (download.Progress < 100 || RemoteLines.Checking(download)) && Of(download) is not null;
 
     /// <summary>What « Play » plays for this download; null when its name says nothing of a title.</summary>
     public static DownloadPlay? Of(RelayDownload download)
@@ -74,14 +76,14 @@ public static class DownloadPlays
         else if (play.Pack) parts.Add(play.SeasonWords ?? L($"{play.Episodes.Count} épisodes", $"{play.Episodes.Count} episodes"));
         else if (play.Series && play.Episode is { } episode) parts.Add(play.Season is { } s ? $"S{s} · E{episode}" : L($"Épisode {episode}", $"Episode {episode}"));
         else if (play.Year is { } year) parts.Add(year.ToString(Lang.Culture));
-        parts.Add(download.Status is "paused" or "stopped" ? L("en pause", "paused") : download.Status == "queued" ? L("en attente", "waiting") : L("arrive", "arriving"));
+        parts.Add(download.Status is "paused" or "stopped" ? L("en pause", "paused") : download.Status == "queued" ? L("en attente", "waiting") : RemoteLines.Checking(download) ? L("vérification", "checking") : L("arrive", "arriving"));
         if (download.Status == "downloading" && RemoteLines.TimeLeft(download) is { } left) parts.Add(L($"reste {RemoteLines.Remaining(left)}", $"{RemoteLines.Remaining(left)} left"));
         return string.Join(" · ", parts);
     }
 
     /// <summary>The pill on the card: its percent, or « Paused ».</summary>
     public static string Pill(RelayDownload download) =>
-        download.Status is "paused" or "stopped" ? L("En pause", "Paused") : RemoteBoard.Percent(download with { Progress = Math.Min(download.Progress, 99) });
+        download.Status is "paused" or "stopped" ? L("En pause", "Paused") : RemoteBoard.Percent(RemoteLines.Checking(download) && download.Checked is not null ? download : download with { Progress = Math.Min(download.Progress, 99) });
 
     /// <summary>What the whole download is, in words: « Frieren · Season 1 » for a pack, whatever episode of it is played.</summary>
     public static string Whole(DownloadPlay play) => play.Title + (play.SeasonWords is { } season ? $" · {season}" : "");

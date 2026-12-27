@@ -336,7 +336,7 @@ public static class MagnetLinks
 
     public static string Reading => L("Lecture de son contenu…", "Reading what’s inside…");
     /// <summary>Who asks: this PC when the link is read here (Mira on Jellyfin's PC), else the server PC by its name.</summary>
-    private static string Asker(string? pc, bool here) => here ? L("Ce PC", "This PC") : pc ?? L("Le PC serveur", "The server PC");
+    private static string Asker(string? pc, bool here) => here ? L("Ce PC", "This PC") : pc is { Length: > 0 } ? pc : L("Le PC serveur", "The server PC");
     public static string ReadingHow(string? pc, bool here = false) => L($"{Asker(pc, here)} demande la liste aux personnes qui partagent ce lien.", $"{Asker(pc, here)} is asking the people who share this link.");
     /// <summary>« 48 s at most », the time left before « No one is sharing », counted from when the reading began.</summary>
     public static string ReadingLeft(TimeSpan waited)

@@ -432,6 +432,14 @@ public static partial class ReleaseRanking
         return release.Absolute && ReleaseName.Sequel(release.Title) is { } sequel && keys.Contains(TitleKey(sequel.Title))
             ? release with { Title = sequel.Title, Season = sequel.Season, Absolute = false } : null;
     }
+    /// <summary>Every name (<see cref="TitleKey"/>) under which <see cref="Of"/> finds a release's show: worked out once for a whole library.</summary>
+    public static HashSet<string> Keys(ReleaseInfo release)
+    {
+        var keys = new HashSet<string> { TitleKey(release.Title) };
+        if (release.Alternate is { } other) keys.Add(TitleKey(other));
+        if (release.Absolute && ReleaseName.Sequel(release.Title) is { } sequel) keys.Add(TitleKey(sequel.Title));
+        return keys;
+    }
 
     /// <summary>What comes last in « the best one first »: the language of the tracks, as <see cref="Score"/> reads it.</summary>
     public static string LanguageOrder(bool french) => french ? L("MULTI ou VF", "MULTI or French audio") : L("la version originale", "the original audio");

@@ -461,6 +461,16 @@ internal static class PhoneTests
                 fault = failure; var message = await Refusal(); fault = null;
                 Assert(message.Contains(expected), $"{what}: « {message} »");
             }
+            // What is worth another try later says so: the extension's upkeep asks again (ExtensionUpkeep), not for the others.
+            async Task<bool> Later(Func<Uri, HttpResponseMessage?> failure)
+            {
+                fault = failure;
+                try { await MiraWebRelease.VerifyAsync(github, version); return false; }
+                catch (UpdateException ex) { return ex.Passing; }
+                finally { fault = null; }
+            }
+            Assert(await Later(_ => throw new HttpRequestException("no route")) && await Later(_ => new HttpResponseMessage(HttpStatusCode.TooManyRequests)) && await Later(_ => new HttpResponseMessage(HttpStatusCode.BadGateway)), "GitHub out of reach is for good");
+            Assert(!await Later(_ => new HttpResponseMessage(HttpStatusCode.NotFound)) && !await Later(u => u.AbsolutePath.EndsWith(".zip", StringComparison.Ordinal) ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([.. plugin, .. plugin]) } : null), "Not published, or altered: asked again and again");
             Assert(await MiraWebRelease.VerifyAsync(github, version) == MiraWeb.RepositoryFor(version), "Signed release refused after the failures");
             // The plugin replaced on GitHub after signing, at the same size and with Jellyfin's MD5 updated to match: only the
             // signed SHA-256 tells, and it is refused.

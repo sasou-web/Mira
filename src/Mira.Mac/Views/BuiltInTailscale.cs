@@ -185,11 +185,7 @@ public sealed class BuiltInTailscale
     }
 
     /// <summary>The settings saved with the node's choice; false when the disk refused them (the choice holds until Mira closes).</summary>
-    private bool Keep()
-    {
-        try { _shell.Profile.SaveSettings(_shell.Settings); return true; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
-    }
+    private bool Keep() => _shell.Profile.SaveSettings(_shell.Settings);
     private static string NotKept => L("Tes réglages n’ont pas pu être enregistrés : ce choix vaudra jusqu’à la fermeture de Mira.", "Your settings couldn’t be saved: this choice will hold until Mira closes.");
 
     /// <summary>Says <paramref name="text"/> under the node's buttons in Réglages.</summary>

@@ -227,6 +227,8 @@ public partial class MainWindow
                 return;
             }
             var reason = ex is IOException && FromMira(ex) ? ex.Message : ex is TimeoutException ? L("Le lecteur vidéo n’a pas pu s’ouvrir à temps.", "The video player couldn’t open in time.") : Friendly(ex);
+            // Kept on this PC, its file or its drive gone, and no Jellyfin to stream it: that is what to put back.
+            if (ex is HttpRequestException { StatusCode: null } or OperationCanceledException && OfflineCopies.Find(_offline, asked.Id) is { } lost && OfflineCopies.Missing(lost) is { } missing) reason = missing;
             PlaybackFailed(L("La lecture n’a pas pu démarrer. ", "Playback couldn’t start. ") + reason, asked, keepMini, RetryText, () => PlayAsync(asked, keepMini));
         }
         catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException or BadImageFormatException or InvalidOperationException or System.ComponentModel.Win32Exception)
@@ -370,8 +372,11 @@ public partial class MainWindow
             if (!reopened || _reopenText is not null || !ShowFileAgain()) ShowConvertedText(reopened && _reopenText is { } chosen ? chosen >= 0 ? chosen : null : converted.StartText(reopened ? _reopenTracks : _startTracks, _settings.SubtitleLanguage));
         }
         else if (reopened && _reloadTracks is not null) RestoreTracks();
-        else if (reopened && _reopenTracks is { } tracks) { ChooseTracks(tracks); ShowFileAgain(); }
-        else ChooseSeriesTracks();
+        else
+        {
+            if (reopened && _reopenTracks is { } tracks) ChooseTracks(tracks); else ChooseSeriesTracks();
+            if (reopened) ShowFileAgain();
+        }
         if (reopened && _reopenChosen) RememberTracks();
         _reopenText = null; _reopenChosen = false; _reloadTracks = null; _tracksDue = false;
     }
@@ -1041,7 +1046,7 @@ public partial class MainWindow
         if (ConfirmOverlay.Visibility == Visibility.Visible && ConfirmOverlay.IsHitTestVisible) { Answer(false); return true; }
         if (WhatsNewOverlay.Visibility == Visibility.Visible && WhatsNewOverlay.IsHitTestVisible) { _ = CloseWhatsNewAsync(); return true; }
         if (InviteOverlay.Visibility == Visibility.Visible && InviteOverlay.IsHitTestVisible) { _ = CloseInviteAsync(); return true; }
-        if (IdentifyOverlay.Visibility == Visibility.Visible && IdentifyOverlay.IsHitTestVisible) { _ = CloseIdentifyAsync(); return true; }
+        if (IdentifyOverlay.Visibility == Visibility.Visible && IdentifyOverlay.IsHitTestVisible) { if (!_identifyApplying) _ = CloseIdentifyAsync(); return true; }
         if (CollectionOverlay.Visibility == Visibility.Visible && CollectionOverlay.IsHitTestVisible) { _ = CloseCollectionsAsync(); return true; }
         // « Watch now » preparing, over everything but those; the home's pages, under the player: never what they hide.
         if (Shown(WatchNowOverlay)) return WatchNowBack();

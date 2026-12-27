@@ -76,18 +76,19 @@ public partial class MainWindow
         if (_serverScreen && _serverLocal) RenderRescue();
     }
 
-    /// <summary>Drives that held catalogued titles and no longer answer, apart from the one being brought back.</summary>
-    private static List<(string Drive, List<RescueTitle> Titles, long Size)> LostDrives(RescueCatalogFile catalog, RescueList? rescue) =>
-        RescueCatalog.Lost(catalog, root => DriveAnswers(root) || rescue is not null && string.Equals(root, rescue.Drive, StringComparison.OrdinalIgnoreCase));
 
     private async Task WatchDrivesAsync()
     {
         if (_demo || _rescueCatalog is not { } catalog || OwnClient is not { } client || catalog.Server != client.Connection.Server) return;
         var rescue = ReadRescueList();
         if (!_rescueListRead) return;
-        var lost = await Task.Run(() => LostDrives(catalog, rescue));
+        // One being brought back since before Mira remembered it (after 0.9.35).
+        if (rescue is { Drive.Length: > 0 } && !_settings.RescueGone.Contains(rescue.Drive, StringComparer.OrdinalIgnoreCase)) { RescueWatch.Gone(_settings, rescue.Drive); TrySaveSettings(); }
+        // Asked on another thread, a share that is off makes each question wait: the settings are only read there.
+        var gone = _settings.RescueGone.ToList();
+        var (lost, answering) = await Task.Run(() => (RescueWatch.Lost(catalog, rescue, _settings, DriveAnswers), gone.Where(DriveAnswers).ToList()));
         var now = DateTimeOffset.Now;
-        if (_rescueWatch.Seen([.. lost.Select(x => x.Drive)], _settings, now)) TrySaveSettings();
+        if (_rescueWatch.Seen([.. lost.Select(x => x.Drive)], _settings, now) | RescueWatch.Answered(_settings, answering.Contains)) TrySaveSettings();
         // While titles come back, the catalog follows them more often than once a day.
         if (rescue is not null && now - _settings.RescueCatalogSavedAt > TimeSpan.FromMinutes(30)) _ = KeepRescueCatalogAsync(client, _connectionLifetime.Token, force: true);
         if (_rescueAsking || _rescueWatch.Due(lost.Select(x => x.Drive), _settings, now) is not { } root) return;
@@ -180,6 +181,7 @@ public partial class MainWindow
                         Drive = root, Label = catalog.DriveName(root), Started = DateTimeOffset.Now, Destination = destination, Order = Ordered(),
                         Total = titles.Count, Titles = RescueCatalog.Sorted(titles, Ordered()),
                     });
+                    RescueWatch.Gone(_settings, root); TrySaveSettings();
                     return true;
                 }
                 catch (Exception ex) when (IsExpected(ex) || ex is IOException or UnauthorizedAccessException) { FamilySay(status, Friendly(ex), true); return false; }

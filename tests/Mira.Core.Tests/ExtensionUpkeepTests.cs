@@ -160,6 +160,19 @@ internal static class ExtensionUpkeepTests
             Assert(home.Repository == MiraWeb.RepositoryFor(before) && settings.MiraWebUpdated == "", "Moved without a checked release");
             published = true; await early.FollowAsync(home.Open("alex"), now, home.Restart, CancellationToken.None);
             Assert(home.Served == now && home.Restarts == 1, "Not tried again at the next opening");
+            // GitHub out of reach (this PC's Internet not there yet), limiting requests or down: tried again while the account
+            // stays open, as Jellyfin's silence is. A release not signed or not there waits for the next opening.
+            foreach (var (what, refusal, again) in new (string, UpdateException, bool)[]
+            {
+                ("unreachable", new("no route", network: true), true), ("limited", new("limit", HttpStatusCode.Forbidden), true), ("too many", new("limit", HttpStatusCode.TooManyRequests), true),
+                ("down", new("down", HttpStatusCode.BadGateway), true), ("not there", new("not found", HttpStatusCode.NotFound), false), ("not signed", new("not signed"), false),
+            })
+            {
+                home = new(before); var asked = 0; settings = new();
+                var mended = new ExtensionUpkeep(settings, () => { }, () => ++asked == 1 ? throw refusal : Task.FromResult(MiraWeb.RepositoryFor(now))) { Wait = _ => TimeSpan.FromMilliseconds(5) };
+                await mended.FollowAsync(home.Open("alex"), now, home.Restart, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+                Assert(asked == (again ? 2 : 1) && (home.Served == now) == again, $"GitHub {what}: asked {asked} times, Jellyfin serves {home.Served}");
+            }
             Assert(ExtensionUpkeep.Retry(0) == TimeSpan.FromMinutes(1) && ExtensionUpkeep.Retry(2) == TimeSpan.FromMinutes(5) && ExtensionUpkeep.Retry(9) == TimeSpan.FromMinutes(15), "The wait between two tries");
         });
     }

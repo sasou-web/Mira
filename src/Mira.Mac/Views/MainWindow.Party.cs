@@ -42,6 +42,7 @@ public sealed partial class MainWindow
     {
         if (_partyGuest is { } current && Together.GuestOrigin(current.Connection) == server.TrimEnd('/') && _partyAsked?.Code == code) { RevealParty(); return; }
         _partyAsked = (server, code, null);
+        ShrinkFilm();
         var view = RevealParty();
         view.FirstName = Settings.PartyName; view.ShowError(null);
         ShowParty(PartyStage.Name);
@@ -59,6 +60,11 @@ public sealed partial class MainWindow
         _partyAsked = asked with { Host = host };
         ShowParty(PartyStage.Name);
     }
+    /// <summary>
+    /// A link opened while a film fills the window (a party's, a home's, a friend's): the film goes on as the mini player,
+    /// or its question would wait unseen under it.
+    /// </summary>
+    private void ShrinkFilm() { if (Player is { IsMini: false } player) player.SetMini(true); }
     /// <summary>The party's card over the window, above the sign-in or the library, under the player.</summary>
     private PartyView RevealParty()
     {
@@ -72,6 +78,8 @@ public sealed partial class MainWindow
         }
         return _party;
     }
+    /// <summary>The party's card is on screen, over the library or the sign-in.</summary>
+    private bool PartyAsks => _party is { Parent: not null };
     private void HideParty() { if (_party is { } view) _overlay.Children.Remove(view); }
     private void ShowParty(PartyStage stage)
     {

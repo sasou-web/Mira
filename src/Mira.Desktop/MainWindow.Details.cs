@@ -57,16 +57,21 @@ public partial class MainWindow
     private bool _detailEpisodeShown;
     /// <summary>The page's version whose keyboard the episode a search found took (<see cref="HoldFoundEpisode"/>).</summary>
     private int _detailFocusTaken = -1;
-    /// <param name="atEpisode">The series' page opened at this episode (found by a search).</param>
+    /// <summary>A search found that episode: « YOUR SEARCH » on its tile, never from the player, a group or a sync's « See ».</summary>
+    private bool _detailEpisodeFound;
+    /// <summary>Something of the page (its details, its episodes, its similar titles) found Jellyfin silent: read again as it answers.</summary>
+    private bool _detailMissed;
+    /// <param name="atEpisode">The series' page opened at this episode.</param>
+    /// <param name="found">A search found it.</param>
     /// <param name="returnTo">Coming back to this page with « Retour » (<see cref="_detailTrail"/>): scrolled back there once it is drawn.</param>
-    private async Task ShowDetailsAsync(MediaItem item, MediaItem? atEpisode = null, double? returnTo = null)
+    private async Task ShowDetailsAsync(MediaItem item, MediaItem? atEpisode = null, double? returnTo = null, bool found = false)
     {
         // From here to the page's first frame, the window's thread is held: measured from its start (MIRA_FRAME_PROBE).
         if (DetailOverlay.Visibility != Visibility.Visible) FrameProbe.Begin("title opening", 1400);
         EndTitle(); EndSummary();
         // A result opened from Recherche: its words kept among the recent searches.
         if (DetailOverlay.Visibility != Visibility.Visible) RememberSearch();
-        var version = ++_detailVersion; var page = ++_detailPage; (_detailEpisode, _detailEpisodeShown) = (atEpisode, false);
+        var version = ++_detailVersion; var page = ++_detailPage; (_detailEpisode, _detailEpisodeShown, _detailEpisodeFound, _detailMissed) = (atEpisode, false, found, false);
         var previewArt = _hoverCard?.Item.Id == item.Id ? _hoverCard.ImageSource : null;
         var left = returnTo is null ? null : _detail;
         if (DetailOverlay.Visibility != Visibility.Visible) _detailOrigin = Keyboard.FocusedElement;
@@ -203,7 +208,7 @@ public partial class MainWindow
             if (ShelfOverlay.Visibility == Visibility.Visible && _shelfBox is { } box && !_shelfEditing)
             {
                 var version = _shelfVersion;
-                var titles = await client.CollectionTitlesAsync(box.Id, _connectionLifetime.Token); await Task.Run(() => Placed(titles));
+                var titles = _catalog.WithoutTrashed(await client.CollectionTitlesAsync(box.Id, _connectionLifetime.Token)); await Task.Run(() => Placed(titles));
                 if (version != _shelfVersion || _shelfEditing || _playing || LastPlace.Marks(titles) == LastPlace.Marks(_shelfTitles)) return;
                 // The keyboard back on its title's card, drawn again.
                 var held = ShelfCards.Children.OfType<MediaCard>().FirstOrDefault(x => x.IsKeyboardFocusWithin)?.Item.Id;
@@ -219,7 +224,7 @@ public partial class MainWindow
     private async Task RefreshDetailAsync(bool read = false)
     {
         if (_detail is not { } item || DetailOverlay.Visibility != Visibility.Visible || Unseen(item)) return;
-        var version = ++_detailVersion; if (!read) _metadata?.Clear();
+        var version = ++_detailVersion; _detailMissed = false; if (!read) _metadata?.Clear();
         if (_metadata is null) { RenderDetailText(item); if (_episodes.Count > 0) RenderEpisodes(); return; }
         var tasks = new List<Task> { LoadDetailMetadataAsync(item, version) };
         if (item.Type == "Series") { tasks.Add(LoadDetailEpisodesAsync(item, version)); tasks.Add(LoadCalendarAsync(item, version)); }
@@ -367,7 +372,8 @@ public partial class MainWindow
         }
         var bitmap = await request;
         if (version != _detailVersion) return;
-        _detailArtDone = true;
+        // None came though it has one (Jellyfin silent): asked again with the rest of the page.
+        _detailArtDone = bitmap is not null || Artwork.Backdrop(item, ownPage: true).ItemId.Length == 0;
         if (bitmap is not null) SetDetailBackdrop(bitmap, animate: !ready);
     }
     private async Task LoadDetailMetadataAsync(MediaItem item, int version)
@@ -383,7 +389,7 @@ public partial class MainWindow
             if (full.Type != "Series") _ = LoadDetailSizeAsync(full, version);
             await Task.WhenAll(LoadExtrasAsync(full, version), LoadStudioTitlesAsync(full, version));
         }
-        catch (Exception ex) when (IsExpected(ex)) { if (version == _detailVersion) SetError(Friendly(ex)); }
+        catch (Exception ex) when (IsExpected(ex)) { if (version == _detailVersion) { _detailMissed |= Unanswered(ex); SetError(Friendly(ex)); } }
     }
     /// <summary>A film's « Bonus » row (making-of, deleted scenes), played from their card; a series' bonus behind its pill « Extras ». Optional, as the similar titles.</summary>
     private async Task LoadExtrasAsync(MediaItem item, int version)
@@ -460,10 +466,12 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex))
         {
             if (version != _detailVersion) return;
+            _detailMissed |= Unanswered(ex);
             EpisodesPanel.Children.Clear(); EpisodeHeading.Text = EpisodeTiles.Heading(0, 0); EpisodeHeading.Visibility = SeasonStrip.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
             EpisodesPanel.Children.Add(new TextBlock { Text = Friendly(ex), Foreground = Palette.Get("Danger"), TextWrapping = TextWrapping.Wrap });
             var retry = new Button { Content = L("Réessayer", "Try again"), Style = (Style)FindResource("Quiet"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0) };
-            retry.Click += async (_, _) => { _metadata?.Clear(); ShowEpisodeShapes(); await LoadDetailEpisodesAsync(item, ++_detailVersion); };
+            // The whole page: its cast, its studio, its picture and its similar titles found Jellyfin silent too.
+            retry.Click += async (_, _) => { ShowEpisodeShapes(); await RefreshDetailAsync(); };
             EpisodesPanel.Children.Add(retry);
         }
     }
@@ -527,7 +535,7 @@ public partial class MainWindow
             if (_store is { } store) { await Task.Run(() => { if (saga is not null) store.ApplyLocalProgress(saga.Items); store.ApplyLocalProgress(similar); }); if (version != _detailVersion) return; }
             _similar = similar; _saga = saga; _similarDone = true; RenderSimilar();
         }
-        catch (Exception ex) when (IsExpected(ex)) { if (version == _detailVersion) { _similarDone = true; if (saga is not null) { _saga = saga; RenderSimilar(); } } }
+        catch (Exception ex) when (IsExpected(ex)) { if (version == _detailVersion) { _similarDone = !Unanswered(ex); _detailMissed |= !_similarDone; if (saga is not null) { _saga = saga; RenderSimilar(); } } }
     }
     /// <summary>
     /// The collection of a film or a series (CollectionShelf.RowOf): the one the library groups it under, with its titles,

@@ -42,7 +42,9 @@ public sealed class LiveStreamController(LiveStreams streams) : ControllerBase
         try { asked = await JsonSerializer.DeserializeAsync<Asked>(Request.Body, RemoteProtocol.Json, cancellationToken).ConfigureAwait(false); }
         catch (JsonException) { return BadRequest(); }
         if (asked is null || asked.Bitrate < 0 || asked.Stage is < 0 or > 2 || !double.IsFinite(asked.From)) return BadRequest();
-        var opened = await streams.OpenAsync(id, Account, new(asked.Device, asked.Bitrate, asked.Audio, asked.Subtitle, asked.Stage), Math.Max(0, asked.From), Request.PathBase, cancellationToken).ConfigureAwait(false);
+        LiveOpened opened;
+        try { opened = await streams.OpenAsync(id, Account, new(asked.Device, asked.Bitrate, asked.Audio, asked.Subtitle, asked.Stage), Math.Max(0, asked.From), Request.PathBase, cancellationToken).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested) { return new EmptyResult(); }
         if (opened is not { Id: { } stream, Media: { } media, Plan: { } plan })
         {
             var refused = Answer(new { error = RelayText.For(opened.Error, RelayText.French(Request)) });

@@ -146,6 +146,21 @@ public static class RescueCatalog
         return new RescueCatalogFile { Saved = now, Server = server, Titles = titles, Drives = drives };
     }
 
+    /// <summary>
+    /// <paramref name="now"/>, just read from Jellyfin, with what <paramref name="before"/> knew of the drives that don't
+    /// answer (<paramref name="absent"/>): only that goes on saying what they held, while the other drives' titles follow
+    /// Jellyfin. Those of a drive said <paramref name="gone"/>, which Jellyfin still lists, are left out.
+    /// </summary>
+    public static RescueCatalogFile Kept(RescueCatalogFile before, RescueCatalogFile now, IEnumerable<string> absent, IEnumerable<string> gone)
+    {
+        var silent = absent.ToList(); var left = silent.Concat(gone).ToList();
+        if (left.Count == 0) return now;
+        bool On(RescueTitle title, List<string> roots) => roots.Any(x => Under(title.Path, x));
+        var titles = now.Titles.Where(x => !On(x, left)).Concat(before.Titles.Where(x => On(x, silent))).OrderBy(x => x.Path, StringComparer.OrdinalIgnoreCase).ToList();
+        var known = before.Drives.Where(x => silent.Contains(x.Root, StringComparer.OrdinalIgnoreCase)).ToList();
+        return now with { Titles = titles, Drives = [.. now.Drives.Where(x => !known.Any(k => string.Equals(k.Root, x.Root, StringComparison.OrdinalIgnoreCase))), .. known] };
+    }
+
     public static string Write(RescueCatalogFile catalog) => JsonSerializer.Serialize(catalog, Json);
 
     /// <summary>The catalog read back; null when unreadable or of a newer version.</summary>

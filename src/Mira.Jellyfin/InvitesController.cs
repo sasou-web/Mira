@@ -319,9 +319,10 @@ internal sealed class GuestCleanupService : BackgroundService
             using var client = _clients.CreateClient();
             await GuestCleanup.SweepAsync(client, JellyfinLoopback.Roots(_host, JellyfinLoopback.BaseUrl(_config)), GuestAccounts.WithKey(key), stoppingToken).ConfigureAwait(false);
         }
-        catch (Exception error) when (error is HttpRequestException or InvalidOperationException or FileHeldException || (error is OperationCanceledException && !stoppingToken.IsCancellationRequested))
+        catch (Exception error) when (!stoppingToken.IsCancellationRequested)
         {
-            // Jellyfin out of reach, or the file of links held by another program (never thrown: it would stop Jellyfin): the next half hour.
+            // Jellyfin out of reach, the file of links held by another program, or anything else: the next half hour. Never
+            // thrown, whatever it is: .NET stops the whole program, Jellyfin, for an error left by a service in the background.
             _logger.LogDebug(error, "Mira: the guests' accounts were not swept");
         }
     }

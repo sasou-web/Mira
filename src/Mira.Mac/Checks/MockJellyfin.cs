@@ -205,7 +205,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     private static string Name(object item) => (string)item.GetType().GetProperty("Name")!.GetValue(item)!;
     private static string Type(object item) => (string)item.GetType().GetProperty("Type")!.GetValue(item)!;
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> RespondAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath.TrimStart('/');
         var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
@@ -330,6 +330,12 @@ public sealed partial class MockJellyfin : HttpMessageHandler
             if (RefusePlayback) return Json(new { PlaySessionId = "refused", MediaSources = Array.Empty<object>() });
             var id = path.Split('/')[1];
             var file = Short(id) ? _short : _media;
+            // Its conversion, the same film: the subtitles beside it under the numbers they have now (one may have been deleted).
+            if (StreamOverHttp && StreamConverted) return Json(new
+            {
+                PlaySessionId = $"session-{id}-{++_sessions}", MediaSources = new[] { new { Id = "source-" + id, Protocol = "File", Path = file, SupportsDirectPlay = false, TranscodingUrl = $"/Videos/{id}/stream?PlaySessionId={_sessions}",
+                MediaStreams = StreamSubtitles.Where(x => SubtitlesBeside.Contains(x.File)).Select((x, i) => (object)new { Index = i, Type = "Subtitle", Codec = "subrip", x.Language, IsExternal = true, IsTextSubtitleStream = true, DeliveryMethod = "External", DeliveryUrl = $"/Videos/{id}/source-{id}/Subtitles/{i}/0/Stream.srt", Path = x.File }).ToArray() } }
+            });
             // Over the network (StreamServer): no file of this Mac, the address of Jellyfin's stream instead.
             if (StreamOverHttp) return Json(new
             {
@@ -488,6 +494,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public bool RefusePlayback { get; set; }
     /// <summary>The titles come over the network while true, from <see cref="StreamServer"/>, never as files of this Mac.</summary>
     public bool StreamOverHttp { get; set; }
+    /// <summary>With <see cref="StreamOverHttp"/>: Jellyfin converts, the text subtitles of <see cref="SubtitlesBeside"/> beside its video.</summary>
+    public bool StreamConverted { get; set; }
     /// <summary>The subtitle files beside a film over the network: their path on the server and their language.</summary>
     public IReadOnlyList<(string File, string Language)> StreamSubtitles { get; set; } = [];
     private int _sessions;

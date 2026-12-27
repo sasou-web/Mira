@@ -209,8 +209,13 @@ public static class ArrivingShows
 
     private static readonly System.Text.RegularExpressions.Regex Year = new(@"\s*\((?:19|20)\d\d\)\s*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    private static HashSet<string> Keys(MediaItem series) =>
-        [.. new[] { series.Name, series.OriginalTitle }.Select(x => ReleaseRanking.TitleKey(Year.Replace(x ?? "", ""))).Where(x => x.Length > 0)];
+    /// <summary>
+    /// A series' names as <see cref="ReleaseRanking.TitleKey"/> has them, worked out once per copy of it: every download is
+    /// looked for among all the series every 20 s, on the window's thread (0.1 to 0.4 s for 1,000 series and 20 downloads before).
+    /// </summary>
+    private static string[] Keys(MediaItem series) => NameKeys.GetValue(series, static x =>
+        [.. new[] { x.Name, x.OriginalTitle }.Select(name => ReleaseRanking.TitleKey(Year.Replace(name ?? "", ""))).Where(key => key.Length > 0).Distinct()]);
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MediaItem, string[]> NameKeys = [];
 
     /// <summary>The id of the series a download was asked from (« Get season 2 » of its page), null when it wasn't.</summary>
     public static string? Asked(RelayStatus status, string download) => status.Missing?.FirstOrDefault(x => x.InfoHash == download && x.SeriesId.Length > 0)?.SeriesId;
@@ -228,9 +233,9 @@ public static class ArrivingShows
         if (DownloadPlays.Of(download) is not { Series: true } play) return null;
         var id = tmdb?.ToString(System.Globalization.CultureInfo.InvariantCulture);
         static string? Tmdb(MediaItem item) => item.ProviderIds?.FirstOrDefault(x => x.Key.Equals("Tmdb", StringComparison.OrdinalIgnoreCase)).Value is { Length: > 0 } value ? value : null;
-        var release = ReleaseRanking.Parse(download.Name);
-        var named = series.Where(x => ReleaseRanking.Of(release, Keys(x)) is not null && !(play.Year is { } year && x.ProductionYear is { } its && Math.Abs(year - its) > 1)).Take(2).ToList();
-        if (named is [var same]) return same;
+        Predicate<string> named = ReleaseRanking.Keys(ReleaseRanking.Parse(download.Name)).Contains;
+        var found = series.Where(x => Array.Exists(Keys(x), named) && !(play.Year is { } year && x.ProductionYear is { } its && Math.Abs(year - its) > 1)).Take(2).ToList();
+        if (found is [var same]) return same;
         return id is not null && series.Where(x => Tmdb(x) == id).Take(2).ToList() is [var one] ? one : null;
     }
 
@@ -242,7 +247,7 @@ public static class ArrivingShows
         {
             if (download.Status is "completed" or "seeding" || DownloadPlays.Of(download) is not { Series: true } play) continue;
             var release = ReleaseRanking.Parse(download.Name);
-            if (series is not null && release.Season is null && ReleaseRanking.Of(release, Keys(series)) is { Season: { } sequel }) play = play with { Season = sequel };
+            if (series is not null && release.Season is null && ReleaseRanking.Of(release, Keys(series).ToHashSet()) is { Season: { } sequel }) play = play with { Season = sequel };
             parts.Add(new(download, play, release.LastEpisode is not null));
         }
         return parts;

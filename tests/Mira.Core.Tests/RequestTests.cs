@@ -90,7 +90,7 @@ internal static class RequestTests
             });
             async Task<List<string>> Asked(Func<Task> act) { urls.Clear(); await act(); return [.. urls]; }
             Assert(await Asked(() => client.ResumeAsync()) is [var resume] && resume.StartsWith("/UserItems/Resume?") && resume.EndsWith("&enableTotalRecordCount=false"), "Resume: " + string.Join(" ", urls));
-            Assert(await Asked(() => client.NextUpAsync()) is [var next] && next.StartsWith("/Shows/NextUp?") && next.EndsWith("&enableTotalRecordCount=false"), "NextUp: " + string.Join(" ", urls));
+            Assert(await Asked(() => client.NextUpAsync()) is [var next] && next.StartsWith("/Shows/NextUp?") && next.Contains("&disableFirstEpisode=true&") && next.EndsWith("&enableTotalRecordCount=false"), "NextUp: " + string.Join(" ", urls));
             ItemsResult? result = null;
             Assert(await Asked(async () => result = await client.BrowseAsync(limit: 30, everyTitle: true, counted: false)) is [var row] && row.EndsWith("&collapseBoxSetItems=false&enableTotalRecordCount=false") && result!.Items.Count == 30, "A row of Home: " + string.Join(" ", urls));
             Assert(await Asked(async () => result = await client.BrowseAsync(limit: 60)) is [var grid] && !grid.Contains("enableTotalRecordCount") && result!.TotalRecordCount == 700, "The grid pages on its total: " + string.Join(" ", urls));
@@ -99,6 +99,18 @@ internal static class RequestTests
             Assert((await Asked(async () => result = await client.BrowseAsync(limit: 650))).Count == 2 && result!.Items.Count == 650 && result.TotalRecordCount == 700, "Counted: as before");
         });
 
+        await Test("Jellyfin : un compte renommé donne son nouveau nom à sa session, une fois ; un autre compte, une erreur ou le même nom n’y changent rien", async () =>
+        {
+            var body = """{"Id":"user-1","Name":"Alice"}"""; var status = HttpStatusCode.OK;
+            using var client = Client(_ => Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") }), TimeSpan.Zero);
+            Assert(await client.RenamedAsync() is null && client.Connection.UserName == "Alice", "Not renamed");
+            body = """{"Id":"user-1","Name":"Alicia"}""";
+            Assert(await client.RenamedAsync() == "Alicia" && client.Connection is { UserName: "Alicia", UserId: "user-1", Token: "secret" }, "Renamed: " + client.Connection.UserName);
+            Assert(await client.RenamedAsync() is null, "Said once");
+            body = """{"Id":"user-2","Name":"Sam"}"""; Assert(await client.RenamedAsync() is null && client.Connection.UserName == "Alicia", "Someone else's name");
+            body = """{"Id":"user-1"}"""; Assert(await client.RenamedAsync() is null, "Without a name");
+            status = HttpStatusCode.ServiceUnavailable; Assert(await client.RenamedAsync() is null && client.Connection.UserName == "Alicia", "Jellyfin starting");
+        });
         await Test("Jellyfin : Users/Me une fois pour tous ses lecteurs, gardé 30 s ; oublié sur un 401, une photo, une connexion ; exact pour la session et la sécurité", async () =>
         {
             var me = 0; var status = HttpStatusCode.OK; var tag = "a"; var admin = true; var subtitles = true; string? photoTag = null;

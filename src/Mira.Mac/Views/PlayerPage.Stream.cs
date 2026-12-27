@@ -87,7 +87,7 @@ public sealed partial class PlayerPage
         _recovery.Reset(); _reloadTracks = null; _reopenTracks = null; _reopenText = null; _reopenChosen = false; _tracksDue = false; ResetQualityCeiling();
         _trackIds = default; _playingTracks = null; _startTracks = null; _fileOpen = false; _skipEnds = 0; _reloading = false; _recoveryLoad = false;
         // « C » turns back on this title's subtitles, never those of the one before.
-        _subtitlesBeforeOff = null; _convertedBeforeOff = null;
+        _subtitlesBeforeOff = null; _convertedBeforeOff = null; _ownSubtitles.Clear(); _ownShown = _ownBeforeOff = null;
         Awake();
     }
     /// <summary>The playback stops: Jellyfin's conversion with it (Jellyfin ends it on « stop » too, but later).</summary>
@@ -131,6 +131,9 @@ public sealed partial class PlayerPage
         var position = _loaded ? Reported(_mpv.Number("time-pos", _session.Position)) : _session.Position;
         // The tracks themselves on the same file; by language and name on another stream (ChooseStartTracksAsync).
         _reloadTracks = !stream.Converted && stream.Location == before.Location ? tracks : null;
+        // A file loaded from this Mac is in neither stream: given to the player again once it is open (AddOwnSubtitles).
+        if (!_tracksDue) (_ownShown, _ownBeforeOff) = (OwnSubtitle(_mpv, sid), OwnSubtitle(_mpv, _subtitlesBeforeOff));
+        if (chosen && (burn ?? text) is not null) _ownShown = null;
         if (_reloadTracks is null) _subtitlesBeforeOff = null;
         _reopenTracks = memory; _reopenText = text; _reopenChosen = chosen; _tracksDue = true;
         if (before.Converted && before.PlaySessionId != stream.PlaySessionId) _ = StopEncodingAsync(session.Client, before.PlaySessionId);
@@ -177,7 +180,7 @@ public sealed partial class PlayerPage
         {
             var memory = reopened ? _reopenTracks : _startTracks ?? await SeriesMemoryAsync(session, item);
             if (generation != _generation || !ReferenceEquals(converted, _converted)) return;
-            ShowConvertedText(reopened && _reopenText is { } chosen ? chosen >= 0 ? chosen : null : converted.StartText(memory, _shell.Settings.SubtitleLanguage));
+            ShowConvertedText(reopened && _ownShown is not null ? null : reopened && _reopenText is { } chosen ? chosen >= 0 ? chosen : null : converted.StartText(memory, _shell.Settings.SubtitleLanguage));
         }
         else if (reopened && _reloadTracks is var (audioBefore, subtitles, beforeOff) && _mpv is not null)
         {
@@ -201,6 +204,7 @@ public sealed partial class PlayerPage
         }
         else if (!reopened && generation == _generation) _mpv?.ChooseStartSubtitles(_shell.Settings.SubtitleLanguage, _forcedFiles);
         if (generation != _generation) return;
+        if (reopened) AddOwnSubtitles(item);
         if (reopened && _reopenChosen) RememberTracks();
         _reloadTracks = null; _reopenText = null; _reopenChosen = false; _tracksDue = false;
     }
@@ -254,6 +258,20 @@ public sealed partial class PlayerPage
         }
         finally { _recovering = false; }
     }
+    private long? _missingSince;
+    /// <summary>
+    /// Jellyfin gone in the middle of a film (its PC switched off, nobody in front of the Mac): the display is macOS's again
+    /// after a few minutes of waiting, or it stayed on all night. Not at once: nobody touched the Mac since the film began,
+    /// macOS could turn the display off during a cut of a few seconds.
+    /// </summary>
+    private void LetScreenSleep()
+    {
+        if (_loaded || _stopped) { _missingSince = null; return; }
+        _missingSince ??= Environment.TickCount64;
+        if (Environment.TickCount64 - _missingSince > ScreenKeptFor.TotalMilliseconds) SleepGuard.Set(false);
+    }
+    internal static TimeSpan ScreenKeptFor { get; set; } = TimeSpan.FromMinutes(5);
+    internal void CutForCheck() => _ = RecoverStreamAsync(_generation);
     private static async Task<bool> AnswersAsync(JellyfinClient client)
     {
         try { return await client.PingAsync(); }
@@ -296,8 +314,7 @@ public sealed partial class PlayerPage
     {
         if (StreamQuality.Known(_shell.Settings.Quality) == quality) return;
         _shell.Settings.Quality = quality; ResetQualityCeiling();
-        try { _shell.Profile.SaveSettings(_shell.Settings); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        _shell.Profile.SaveSettings(_shell.Settings);
         ShowControls();
         // A stream already being opened again (the connection back) takes the new quality.
         if (_recovering) return;
@@ -371,9 +388,11 @@ public sealed partial class PlayerPage
         try { added = await mpv.CommandAsync("sub-add", url, "select", track.AddedTitle, track.Language ?? ""); }
         finally { _textFetching.Remove((converted, chosen)); }
         if (!added || generation != _generation || !ReferenceEquals(converted, _converted) || _mpv is null) return;
-        if (_mpv.Get("sid") is { } sid && !ConvertedTracks.Off(sid)) converted.Added(chosen, sid);
+        var id = ConvertedTracks.IdOf(_mpv.Get("track-list"), url);
+        if (id is not null) converted.Added(chosen, id);
         // Chosen again in the meantime (none, or other subtitles): that choice stands.
-        if (_textChosen != chosen) ShowConvertedText(_textChosen);
-        else if (remember) RememberTracks();
+        if (_textChosen != chosen) { ShowConvertedText(_textChosen); return; }
+        if (id is not null && _mpv.Get("sid") != id) _mpv.Set("sid", id);
+        if (remember) RememberTracks();
     }
 }

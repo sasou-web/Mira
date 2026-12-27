@@ -54,7 +54,7 @@ public partial class MainWindow
             if (_settings.QBittorrentFolder.Length > 0)
                 SetNotice(L($"qBittorrent télécharge maintenant dans « {folder} », sur le disque de ta bibliothèque. Ce qu’il partage déjà reste où il est.", $"qBittorrent now downloads to “{folder}”, on your library’s drive. What it already shares stays where it is."));
             _settings.QBittorrentFolder = folder;
-            AutoSaveSettings();
+            TrySaveSettings();
         }
         return _settings.QBittorrentFolder.Length > 0 ? _settings.QBittorrentFolder : QBittorrentHistory.DownloadFolder(new(null, null, null));
     }
@@ -179,6 +179,26 @@ public partial class MainWindow
         }
         catch (Exception ex) when (ex is HttpRequestException or QBittorrentException or IOException || ex is OperationCanceledException && !ct.IsCancellationRequested) { }
         catch (OperationCanceledException) { }
+    }
+
+    /// <summary>« Réessayer » on a download of qBittorrent: its line says how it went, a message why nothing could be tried.</summary>
+    private async Task PlaceQBittorrentAgainAsync(TorLinkPlacement torlink, string id)
+    {
+        var ct = _torlinkLifetime.Token;
+        try
+        {
+            var (client, problem) = await QBittorrentAsync(ct, adding: false);
+            if (client is not null) problem = await torlink.PlaceAgainAsync(client, id, ct);
+            // A better version of a title: at the next look at qBittorrent, now rather than in 15 seconds.
+            _qbPlacedAt = default;
+            RenderTorLinkImports();
+            if (problem is not null) SetNotice(problem);
+            else if (_client is { } jellyfin && !_demo) await torlink.NotifyAsync(jellyfin, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (QBittorrentException ex) { SetNotice(ex.Message); }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { QbHost.Lost(); SetNotice(L("qBittorrent ne répond pas à Mira.", "qBittorrent isn’t answering Mira.")); }
+        catch (IOException) { RenderTorLinkImports(); }
     }
 
     /// <summary>A magnet link or a .torrent into qBittorrent: null once it has it, otherwise why not.</summary>
@@ -343,7 +363,7 @@ public partial class MainWindow
             var adapters = await Task.Run(() => NetworkInterface.GetAllNetworkInterfaces()
                 .Select(x => new NetworkAdapter(x.Name, x.Description, x.OperationalStatus == OperationalStatus.Up)).ToList(), ct);
             var (bind, remember, waiting) = QBittorrentNetwork.Choose(adapters, _settings.QBittorrentVpn, _settings.QBittorrentVpnOff);
-            if (remember != _settings.QBittorrentVpn) { _settings.QBittorrentVpn = remember; AutoSaveSettings(); }
+            if (remember != _settings.QBittorrentVpn) { _settings.QBittorrentVpn = remember; TrySaveSettings(); }
             // Not listed by qBittorrent (the VPN's adapter went with it): what qBittorrent has stays, which is that adapter.
             if (QBittorrentNetwork.Value(await client.NetworkInterfacesAsync(ct), bind) is { } value && await client.NetworkInterfaceAsync(ct) is { } current && current != value)
                 await client.SetPreferencesAsync(new Dictionary<string, object> { ["current_network_interface"] = value, ["current_interface_address"] = "" }, ct);
@@ -365,7 +385,7 @@ public partial class MainWindow
     private void SetQBittorrentVpn(bool off)
     {
         _settings.QBittorrentVpnOff = off;
-        AutoSaveSettings();
+        TrySaveSettings();
         _qbVpnAt = DateTime.MinValue;
         _qbVpnWaiting = null;
         DescribeQBittorrent();

@@ -34,10 +34,10 @@ public sealed partial class DiscoverPage : Page
     private readonly Image _backdrop = new() { Stretch = Stretch.UniformToFill, Opacity = 0 };
     private readonly StackPanel _top = new() { VerticalAlignment = VerticalAlignment.Bottom, MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(56 + MainWindow.RailWidth, 0, 56, 40) };
     private readonly TextBlock _eyebrow = new() { FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Ui.Muted, LetterSpacing = 1.2, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _name = new() { FontSize = 44, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 0) };
+    private readonly TextBlock _name = new ClampedText { FontSize = 44, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 0) };
     private readonly TextBlock _tagline = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), IsVisible = false };
     private readonly TextBlock _facts = new() { FontSize = 14, Foreground = Ui.Muted, Margin = new Thickness(0, 12, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _overview = new() { FontSize = 14, LineHeight = 21, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 12, 0, 0) };
+    private readonly TextBlock _overview = new ClampedText { FontSize = 14, LineHeight = 21, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 12, 0, 0) };
     private readonly TextBlock _directed = new() { FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(0, 8, 0, 0), IsVisible = false };
     private readonly TextBlock _note = new() { FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), IsVisible = false };
     private readonly Button _get, _watch, _more, _trailer, _back;
@@ -123,6 +123,8 @@ public sealed partial class DiscoverPage : Page
             try { downloader = await session.Client.IsAdministratorAsync(session.Lifetime) == true || await session.Client.CanUseRelayAsync(session.Lifetime) == true; }
             catch (Exception ex) when (Errors.Expected(ex)) { downloader = _downloader; }
             if (version != _version || !ReferenceEquals(session, Shell.Session)) return;
+            // Read again while the page shows (an hour old as it is come back to): what the reader is at stays under their eyes.
+            if (_page is not null && _film is null && !ListShown) _offset = _scroll.Offset.Y;
             _page = page; _readAt = DateTimeOffset.UtcNow; _downloader = downloader; _surpriseRefused = null; _surpriseDetails.Clear();
             if (_film is null) { if (ListShown) ShowHead(page); else Render(); }
         }
@@ -185,7 +187,7 @@ public sealed partial class DiscoverPage : Page
     public static Button Card(DiscoverTitle title, string line, Images? images, Action open)
     {
         var image = new Image { Stretch = Stretch.UniformToFill };
-        var placeholder = new TextBlock { Text = title.Name, FontSize = 13, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16), IsHitTestVisible = false };
+        var placeholder = new ClampedText { Text = title.Name, FontSize = 13, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16), IsHitTestVisible = false };
         var frame = new Grid { ClipToBounds = true, Children = { placeholder, image } };
         var ring = Cards.Ring(Ui.RadiusCard.TopLeft); frame.Children.Add(ring);
         var art = new Border { CornerRadius = Ui.RadiusCard, ClipToBounds = true, Child = frame, Background = Ui.Raised };

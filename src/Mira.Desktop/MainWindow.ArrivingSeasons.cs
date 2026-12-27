@@ -46,7 +46,6 @@ public partial class MainWindow
     private async Task ShowComingAsync(JellyfinClient client, MediaItem series, RelayStatus status)
     {
         if (!ReferenceEquals(client, _arrivingClient)) { _arrivingClient = client; _arriving = []; _arrivals.Clear(); }
-        _arrivingAgent = status.Agent;
         try
         {
             await _arrivals.ReadAsync(client, status, _connectionLifetime.Token);

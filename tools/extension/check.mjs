@@ -467,9 +467,58 @@ await part('party', async () => {
   await call('POST', 'SyncPlay/Leave', { token: host });
 });
 
+// The picture of a party's page: an episode of a series without a poster shows its own picture, a title without any shows
+// Mira's logo, never a broken picture.
+await part('image de la party', async () => {
+  const code = (await call('GET', 'Mira/party', { token: host })).json?.code;
+  const series = (await items('includeItemTypes=Series&searchTerm=Courte Web'))[0];
+  const episode = (await call('GET', `Shows/${series?.Id}/Episodes?userId=${me.Id}`, { token: host })).json?.Items?.[0];
+  // What the page says, and what is there: Mira's logo, or a picture of the title.
+  const shown = async () => {
+    const page = await call('GET', `Mira/party/${code}`);
+    const src = /<figure class="party-now">\s*<img src="([^"]*)"/.exec(page.text)?.[1] ?? '', card = /<meta property="og:image" content="([^"]*)"/.exec(page.text)?.[1] ?? '';
+    const picture = await fetch(new URL(src, `${base}/`)), bytes = (await picture.arrayBuffer()).byteLength;
+    return { watching: /data-watching="([^"]*)"/.exec(page.text)?.[1], logo: src.includes('/img/apple-touch-icon.png'), same: card.endsWith(src), status: picture.status, type: picture.headers.get('content-type') ?? '', bytes };
+  };
+  await call('POST', 'Sessions/Playing', { token: host, body: { ItemId: episode?.Id, CanSeek: true, PlayMethod: 'DirectPlay' } });
+  try {
+    const own = await shown();
+    const removed = (await call('DELETE', `Items/${episode?.Id}/Images/Primary`, { token: host })).status;
+    const none = await shown(), kept = await fetch(`${base}/Mira/party/${code}/image`);
+    check('party : l’image de la page, celle de l’épisode quand sa série n’a pas d’affiche, le logo de Mira quand il n’y a rien',
+      !series?.ImageTags?.Primary && !!own.watching && own.status === 200 && own.type.startsWith('image/') && !own.logo && own.same
+        && removed === 204 && none.status === 200 && none.logo && none.same && kept.status === 200 && kept.headers.get('content-type') === 'image/png',
+      `série ${series?.ImageTags?.Primary ? 'avec' : 'sans'} affiche ; ${JSON.stringify(own)} ; image retirée ${removed} : ${JSON.stringify(none)}, à la même adresse ${kept.status}`);
+  } finally {
+    await call('POST', 'Sessions/Playing/Stopped', { token: host, body: { ItemId: episode?.Id } });
+    await call('POST', `Items/${episode?.Id}/Refresh?metadataRefreshMode=Default&imageRefreshMode=FullRefresh&replaceAllImages=true`, { token: host });
+  }
+});
+
 // Which Mira each one of the group runs: a member who is no administrator, and a party's guest through the gateway, read
 // the app and version of their own group's members; the guest's version is its app's, never the extension's, even after
 // a request that says none (a stream, asked by its address alone).
+await part('hôte renommé', async () => {
+  // A host renamed in Jellyfin, signed in again since: their group carries the new name, their guest still finds it (B8-2).
+  const [before, after, pw, device] = ['Hôte Alex', 'Hôte Alexandre', 'hote-alex-check', 'check-renamed-guest'];
+  await call('GET', 'Mira/party', { token: host });
+  const made = (await call('POST', 'Users/New', { token: host, body: { Name: before, Password: pw } })).json;
+  try {
+    const first = await signIn(before, pw, 'check-renamed-1');
+    const code = (await call('GET', 'Mira/party', { token: first, device: 'check-renamed-1' })).json?.code ?? '';
+    const opened = (await call('POST', 'Mira/guest/open', { device, body: { party: code, device, name: 'iPhone', guest: 'Zoé' } })).json ?? {};
+    const asGuest = (method, path, body) => call(method, `Mira/guest/${path}`, { token: opened.token, device, body, headers: FUNNEL });
+    const renamed = (await call('POST', `Users?userId=${made?.Id}`, { token: host, body: { ...made, Name: after } })).status;
+    const again = await signIn(after, pw, 'check-renamed-2');
+    await call('POST', 'SyncPlay/New', { token: again, device: 'check-renamed-2', body: { GroupName: `Groupe de ${after}` } });
+    const listed = await asGuest('GET', 'SyncPlay/List'), group = (Array.isArray(listed.json) ? listed.json : []).find((g) => g.GroupName === `Groupe de ${after}`);
+    const joined = group ? (await asGuest('POST', 'SyncPlay/Join', { GroupId: group.GroupId })).status : 0;
+    check('party : l’hôte renommé dans Jellyfin puis reconnecté, son invité déjà venu trouve encore sa séance et s’y joint',
+      !!opened.token && opened.host === before && renamed === 204 && !!again && !!group && joined === 204, `invité ${opened.token ? 'entré' : 'refusé'} chez « ${opened.host} » ; renommé ${renamed} ; séances ${listed.status} ${listed.text.slice(0, 160)} ; rejointe ${joined}`);
+    await call('POST', 'SyncPlay/Leave', { token: again, device: 'check-renamed-2' });
+  } finally { if (made?.Id) await call('DELETE', `Users/${made.Id}`, { token: host }); }
+});
+
 await part('versions', async () => {
   const mira = (device, version, token) => ({ Authorization: `MediaBrowser Client="Mira", Device="check", DeviceId="${device}", Version="${version}"${token ? `, Token="${token}"` : ''}` });
   const [sam, lea] = ['check-friend-mira-01', 'check-guest-version-01'];
@@ -783,6 +832,9 @@ await part('sous-titres automatiques', async () => {
     // title by title in its journal, without spending another download on it, never throw (night audit E1). Titles of
     // the backlog are asked for once only: none waits after.
     const journalOf = async () => (await call('GET', 'Mira/subtitles', { token: host })).json?.journal ?? [];
+    const failures = async () => { const count = new Map(); for (const x of await journalOf()) if (x.kind === 'failed') count.set(x.itemId, (count.get(x.itemId) ?? 0) + 1); return [...count.values()]; };
+    // Asked for again as soon as a few have failed (each waits two minutes first): what the last check of this part looks at.
+    if (!olderJellyfin && await until(async () => (await failures()).length >= 3, 180)) await call('POST', 'Mira/subtitles/library', { token: host });
     const done = await until(async () => new Set((await journalOf()).map((x) => x.itemId)).size >= titles.length, 240);
     const journal = await journalOf();
     const waiting = (await call('GET', 'Mira/subtitles', { token: host })).json?.waiting;
@@ -810,6 +862,13 @@ await part('sous-titres automatiques', async () => {
     check('sous-titres automatiques : le compte OpenSubtitles connecté une seule fois pour toute la bibliothèque',
       fake.seen.downloads.length > 1 && fake.seen.logins.length === 1 && fake.seen.tokens.size === 1 && fake.seen.tokens.has('Bearer mira-check-token-1'),
       `${fake.seen.logins.length} connexions pour ${fake.seen.downloads.length} téléchargements ; jetons ${[...fake.seen.tokens].join(', ')}`);
+    // A subtitle Jellyfin could not write is not there: the title is searched again when it is asked for again, not let go
+    // as one that has its subtitles (B8-7).
+    if (!olderJellyfin) {
+      const twice = async () => (await failures()).filter((x) => x > 1).length;
+      const again = await until(async () => await twice() >= 3, 180);
+      check('sous-titres automatiques : un sous-titre pas écrit est cherché de nouveau quand on le redemande', !!again, `${await twice()} titres essayés deux fois`);
+    }
   } finally {
     await call('PUT', 'Mira/subtitles/settings', { token: host, body: { enabled: before?.enabled ?? false, languages: before?.languages ?? [], openSubtitles: { username: '', password: '' } } });
     await fake.stop();
@@ -888,6 +947,14 @@ await part('listes d’anime', async () => {
     const auto = await lists('PUT', 'link', { itemId: series.Id, season: 2, episode: 1, auto: true }), back = (await lists('GET', `title/${series.Id}?season=2`)).json;
     check('listes d’anime : « Let Mira choose » rend la saison à la table', auto.status === 204 && back?.sites?.[0]?.title?.id === 102 && back.chosen === false, JSON.stringify(back).slice(0, 200));
 
+    // Two seasons that are one anime (24 episodes), the second one linked first: once the first is linked too, the second goes on after it.
+    const links = [];
+    for (const season of [2, 1]) links.push((await lists('PUT', 'link', { itemId: series.Id, season, episode: 1, anilist: 105, none: false, move: false })).status);
+    await played(episodes[2].Id, false); await played(episodes[2].Id);
+    const goesOn = await until(() => fake.state.anilist.get(105)?.progress === 3, 45);
+    check('listes d’anime : la saison 2 reliée avant la 1 compte quand même après elle', links.every((x) => x === 204) && !!goesOn, `${links} ; ${JSON.stringify(fake.state.anilist.get(105))}`);
+    for (const season of [1, 2]) await lists('PUT', 'link', { itemId: series.Id, season, episode: 1, auto: true });
+
     const friend = await signIn(friendName, friendPassword, 'check-friend-lists');
     const theirs = friend ? (await lists('GET', '', undefined, friend)).json : null, refused = friend ? await lists('PUT', 'mal/client', { value: 'abc' }, friend) : null;
     check('listes d’anime : chacun la sienne, l’identifiant MyAnimeList du serveur à un administrateur seulement', !friend || (theirs?.sites?.every((x) => !x.connected) && theirs.sent.length === 0 && refused.status === 403), friend ? `${refused.status}` : 'pas de compte ami à ce moment');
@@ -953,7 +1020,25 @@ await part('ordre TheTVDB', async () => {
     await call('POST', 'Library/Refresh', { token: host });
     const aired = await until(async () => (await order(ordered.Id)) === '', 120);
     check('ordre TheTVDB : TheTVDB trop lente, la série garde son ordre, puis suit de nouveau ses fichiers', slow === 'dvd' && !!aired, `« ${slow} », puis « ${await order(ordered.Id)} »`);
+
+    // A series Jellyfin knows only later (« Identify »): its files follow TheTVDB's order then, though none changed. Until
+    // 2026-12-27 they waited for an episode added or removed.
+    const late = 'Ordre Tardif Test', lateCode = ['S01E01', 'S01E02', 'S02E01'];
+    for (const code of lateCode) {
+      fs.mkdirSync(`${media}/Séries/${late}/Season ${code.slice(1, 3)}`, { recursive: true });
+      fs.copyFileSync(file('S02E01'), `${media}/Séries/${late}/Season ${code.slice(1, 3)}/${late} ${code}.webm`);
+    }
+    await call('POST', 'Library/Refresh', { token: host });
+    const found = async () => (await items(`includeItemTypes=Series&searchTerm=${late}`))[0];
+    const seen = await until(async () => { const series = await found(); return !!series && (await items(`parentId=${series.Id}&includeItemTypes=Episode&isMissing=false`)).length === 3; }, 90);
+    await weighed();
+    const unknown = seen ? (await call('GET', `Items/${(await found()).Id}?userId=${me.Id}`, { token: host })).json : null;
+    const named = unknown && await call('POST', `Items/${unknown.Id}`, { token: host, body: { ...unknown, ProviderIds: { ...unknown.ProviderIds, Tvdb: '424242' } } });
+    const follows = unknown && await until(async () => (await order(unknown.Id)) === 'dvd', 60);
+    check('ordre TheTVDB : une série reconnue après coup suit l’ordre de ses fichiers', unknown?.DisplayOrder !== 'dvd' && named?.status < 300 && !!follows,
+      `avant « ${unknown?.DisplayOrder ?? ''} », reconnue ${named?.status}, puis « ${unknown ? await order(unknown.Id) : 'jamais vue'} »`);
   } finally {
+    fs.rmSync(`${media}/Séries/Ordre Tardif Test`, { recursive: true, force: true });
     if (fs.existsSync(aside)) { fs.copyFileSync(aside, file('S01E02')); fs.rmSync(aside); }
     for (const extra of [down, ...['S01E03', 'S02E02', 'S02E03', 'S02E04', 'S02E05'].map(file)]) fs.rmSync(extra, { force: true });
     await call('POST', 'Library/Refresh', { token: host });

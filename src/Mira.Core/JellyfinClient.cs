@@ -198,7 +198,7 @@ public sealed partial class JellyfinClient : IDisposable
     public Task<ItemsResult> ResumeAsync(CancellationToken ct = default) => GetAsync<ItemsResult>(
         $"UserItems/Resume?userId={Connection.UserId}&limit=16&mediaTypes=Video&includeItemTypes=Movie,Episode&fields=Overview,Genres&enableImageTypes=Primary,Backdrop,Thumb,Logo&enableTotalRecordCount=false", ct);
     public Task<ItemsResult> NextUpAsync(CancellationToken ct = default) => GetAsync<ItemsResult>(
-        $"Shows/NextUp?userId={Connection.UserId}&limit=16&fields=Overview,Genres&enableTotalRecordCount=false", ct);
+        $"Shows/NextUp?userId={Connection.UserId}&limit=16&fields=Overview,Genres&disableFirstEpisode=true&enableTotalRecordCount=false", ct);
     /// <summary>
     /// The films and episodes this account played lately, on any device, newest first (Jellyfin's record of each title's
     /// last play, as the iPhone asks it): « Continuer à regarder » puts each film or series where its last activity is,
@@ -801,7 +801,14 @@ public sealed partial class JellyfinClient : IDisposable
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return (SubtitleDeleted.Refused, streams);
         if (response.StatusCode == HttpStatusCode.InternalServerError) return (SubtitleDeleted.NotDeleted, streams);
         await CheckAsync(response);
-        return (SubtitleDeleted.Deleted, BesideSubtitles.Without(streams, file));
+        return (SubtitleDeleted.Deleted, await SinceAsync() ?? BesideSubtitles.Without(streams, file));
+        // Jellyfin answers once it has read the title again: its own numbers, which one file gone does not always lower
+        // (pictures in two files, .idx and .sub: the other is listed in its place). Worked out only when it cannot be read.
+        async Task<IReadOnlyList<MediaStream>?> SinceAsync()
+        {
+            try { return await StreamsAsync(itemId, sourceId, ct) is { Count: > 0 } now && !now.Any(s => s.IsExternal && s.Path == path) ? now : null; }
+            catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException or JsonException) { return null; }
+        }
     }
     /// <summary>The subtitle extensions installed on Jellyfin (« Open Subtitles »); empty without one, or for an account that may not use them.</summary>
     public async Task<IReadOnlyList<string>> SubtitleProvidersAsync(CancellationToken ct = default)
@@ -888,6 +895,12 @@ public sealed partial class JellyfinClient : IDisposable
     /// <summary>The address mpv reads a title's subtitle file from (with <see cref="AuthorizationHeader"/>), in its own format.</summary>
     public Uri SubtitleUri(string itemId, string sourceId, MediaStream subtitle) => new(_http.BaseAddress!,
         $"Videos/{Uri.EscapeDataString(itemId)}/{Uri.EscapeDataString(sourceId)}/Subtitles/{subtitle.Index}/0/Stream.{JellyfinSubtitles.Extension(subtitle.Codec)}");
+    /// <summary>Whether Jellyfin serves the file at <paramref name="path"/>, its content left unread.</summary>
+    internal async Task<bool> ServesAsync(string path, CancellationToken ct)
+    {
+        try { using var response = await _http.GetAsync(ServerUri(path), HttpCompletionOption.ResponseHeadersRead, ct); return response.IsSuccessStatusCode; }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException) { return false; }
+    }
     /// <summary>A title's streams as Jellyfin lists them now: those of <paramref name="sourceId"/>, else of its own file (<see cref="MediaSource.Own"/>).</summary>
     public async Task<IReadOnlyList<MediaStream>> StreamsAsync(string itemId, string? sourceId, CancellationToken ct = default)
     {
@@ -1546,12 +1559,27 @@ public sealed partial class JellyfinClient : IDisposable
     /// « Télécharger sur le PC serveur » from another PC (an administrator): what the PC of Jellyfin has under way, as
     /// Mira web reads it (GET Mira/torlink). The relay's refusals, in Mira's words: <see cref="RelayRefusedException"/>.
     /// </summary>
+    /// <summary>
+    /// The server PC as the relay last said, whichever screen asked (null before): « Play » and « Watch now » go as soon as any
+    /// of them reads that Mira is closed there.
+    /// </summary>
+    public RelayAgent? ServerAgent { get; private set; }
+
     public async Task<RelayStatus> TorLinkStatusAsync(CancellationToken ct = default)
     {
         using var response = await _http.GetAsync("Mira/torlink", ct);
         await CheckRelayAsync(response, ct);
         var status = await response.Content.ReadFromJsonAsync<RelayStatus>(RemoteProtocol.Json, ct) ?? throw new IOException(L("Réponse Jellyfin vide.", "Empty answer from Jellyfin."));
-        return status with { Requests = status.Requests ?? [], Controls = status.Controls ?? [], Downloads = status.Downloads ?? [], Placed = status.Placed ?? [] };
+        // Its relay forgets the server PC when Jellyfin restarts, never the series that PC follows: Mira was opened there.
+        ServerAgent = status.Agent ?? (status.Follows is { Count: > 0 } ? new RelayAgent("", false, default, false, null) : null);
+        return status with
+        {
+            Agent = ServerAgent,
+            Requests = status.Requests ?? [],
+            Controls = status.Controls ?? [],
+            Downloads = status.Downloads ?? [],
+            Placed = [.. (status.Placed ?? []).Select(x => x with { Title = RemoteLines.PlacedTitle(x.Title) })]
+        };
     }
     /// <summary>
     /// « Watch now » (<see cref="WatchNow"/>): results of <paramref name="search"/> to try in turn, an episode of a pack, the
@@ -1932,6 +1960,21 @@ public sealed partial class JellyfinClient : IDisposable
     /// on 10.10 and 10.11). A refusal is an answer. Always asked now.
     /// </summary>
     public async Task<bool> ReadyAsync(CancellationToken ct = default) => (await MeAsync(ct, exact: true)).Status != HttpStatusCode.ServiceUnavailable;
+    /// <summary>
+    /// The account's new name when Jellyfin's administrator renamed it, given to <see cref="Connection"/> with it; null
+    /// while it is the same, or when Jellyfin does not say. The session stays good under its old name, and « Watch
+    /// together » looked for this account by that name in its own group.
+    /// </summary>
+    public async Task<string?> RenamedAsync(CancellationToken ct = default)
+    {
+        var me = await MeAsync(ct);
+        if (!me.Ok) return null;
+        using var user = JsonDocument.Parse(me.Body); var root = user.RootElement;
+        static string? Text(JsonElement json, string name) => json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        if (root.ValueKind != JsonValueKind.Object || Text(root, "Id") != Connection.UserId || Text(root, "Name") is not { Length: > 0 } name || name == Connection.UserName) return null;
+        Connection = Connection with { UserName = name };
+        return name;
+    }
     /// <summary>
     /// Whether this account administers Jellyfin (its policy): only an administrator installs Mira web or lets
     /// Tailscale in. Null when Jellyfin does not say.

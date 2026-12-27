@@ -53,6 +53,8 @@ public sealed partial class BrowsePage : Page
     private readonly TextBlock _count = new() { FontSize = 12, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
     /// <summary>The search, as on Windows: 760 wide at most, its magnifier at the left, × to clear it at the right.</summary>
     private readonly TextBox _search = new() { Watermark = L("Un film, une série, un acteur, un studio…", "A movie, a show, an actor, a studio…"), FontSize = 16, Height = 52, Padding = new Thickness(44, 14, 44, 14), VerticalContentAlignment = VerticalAlignment.Center };
+    /// <summary>Every name Jellyfin keeps a genre of the list under (« Comédie|Comedy »), by its line in Mira's language (<see cref="GenreGroups"/>).</summary>
+    private readonly Dictionary<string, string> _genreNames = new(StringComparer.CurrentCultureIgnoreCase);
     private readonly ComboBox _genre = new(), _year = new(), _state = new(), _sort = new(), _library = new();
     /// <summary>The sort of each line of <see cref="_sort"/> (« » = the page's default).</summary>
     private List<string> _sorts = [];
@@ -79,6 +81,8 @@ public sealed partial class BrowsePage : Page
     private readonly ScrollViewer _genreRow;
     private readonly Border _pickUp = new() { IsVisible = false, Height = 210, Margin = new Thickness(0, 0, 0, 34) };
     private MediaItem? _pickUpItem;
+    /// <summary>The big card's picture: empty while it comes, or when it did not.</summary>
+    private Image? _pickUpImage;
     /// <summary>The title of the big card, for the self-check.</summary>
     internal MediaItem? PickUpForCheck => _pickUp.IsVisible ? _pickUpItem : null;
     private readonly DispatcherTimer _typing = new() { Interval = TimeSpan.FromMilliseconds(320) };
@@ -168,7 +172,11 @@ public sealed partial class BrowsePage : Page
         FillChoices(serverVersion: null);
         // Opened on a genre (a title page's): chosen before anything is asked, so the grid's first request already has it
         // (the genres come with the other choices, together with the grid, and keep it).
-        if (genre is not null) { _genre.Items.Add(L("Tous", "All")); _genre.Items.Add(genre); _genre.SelectedIndex = 1; }
+        if (genre is not null)
+        {
+            var opened = GenreGroups.Of(genre, shell.Session?.Genres ?? []); _genreNames[opened.Label] = opened.Value;
+            _genre.Items.Add(L("Tous", "All")); _genre.Items.Add(opened.Label); _genre.SelectedIndex = 1;
+        }
         foreach (var (box, name) in new[] { (_library, L("Bibliothèque", "Library")), (_genre, L("Genre", "Genre")), (_year, L("Année", "Year")), (_state, L("Progression", "Progress")), (_sort, L("Trier par", "Sort by")),
             (_quality, L("Image", "Picture")), (_rating, L("Note", "Rating")), (_audio, L("Langue audio", "Audio language")), (_subtitles, L("Sous-titres", "Subtitles")) })
         {
@@ -330,7 +338,7 @@ public sealed partial class BrowsePage : Page
     /// <summary>The types asked (Catalog.Asked): Your library with Favorites has the collections made favourites too.</summary>
     private string Asked(string search) { _shelving.Favorites = _favoritesOnly; return Library is null ? _shelving.Asked(search) : Types; }
     private CatalogQuery Query => new(
-        Genre: _genre.SelectedIndex > 0 ? _genre.SelectedItem as string : null,
+        Genre: _genre.SelectedIndex > 0 && _genre.SelectedItem is string genre ? _genreNames.GetValueOrDefault(genre, genre) : null,
         Year: _year.SelectedIndex > 0 && int.TryParse(_year.SelectedItem as string, out var year) ? year : null,
         Played: _state.SelectedIndex switch { 1 => false, 2 => true, _ => null },
         Sort: _sort.SelectedIndex > 0 && _sort.SelectedIndex < _sorts.Count ? _sorts[_sort.SelectedIndex] : _saga is not null ? "saga" : _studio is not null ? "year" : _collections ? "title" : "recent",
@@ -414,7 +422,7 @@ public sealed partial class BrowsePage : Page
         var sorts = SavedSorts.With(Shell.Settings.Sorts, page, chosen);
         if (sorts == Shell.Settings.Sorts) return;
         Shell.Settings.Sorts = sorts;
-        try { Shell.Profile.SaveSettings(Shell.Settings); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        Shell.Profile.SaveSettings(Shell.Settings);
     }
     /// <summary>For the self-check: the sort shown by its key (« » for the page's default), and a choice as a click makes it.</summary>
     public string SortShown => _sort.SelectedIndex > 0 && _sort.SelectedIndex < _sorts.Count ? _sorts[_sort.SelectedIndex] : "";
@@ -445,11 +453,13 @@ public sealed partial class BrowsePage : Page
     public override async Task RefreshAsync()
     {
         // Opened while Jellyfin was silent (Mira opened at sign-in before it, the network still down): its libraries,
-        // genres and languages once it answers again.
-        await Task.WhenAll(_choicesLoaded ? Task.CompletedTask : LoadChoicesAsync(), ReloadAsync(keep: true), LoadPickUpAsync());
+        // genres and languages once it answers again. And again once Jellyfin said its library changed.
+        await Task.WhenAll(_choicesLoaded && _choicesAt == Shell.Session?.LibraryChanges ? Task.CompletedTask : LoadChoicesAsync(), ReloadAsync(keep: true), LoadPickUpAsync());
     }
     /// <summary>The libraries, genres, years and languages Jellyfin offers this page (false until it answered them all).</summary>
     private bool _choicesLoaded;
+    /// <summary>The library's changes known as they were asked (<see cref="Session.LibraryChanges"/>).</summary>
+    private int _choicesAt;
     /// <summary>The choices being asked (a refresh may ask again while the first answer comes).</summary>
     private int _choicesPending;
     /// <summary>For the self-check: the libraries, genres and years still being asked for.</summary>
@@ -464,6 +474,7 @@ public sealed partial class BrowsePage : Page
     private async Task LoadChoicesAsync(Session session)
     {
         // Asked together, and with the grid.
+        var at = session.LibraryChanges;
         var libraries = session.Client.LibrariesAsync();
         // The genres and years of this page's titles only: a series' genre on Films gave an empty page.
         var options = session.Client.FiltersAsync(_kind switch { BrowseKind.Movies => "Movie", BrowseKind.Series => "Series", _ => "Movie,Series" });
@@ -481,10 +492,15 @@ public sealed partial class BrowsePage : Page
             if (!ReferenceEquals(Shell.Session, session)) return;
             // The library chosen meanwhile stays chosen; gone from Jellyfin, the list goes back to all of them.
             var kept = Library is { } id && _saga is null ? id : null;
+            // The same as before: left as it is, its list may be open.
+            var same = _library.ItemCount > 0 && _openedLibrary is null && found.Select(x => (x.Id, x.Name)).SequenceEqual(_libraries.Select(x => (x.Id, x.Name)));
             _libraries = found; _openedLibrary = null;
             _filling = true;
-            _library.Items.Clear(); _library.Items.Add(L("Toutes les bibliothèques", "All libraries")); foreach (var library in _libraries) _library.Items.Add(library.Name);
-            _library.SelectedIndex = kept is null ? 0 : _libraries.FindIndex(x => x.Id == kept) + 1;
+            if (!same)
+            {
+                _library.Items.Clear(); _library.Items.Add(L("Toutes les bibliothèques", "All libraries")); foreach (var library in _libraries) _library.Items.Add(library.Name);
+                _library.SelectedIndex = kept is null ? 0 : _libraries.FindIndex(x => x.Id == kept) + 1;
+            }
             _libraryField.IsVisible = _person is null && _saga is null && _studio is null && !_collections && _libraries.Count > 1;
             _filling = false;
             if (kept is not null && _library.SelectedIndex == 0) { ShowTools(); _ = ReloadAsync(); }
@@ -496,22 +512,36 @@ public sealed partial class BrowsePage : Page
             if (!ReferenceEquals(Shell.Session, session)) return;
             // The genre and the year chosen (or the genre the page opened on) stay chosen, in the list even if Jellyfin no
             // longer names them: the grid on screen is filtered on them.
-            var genreKept = _genre.SelectedIndex > 0 ? _genre.SelectedItem as string : null;
+            var (genreKept, namesKept) = (_genre.SelectedIndex > 0 ? _genre.SelectedItem as string : null, Query.Genre);
             var yearKept = _year.SelectedIndex > 0 ? _year.SelectedItem as string : null;
-            _filling = true;
-            _genre.Items.Clear(); _year.Items.Clear();
-            _genre.Items.Add(L("Tous", "All")); foreach (var genre in filters.Genres.Select(x => x.Trim()).Distinct(StringComparer.CurrentCultureIgnoreCase)) _genre.Items.Add(genre);
-            _year.Items.Add(L("Toutes", "All")); foreach (var year in filters.Years.OrderDescending()) _year.Items.Add(year.ToString());
-            _genre.SelectedIndex = 0; _year.SelectedIndex = 0;
-            if (genreKept is not null) { if (!_genre.Items.Contains(genreKept)) _genre.Items.Add(genreKept); _genre.SelectedItem = genreKept; }
-            if (yearKept is not null) { if (!_year.Items.Contains(yearKept)) _year.Items.Add(yearKept); _year.SelectedItem = yearKept; }
-            _filling = false;
-            BuildGenreChips();
+            session.Genres.UnionWith(filters.Genres);
+            // One line per label, as on Windows: a library read in French and in English has « Comédie » and « Comedy ».
+            List<string> genres = [L("Tous", "All")], years = [L("Toutes", "All"), .. filters.Years.OrderDescending().Select(x => x.ToString())];
+            _genreNames.Clear();
+            foreach (var same in GenreGroups.FromNames(filters.Genres).GroupBy(x => x.Label, StringComparer.CurrentCultureIgnoreCase))
+            {
+                genres.Add(same.Key); _genreNames[same.Key] = string.Join('|', same.SelectMany(x => x.Value.Split('|')).Distinct(StringComparer.Ordinal));
+            }
+            if (genreKept is not null && _genreNames.TryAdd(genreKept, namesKept!)) genres.Add(genreKept);
+            if (yearKept is not null && !years.Contains(yearKept)) years.Add(yearKept);
+            // The same as before: left as they are, their list may be open and a chip under the keyboard.
+            if (!_genre.Items.OfType<string>().SequenceEqual(genres) || !_year.Items.OfType<string>().SequenceEqual(years))
+            {
+                _filling = true;
+                _genre.Items.Clear(); _year.Items.Clear();
+                foreach (var genre in genres) _genre.Items.Add(genre);
+                foreach (var year in years) _year.Items.Add(year);
+                _genre.SelectedIndex = genreKept is null ? 0 : Math.Max(0, genres.FindIndex(x => string.Equals(x, genreKept, StringComparison.CurrentCultureIgnoreCase))); _year.SelectedIndex = yearKept is null ? 0 : years.IndexOf(yearKept);
+                _filling = false;
+                BuildGenreChips();
+            }
+            // Opened from a title's page under the one name it had: its other names are known now, with the titles under them.
+            if (genreKept is not null && Query.Genre != namesKept) _ = ReloadAsync();
         }
         catch (Exception ex) when (Errors.Expected(ex)) { _filling = false; loaded = false; }
         try { var known = await version; if (ReferenceEquals(Shell.Session, session)) FillChoices(known); }
         catch (Exception ex) when (Errors.Expected(ex)) { loaded = false; }
-        _choicesLoaded = loaded && ReferenceEquals(Shell.Session, session);
+        _choicesLoaded = loaded && ReferenceEquals(Shell.Session, session); _choicesAt = at;
     }
 
     /// <summary>Chips shown before « Plus de genres », which opens the filters at Genre (ChipGenres on Windows).</summary>
@@ -588,7 +618,14 @@ public sealed partial class BrowsePage : Page
         }
         if (!ReferenceEquals(session, Shell.Session)) return;
         _pickUp.IsVisible = item is not null;
-        if (item is null || item.Id == _pickUpItem?.Id && item.UserData.PlaybackPositionTicks == _pickUpItem.UserData.PlaybackPositionTicks) { _pickUpItem = item; return; }
+        // The same card stays as it is, its picture asked again if it did not come; another name or picture given on
+        // Jellyfin draws it again.
+        if (item is null || _pickUpItem is { } known && Cards.Key(item) == Cards.Key(known))
+        {
+            _pickUpItem = item;
+            if (item is not null && _pickUpImage is { Source: null } missed) missed.Source = await session.Images.BackdropAsync(item, 1280);
+            return;
+        }
         _pickUpItem = item;
         var image = new Image { Stretch = Stretch.UniformToFill, VerticalAlignment = VerticalAlignment.Top };
         var gradient = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative) };
@@ -608,6 +645,7 @@ public sealed partial class BrowsePage : Page
         body.VerticalAlignment = VerticalAlignment.Center; body.Margin = new Thickness(32, 0); body.MaxWidth = 720; body.HorizontalAlignment = HorizontalAlignment.Left;
         _pickUp.Child = new Grid { Children = { picture, shade, body } };
         Avalonia.Automation.AutomationProperties.SetName(_pickUp, Catalog.PickUpLabel(item));
+        _pickUpImage = image;
         image.Source = await session.Images.BackdropAsync(item, 1280);
     }
 
@@ -647,12 +685,12 @@ public sealed partial class BrowsePage : Page
         var search = _search.Text?.Trim() ?? "";
         // The search cleared while its answer comes: that answer is dropped, never shown under an empty field (M3).
         ShowRecent(_kind == BrowseKind.Search && search.Length == 0);
-        if (_kind == BrowseKind.Search && search.Length == 0) { _request?.Cancel(); ++_version; _loading = false; _grid.Skeleton(0); _items.Clear(); _grid.Show(_items, GridKind, _ => new Control()); ShowPeople([]); ShowStudios([]); ShowFound([], []); _count.Text = ""; _empty.Show("search", L("Que veux-tu regarder ?", "What do you want to watch?"), L("Cherche un film, une série, un épisode, une saga, un acteur ou un studio de ta bibliothèque.", "Find a movie, show, episode, collection, actor or studio in your library.")); return; }
+        if (_kind == BrowseKind.Search && search.Length == 0) { _request?.Cancel(); ++_version; _loading = false; _grid.Skeleton(0); _items.Clear(); _grid.Show(_items, GridKind, _ => new Control()); ShowPeople([]); ShowStudios([]); ShowFound([], []); _count.Text = ""; _listShown = null; _empty.Show("search", L("Que veux-tu regarder ?", "What do you want to watch?"), L("Cherche un film, une série, un épisode, une saga, un acteur ou un studio de ta bibliothèque.", "Find a movie, show, episode, collection, actor or studio in your library.")); return; }
         _request?.Cancel(); _request = new CancellationTokenSource();
         var ct = _request.Token; var version = ++_version;
         // A new list (a filter, a search, a refresh): the grid may go on again.
         ShowMoreFailed(false);
-        _loading = true; var shown = false;
+        _loading = true; var shown = false; var asked = ListKey(search);
         // Nothing shown yet: the cards' shapes, as on Windows, until the titles come.
         if (_items.Count == 0) _grid.Skeleton(2);
         try
@@ -692,7 +730,7 @@ public sealed partial class BrowsePage : Page
             if (_items.Count == 0 && _found.Count + _foundStudios.Count + _foundEpisodes.Count + _foundSagas.Count == 0)
                 ShowEmpty(search);
             else _empty.Hide();
-            shown = true;
+            shown = true; _listShown = asked;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (UnauthorizedAccessException ex) { if (version == _version) Shell.Say(ex); }
@@ -702,7 +740,7 @@ public sealed partial class BrowsePage : Page
             // Jellyfin not answering: said once by the window (« Hors connexion » until it answers), the list it last
             // gave shown rather than an empty page, as on Windows.
             if (!Shell.Unreached(ex)) Shell.Notice(Errors.Friendly(ex), L("Réessayer", "Try again"), () => _ = ReloadAsync());
-            else if (_items.Count == 0) await ShowKeptAsync(session, version);
+            await ShowKeptAsync(session, version, asked);
         }
         // Once it is loaded: what comes, answered at once, is not left out of it.
         finally { if (version == _version) { _loading = false; _grid.Skeleton(0); if (shown) WatchArriving(); } }
@@ -710,17 +748,35 @@ public sealed partial class BrowsePage : Page
     /// <summary>Where the list is kept on this Mac: none for a search, which changes with each letter.</summary>
     private string? KeptKey(string search) => search.Length > 0 || _kind == BrowseKind.Search ? null
         : $"browse:{Types}:{(_favoritesOnly ? "favorites" : "")}:{Library}:{Query.CacheKey}";
-    /// <summary>The list as Jellyfin last gave it, with what this Mac has not sent yet: Jellyfin did not answer.</summary>
-    private async Task ShowKeptAsync(Session session, int version)
+    /// <summary>
+    /// The list asked for: its page, its filters and its search, whatever Jellyfin answers. Compared with the one on
+    /// screen (<see cref="_listShown"/>) when no answer comes.
+    /// </summary>
+    private string ListKey(string search) => $"{Types}|{(_favoritesOnly ? "favorites" : "")}|{Library}|{Query.CacheKey}|{search}";
+    /// <summary>The list on screen (<see cref="ListKey"/>); null before the first one.</summary>
+    private string? _listShown;
+    /// <summary>
+    /// Jellyfin did not give the list asked (<paramref name="asked"/>): the one it last gave for it, with what this Mac has
+    /// not sent yet. None kept: the page says so, as on Windows, never the cards of the list before under the title and the
+    /// filters of another (« Drama » over every film). A refresh of the list on screen leaves it as it is.
+    /// </summary>
+    private async Task ShowKeptAsync(Session session, int version, string asked)
     {
-        if (KeptKey(_search.Text?.Trim() ?? "") is not { } key) return;
-        var kept = await Task.Run(() => Errors.TryCache(() => { var list = session.Store.Load<ItemsResult>(key); if (list is not null) session.Store.ApplyLocalProgress(list.Items); return list; }));
-        if (version != _version || kept is null || kept.Items.Count == 0) return;
-        _shelving.Favorites = _favoritesOnly; _shelving.Receive(kept, false, _search.Text?.Trim() ?? "", Query);
-        _items.Clear(); _items.AddRange(WithArriving(_shelving.Items)); _total = kept.TotalRecordCount;
+        if (asked == _listShown) return;
+        var search = _search.Text?.Trim() ?? "";
+        var kept = KeptKey(search) is not { } key ? null
+            : await Task.Run(() => Errors.TryCache(() => { var list = session.Store.Load<ItemsResult>(key); if (list is not null) session.Store.ApplyLocalProgress(list.Items); return list; }));
+        if (version != _version) return;
+        var silent = kept is null || kept.Items.Count == 0;
+        ShowPeople([]); ShowStudios([]); ShowFound([], []);
+        _shelving.Favorites = _favoritesOnly; _shelving.Receive(kept ?? new ItemsResult(), false, search, Query); _shelving.Silent = silent;
+        _items.Clear(); _items.AddRange(silent ? [] : WithArriving(_shelving.Items)); _total = silent ? 0 : kept!.TotalRecordCount;
         _grid.Show(_items, GridKind, Poster(session));
-        _scroll.Offset = default;
-        Count(); _empty.Hide();
+        _scroll.Offset = default; _listShown = asked;
+        Count();
+        if (!silent) { _empty.Hide(); return; }
+        var empty = _shelving.Empty(search, Query, demo: false);
+        _empty.Show(empty.Icon, empty.Title, empty.Hint, L("Réessayer", "Try again"), () => _ = ReloadAsync());
     }
     /// <summary>
     /// The next page, asked for as the grid's end comes within a screen below the window, as on Windows (LoadMoreIfNear):
@@ -842,12 +898,14 @@ public sealed partial class BrowsePage : Page
     {
         _episodesSection.IsVisible = episodes.Count > 0; _sagasSection.IsVisible = sagas.Count > 0;
         if (Shell.Session is not { } session) return;
-        if (!episodes.Select(x => x.Id).SequenceEqual(_foundEpisodes.Select(x => x.Id)))
+        // By what each card shows (Cards.Key), not its title alone: an episode watched from here, or a collection given
+        // another picture, kept the card of the first search.
+        if (!episodes.Select(Cards.Key).SequenceEqual(_foundEpisodes.Select(Cards.Key)))
         {
             _foundEpisodes = episodes; _episodes.Children.Clear();
             foreach (var episode in episodes) _episodes.Children.Add(Cards.Wide(episode, session.Images, OpenFound, menu: Shell.Menu));
         }
-        if (!sagas.Select(x => x.Id).SequenceEqual(_foundSagas.Select(x => x.Id)))
+        if (!sagas.Select(Cards.Key).SequenceEqual(_foundSagas.Select(Cards.Key)))
         {
             _foundSagas = sagas; _sagas.Children.Clear();
             foreach (var saga in sagas) { var card = Cards.Poster(saga, session.Images, OpenFound, Shell.Menu); card.Width = 168; _sagas.Children.Add(card); }

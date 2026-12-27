@@ -51,6 +51,8 @@ public sealed partial class MainWindow
 
     /// <summary>The one under way, and the one still playing in the mini-player while another is asked.</summary>
     private readonly LiveWatches<LiveWatch> _lives = new();
+    /// <summary>The account whose places it keeps: another one starts nothing where this one left it.</summary>
+    private string? _livesOf;
     private Grid? _curtain;
     private StackPanel? _curtainPanel, _curtainButtons;
     /// <summary>What had the focus when the curtain came: it goes back there once it is gone, as with a sheet.</summary>
@@ -215,7 +217,8 @@ public sealed partial class MainWindow
             Name = target.Series ? L($"Épisode {target.Episode}", $"Episode {target.Episode}") : target.Title,
             SeriesName = target.Series ? target.Title : null, ParentIndexNumber = target.Series ? target.Season : null, IndexNumber = target.Series ? target.Episode : null, ProductionYear = target.Year,
         };
-        if (live.Player is { } old && ReferenceEquals(Player, old)) live.ResumeAt = old.LivePosition;
+        // Closed on the way, then asked again: where it was left, as any title (it started over).
+        live.ResumeAt = live.Player is { } old && ReferenceEquals(Player, old) ? old.LivePosition : _lives.PlaceOf(target, live.State, Settings.RememberPosition, Settings.ResumeBack);
         live.Switching = false;
         HideCurtain();
         var source = new LiveSource(live.Session.Client.LiveFileUri(id).AbsoluteUri, live.Session.Client.AuthorizationHeader, live.ResumeAt);
@@ -235,6 +238,12 @@ public sealed partial class MainWindow
         LeavePageFocus(page);
         page.DetachedFromVisualTree += (_, _) => LiveClosed(live, page);
         if (!await page.StartAsync(live.Item)) await CloseOverlayPlayerAsync(page);
+    }
+
+    /// <summary>Its player stopped at <paramref name="at"/> seconds (0: watched to its end): kept here, Jellyfin doesn't have the title yet.</summary>
+    internal void LiveStopped(PlayerPage player, double at, double length)
+    {
+        if (_lives.Find(x => ReferenceEquals(x.Player, player)) is { } live) _lives.Left(live.Target, at, length);
     }
 
     /// <summary>The player ended the file before its end (a piece waited for too long): opened again at the same minute.</summary>
@@ -273,7 +282,7 @@ public sealed partial class MainWindow
         var stopped = false;
         Notice($"{WatchNow.KeepsDownloading(live.Name)}. {WatchNow.IntoLibrary}", WatchNow.StopAndDelete, () =>
         {
-            stopped = true;
+            stopped = true; _lives.Left(live.Target, 0, 0);
             _ = live.Session.Client.LiveDeleteAsync(id, CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
             // Asked once more, it starts anew; asked again already, its curtain hears it was stopped.
             if (live.Ended) ForgetLive(live);

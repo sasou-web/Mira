@@ -246,6 +246,53 @@ internal static class StreamTests
             Assert(described.OwnSource?.Path == "/media/Deux Montages (2014) - Cinema.mkv" && MediaSource.Own(described.MediaSources, "FILM")?.Id == "film" && MediaSource.Own([], "film") is null,
                 "The title's page and its copy describe that file too");
         });
+        await Test("Qualité : des sous-titres en images posés à côté du film (.sup) ne le font pas convertir en entier", async () =>
+        {
+            // As Jellyfin 10.9.11, 10.11.11 and 12.1 answer (2026-12-26): until the file is named, it draws the file beside the
+            // film into a conversion, whatever is asked; the file named, the film as it is. 10.9 does not serve a .sup.
+            var asked = new List<(string? Source, int Burned)>(); var serves = true; var bitrateFits = true;
+            var handler = new Handler(async request =>
+            {
+                if (request.RequestUri!.AbsolutePath.EndsWith("/Stream.pgssub", StringComparison.Ordinal))
+                    return new HttpResponseMessage(serves && request.RequestUri.AbsolutePath == "/Videos/film/film/Subtitles/0/0/Stream.pgssub" ? HttpStatusCode.OK : HttpStatusCode.BadRequest);
+                if (!request.RequestUri.AbsolutePath.EndsWith("/PlaybackInfo", StringComparison.Ordinal)) return new HttpResponseMessage(HttpStatusCode.NotFound);
+                var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync())!;
+                var named = body["MediaSourceId"]?.GetValue<string>(); var burned = body["SubtitleStreamIndex"]!.GetValue<int>(); asked.Add((named, burned));
+                var draws = named is null ? 0 : burned; var direct = draws < 0 && bitrateFits;
+                return JsonResponse(new
+                {
+                    PlaySessionId = "session-4",
+                    MediaSources = new[] { new
+                    {
+                        Id = "film", Protocol = "File", Path = "/media/Film.mkv", Bitrate = 8_000_000, SupportsDirectPlay = direct, DefaultAudioStreamIndex = 2,
+                        MediaStreams = new object[]
+                        {
+                            new { Index = 0, Type = "Subtitle", Codec = "PGSSUB", Language = "eng", IsExternal = true, IsTextSubtitleStream = false, DeliveryMethod = "Encode", Path = "/media/Film.en.sup" },
+                            new { Index = 1, Type = "Video", Codec = "h264" }, new { Index = 2, Type = "Audio", Codec = "aac", Language = "eng" },
+                        },
+                        TranscodingUrl = direct ? null : "/videos/film/master.m3u8?MediaSourceId=film&AudioStreamIndex=2" + (draws >= 0 ? $"&SubtitleStreamIndex={draws}&SubtitleMethod=Encode" : "") + "&TranscodeReasons=SubtitleCodecNotSupported",
+                    } },
+                });
+            });
+            var item = new MediaItem { Id = "film", Name = "Film", Type = "Movie" };
+            using var client = new JellyfinClient(new("http://192.168.1.42:8096/", "user-1", "Alice", "secret", "device"), handler);
+            Task<ServerStream> Open(StreamWish wish) { asked.Clear(); return ServerStreams.OpenAsync(client, new ConnectionSpeed(), StreamQuality.Max, item, wish, "eng", _ => Task.FromResult(false)); }
+            string Said(ServerStream x) => $"converted {x.Converted}, drawn {x.Burned}, asked {string.Join(" ", asked)}";
+            var film = await Open(new(0));
+            Assert(!film.Converted && film.Burned is null && asked.SequenceEqual([(null, -1), ("film", -1)]), "The film as it is: " + Said(film));
+            Assert(ServerStreams.Beside(film.Source, converted: false).Single() is { Stream.Index: 0, Path: "/Videos/film/film/Subtitles/0/0/Stream.pgssub" }, "Its subtitles beside it, for the menu");
+            var memory = new TrackMemory("eng", null, true, "eng", null, false);
+            var again = await Open(new(0, Memory: memory));
+            Assert(!again.Converted, "The same with the series' own choice: " + Said(again));
+            // Its bitrate does not fit: a conversion anyway, with the subtitles drawn in.
+            bitrateFits = false; var narrow = await Open(new(0));
+            Assert(narrow.Converted && narrow.Burned == 0 && ServerStreams.Beside(narrow.Source, converted: true).Any() is false, "Converted for another reason: drawn in as before: " + Said(narrow));
+            // Jellyfin 10.9 and 10.10: drawn in, rather than lost.
+            bitrateFits = true; serves = false; var old = await Open(new(0));
+            Assert(old.Converted && old.Burned == 0, "Not served: drawn in as before: " + Said(old));
+            var none = await Open(new(0, Burn: -1));
+            Assert(!none.Converted && none.Burned is null, "Turned off: the film as it is: " + Said(none));
+        });
         await Test("Qualité : sous-titres d’une conversion (à côté, sans jeton, sur ce serveur) et choix de départ", () =>
         {
             var source = Source();
@@ -318,6 +365,14 @@ internal static class StreamTests
             var list = $$"""[{"id":1,"type":"video","selected":true},{"id":1,"type":"audio"},{"id":1,"type":"sub","external":true,"external-filename":"{{english}}"},{"id":2,"type":"sub","external":true,"external-filename":"{{french}}","selected":true}]""";
             Assert(ConvertedTracks.IdOf(list, english) == "1" && ConvertedTracks.IdOf(list, french) == "2", "Each text track by the address it was asked at");
             Assert(ConvertedTracks.IdOf(list, french + "x") is null && ConvertedTracks.IdOf(null, french) is null && ConvertedTracks.IdOf("{", french) is null, "No such track, no list");
+            // A subtitle file kept on Jellyfin meanwhile: listed first, it moves every number. The menu follows, what mpv
+            // shows stays under its new number, and the new file can be fetched too.
+            MediaStream[] since = [new() { Index = 0, Type = "Subtitle", Codec = "subrip", Language = "spa", IsExternal = true, IsTextSubtitleStream = true, Path = "/media/Film.es.srt" },
+                .. stream.Source.MediaStreams.Select(s => s with { Index = s.Index + 1, DeliveryUrl = null, DeliveryMethod = null })];
+            var moved = new ConvertedTracks(stream with { Burned = 3 }).Renumbered("item-1", since); var also = tracks.Renumbered("item-1", since);
+            Assert(string.Join(",", also.Audio.Select(t => t.Id)) == "2,3" && string.Join(",", also.Subtitles.Select(t => t.Id)) == "0,4,5,6" && also.Stream.Audio == 2 && moved.Stream.Burned == 4 && moved.Shown("no") == 4, "Every track under its number of now");
+            Assert(also.Path(5) == "/Videos/item-1/source-1/Subtitles/5/0/Stream.subrip" && also.Path(0) == "/Videos/item-1/source-1/Subtitles/0/0/Stream.srt" && also.Path(6) is null && also.IsPicture(4), $"Fetched at the address of now: {also.Path(5)} {also.Path(0)} {also.Path(6)}");
+            Assert(also.MpvId(5) == "1" && also.MpvId(4) is null && also.Shown("1") == 5, "What mpv has, under its new number");
             var memory = tracks.Remember("1");
             Assert(memory is { Audio: "eng", Subtitles: true, Subtitle: "fre", Forced: true } && tracks.Remember("2") is null && tracks.Remember("no") is { Subtitles: false }, $"Kept for the series: {memory}");
             Assert(tracks.StartText(memory, "eng") == 4 && tracks.StartText(memory! with { Subtitles = false }, "fre") is null, "The series' text subtitles, or none");
@@ -330,6 +385,29 @@ internal static class StreamTests
             var pictures = new ConvertedTracks(stream with { Source = stream.Source with { MediaStreams = [.. stream.Source.MediaStreams.Where(s => s.Index != 4)] } });
             Assert(pictures.Back(null) == 3 && pictures.Back(99) == 3 && new ConvertedTracks(stream with { Source = stream.Source with { MediaStreams = [.. stream.Source.MediaStreams.Where(s => s.Type != "Subtitle")] } }).Back(null) is null, "Only pictures: drawn in; none: none");
             Assert(StreamQuality.Describe(stream) == "Converti par Jellyfin · jusqu’à 3 Mb/s · débit au-dessus de la qualité choisie" && StreamQuality.Describe(stream with { Converted = false }) == "Fichier tel quel", StreamQuality.Describe(stream));
+            return Task.CompletedTask;
+        });
+        await Test("Qualité : le fichier de sous-titres affiché revient avec la qualité d'origine, gardé sur Jellyfin ou non (Dell, 2026-12-27)", () =>
+        {
+            MediaStream[] streams = [.. Source().MediaStreams, new() { Index = 9, Type = "Subtitle", Codec = "subrip", Language = "eng", IsExternal = true, IsTextSubtitleStream = true, Path = "/media/Film.mine.srt" }];
+            var stream = new ServerStream(Source() with { MediaStreams = [.. streams] }, "session-2", "http://jellyfin.example/videos/item-1/master.m3u8", "auth", true, 2, null, 3_000_000, []);
+            // Back on the file itself: its English track first, then the files beside it.
+            string List(string file) => $$"""[{"id":1,"type":"audio","lang":"eng"},{"id":2,"type":"audio","lang":"fre"},{"id":1,"type":"sub","lang":"eng"},{"id":2,"type":"sub","external":true,"external-filename":"{{file}}"}]""";
+            var tracks = new ConvertedTracks(stream); tracks.Added(4, "1");
+            // Loaded from this PC, in no list of Jellyfin's: the audio stays the one chosen, and the file shows again.
+            var mine = new BesideSubtitles(); mine.Loaded("2", @"D:\Subs\mine.srt");
+            var shown = mine.Shown("2", tracks); var memory = tracks.Playing("2");
+            Assert(memory is { Audio: "fre", Subtitles: true, Subtitle: null } && tracks.Remember("2") is null, $"The audio playing, nothing kept for the series: {memory}");
+            mine.Opened(List("D:/Subs/mine.srt"), []);
+            Assert(SeriesTracks.Choose(List("D:/Subs/mine.srt"), memory!) == ("2", null) && mine.Again(List("D:/Subs/mine.srt"), shown, null) == "2", "This PC's file");
+            // Kept on Jellyfin: one of the conversion's tracks, found again by its path, never the first of its language.
+            var kept = new BesideSubtitles(); tracks.Added(9, "3"); shown = kept.Shown("3", tracks);
+            Assert(shown.Path == "/media/Film.mine.srt", $"Its path on the server: {shown}");
+            const string address = "http://jellyfin.example/Videos/item-1/source-1/Subtitles/9/0/Stream.srt";
+            kept.Opened(List(address), [(address, streams[^1])]);
+            Assert(kept.Again(List(address), shown, null) == "2", "Jellyfin's file");
+            // A track of the video, pictures drawn in or none: as before.
+            Assert(kept.Shown("1", tracks) is { Path: null, File: null } && tracks.Beside("no") is null && new ConvertedTracks(stream with { Burned = 9 }).Beside("no") is null && tracks.Playing("no") is { Audio: "fre", Subtitles: false }, "The others");
             return Task.CompletedTask;
         });
         await Test("Coupure : un flux arrêté avant la fin est attendu puis rouvert une fois, jamais « vu »", () =>

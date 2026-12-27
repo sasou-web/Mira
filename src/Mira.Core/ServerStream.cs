@@ -131,9 +131,18 @@ public static partial class ServerStreams
     /// </summary>
     public static IEnumerable<(MediaStream Stream, string Path)> Beside(MediaSource source, bool converted) =>
         source.MediaStreams
-            .Where(s => s.Type == "Subtitle" && s.DeliveryUrl is { Length: > 0 } && (converted ? s.DeliveryMethod == "External" : s.IsExternal))
-            .Where(s => s.DeliveryUrl!.StartsWith('/') || !s.DeliveryUrl.Contains("://", StringComparison.Ordinal))
-            .Select(s => (s, converted ? WithoutKey(s.DeliveryUrl!) : SubtitleStart().Replace(WithoutKey(s.DeliveryUrl!), "${1}0/", 1)));
+            .Where(s => s.Type == "Subtitle" && (converted ? s.DeliveryMethod == "External" : s.IsExternal))
+            .Select(s => (Stream: s, Path: s.DeliveryUrl is not { Length: > 0 } url ? converted ? null : PictureFile(source, s)
+                : !url.StartsWith('/') && url.Contains("://", StringComparison.Ordinal) ? null
+                : converted ? WithoutKey(url) : SubtitleStart().Replace(WithoutKey(url), "${1}0/", 1)))
+            .Where(x => x.Path is not null).Select(x => (x.Stream, x.Path!));
+    /// <summary>
+    /// Where Jellyfin serves picture subtitles in a file of their own beside the video (.sup), which mpv shows itself: Jellyfin
+    /// gives no address for it, and said it can only be drawn into a conversion. Null for any other track (a VobSub is two files).
+    /// </summary>
+    private static string? PictureFile(MediaSource source, MediaStream stream) =>
+        stream is { Type: "Subtitle", IsExternal: true, Codec: { } codec } && codec.ToLowerInvariant() is "pgssub" or "pgs"
+            ? $"/Videos/{Uri.EscapeDataString(source.Id)}/{Uri.EscapeDataString(source.Id)}/Subtitles/{stream.Index}/0/Stream.pgssub" : null;
     [GeneratedRegex(@"(/Subtitles/\d+/)\d+/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex SubtitleStart();
 
     /// <summary>
@@ -214,7 +223,7 @@ public static partial class ServerStreams
         // Lowered during this title for a weak connection (SlowConnection): never above it again.
         long Capped(long bitrate) => wish.Ceiling is { } ceiling ? Math.Min(bitrate, ceiling) : bitrate;
         var asked = (Bitrate: Capped(await speed.BitrateAsync(quality, atHome, fileBitrate, Measure)), Audio: wish.Audio, Burned: wish.Burn is >= 0 ? wish.Burn : null);
-        string? sourceId = null;
+        string? sourceId = null; int? besides = null;
         for (var round = 0; ; round++)
         {
             var info = await client.PlaybackInfoAsync(item.Id, Request(client.Connection.UserId, asked.Bitrate, wish.Start, asked.Audio, asked.Burned, sourceId), ct);
@@ -229,7 +238,15 @@ public static partial class ServerStreams
             // What this answer asks for: « Automatique » with the file's own bitrate, now known; a conversion's tracks.
             var wanted = asked;
             if (source.Bitrate is > 0 and var known && known != fileBitrate) { fileBitrate = known; wanted.Bitrate = Capped(await speed.BitrateAsync(quality, atHome, known, Measure)); }
-            if (converted) wanted = (wanted.Bitrate, wish.Audio ?? AudioFor(source, wish.Memory, audioLanguages) ?? given, wish.Burn is { } burn ? (burn >= 0 ? burn : null) : wish.Memory is null ? drawn : BurnFor(source, wish.Memory));
+            if (converted) wanted = (wanted.Bitrate, wish.Audio ?? AudioFor(source, wish.Memory, audioLanguages) ?? given, wish.Burn is { } burn ? (burn >= 0 ? burn : null) : wish.Memory is null ? drawn ?? besides : BurnFor(source, wish.Memory));
+            // Pictures in a file beside the video, drawn in because Jellyfin or the series chose them: the video as it is first,
+            // mpv showing that file. A whole film was converted for them, at home and on « Maximum » too. Drawn in after all when
+            // the video is converted for another reason, or on a Jellyfin that does not serve that file (10.9, 10.10).
+            if (converted && wish.Burn is null && besides is null && wanted.Burned is { } pictures && source.MediaStreams.FirstOrDefault(s => s.Index == pictures) is { } track
+                && PictureFile(source, track) is { } file && await client.ServesAsync(file, ct))
+            {
+                besides = pictures; asked = (wanted.Bitrate, wanted.Audio, null); round--; continue;
+            }
             if (round < 2 && (wanted.Bitrate != asked.Bitrate || converted && (wanted.Audio != given || wanted.Burned != drawn))) { asked = wanted; continue; }
             var session = string.IsNullOrEmpty(info.PlaySessionId) ? Guid.NewGuid().ToString("N") : info.PlaySessionId;
             if (converted)
@@ -248,11 +265,28 @@ public static partial class ServerStreams
 /// and its picture subtitles are drawn into it (another choice is another conversion too). The Windows and Mac players
 /// keep one per conversion.
 /// </summary>
-public sealed class ConvertedTracks(ServerStream stream)
+public sealed partial class ConvertedTracks(ServerStream stream)
 {
     /// <summary>Text tracks fetched by mpv: Jellyfin's index → mpv's id.</summary>
     private readonly Dictionary<int, string> _added = [];
     public ServerStream Stream => stream;
+    /// <summary>
+    /// The same conversion, its tracks as Jellyfin numbers them <paramref name="now"/> (a subtitle file kept beside the
+    /// title <paramref name="itemId"/> meanwhile): what mpv has stays its own, and the new file can be shown too.
+    /// </summary>
+    public ConvertedTracks Renumbered(string itemId, IReadOnlyList<MediaStream> now)
+    {
+        var before = stream.Source.MediaStreams; var known = new Dictionary<int, MediaStream>();
+        int? Now(int? index) => index is { } track ? BesideSubtitles.IndexNow(before, now, track) : null;
+        foreach (var track in before) if (Now(track.Index) is { } index) known[index] = track;
+        // Jellyfin's list says nothing of how a track is delivered: the same way as before, at its new number.
+        List<MediaStream> streams = [.. now.Select(s => known.TryGetValue(s.Index, out var was) ? was with { Index = s.Index, DeliveryUrl = was.DeliveryUrl is { } url ? SubtitleIndex().Replace(url, "${1}" + s.Index.ToString(CultureInfo.InvariantCulture), 1) : null }
+            : s is { IsExternal: true, Type: "Subtitle" } && !ServerStreams.Picture(s) ? s with { DeliveryMethod = "External", DeliveryUrl = $"/Videos/{Uri.EscapeDataString(itemId)}/{Uri.EscapeDataString(stream.Source.Id)}/Subtitles/{s.Index}/0/Stream.{JellyfinSubtitles.Extension(s.Codec)}" } : s)];
+        var tracks = new ConvertedTracks(stream with { Source = stream.Source with { MediaStreams = streams }, Audio = Now(stream.Audio), Burned = Now(stream.Burned) });
+        foreach (var (index, id) in _added) if (Now(index) is { } moved) tracks._added[moved] = id;
+        return tracks;
+    }
+    [GeneratedRegex(@"(/Subtitles/)\d+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex SubtitleIndex();
     private List<MpvTrack> All => MpvLists.Tracks(ServerStreams.TrackList(stream.Source));
     /// <summary>The source's audio tracks, named for the menu, « Id » being Jellyfin's index.</summary>
     public List<MpvTrack> Audio => [.. All.Where(t => t.Type == "audio")];
@@ -307,6 +341,17 @@ public sealed class ConvertedTracks(ServerStream stream)
     /// <summary>What the series keeps for its next episodes (<see cref="SeriesTracks"/>); null while a file of the person's shows.</summary>
     public TrackMemory? Remember(string? sid) => ShowsOther(sid) ? null
         : SeriesTracks.Remember(ServerStreams.TrackList(stream.Source), stream.Audio?.ToString(CultureInfo.InvariantCulture), Shown(sid)?.ToString(CultureInfo.InvariantCulture));
+    /// <summary>
+    /// What this title opened again starts with (another quality, the connection back): what the series keeps, and while a
+    /// file of the person's shows, the audio all the same; its subtitles are that file (<see cref="BesideSubtitles.Again"/>).
+    /// </summary>
+    public TrackMemory? Playing(string? sid) => Remember(sid) ?? (SeriesTracks.Remember(ServerStreams.TrackList(stream.Source), stream.Audio?.ToString(CultureInfo.InvariantCulture), null) is { } memory ? memory with { Subtitles = true } : null);
+    /// <summary>
+    /// The file beside the video whose text mpv shows, by its path on the server: the same file on a stream opened again,
+    /// where its number and its name in mpv are others. Null for a track of the video, pictures drawn in, or none.
+    /// </summary>
+    public string? Beside(string? sid) => stream.Burned is null && Shown(sid) is { } index
+        && stream.Source.MediaStreams.FirstOrDefault(s => s.Index == index) is { IsExternal: true, Path: { Length: > 0 } path } ? path : null;
     /// <summary>
     /// The text subtitles a conversion starts with: the series' when they are text (none when it turned them off or chose
     /// pictures, drawn in already or not), else by the settings' languages (<see cref="ServerStreams.SubtitleFor"/>). None

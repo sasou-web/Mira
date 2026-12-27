@@ -1,11 +1,14 @@
+using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 
 namespace Mira.Jellyfin.LivePlay;
 
 /// <summary>What the server's ffmpeg can do, and the encoder its owner chose in Jellyfin (Playback → Transcoding).</summary>
 /// <param name="Encoder">« h264_qsv », « h264_nvenc », « h264_amf », « h264_videotoolbox », or « libx264 ».</param>
 /// <param name="ToneMap">The filter that brings HDR down to SDR: « tonemapx » (Jellyfin's, quick), else « zscale »; null: neither.</param>
-public sealed record LiveTools(string Encoder = "libx264", string? ToneMap = null);
+/// <param name="Steady">The picture has a hole longer than a segment (<see cref="LiveStream"/> met it): converted at a fixed rate, which fills it.</param>
+public sealed record LiveTools(string Encoder = "libx264", string? ToneMap = null, bool Steady = false);
 
 /// <summary>The command lines of Jellyfin's ffprobe and ffmpeg for a video still arriving, as lists of arguments (never through a shell).</summary>
 public static class LiveCommand
@@ -18,6 +21,23 @@ public static class LiveCommand
     /// has nothing to show for a while.
     /// </summary>
     private static readonly string[] Look = ["-probesize", "20M", "-analyzeduration", "10M"];
+
+    /// <summary>
+    /// How either is started: what it says is UTF-8, which has to be told (on Windows it would be read in the console's own
+    /// page, and « Français » come out broken); the PC's web proxy is never asked for this server's own address.
+    /// </summary>
+    public static ProcessStartInfo Start(string program, IEnumerable<string> arguments, string folder = "")
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        var start = new ProcessStartInfo(program)
+        {
+            RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
+            UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = folder,
+        };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        foreach (var name in start.Environment.Keys.Where(x => x.Equals("http_proxy", StringComparison.OrdinalIgnoreCase)).ToList()) start.Environment.Remove(name);
+        return start;
+    }
 
     public static List<string> Probe(string input) =>
         ["-v", "error", .. Look, "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", input];
@@ -48,7 +68,7 @@ public static class LiveCommand
         {
             // The picture subtitle, brought to the video's size (a 1080p disc's over a cropped film), drawn over it.
             var (w, h) = (plan.Width, plan.Height);
-            list.AddRange(["-filter_complex", $"[0:{plan.Video.Index}]{Filters(plan, tools)}[v];[0:{burned.Index}]scale,scale=-1:{h}:fast_bilinear,crop,"
+            list.AddRange(["-filter_complex", $"[0:{plan.Video.Index}]{Filters(plan, tools, from)}[v];[0:{burned.Index}]scale,scale=-1:{h}:fast_bilinear,crop,"
                 + $"pad=max({w}\\,iw):max({h}\\,ih):(ow-iw)/2:(oh-ih)/2:black@0,crop={w}:{h}[s];[v][s]overlay=eof_action=pass:repeatlast=0,format=yuv420p[o]", "-map", "[o]"]);
         }
         else list.AddRange(["-map", $"0:{plan.Video.Index}"]);
@@ -62,7 +82,7 @@ public static class LiveCommand
         }
         else
         {
-            if (plan.Burned is null) list.AddRange(["-vf", Filters(plan, tools)]);
+            if (plan.Burned is null) list.AddRange(["-vf", Filters(plan, tools, from)]);
             list.AddRange(Encoder(tools.Encoder));
             var rate = plan.VideoBitrate.ToString(CultureInfo.InvariantCulture);
             list.AddRange(["-maxrate", rate, "-bufsize", (plan.VideoBitrate * 2).ToString(CultureInfo.InvariantCulture)]);
@@ -70,6 +90,9 @@ public static class LiveCommand
             // A keyframe where each segment starts, and nowhere else. Each time written out: ffmpeg's « expr: » counts from
             // where the conversion starts, not from the start of the film.
             list.AddRange(["-force_key_frames", string.Join(',', starts[first..].Select(Seconds)), "-g", "100000"]);
+            // One clock whatever the rate, which every usual one divides: the player keeps the first part of the video it was
+            // given, also once the conversion starts again at a fixed rate.
+            list.AddRange(["-video_track_timescale", "120000"]);
         }
 
         if (plan.Audio is not null)
@@ -87,7 +110,7 @@ public static class LiveCommand
     /// <summary>The film's own times kept, from its first picture at 0.</summary>
     private static readonly string[] Clock = ["-copyts", "-start_at_zero", "-avoid_negative_ts", "disabled"];
 
-    private static string Filters(LivePlan plan, LiveTools tools)
+    private static string Filters(LivePlan plan, LiveTools tools, double from)
     {
         var filters = new List<string>();
         if (plan.Video.Interlaced) filters.Add("yadif");
@@ -98,6 +121,8 @@ public static class LiveCommand
             else if (tools.ToneMap == "zscale") filters.Add("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv");
         }
 
+        // From where the conversion starts, not from its first picture: that one may only come after the hole.
+        if (tools.Steady) filters.Add($"fps={Seconds(plan.Video.Steady)}:start_time={Seconds(from)}");
         filters.Add("format=yuv420p");
         return string.Join(',', filters);
     }

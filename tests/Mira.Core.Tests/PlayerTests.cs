@@ -1120,12 +1120,16 @@ internal static class PlayerTests
             // A file came since the playback started: the one to delete is not at the index the player knows any more. The
             // version playing (« src ») is a Jellyfin item of its own, and the file is one of its.
             var answer = HttpStatusCode.NoContent; var deleted = new List<string>(); var admin = true;
+            // What Jellyfin lists once a file is deleted (null: the same as before, not read again yet).
+            object[]? after = null; var gone = false; var unread = false;
             object[] streams = [Beside(0, "/media/Film.en.srt"), Beside(1, "/media/Film.fr.0.srt"), Beside(2, "/media/Film.fr.srt"), Inside(3, "Video"), Inside(4, "Audio"), Inside(5, "Subtitle")];
             using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
             {
-                if (request.Method == HttpMethod.Delete) { deleted.Add(request.RequestUri!.AbsolutePath); return Task.FromResult(new HttpResponseMessage(answer)); }
+                if (request.Method == HttpMethod.Delete) { gone = true; deleted.Add(request.RequestUri!.AbsolutePath); return Task.FromResult(new HttpResponseMessage(answer)); }
+                var since = gone && after is not null ? after : streams;
+                if (gone) { gone = false; if (unread) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)); }
                 return Task.FromResult(request.RequestUri!.AbsolutePath == "/Users/Me" ? JsonResponse(new { Policy = new { IsAdministrator = admin, EnableSubtitleManagement = true } })
-                    : JsonResponse(new { Id = "film", MediaSources = new[] { new { Id = "film", MediaStreams = Array.Empty<object>() }, new { Id = "src", MediaStreams = streams } } }));
+                    : JsonResponse(new { Id = "film", MediaSources = new[] { new { Id = "film", MediaStreams = Array.Empty<object>() }, new { Id = "src", MediaStreams = since } } }));
             }))
             { MeKept = TimeSpan.Zero };
             Assert(await client.CanDeleteSubtitlesAsync(), "An administrator deletes");
@@ -1137,6 +1141,16 @@ internal static class PlayerTests
             // The tracks known before, found again: a file by its path, a track of the video by its place.
             Assert(BesideSubtitles.IndexNow(before, now, 1) == 1 && BesideSubtitles.IndexNow(before, now, 2) is null && BesideSubtitles.IndexNow(before, now, 4) == 3 && BesideSubtitles.IndexNow(before, now, 5) == 4
                 && BesideSubtitles.IndexNow(before, now, 9) is null, "Indexes now");
+            // Jellyfin's own list is the one that counts, once it no longer has the file: pictures in two files (.idx, .sub),
+            // one deleted, the other listed in its place, and no number moves.
+            streams = [Beside(0, "/media/Film.idx"), Inside(1, "Video"), Inside(2, "Audio"), Inside(3, "Subtitle")];
+            after = [Beside(0, "/media/Film.sub"), Inside(1, "Video"), Inside(2, "Audio"), Inside(3, "Subtitle")]; gone = false;
+            (result, now) = await client.DeleteSubtitleAsync("film", "src", "/media/Film.idx");
+            Assert(result == SubtitleDeleted.Deleted && now.Select(s => (s.Index, s.Path)).SequenceEqual([(0, "/media/Film.sub"), (1, null), (2, null), (3, null)]), "Read again: " + string.Join(", ", now.Select(s => $"{s.Index} {s.Path}")));
+            // That reading failed: worked out from the list before.
+            unread = true; (result, now) = await client.DeleteSubtitleAsync("film", "src", "/media/Film.idx"); unread = false; after = null;
+            Assert(result == SubtitleDeleted.Deleted && now.Select(s => (s.Index, s.Path)).SequenceEqual([(0, null), (1, null), (2, null)]), "Not read again: worked out");
+            streams = [Beside(0, "/media/Film.en.srt"), Beside(1, "/media/Film.fr.0.srt"), Beside(2, "/media/Film.fr.srt"), Inside(3, "Video"), Inside(4, "Audio"), Inside(5, "Subtitle")];
             // Gone already (another device): nothing to delete, and never the track that took its number.
             deleted.Clear();
             Assert((await client.DeleteSubtitleAsync("film", "src", "/media/Film.de.srt")).Result == SubtitleDeleted.Gone && deleted.Count == 0, "Gone");

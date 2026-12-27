@@ -118,7 +118,8 @@ public sealed partial class PlayerPage
         if (on && !small)
         {
             var action = Legend(key.Action!, space ? 15 : 13, FontWeight.Bold, space ? Ui.Ink : Ui.TextSecondary, 13);
-            action.LineHeight = 15;
+            // Nunito's own line is 1.36 times its size: Avalonia cuts what a shorter one leaves out (« Plav / pause »).
+            action.LineHeight = space ? 21 : 18;
             grid.Children.Add(new Viewbox
             {
                 Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, MaxWidth = Math.Max(1, key.W - 12),

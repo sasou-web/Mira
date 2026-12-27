@@ -535,7 +535,7 @@ public partial class MainWindow
     /// <summary>A click on the time: what is left instead of what is played, or back; kept for the next videos.</summary>
     private void PlayerTime_Click(object sender, RoutedEventArgs e)
     {
-        _settings.TimeLeft = !_settings.TimeLeft; AutoSaveSettings();
+        _settings.TimeLeft = !_settings.TimeLeft; TrySaveSettings();
         PositionText.Text = PlayerTime.Position(_session.Position, _session.Duration, _settings.TimeLeft);
         ShowPlayerControls();
     }
@@ -703,7 +703,11 @@ public partial class MainWindow
         _ = ShowSubtitleSearchAsync(); _ = ShowSubtitleBinsAsync();
     }
     /// <summary>The menu stays open, so that the other kind of track can be picked too. The next episodes start with the same.</summary>
-    private void ChooseTrack(string property, string id) { _mpv?.Set(property, id); ShowPlayerControls(); RememberTracks(); }
+    private void ChooseTrack(string property, string id)
+    {
+        if (property == "sid") _textChosen = null;
+        _mpv?.Set(property, id); ShowPlayerControls(); RememberTracks();
+    }
     /// <summary>Keeps the audio and subtitles playing for the next episodes of this series (<see cref="SeriesTracks"/>).</summary>
     private void RememberTracks()
     {
@@ -883,7 +887,7 @@ public partial class MainWindow
         if (dialog.ShowDialog(this) == true)
         {
             if (!TryCommand("sub-add", dialog.FileName, "select")) SetNotice(L("Ce fichier de sous-titres n’a pas pu être chargé.", "This subtitle file couldn’t be loaded."));
-            else { _besideSubtitles.Loaded(_mpv?.Get("sid"), dialog.FileName); _ = KeepLoadedSubtitleAsync(dialog.FileName); }
+            else { _textChosen = null; _besideSubtitles.Loaded(_mpv?.Get("sid"), dialog.FileName); _ = KeepLoadedSubtitleAsync(dialog.FileName); }
         }
         ShowPlayerControls();
     }

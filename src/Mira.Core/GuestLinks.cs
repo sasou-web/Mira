@@ -12,12 +12,18 @@ namespace Mira.Core;
 public static class GuestLinks
 {
     /// <summary>
-    /// What Tailscale Funnel runs on the PC of Jellyfin, Jellyfin's port given: /Mira only, never the rest of Jellyfin,
-    /// kept across restarts (--bg).
+    /// Where Funnel sends /Mira on the PC of Jellyfin: the port and the base address (« /jellyfin ») of
+    /// <paramref name="server"/>, the address its account signed in at. Through https, a proxy stands in front: that
+    /// address says nothing of Jellyfin's own port, its usual one is taken.
     /// </summary>
-    public static string FunnelArguments(int port = 8096) => $"funnel --bg --yes --set-path=/Mira http://127.0.0.1:{port}/Mira";
+    public static string FunnelTarget(string? server) => Uri.TryCreate(server, UriKind.Absolute, out var at) && at.Scheme == Uri.UriSchemeHttp
+        ? $"http://127.0.0.1:{at.Port}{at.AbsolutePath.TrimEnd('/')}/Mira" : "http://127.0.0.1:8096/Mira";
+    /// <summary>
+    /// What Tailscale Funnel runs on the PC of Jellyfin: /Mira only, never the rest of Jellyfin, kept across restarts (--bg).
+    /// </summary>
+    public static string FunnelArguments(string? server = null) => $"funnel --bg --yes --set-path=/Mira {FunnelTarget(server)}";
     /// <summary>The same, to type in PowerShell or a terminal on the PC of Jellyfin.</summary>
-    public static string FunnelCommand(int port = 8096) => $"tailscale funnel --bg --set-path=/Mira http://127.0.0.1:{port}/Mira";
+    public static string FunnelCommand(string? server = null) => $"tailscale funnel --bg --set-path=/Mira {FunnelTarget(server)}";
 
     /// <summary>/Mira taken off the Internet, and it alone: what else this PC opens with Funnel or Serve stays as it is.</summary>
     public const string FunnelOffArguments = "funnel --yes --https=443 --set-path=/Mira off";
@@ -115,25 +121,41 @@ public static class GuestLinks
     /// Whether <c>tailscale funnel status --json</c> says /Mira is open to the Internet on port 443: a Web handler for
     /// <c>/Mira</c> on <c>&lt;name&gt;:443</c>, and that same host in AllowFunnel.
     /// </summary>
-    public static bool FunnelServesMira(string? funnelStatus)
+    public static bool FunnelServesMira(string? funnelStatus) => FunnelHandler(funnelStatus) is not null;
+    /// <summary>
+    /// Where Funnel sends /Mira when that is not where Jellyfin is now (<see cref="FunnelTarget"/>): opened before its port
+    /// or its base address changed, the party links lead nowhere. Null when it is right, and for a target Mira does not
+    /// make (another PC, https), left as it is.
+    /// </summary>
+    public static string? FunnelElsewhere(string? funnelStatus, string server)
     {
-        if (string.IsNullOrWhiteSpace(funnelStatus)) return false;
+        if (!server.StartsWith("http:", StringComparison.OrdinalIgnoreCase) || FunnelHandler(funnelStatus) is not { ValueKind: System.Text.Json.JsonValueKind.Object } handler
+            || !handler.TryGetProperty("Proxy", out var proxy) || proxy.ValueKind != System.Text.Json.JsonValueKind.String
+            || !Uri.TryCreate(proxy.GetString(), UriKind.Absolute, out var at) || at.Scheme != Uri.UriSchemeHttp || !at.IsLoopback) return null;
+        var target = new Uri(FunnelTarget(server));
+        return at.Port == target.Port && at.AbsolutePath.TrimEnd('/').Equals(target.AbsolutePath, StringComparison.OrdinalIgnoreCase) ? null : proxy.GetString()!.TrimEnd('/');
+    }
+    /// <summary>The handler of /Mira open to the Internet on port 443; null without one.</summary>
+    private static System.Text.Json.JsonElement? FunnelHandler(string? funnelStatus)
+    {
+        if (string.IsNullOrWhiteSpace(funnelStatus)) return null;
         try
         {
             using var json = System.Text.Json.JsonDocument.Parse(funnelStatus);
             var root = json.RootElement;
             if (root.ValueKind != System.Text.Json.JsonValueKind.Object || !root.TryGetProperty("Web", out var web) || web.ValueKind != System.Text.Json.JsonValueKind.Object
-                || !root.TryGetProperty("AllowFunnel", out var allow) || allow.ValueKind != System.Text.Json.JsonValueKind.Object) return false;
+                || !root.TryGetProperty("AllowFunnel", out var allow) || allow.ValueKind != System.Text.Json.JsonValueKind.Object) return null;
             foreach (var host in web.EnumerateObject())
             {
                 if (!host.Name.EndsWith(":443", StringComparison.Ordinal)) continue;
                 if (!allow.TryGetProperty(host.Name, out var open) || open.ValueKind != System.Text.Json.JsonValueKind.True) continue;
-                if (host.Value.TryGetProperty("Handlers", out var handlers) && handlers.ValueKind == System.Text.Json.JsonValueKind.Object
-                    && handlers.EnumerateObject().Any(x => x.Name.TrimEnd('/').Equals("/Mira", StringComparison.OrdinalIgnoreCase))) return true;
+                if (!host.Value.TryGetProperty("Handlers", out var handlers) || handlers.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
+                foreach (var handler in handlers.EnumerateObject())
+                    if (handler.Name.TrimEnd('/').Equals("/Mira", StringComparison.OrdinalIgnoreCase)) return handler.Value.Clone();
             }
-            return false;
+            return null;
         }
-        catch (System.Text.Json.JsonException) { return false; }
+        catch (System.Text.Json.JsonException) { return null; }
     }
 
     /// <summary>

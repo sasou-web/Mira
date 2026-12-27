@@ -289,7 +289,8 @@ public sealed partial class GuestController : ControllerBase
                     return StatusCode(status);
                 }
 
-                var mine = new JsonArray([.. HostGroups(text, invite!.HostName).Select(x => x.DeepClone())]);
+                var groups = await HostGroupsAsync(client, invite!, text, cancellationToken).ConfigureAwait(false);
+                var mine = new JsonArray([.. groups.Select(x => x.DeepClone())]);
                 return Content(mine.ToJsonString(), "application/json; charset=utf-8");
             }
             case GuestRoutes.Access.Group:
@@ -298,7 +299,7 @@ public sealed partial class GuestController : ControllerBase
                 JsonNode? group = null;
                 try { group = status == (int)HttpStatusCode.OK ? JsonNode.Parse(text) : null; }
                 catch (JsonException) { group = null; }
-                if (!GuestRoutes.HostsGroup(group, invite!.HostName))
+                if (group is null || (await HostGroupsAsync(client, invite!, $"[{text}]", cancellationToken).ConfigureAwait(false)).Count == 0)
                 {
                     return status is (int)HttpStatusCode.OK or (int)HttpStatusCode.NotFound ? NotFound() : StatusCode(status);
                 }
@@ -316,7 +317,7 @@ public sealed partial class GuestController : ControllerBase
                     return StatusCode(status);
                 }
 
-                if (wanted is null || !HostGroups(text, invite!.HostName).Any(x => SameId(x["GroupId"]?.GetValue<string>(), wanted)))
+                if (wanted is null || !(await HostGroupsAsync(client, invite!, text, cancellationToken).ConfigureAwait(false)).Any(x => SameId(x["GroupId"]?.GetValue<string>(), wanted)))
                 {
                     return NotFound();
                 }
@@ -430,13 +431,39 @@ public sealed partial class GuestController : ControllerBase
     }
 
     /// <summary>The host's groups among Jellyfin's list (a JSON array): those named after them, or with them in it.</summary>
-    private static IEnumerable<JsonNode> HostGroups(string text, string host)
+    /// <summary>
+    /// The groups of the guest's host among these (« SyncPlay/List »). None: the host may have been renamed in Jellyfin since
+    /// the guest came. Their name is asked for again, once a minute at most, and kept.
+    /// </summary>
+    private async Task<IReadOnlyList<JsonNode>> HostGroupsAsync(HttpClient client, GuestInvite invite, string text, CancellationToken cancellationToken)
     {
         JsonNode? list;
         try { list = JsonNode.Parse(text); }
         catch (JsonException) { list = null; }
-        return list is JsonArray groups ? groups.Where(x => GuestRoutes.HostsGroup(x, host)).Select(x => x!) : [];
+        if (list is not JsonArray { Count: > 0 } groups)
+        {
+            return [];
+        }
+
+        List<JsonNode> Of(string host) => [.. groups.Where(x => GuestRoutes.HostsGroup(x, host)).Select(x => x!)];
+        var found = Of(invite.HostName);
+        if (found.Count > 0 || Plugin.Invites.Key is not { } key || (NamesAsked.TryGetValue(invite.HostId, out var asked) && DateTimeOffset.UtcNow - asked < TimeSpan.FromMinutes(1)))
+        {
+            return found;
+        }
+
+        NamesAsked[invite.HostId] = DateTimeOffset.UtcNow;
+        if (await GuestAccounts.NameAsync(client, Roots(), key, invite.HostId, cancellationToken).ConfigureAwait(false) is not { } name || name == invite.HostName)
+        {
+            return found;
+        }
+
+        Plugin.Invites.HostNamed(invite.HostId, name);
+        return Of(name);
     }
+
+    /// <summary>When the name of each host was last asked of Jellyfin (<see cref="HostGroupsAsync"/>).</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> NamesAsked = new(StringComparer.OrdinalIgnoreCase);
 
     private static bool SameId(string? a, string? b) =>
         a is not null && b is not null && string.Equals(a.Replace("-", "", StringComparison.Ordinal), b.Replace("-", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);

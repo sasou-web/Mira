@@ -147,6 +147,16 @@ public sealed partial class MainWindow
         if (Session is not null && Login is null && !InParty) _rail.IsVisible = true;
     }
 
+    /// <summary>
+    /// A film started from elsewhere (« Play on… », a link) over « Who's watching? »: opened from the library, it is closed
+    /// as by Escape, or the rail it hid never came back.
+    /// </summary>
+    private void LeaveHallForPlayer()
+    {
+        if (_family is null || !_overlay.Children.Contains(_family)) return;
+        _pinFromMenu = false; HideFamily();
+    }
+
     /// <summary>This Mac is in a home: « Changer de profil » of « Compte » opens its « Qui regarde ? ».</summary>
     internal bool InHome => _home is not null;
     internal void SwitchProfile() { CloseSettingsWindow(); ShowHall(); _ = RefreshHallAsync(); }
@@ -392,6 +402,10 @@ public sealed partial class MainWindow
     {
         if (_home is not { } home || _familyBusy) return;
         _familyBusy = true; _family?.PinError(null);
+        // Held until the profile's session is open, not until its Home has loaded: that one already shows, from this Mac's
+        // copy, and choosing another profile did nothing, without a word. Let go once: another opening may hold it since.
+        var held = true;
+        void LetGo() { if (!held) return; held = false; _familyBusy = false; Busy(null); }
         Busy(L($"Ouverture du profil {profile.Name}…", $"Opening {profile.Name}’s profile…"));
         try
         {
@@ -407,7 +421,7 @@ public sealed partial class MainWindow
             await Task.Run(() => Profile.SaveConnection(connection));
             _pinFromMenu = false;
             HideFamily();
-            await ActivateAsync(connection, _handler);
+            await ActivateAsync(connection, _handler, onOpened: LetGo);
             // Signed in with an account of its own before: that session ends on its Jellyfin, nothing here could revoke it later.
             if (previous is not null && !previous.DeviceId.StartsWith(FamilyDevicePrefix, StringComparison.Ordinal) && (previous.Server != connection.Server || previous.UserId != connection.UserId))
                 _ = EndReplacedSessionAsync(previous);
@@ -424,7 +438,7 @@ public sealed partial class MainWindow
             }
         }
         catch (Exception ex) when (Errors.Expected(ex)) { FamilyFailed(HomeText.Unreachable(home.Name)); }
-        finally { _familyBusy = false; Busy(null); }
+        finally { LetGo(); }
     }
 
     /// <summary>The session of this Mac's own account, replaced by a profile's: ended on its Jellyfin. Never throws.</summary>
@@ -480,6 +494,7 @@ public sealed partial class MainWindow
     private void OpenHomeLink(string text)
     {
         if (HomeLink.Read(text) is not { } link) { Notice(HomeText.LinkBroken, tone: NoticeTone.Error); return; }
+        ShrinkFilm();
         if (link.Friend) { OpenFriendLink(link); return; }
         // Already in this home: its hall, and this link's card once it says this Mac is no longer in it.
         if (_home is { } home && link.Of(home)) { ShowHall(); _ = RefreshHallAsync(link); return; }
@@ -677,6 +692,7 @@ public sealed partial class MainWindow
     /// <summary>The join card for a server found on this network, as the sign-in's search offers it.</summary>
     internal Task OfferHomeForCheckAsync(string server, string name, string id) => OfferHomeAsync(new ServerSearch.Found(server, name, id, ServerSearch.Place.Home));
     /// <summary>« Who's watching? » as at Mira's start, the profiles read again.</summary>
+    internal bool RailForCheck => _rail.IsVisible;
     internal void HallForCheck() { ShowHall(); _ = RefreshHallAsync(); }
     /// <summary>For the self-check: its home as one joined by a link (or not), at this address, without a node yet; nothing saved.</summary>
     internal void HomeByLinkForCheck(bool on, string? server = null) { if (_home is { } home) _home = home with { ThroughTailnet = on, Server = server ?? home.Server }; }

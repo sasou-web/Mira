@@ -76,8 +76,7 @@ public partial class MainWindow
         var asking = address is null || _guestAddressEditing;
         GuestAddressPanel.Visibility = asking ? Visibility.Visible : Visibility.Collapsed;
         GuestFunnelPanel.Visibility = Visibility.Collapsed;
-        var port = Uri.TryCreate(client.Connection.Server, UriKind.Absolute, out var server) && server.Scheme == Uri.UriSchemeHttp ? server.Port : 8096;
-        GuestCommandBox.Text = GuestLinks.FunnelCommand(port);
+        GuestCommandBox.Text = GuestLinks.FunnelCommand(client.Connection.Server);
         if (asking)
         {
             if (address is not null && GuestAddressBox.Text.Length == 0) GuestAddressBox.Text = address;
@@ -198,11 +197,11 @@ public partial class MainWindow
         _guestBusy = true; GuestFunnelButton.IsEnabled = false; GuestFunnelStatus.Text = L("Ouverture de Funnel…", "Opening Funnel…");
         try
         {
-            var port = Uri.TryCreate(client.Connection.Server, UriKind.Absolute, out var server) && server.Scheme == Uri.UriSchemeHttp ? server.Port : 8096;
+            var server = client.Connection.Server;
             if (GuestLinks.FunnelBlocked((await client.GuestLinksAsync(_connectionLifetime.Token)).Guarded, await Task.Run(TailscaleCli.Status)) is { } blocked) { GuestFunnelStatus.Text = blocked; return; }
-            var (serves, address) = await Task.Run(TailscaleCli.Funnel);
+            var (serves, address, elsewhere) = await Task.Run(() => TailscaleCli.Funnel(server));
             string? page = null;
-            if (!serves) (serves, address, page) = await Task.Run(() => TailscaleCli.OpenFunnel(port));
+            if (!serves || await LeadsNowhereAsync(elsewhere, _connectionLifetime.Token)) (serves, address, page) = await Task.Run(() => TailscaleCli.OpenFunnel(server));
             if (!ReferenceEquals(client, _client)) return;
             _funnelPage = page;
             GuestEnableButton.Visibility = page is null ? Visibility.Collapsed : Visibility.Visible;
@@ -240,6 +239,13 @@ public partial class MainWindow
         _ = Dispatcher.BeginInvoke(() => { AwayFunnelRow.IsExpanded = true; AwayFunnelRow.BringIntoView(); if (GuestFunnelPanel.Visibility == Visibility.Visible) GuestFunnelButton.Focus(); else GuestAddressBox.Focus(); }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
+    /// <summary>
+    /// Funnel, opened before Jellyfin changed port or base address, sends the party links where no Jellyfin answers any
+    /// more: it is opened again, on the right one. One still answered there (a proxy in front of it) stays as it is.
+    /// </summary>
+    private static async Task<bool> LeadsNowhereAsync(string? elsewhere, CancellationToken ct) =>
+        elsewhere is not null && (await JellyfinSetup.ProbeAsync(new Uri(elsewhere + "/guest/"), ct: ct)).Answer is ServerAnswer.Nothing or ServerAnswer.Other;
+
     /// <summary>Tailscale's page to allow Funnel on the tailnet, offered once per session when it asks for it.</summary>
     private bool _funnelAsked;
     /// <summary>Why the public link was closed or left closed, said once per session.</summary>
@@ -258,8 +264,8 @@ public partial class MainWindow
         {
             if (!await JellyfinOnThisPcAsync(client) || await client.IsAdministratorAsync(ct) != true) return false;
             var list = await client.GuestLinksAsync(ct);
-            var port = Uri.TryCreate(client.Connection.Server, UriKind.Absolute, out var server) && server.Scheme == Uri.UriSchemeHttp ? server.Port : 8096;
-            var (serves, address) = await Task.Run(TailscaleCli.Funnel, ct);
+            var server = client.Connection.Server;
+            var (serves, address, elsewhere) = await Task.Run(() => TailscaleCli.Funnel(server), ct);
             if (GuestLinks.FunnelBlocked(list.Guarded, await Task.Run(TailscaleCli.Status, ct)) is { } blocked)
             {
                 if (serves) await Task.Run(TailscaleCli.CloseFunnel, ct);
@@ -269,7 +275,7 @@ public partial class MainWindow
             }
             string? page = null;
             // Read away from the window: `tailscale status` may take its 10 s, twice, when Tailscale is stuck (this runs at every start).
-            if (!serves && await Task.Run(() => TailscaleCli.Read().Readable, ct)) (serves, address, page) = await Task.Run(() => TailscaleCli.OpenFunnel(port), ct);
+            if (serves ? await LeadsNowhereAsync(elsewhere, ct) : await Task.Run(() => TailscaleCli.Read().Readable, ct)) (serves, address, page) = await Task.Run(() => TailscaleCli.OpenFunnel(server), ct);
             if (!ReferenceEquals(client, _client)) return false;
             if (serves && address is not null)
             {
@@ -279,21 +285,21 @@ public partial class MainWindow
             if (page is null || _funnelAsked) return false;
             _funnelAsked = true;
             SetNotice(L("Pour que tes liens de party marchent partout, Tailscale demande d’autoriser Funnel une fois sur ton compte.", "For your party links to work everywhere, Tailscale asks you to allow Funnel once on your account."),
-                L("Autoriser", "Allow"), () => { OpenWebPage(page); _ = AwaitFunnelAsync(client, port, ct); });
+                L("Autoriser", "Allow"), () => { OpenWebPage(page); _ = AwaitFunnelAsync(client, ct); });
             return false;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { return false; }
         catch (Exception ex) when (IsExpected(ex)) { return false; }
     }
     /// <summary>Funnel allowed on Tailscale's page: opened here as soon as it is (every 5 s, 10 minutes at most).</summary>
-    private async Task AwaitFunnelAsync(JellyfinClient client, int port, CancellationToken ct)
+    private async Task AwaitFunnelAsync(JellyfinClient client, CancellationToken ct)
     {
         try
         {
             for (var i = 0; i < 120 && ReferenceEquals(client, _client); i++)
             {
                 await Task.Delay(TimeSpan.FromSeconds(5), ct);
-                var (serves, address, _) = await Task.Run(() => TailscaleCli.OpenFunnel(port), ct);
+                var (serves, address, _) = await Task.Run(() => TailscaleCli.OpenFunnel(client.Connection.Server), ct);
                 if (!serves || address is null) continue;
                 await client.SetGuestAddressAsync(address, ct);
                 SetDone(L("Funnel est ouvert : tes liens de party marchent partout.", "Funnel is open: your party links work everywhere."));

@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Mira.Core;
 using Mira.Core.Family;
+using Mira.Core.Tailscale;
 using Mira.Core.TorLink;
 using Mira.Mac.Services;
 using static Mira.Core.Lang;
@@ -28,15 +29,30 @@ public sealed partial class MainWindow
     internal event Action? AwayChanged;
     private Session? _awayRead, _awayReading;
     private int _awayDraw;
+    /// <summary>Jellyfin did not answer the last reading: asked again once it does (<see cref="AskMissed"/>).</summary>
+    private bool _awayMissed;
 
-    /// <summary>As on Windows, this Mac reaches Jellyfin from anywhere by itself with built-in Tailscale signed in, or the Tailscale app here.</summary>
-    internal AwayState AwayNow => AwayFromHome.For(AwayHome, AwayKnown, Settings.Tailnet || Tailnet.AppHere);
+    /// <summary>
+    /// As on Windows, this Mac reaches Jellyfin from anywhere by itself with built-in Tailscale signed in, or the Tailscale
+    /// app here. Signed in once is not enough: its key expired or its device removed, the node reaches nothing until the
+    /// person signs in again.
+    /// </summary>
+    internal bool YouReachAway => Tailnet.AppHere || Settings.Tailnet && Tailnet.Current?.State is not (TailnetStates.NeedsLogin or TailnetStates.Expired or TailnetStates.MachineAuth);
+    internal AwayState AwayNow => AwayFromHome.For(AwayHome, AwayKnown, YouReachAway);
+    /// <summary>The account closed: the next one's profile menu and Réglages start from nothing, not from this one's rights and home.</summary>
+    private void ForgetAway()
+    {
+        ++_awayDraw; _awayRead = _awayReading = null; _awayMissed = false;
+        Administrator = null; AwayFamily = null; AwayHome = null; AwayKnown = false;
+        AwayChanged?.Invoke();
+    }
     /// <summary>The Tailscale app came or went on this Mac: « Loin de chez toi » says so at once, as on Windows.</summary>
     internal void TellAppHere() => AwayChanged?.Invoke();
 
     /// <summary>The home and its Tailscale read for this account (an administrator's); <paramref name="again"/>: even when already read.</summary>
     internal async Task ReadAwayAsync(bool again = false)
     {
+        _awayMissed = false;
         if (InParty || Session is not { } session) { ++_awayDraw; AwayHome = null; AwayFamily = null; AwayKnown = true; _awayRead = _awayReading = null; AwayChanged?.Invoke(); return; }
         // Already read, or being read, for this session: told as it is (a second read would drop the first one's answer).
         if (!again && (ReferenceEquals(session, _awayRead) || ReferenceEquals(session, _awayReading))) { AwayChanged?.Invoke(); return; }
@@ -57,7 +73,10 @@ public sealed partial class MainWindow
         catch (Exception ex) when (Errors.Expected(ex) || ex is RelayRefusedException)
         {
             if (draw != _awayDraw || !ReferenceEquals(session, Session)) return;
-            AwayKnown = true; _awayRead = _awayReading = null; AwayChanged?.Invoke(); return;
+            // Refused: known. No answer: what was known of this account stays, nothing is said of one never read (« Only at
+            // home for now » over a home where all is set up), and it is asked again once Jellyfin answers.
+            _awayReading = null; _awayMissed = ex is not RelayRefusedException; AwayKnown |= !_awayMissed;
+            AwayChanged?.Invoke(); return;
         }
         if (draw != _awayDraw || !ReferenceEquals(session, Session)) return;
         _awayReading = null;

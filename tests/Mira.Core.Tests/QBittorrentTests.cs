@@ -284,6 +284,42 @@ internal static class QBittorrentTests
             finally { Directory.Delete(root, recursive: true); }
         });
 
+        await Test("qBittorrent : « Réessayer » range de nouveau un téléchargement en échec ou parti de la bibliothèque, ou dit pourquoi pas (Dell, 2026-12-27)", async () =>
+        {
+            var root = Directory.CreateTempSubdirectory("mira-qb-again-").FullName;
+            try
+            {
+                var downloads = Directory.CreateDirectory(Path.Combine(root, "qBittorrent downloads")).FullName;
+                var films = Directory.CreateDirectory(Path.Combine(root, "Films")).FullName;
+                const string name = "Sonic.The.Hedgehog.2.2022.MULTi.1080p.mkv", hash = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
+                var source = Path.Combine(downloads, name); var placed = Path.Combine(films, "Sonic The Hedgehog 2 (2022)", "Sonic The Hedgehog 2 (2022).mkv");
+                var (state, progress) = ("stalledUP", 1.0); var listed = true;
+                using var client = new QBittorrentClient(18411, "secret", new Pages(path =>
+                    path.Contains("/torrents/files", StringComparison.Ordinal) ? $$"""[{"index":0,"name":"{{name}}","size":1000,"priority":1}]"""
+                    : !path.Contains("/torrents/info", StringComparison.Ordinal) ? "Ok."
+                    : !listed ? "[]" : JsonSerializer.Serialize(new[] { new { hash, name, state, progress, size = 1000, total_size = 1000, save_path = downloads, content_path = source, category = "Mira", completion_on = 1_793_600_000 } })));
+                using var placement = new TorLinkPlacement(new TorLinkState(Path.Combine(root, "config"), Path.Combine(root, "data")), new TorLinkImporter(Path.Combine(root, "profile")));
+                await placement.DetectLibrariesAsync(null, CancellationToken.None); placement.Choose(films, "", "");
+                Task<string?> Again() => placement.PlaceAgainAsync(client, hash, CancellationToken.None);
+                TorLinkImportEntry? Entry() => placement.Importer.Find(hash);
+                // Its files missing for good: given up, until the person asks for it.
+                async Task RoundAsync() => await placement.Importer.ProcessAsync(await QBittorrentHistory.ReadAsync([(await client.TorrentAsync(hash, CancellationToken.None))!], client.FilesAsync, new HashSet<string>(), CancellationToken.None), placement.Libraries, ImportMode.Share, automatic: false, [hash]);
+                for (var i = 0; i < 40 && Entry()?.State != TorLinkImportState.Failed; i++) await RoundAsync();
+                Assert(Entry() is { State: TorLinkImportState.Failed, RetryAt: null, Source: QBittorrentHistory.Source }, "Given up: " + Entry()?.State);
+                File.WriteAllBytes(source, new byte[1000]);
+                Assert(await Again() is null && Entry() is { State: TorLinkImportState.Imported } && File.Exists(placed) && File.Exists(source), $"Its files back, « Try again » places it: {Entry()?.State}, {Entry()?.Message}");
+                // Deleted from the library since: asked for again, it comes back.
+                File.Delete(placed); await placement.CheckPresentAsync(CancellationToken.None);
+                Assert(Entry() is { Gone: true }, "Seen gone");
+                Assert(await Again() is null && Entry() is { Gone: false, State: TorLinkImportState.Imported } && File.Exists(placed), "Back in the library: " + Entry()?.State);
+                (state, progress) = ("downloading", 0.5);
+                Assert(await Again() is { } early && early.Contains("pas encore fini", StringComparison.Ordinal) && Entry() is { State: TorLinkImportState.Imported }, "Not finished: said, nothing changed");
+                listed = false;
+                Assert(await Again() is { } gone && gone.Contains("n’a plus", StringComparison.Ordinal) && Entry() is { State: TorLinkImportState.Imported }, "Taken out of qBittorrent: said, nothing changed");
+            }
+            finally { Directory.Delete(root, recursive: true); }
+        });
+
         await Test("qBittorrent : par le VPN seulement quand le PC en a un (pas Tailscale), il attend VPN coupé, « sans le VPN » sur demande", () =>
         {
             NetworkAdapter Ethernet = new("Ethernet", "Intel(R) Ethernet Connection I219-LM", true), Tailscale = new("Tailscale", "Tailscale Tunnel", true),

@@ -26,7 +26,7 @@ public sealed partial class PlayerPage
         _stillWatching.Started(DateTimeOffset.Now, false); _nextByItself = false;
         _skips.Film = null;
         _title.Text = item.DisplayTitle; _subtitle.Text = PlayerText.Subtitle(item);
-        TellTitle(item, _title.Text, _subtitle.Text);
+        TellTitle(item, _title.Text, _subtitle.Text); ShowMiniTitle(item);
         _next.IsEnabled = false;
         await OpenEngineAsync();
         if (generation != _generation) return true;

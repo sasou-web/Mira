@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -18,6 +19,55 @@ public sealed partial class PlayerPage
 {
     private static (JellyfinClient Client, Task<bool> Allowed)? _subtitleDeletion;
     private readonly BesideSubtitles _besideSubtitles = new();
+    /// <summary>
+    /// The files loaded from this Mac for this playback (« Load a file… »): a stream opened again (after sleep, a cut,
+    /// another quality) knows nothing of them, and the subtitles went without a word. The one showing, and the one « C »
+    /// turns back on, read as the stream is opened again.
+    /// </summary>
+    private readonly List<string> _ownSubtitles = [];
+    private string? _ownShown, _ownBeforeOff;
+    /// <summary>The file of this Mac a track of the player shows; null for any other track.</summary>
+    private string? OwnSubtitle(MpvClient mpv, string? track)
+    {
+        if (_ownSubtitles.Count == 0 || track is null || ConvertedTracks.Off(track)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(mpv.Get("track-list") ?? "[]");
+            foreach (var line in doc.RootElement.EnumerateArray())
+                if (line.GetProperty("type").GetString() == "sub" && line.GetProperty("id").ToString() == track)
+                    return line.TryGetProperty("external-filename", out var file) && file.GetString() is { } path && _ownSubtitles.Contains(path) ? path : null;
+        }
+        catch (JsonException) { }
+        return null;
+    }
+    /// <summary>
+    /// Those files given to the player again on the stream just opened, the one that showed shown. Kept on Jellyfin since
+    /// (« Keep on Jellyfin ») and listed with this stream, Jellyfin's is taken: never the same file twice in the menu.
+    /// </summary>
+    private void AddOwnSubtitles(MediaItem item)
+    {
+        if (_mpv is not { } mpv) return;
+        foreach (var file in _ownSubtitles)
+        {
+            var kept = _subtitlesSent.GetValueOrDefault((item.Id, Path.GetFullPath(file)));
+            if (kept is not null && _converted is { } converted && converted.Stream.Source.MediaStreams.FirstOrDefault(s => s.IsExternal && s.Path == kept) is { } text && converted.Path(text.Index) is not null)
+            {
+                if (file == _ownShown) ShowConvertedText(text.Index);
+                if (file == _ownBeforeOff) _convertedBeforeOff = text.Index;
+                continue;
+            }
+            var track = kept is null || _converted is not null ? null : _besideSubtitles.Again(null, new ShownSubtitles("file", kept), null);
+            if (track is not null) { if (file == _ownShown) mpv.Set("sid", track); }
+            else
+            {
+                if (!mpv.TryCommand("sub-add", file, file == _ownShown ? "select" : "auto")) continue;
+                track = mpv.Get("track-list/count") is { } count && int.TryParse(count, out var tracks) ? mpv.Get($"track-list/{tracks - 1}/id") : null;
+                _besideSubtitles.Added(track, kept);
+            }
+            if (file == _ownBeforeOff) _subtitlesBeforeOff = track;
+        }
+        _ownShown = _ownBeforeOff = null;
+    }
     private bool _canDeleteSubtitles, _deletingSubtitle;
     /// <summary>The file « Delete this file? » is about, and why the last try failed; null without a question.</summary>
     private (string Path, string? Failed)? _subtitleAsk;
@@ -26,6 +76,10 @@ public sealed partial class PlayerPage
     public string? SubtitleFileForCheck => SubtitleFileOfForCheck(_mpv?.Get("sid"));
     public string? SubtitleFileOfForCheck(string? track) => _besideSubtitles.Of(track);
     public void ChooseSubtitlesForCheck(string track) => ChooseTrack("sid", track);
+    /// <summary>For the self-check, during a conversion: the file on the server of the subtitles showing, one chosen by Jellyfin's index, one deleted.</summary>
+    public string? ConvertedFileForCheck => _converted?.Shown(_mpv?.Get("sid")) is { } index ? _stream?.Source.MediaStreams.FirstOrDefault(x => x.Index == index)?.Path : null;
+    public Task ChooseConvertedForCheck(int index) => ChooseConvertedAsync(text: index);
+    public Task DeleteSubtitleForCheck(string path) => DeleteSubtitleAsync(path);
     public void ToggleSubtitlesForCheck() => ToggleSubtitles();
     /// <summary>For the self-check: a stream opened again whose tracks are not chosen again yet.</summary>
     public bool TracksDueForCheck => _tracksDue;
@@ -116,13 +170,17 @@ public sealed partial class PlayerPage
         // On a conversion, a file loaded here that showed is found again as Jellyfin's.
         var converted = _converted; var shown = converted?.Shown(sid); var loaded = shown is null ? _besideSubtitles.Of(sid) : null;
         var gone = _besideSubtitles.Forget(path);
+        if (_session.Item is { } item) _ownSubtitles.RemoveAll(file => _subtitlesSent.GetValueOrDefault((item.Id, Path.GetFullPath(file))) == path);
         foreach (var track in gone) mpv.TryCommand("sub-remove", track);
         if (_subtitlesBeforeOff is { } off && gone.Contains(off)) _subtitlesBeforeOff = null;
         if (converted is not null)
         {
             (_tracks.Flyout as Flyout)?.Hide();
-            if (_recovering || !_loaded) return;
             int? Now(int? index) => index is { } known ? BesideSubtitles.IndexNow(before, now, known) : null;
+            // The timing « Sync the season » gave that file goes with it, before the tracks change number; those « C » turned off too.
+            if (shown is not null && Now(shown) is null) { mpv.Set("sid", "no"); ApplyKeptSync(mpv); }
+            RenumberKeptSync(before, now); _convertedBeforeOff = Now(_convertedBeforeOff);
+            if (_recovering || !_loaded) return;
             var text = shown is { } index && !converted.IsPicture(index) ? Now(index) : loaded is null ? null : now.FirstOrDefault(s => s.IsExternal && s.Path == loaded)?.Index;
             try { await ReopenStreamAsync(audio: Now(converted.Stream.Audio), burn: Now(converted.Stream.Burned) ?? -1, text: text ?? -1, always: true); }
             catch (Exception ex) when (Errors.Expected(ex)) { EndReopenLoading(); ShowStatus(Errors.Friendly(ex), 6); }

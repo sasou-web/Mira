@@ -45,6 +45,21 @@ internal static partial class ArrivingSeriesTests
             return Task.CompletedTask;
         });
 
+        await Test("Saisons en route : les noms d'une grande bibliothèque nettoyés une fois par lecture, pas à chaque téléchargement toutes les 20 s (S-C2)", () =>
+        {
+            List<MediaItem> library = [.. Enumerable.Range(0, 1000).Select(i => Series("s" + i, $"The Long Name of Show {i} ({2000 + i % 25})", 2000 + i % 25, original: $"Another Name {i}"))];
+            var downloads = Enumerable.Range(0, 20).Select(i => Pack("d" + i, $"The.Long.Name.of.Show.{i * 50}.S02.1080p.WEB.x264", 40)).ToList();
+            List<string?> Pass() => [.. downloads.Select(x => ArrivingShows.SeriesOf(x, library, null, null)?.Id)];
+            var first = Pass(); var before = GC.GetAllocatedBytesForCurrentThread();
+            var again = Pass(); var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert(first.SequenceEqual(again) && again.SequenceEqual(Enumerable.Range(0, 20).Select(i => "s" + i * 50)), string.Join(',', again));
+            Assert(allocated < 4_000_000, $"{allocated / 1024} KB for 20 downloads among 1,000 series read already");
+            // A title renamed is another copy of it: its new name counts.
+            library[0] = library[0] with { Name = "Renamed" };
+            Assert(ArrivingShows.SeriesOf(Pack("r", "Renamed.S02.1080p.WEB.x264", 40), library, null, null)?.Id == "s0" && ArrivingShows.SeriesOf(downloads[0], library, null, null) is null, "Renamed on Jellyfin");
+            return Task.CompletedTask;
+        });
+
         await Test("Saisons en route : une carte par série, son pourcentage pesé par la taille et sa ligne", () =>
         {
             Lang.Use("en");

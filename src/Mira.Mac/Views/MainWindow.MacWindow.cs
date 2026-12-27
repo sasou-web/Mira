@@ -38,6 +38,7 @@ public sealed partial class MainWindow
         _wasAway = Away;
         foreach (var page in this.GetVisualDescendants().OfType<Page>().ToList()) page.Recheck();
         if (!Away && _refreshOnReturn) { _refreshOnReturn = false; _ = RefreshPagesAsync(fromServer: true); }
+        if (!Away && _whenSeen is { } waiting) { _whenSeen = null; waiting(); }
     }
     private void WatchPresence() => PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) PresenceChanged(); };
 
@@ -79,7 +80,7 @@ public sealed partial class MainWindow
         if (InDock || _closing) return;
         InDock = true; _refreshOnReturn = true; PresenceChanged();
         RememberWindow();
-        try { Profile.SaveSettings(Settings); } catch (Exception ex) { ErrorLog.Append(Profile.DirectoryPath, ex); }
+        Profile.SaveSettings(Settings);
         Player?.Pip?.Hide(); OpenPopups.CloseAll();
         try { await StopPlaybackAsync(); } catch (Exception ex) { ErrorLog.Append(Profile.DirectoryPath, ex); }
         // A full-screen window hidden would leave its empty Space behind: back in the desktop first, as macOS slides it.

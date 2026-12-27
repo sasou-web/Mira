@@ -188,7 +188,7 @@ public partial class MainWindow
         catch (Exception ex) when (wrong.Count > 0 && ex is not InvalidOperationException { Message: ['S', 'e', 'a', 's', ..] }) { throw new InvalidOperationException("Seasons on their way: " + string.Join(Environment.NewLine, wrong), ex); }
         finally
         {
-            StopMissingTimer(); _arrivingTimer.Stop(); _arrivals.Clear(); _coming = []; (_arrivingClient, _arrivingAgent, _missingStatus, _missingFor, _adminOf, _downloaderOf) = (null, null, null, null, null, null);
+            StopMissingTimer(); _arrivingTimer.Stop(); _arrivals.Clear(); _coming = []; (_arrivingClient, _missingStatus, _missingFor, _adminOf, _downloaderOf) = (null, null, null, null, null);
             _connectionLifetime.Dispose(); _connectionLifetime = lifetime; (_client, _demo, _images, _metadata, _virtualEpisodes) = (was, demo, images, metadata, null);
             DetailOverlay.Visibility = Visibility.Collapsed; _detail = null; Width = 1440; Height = 900;
         }

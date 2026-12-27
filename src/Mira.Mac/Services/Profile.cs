@@ -330,6 +330,7 @@ public sealed class Profile
         try
         {
             var settings = JsonSerializer.Deserialize<PlayerSettings>(File.ReadAllText(path), Json.Options) ?? new();
+            settings.FillMissing();
             // Written by 0.9.34 or before: the languages and the intros in it are the account's that was signed in then.
             if (settings.ChoicesOf.Length == 0) settings.ChoicesOf = KeptSession()?.UserId ?? "";
             return settings;
@@ -342,29 +343,38 @@ public sealed class Profile
             return new();
         }
     }
-    public void SaveSettings(PlayerSettings settings)
+    /// <summary>
+    /// False when the disk refused them (full, no right to write in Mira's folder), as Windows' TrySaveSettings: what asked
+    /// for it goes on, the choice holds until Mira closes and the next save writes it. Thrown, it stopped half way whatever
+    /// was being done, the return from a film to its page first.
+    /// </summary>
+    public bool SaveSettings(PlayerSettings settings)
     {
-        // Unreadable and not copied at loading (no rights on it, a full disk): copied now if it can be, before being replaced.
-        if (_keepBeforeSave) KeepUnreadableSettings();
-        Write("settings.json", JsonSerializer.SerializeToUtf8Bytes(settings, Json.Options)); _keepBeforeSave = false;
+        try
+        {
+            // Unreadable and not copied at loading (no rights on it, a full disk): copied now if it can be, before being replaced.
+            if (_keepBeforeSave) KeepUnreadableSettings();
+            Write("settings.json", JsonSerializer.SerializeToUtf8Bytes(settings, Json.Options)); _keepBeforeSave = _notSaved = false;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (!_notSaved) { _notSaved = true; SettingsNotSaved?.Invoke(); }
+            return false;
+        }
     }
+    /// <summary>The settings could not be written: said once, until they are again.</summary>
+    public event Action? SettingsNotSaved;
+    private bool _notSaved;
     private void KeepUnreadableSettings()
     {
         var path = Path.Combine(DirectoryPath, "settings.json");
-        try { var copy = $"{path}.bad-{DateTime.Now:yyyyMMdd-HHmmss}"; File.Copy(path, copy, overwrite: true); SettingsCopy = copy; _keepBeforeSave = false; }
+        try { var copy = $"{path}.bad-{DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture)}"; File.Copy(path, copy, overwrite: true); SettingsCopy = copy; _keepBeforeSave = false; }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Replaces a file in one step, private to this account from its creation.</summary>
-    private void Write(string file, byte[] bytes)
-    {
-        var target = Path.Combine(DirectoryPath, file);
-        var temporary = target + ".tmp";
-        var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = Private;
-        using (var stream = new FileStream(temporary, options)) stream.Write(bytes);
-        File.Move(temporary, target, true);
-    }
+    private void Write(string file, byte[] bytes) => WholeFile.Write(Path.Combine(DirectoryPath, file), bytes, mode: Private);
 }
 
 /// <summary>Where a profile keeps its session token, apart from the rest of session.json, and the key of its Tailscale node.</summary>

@@ -58,6 +58,10 @@ public static partial class SelfCheck
             window.Family?.ClickTile("Alex");
             await Until(() => window.Family is { Shown: FamilyView.Stage.Pin }, 5); window.Family?.TypePin(MockJellyfin.AlexPin);
             check(await Until(() => window.Session?.Connection is { UserName: "Alex", Server: after } && window.Family is null, 15), what + "le profil d’Alex ouvert", window.Session?.Connection.Server ?? window.Family?.HallStatus ?? "rien");
+            // A film started from another device over « Who's watching? », opened from the library: closed, the rail is back.
+            window.HallForCheck(); var room = await Until(() => window.Family is { Shown: FamilyView.Stage.Hall } && !window.RailForCheck, 5);
+            await window.PlayAsync(await window.Session!.Client.ItemAsync("movie-2"), fromStart: true); await Task.Delay(500); await window.StopPlaybackAsync(); await Task.Delay(300);
+            check(room && window.Family is null && window.RailForCheck, "« Qui regarde ? » puis une lecture lancée d’ailleurs : la barre de gauche revient", $"salle {room}, puis {window.Family?.Shown.ToString() ?? "bibliothèque"}, barre {window.RailForCheck}");
 
             // The address the home's had given to another Jellyfin: what it says of a home it does not know is not the home's word.
             profile.SaveHome(home with { AskEveryOpening = true }); profile.SaveConnection(sam); mock.AnotherAt = "192.168.1.42";

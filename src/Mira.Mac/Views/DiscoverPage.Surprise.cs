@@ -66,7 +66,8 @@ public sealed partial class DiscoverPage
         if (_surpriseRefused is null)
         {
             try { _surpriseRefused = await session.Client.NotMyKindAsync(session.Lifetime); }
-            catch (Exception ex) when (ex is OperationCanceledException || Errors.Expected(ex) || ex is System.Text.Json.JsonException) { _surpriseRefused = []; }
+            // Not read this once: left unknown, so asked again at the next opening rather than taken for « none refused ».
+            catch (Exception ex) when (ex is OperationCanceledException || Errors.Expected(ex) || ex is System.Text.Json.JsonException) { }
             if (!ReferenceEquals(session, Shell.Session) || !SurpriseOpen || !ReferenceEquals(page, _page)) return;
         }
         await DrawSurpriseAsync();
@@ -184,9 +185,9 @@ public sealed partial class DiscoverPage
         _surpriseWhy.FontSize = 13;
         var kicker = Ui.Row(10, new Icon { Kind = "dice", Width = 16, Height = 16, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center }, _surpriseWhy);
         words.Children.Add(kicker);
-        words.Children.Add(_surpriseName = new TextBlock { FontSize = 76, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 12, 0, 16) });
+        words.Children.Add(_surpriseName = new ClampedText { FontSize = 76, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 12, 0, 16) });
         words.Children.Add(_surpriseFacts = new TextBlock { FontSize = 18, Foreground = Ui.TextSecondary, TextTrimming = TextTrimming.CharacterEllipsis });
-        words.Children.Add(_surpriseOverview = new TextBlock { FontSize = 18, LineHeight = 28, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 2, MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 12, 0, 0) });
+        words.Children.Add(_surpriseOverview = new ClampedText { FontSize = 18, LineHeight = 28, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = 2, MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 12, 0, 0) });
         words.Children.Add(_surpriseActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(0, 24, 0, 0) });
 
         var bar = new DockPanel { Margin = new Thickness(0, 40, 0, 0), LastChildFill = false };

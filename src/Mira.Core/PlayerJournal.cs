@@ -18,7 +18,7 @@ public static class PlayerJournal
     {
         lock (_gate)
         {
-            _lines.AddLast($"{at:yyyy-MM-dd HH:mm:ss} {what}");
+            _lines.AddLast($"{at.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)} {what}");
             while (_lines.Count > Kept) _lines.RemoveFirst();
         }
     }

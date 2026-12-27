@@ -107,7 +107,7 @@ public sealed partial class MainWindow
     /// <summary>This account's party link, once per session: only one that reaches the internet (Funnel) may go on a card.</summary>
     private async Task ReadDiscordPartyAsync(Session session)
     {
-        if (ReferenceEquals(_discordPartyFor, session)) return;
+        if (ReferenceEquals(_discordPartyFor, session) || DateTime.UtcNow < _discordPartyAgain) return;
         _discordPartyFor = session; _discordParty = null;
         try
         {
@@ -116,7 +116,15 @@ public sealed partial class MainWindow
             _discordParty = party is { Everywhere: true } ? DiscordPresence.PartyButton(party.Link)?.Url : null;
             TellDiscord(force: true);
         }
-        catch (Exception ex) when (Errors.Expected(ex)) { }
+        // Not answered: asked again a minute later at most often, the card had no « Join » until Mira was opened again.
+        catch (Exception ex) when (Errors.Expected(ex)) { if (ReferenceEquals(_discordPartyFor, session)) { _discordPartyFor = null; _discordPartyAgain = DateTime.UtcNow.AddMinutes(1); } }
+    }
+    private DateTime _discordPartyAgain;
+    /// <summary>« New link » in Réglages: the one on the card no longer opens anything, read again now.</summary>
+    internal void PartyLinkChanged()
+    {
+        _discordPartyFor = null; _discordParty = null; _discordPartyAgain = default;
+        TellDiscord(force: true);
     }
 
     private void DiscordChanged()

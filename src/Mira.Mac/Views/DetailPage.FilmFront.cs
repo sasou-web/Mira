@@ -101,7 +101,7 @@ public sealed partial class DetailPage
     private void AddFilmWords(Action<Control> add)
     {
         if (_item.Taglines?.Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0) is { } tagline)
-            add(new TextBlock { Text = tagline, FontSize = _short ? 18 : 24, LineHeight = _short ? 25 : 32, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap, MaxLines = _short ? 2 : 3, TextTrimming = TextTrimming.WordEllipsis, MaxWidth = 610, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, _short ? 16 : 24, 0, 0) });
+            add(new ClampedText { Text = tagline, FontSize = _short ? 18 : 24, LineHeight = _short ? 25 : 32, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap, MaxLines = _short ? 2 : 3, TextTrimming = TextTrimming.WordEllipsis, MaxWidth = 610, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, _short ? 16 : 24, 0, 0) });
         var facts = FilmFront.Facts(_item);
         var line = new TextBlock { FontSize = 14, Foreground = Ui.TextSecondary, Margin = new Thickness(1, 16, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         void Dot() { if (line.Inlines!.Count > 0) line.Inlines.Add(new Run("  ·  ") { Foreground = Ui.Muted }); }
@@ -129,7 +129,7 @@ public sealed partial class DetailPage
         if (Film && _shade is not null) _shade.IsVisible = _aside.IsVisible;
         if (!_aside.IsVisible) return;
         const int lines = 4;
-        var overview = new TextBlock { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 16, LineHeight = 26, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = lines, TextTrimming = TextTrimming.WordEllipsis };
+        var overview = new ClampedText { Text = summary, Opacity = none && !_detailsRead ? 0 : 1, FontSize = 16, LineHeight = 26, Foreground = Ui.TextBody, TextWrapping = TextWrapping.Wrap, MaxLines = lines, TextTrimming = TextTrimming.WordEllipsis };
         _aside.Children.Add(overview); OpensSummary(overview);
         var more = MoreButton(new Thickness(0, 4, 0, 0));
         var whole = new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, FontSize = 16, LineHeight = 26 };
@@ -144,7 +144,7 @@ public sealed partial class DetailPage
             var names = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
             foreach (var person in cast)
             {
-                var name = new Button { Classes = { "quiet" }, Content = person.Name, FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = person.Id is { Length: > 0 } };
+                var name = new Button { Classes = { "quiet" }, Content = new TextBlock { Text = person.Name, TextTrimming = TextTrimming.CharacterEllipsis }, [Avalonia.Automation.AutomationProperties.NameProperty] = person.Name, FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = Ui.Ink, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = person.Id is { Length: > 0 } };
                 ToolTip.SetTip(name, L($"Les titres avec {person.Name} dans ta bibliothèque", $"Titles with {person.Name} in your library"));
                 name.Click += (_, _) => Shell.OpenPerson(person, false);
                 names.Children.Add(name);
@@ -191,6 +191,8 @@ public sealed partial class DetailPage
     }
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Bitmap, System.Runtime.CompilerServices.StrongBox<bool>> DarkLogos = new();
+    /// <summary>The logo as it reads over the black veils of a title's page and of Home's banner: lightened where it is nearly black.</summary>
+    internal static Bitmap Readable(Bitmap logo) => DarkLogo(logo) ? LiftedLogo(logo) : logo;
     /// <summary>A film's logo too dark for its black veils (FilmFront.DarkLogo), read on a copy at most 256 wide, once per logo.</summary>
     private static bool DarkLogo(Bitmap logo) => DarkLogos.GetValue(logo, image =>
     {

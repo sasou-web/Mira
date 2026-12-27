@@ -1103,6 +1103,21 @@ internal static class ConnectionTests
             Assert(profile.TailnetKey() is { Length: 32 } fourth && keychain.Tokens[account] == Convert.ToBase64String(fourth), "A damaged key was not replaced");
             return Task.CompletedTask;
         });
+        await Test("Mac : réglages avec des « null », et un disque qui les refuse", () =>
+        {
+            var folder = Path.Combine(testRoot, "mac-settings"); var profile = new Mira.Mac.Services.Profile(folder); var refusals = 0; profile.SettingsNotSaved += () => refusals++;
+            File.WriteAllText(Path.Combine(folder, "settings.json"), "{\"Volume\":45,\"ChoicesOf\":null,\"AudioLanguage\":null,\"Discord\":null}");
+            var read = profile.LoadSettings(); var usual = new PlayerSettings();
+            Assert(read.Volume == 45 && read.ChoicesOf.Length == 0 && read.AudioLanguage == usual.AudioLanguage && read.Discord is not null && !profile.SettingsUnreadable, "A null in the settings was not replaced by the usual value");
+            // A folder where the file being written goes: refused whoever runs the tests.
+            var refused = Path.Combine(folder, "settings.json.tmp"); Directory.CreateDirectory(refused);
+            Assert(!profile.SaveSettings(new() { Volume = 20 }) && !profile.SaveSettings(new() { Volume = 30 }) && refusals == 1, "Refused settings thrown, or said more than once");
+            Assert(profile.LoadSettings().Volume == 45, "The settings kept were damaged by a refused save");
+            Directory.Delete(refused);
+            Assert(profile.SaveSettings(new() { Volume = 30 }) && profile.LoadSettings().Volume == 30, "Settings not saved once the disk takes them again");
+            Directory.CreateDirectory(refused); Assert(!profile.SaveSettings(new()) && refusals == 2, "A second refusal after a save was not said");
+            return Task.CompletedTask;
+        });
         await Test("Mac : le foyer gardé sur ce Mac, son jeton dans le trousseau, la clé de son nœud à part de Tailscale intégré", () =>
         {
             var folder = Path.Combine(testRoot, "mac-home"); var keychain = new TokenStandIn();

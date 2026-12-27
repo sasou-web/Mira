@@ -57,8 +57,13 @@ public sealed partial class HomePage
         PlaceFront();
     }
     /// <summary>
+    /// Without a banner (no title has a picture, nothing in progress), the rows start where the other pages do, clear of
+    /// the strip that moves the window.
+    /// </summary>
+    private double RowsTop => 44 + Shell.TitleBarInset;
+    /// <summary>
     /// The banner, its texts and the first row put in their places, from the window's size and the row as it measures.
-    /// Called at each drawing of the page, each change of size, and when the row's height changes.
+    /// Called at each drawing of the page, each change of size, and when the row's height or the group's chip changes.
     /// </summary>
     private void PlaceFront()
     {
@@ -77,7 +82,7 @@ public sealed partial class HomePage
         var moved = place != _place || _leftVeil.Background is null || Math.Abs(width - _veiledWidth) > .5; _place = place;
         _hero.Height = place.Height;
         // The page's own spacing under the banner taken back: the row's top where it is meant.
-        _rows.Margin = new Thickness(MainWindow.RailWidth, place.Row ? place.RowTop - place.Height - _page.Spacing : 0, 0, 56);
+        _rows.Margin = new Thickness(MainWindow.RailWidth, _hero.IsVisible ? place.Row ? place.RowTop - place.Height - _page.Spacing : 0 : _groupChip.IsVisible ? 0 : RowsTop, 0, 56);
         _heroText.Width = Math.Clamp(width * .47, 490, 710); _heroText.Margin = new Thickness(left, 0, 0, place.Foot);
         // Their middle on the buttons', the last bar's end at the page's edge: each bar has 5 of room around it.
         _dots.Margin = new Thickness(0, 0, Side - (44 - BarWidth) / 2, place.Foot + (HomeFront.Buttons - 32) / 2);

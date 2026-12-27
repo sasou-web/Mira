@@ -49,10 +49,17 @@ public static class RemoteBoard
         foreach (var follow in follows)
             foreach (var pick in follow.Picks)
                 lines.Add(Line($"p:{pick.Id}", pick.Name, follow, null) with { Pick = pick });
-        foreach (var download in status.Downloads)
+        foreach (var download in Downloads(status))
             lines.Add(Line($"d:{download.Id}", download.Name, byName.GetValueOrDefault(download.Name.Trim()), missing.GetValueOrDefault(download.Id)?.SeriesId) with { Download = download });
         return lines;
     }
+
+    /// <summary>
+    /// Its downloads; those under way when Mira was closed on that PC keep how far they were, no longer their speed, the time
+    /// left nor their peers, which stood still under « Mira disconnected » (<see cref="ArrivingShows.Away"/>).
+    /// </summary>
+    private static IEnumerable<RelayDownload> Downloads(RelayStatus status) => status.Agent is not { Online: false } ? status.Downloads
+        : status.Downloads.Select(x => x.Status == "downloading" ? x with { Status = ArrivingShows.Away, Progress = RemoteLines.Share(x), Speed = 0, Eta = null, Peers = 0 } : x);
 
     private static BoardLine Line(string key, string name, RelayFollow? follow, string? poster)
     {
@@ -140,10 +147,10 @@ public static class RemoteBoard
             // Under way for it: an episode chosen waiting its turn, else the latest it took while TorLink has it.
             string? live = null;
             if (follow.Picks.FirstOrDefault(x => x.State != "failed") is { } pick) live = RemoteLines.Pick(pick, now);
-            else if (follow.Taken.FirstOrDefault() is { } taken && status.Downloads.FirstOrDefault(x => string.Equals(x.Name.Trim(), taken.Name.Trim(), StringComparison.OrdinalIgnoreCase)) is { Status: "downloading" or "queued" or "paused" or "stopped" } download)
+            else if (follow.Taken.FirstOrDefault() is { } taken && Downloads(status).FirstOrDefault(x => string.Equals(x.Name.Trim(), taken.Name.Trim(), StringComparison.OrdinalIgnoreCase)) is { Status: "downloading" or "queued" or "paused" or "stopped" or ArrivingShows.Away } download)
                 live = $"{taken.Episode} · " + (RemoteLines.Checking(download) ? L($"vérification, {RemoteLines.Share(download)} %", $"checking, {RemoteLines.Share(download)}%")
                     : download.Status == "downloading" ? L($"téléchargement, {Math.Clamp(download.Progress, 0, 100)} %", $"downloading, {Math.Clamp(download.Progress, 0, 100)}%")
-                    : download.Status == "queued" ? L("en file d’attente", "queued") : L($"en pause, {Math.Clamp(download.Progress, 0, 100)} %", $"paused, {Math.Clamp(download.Progress, 0, 100)}%"));
+                    : download.Status == "queued" ? L("en file d’attente", "queued") : download.Status == ArrivingShows.Away ? Percent(download) : L($"en pause, {Math.Clamp(download.Progress, 0, 100)} %", $"paused, {Math.Clamp(download.Progress, 0, 100)}%"));
             var line = live;
             if (line is null)
             {
@@ -169,8 +176,8 @@ public static class RemoteBoard
             follow.Query is { Length: > 0 } query ? L($"Cherchée sous « {query} ».", $"Searched as “{query}”.") : "" }.Where(x => x.Length > 0));
         FollowTile Say(string line, bool warning = false) => new(line, warning, null, false, said);
         // The episodes it took that TorLink still has: the one coming first.
-        var coming = follow.Taken.Select(taken => (taken.Episode, Download: status.Downloads.FirstOrDefault(x => string.Equals(x.Name.Trim(), taken.Name.Trim(), StringComparison.OrdinalIgnoreCase))))
-            .Where(x => x.Download is { Status: "downloading" or "queued" or "paused" or "stopped" }).OrderBy(x => x.Download!.Status == "downloading" ? 0 : 1).FirstOrDefault();
+        var coming = follow.Taken.Select(taken => (taken.Episode, Download: Downloads(status).FirstOrDefault(x => string.Equals(x.Name.Trim(), taken.Name.Trim(), StringComparison.OrdinalIgnoreCase))))
+            .Where(x => x.Download is { Status: "downloading" or "queued" or "paused" or "stopped" or ArrivingShows.Away }).OrderBy(x => x.Download!.Status == "downloading" ? 0 : 1).FirstOrDefault();
         if (coming.Download is { } download)
         {
             var share = Percent(download);
@@ -179,6 +186,7 @@ public static class RemoteBoard
                 "downloading" when RemoteLines.Checking(download) => new(L($"{coming.Episode} en vérification, {share}", $"{coming.Episode} being checked, {share}"), false, RemoteLines.Share(download), false, said),
                 "downloading" => new(L($"{coming.Episode} en téléchargement, {share}", $"{coming.Episode} downloading, {share}"), false, Math.Clamp(download.Progress, 0, 100), false, said),
                 "queued" => Say(L($"{coming.Episode} en file d’attente", $"{coming.Episode} queued")),
+                ArrivingShows.Away => new(L($"{coming.Episode} à {share}", $"{coming.Episode} at {share}"), false, RemoteLines.Share(download), false, said),
                 _ => new(L($"{coming.Episode} en pause, {share}", $"{coming.Episode} paused, {share}"), false, Math.Clamp(download.Progress, 0, 100), true, said)
             };
         }

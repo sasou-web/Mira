@@ -67,13 +67,15 @@ public sealed partial class SettingsPage
             SettingBanner(bad ? "warning" : "check", bad ? Ui.Warning : Ui.Success, SecurityText.Headline(issues.Count), bad ? SecurityText.Summary(issues) : SecurityText.Good(report), bad
                 ? SettingAction(SecurityText.FixAll, () => _ = FixAllAsync(), "primary")
                 : SettingAction(SecurityText.CheckAgain, () => _ = Shell.ReadSecurityAsync(again: true))),
-            report.Known ? null : SettingBody(SettingNote(SecurityText.Unknown)));
+            report.Known ? null : SettingBody(SettingNote(SecurityText.Unknown)),
+            // « Check again » that Jellyfin did not answer: said, over what was read before.
+            Shell.SecurityProblem.Length == 0 ? null : SettingBody(SettingNote(Shell.SecurityProblem, problem: true)));
 
         var weak = report.Accounts.Count(x => x.Weak);
         var signOutAll = report.Devices.All(x => x.This) ? null : SettingAction(SecurityText.SignOutAll, () => _ = SignOutOthersAsync(), "quiet");
         if (signOutAll is not null) { signOutAll.HorizontalAlignment = HorizontalAlignment.Left; signOutAll.Margin = new Thickness(-16, 6, 0, 0); }
         yield return SettingCard("",
-            new SettingFold { Key = "accounts", State = L($"{report.Accounts.Count - weak} sur {report.Accounts.Count} protégés", $"{report.Accounts.Count - weak} of {report.Accounts.Count} protected"), Dot = weak > 0 ? Ui.Warning : null, Content = SettingInside(report.Accounts.Select(AccountRow)) },
+            new SettingFold { Key = "accounts", State = L($"{report.Accounts.Count - weak} sur {report.Accounts.Count} {(report.Accounts.Count > 1 ? "protégés" : "protégé")}", $"{report.Accounts.Count - weak} of {report.Accounts.Count} protected"), Dot = weak > 0 ? Ui.Warning : null, Content = SettingInside(report.Accounts.Select(AccountRow)) },
             new SettingFold
             {
                 Key = "connected-devices", State = report.Devices.Count.ToString(Lang.Culture), Dot = report.Devices.Any(x => x.Stale(report.Checked)) ? Ui.Warning : null,

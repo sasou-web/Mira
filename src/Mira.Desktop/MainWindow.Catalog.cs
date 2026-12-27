@@ -137,7 +137,7 @@ public partial class MainWindow
         var ct = _connectionLifetime.Token;
         try
         {
-            _ = LearnServerIdAsync(client);
+            _ = LearnServerIdAsync(client); _ = LearnNameAsync(client);
             // Already asked for Home's rows (LibrariesAsync): in at once, shown before the filters come.
             var libraries = await LibrariesAsync(client);
             if (!ReferenceEquals(_client, client)) return;
@@ -709,6 +709,7 @@ public partial class MainWindow
                 // Page navigation already animates the page. Refreshing progress must not animate it again per card.
             }
             else if (panel.Children.IndexOf(card) != i) { panel.Children.Remove(card); panel.Children.Insert(i, card); }
+            card.Item = item;
             // A row's images come at once, also those of a row of Accueil coming back (put away meanwhile: RenderShelves);
             // the grid's wait until they come near the visible part of the page (LoadVisibleArtwork).
             if (!card.ImageRequested) { if (panel == ResumeCards) card.Resize(HomeFront.Cards(HomeWidth - HomeFront.Sides).Width); _ = card.LoadImageAsync(_images, wide); }
@@ -732,10 +733,10 @@ public partial class MainWindow
         if (item.Coming is { Series: null } unseen) _ = ArrivingPosterAsync(card, unseen.Parts[0].Play);
         card.Click += async (_, _) =>
         {
-            ClosePreview();
+            ClosePreview(); var item = card.Item;
             if (item.Arriving is not null) await OpenArrivingAsync(card);
             else if (item.Type == "BoxSet") await ShowShelfAsync(item);
-            else if (found && item.Type == "Episode") await ShowPageOfAsync(item, item);
+            else if (found && item.Type == "Episode") await ShowPageOfAsync(item, item, found: true);
             else if (wide || _catalog.View == "offline") await PlayAsync(item, chosen: true);
             else await ShowDetailsAsync(item);
         };
@@ -950,11 +951,11 @@ public partial class MainWindow
     /// The page of an item opened (<see cref="PageItemAsync"/>), at <paramref name="atEpisode"/>. A slow Jellyfin answers
     /// seconds later: nothing opens then over another page gone to meanwhile, a title asked after this one, or a film.
     /// </summary>
-    private async Task ShowPageOfAsync(MediaItem item, MediaItem? atEpisode = null)
+    private async Task ShowPageOfAsync(MediaItem item, MediaItem? atEpisode = null, bool found = false)
     {
         var asked = ++_pageAsked; var place = Place();
         var page = await PageItemAsync(item);
-        if (asked == _pageAsked && place == Place()) await ShowDetailsAsync(page, atEpisode);
+        if (asked == _pageAsked && place == Place()) await ShowDetailsAsync(page, atEpisode, found: found);
         (JellyfinClient?, string, string?, string?, string?, bool, string, int, string) Place() =>
             (_client, _catalog.View, _catalog.ParentId, _catalog.Person?.Id, _catalog.Studio?.Id, _catalog.AllCollections, SearchBox.Text, _detailPage,
                 string.Join(' ', new FrameworkElement[] { DetailOverlay, ShelfOverlay, DiscoverOverlay, TorLinkOverlay, SettingsOverlay, GuideOverlay, LoginOverlay, FamilyOverlay }.Where(Shown).Select(x => x.Name)) + (_playing && !_miniPlayer ? " player" : ""));

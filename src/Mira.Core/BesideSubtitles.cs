@@ -70,8 +70,10 @@ public sealed class BesideSubtitles
     public void Added(string? track, string? path) { if (track is { Length: > 0 } && path is { Length: > 0 }) _paths[track] = path; }
     /// <summary>The file on the server a track shows; null for a track of the video, or a file only this device has.</summary>
     public string? Of(string? track) => track is not null && _paths.TryGetValue(track, out var path) ? path : null;
-    /// <summary>The subtitles a track shows, for <see cref="Again"/> once the stream is opened again.</summary>
-    public ShownSubtitles Shown(string? track) => new(track, Of(track), track is not null ? _here.GetValueOrDefault(track) : null);
+    /// <summary>The track that shows a file of the server; null for none.</summary>
+    public string? TrackOf(string path) => _paths.FirstOrDefault(x => x.Value == path).Key;
+    /// <summary>The subtitles a track shows, for <see cref="Again"/> once the stream is opened again; on a conversion (<paramref name="converted"/>), a file beside the video is one of its own tracks.</summary>
+    public ShownSubtitles Shown(string? track, ConvertedTracks? converted = null) => new(track, Of(track) ?? converted?.Beside(track), track is not null ? _here.GetValueOrDefault(track) : null);
     /// <summary>
     /// mpv's number, on the same file opened again (after sleep, the connection back), of the subtitles that showed: a file
     /// of the server or of this device by its path, a track of the video by its number. Never a file by its number: they are asked for all at

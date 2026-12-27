@@ -31,6 +31,7 @@ internal static class HeldFileTests
     private static List<Kept> Files()
     {
         string Token(string file) => File.ReadAllText(file + ".token");
+        string Queue(string later) => later.Replace("-later", "", StringComparison.Ordinal);
         return
         [
             new("Mira.home.json", f => new HomeFamily(f, () => Now, 1000).SetPassword("famille-ok"), f => new HomeFamily(f, () => Now, 1000).SetDownload(Item, true),
@@ -47,6 +48,8 @@ internal static class HeldFileTests
                 f => new SubtitleConfig(f).Current.SubDl.ApiKey == "subdl-key"),
             new("Mira.subtitles-queue.json", f => new SubtitleQueue(f, () => Now).Add(Item, "fre"), f => new SubtitleQueue(f, () => Now).Add("other", "fre"), f => new SubtitleQueue(f, () => Now).Count >= 1
                 && File.ReadAllText(f).Contains(Item, StringComparison.Ordinal)),
+            new("Mira.subtitles-queue-later.json", f => new SubtitleQueue(Queue(f), () => Now).AddBacklog(Enumerable.Range(0, SubtitleQueue.Keep + 1).Select(x => (Item + x, "fre"))),
+                f => new SubtitleQueue(Queue(f), () => Now).AddBacklog([("other", "fre")]), f => new SubtitleQueue(Queue(f), () => Now).Count >= SubtitleQueue.Keep + 1),
             new("Mira.subtitles-journal.json", f => new SubtitleJournal(f).Add(new(Now, Item, "Dune", "fre", "kept")), f => new SubtitleJournal(f).Add(new(Now, "other", "Alien", "fre", "kept")),
                 f => new SubtitleJournal(f).Recent().Any(x => x.Name == "Dune")),
             new("Mira.subtitles-sync.json", f => new SubtitleSyncKept(f).Keep(Guid.Parse(Item), new("in:2", "1-1", 0.2, 1)), f => new SubtitleSyncKept(f).Keep(Guid.NewGuid(), new("in:3", "1-1", 0.2, 1)),
@@ -152,6 +155,7 @@ internal static class HeldFileTests
             {
                 ["Mira.invites.json"] = f => new GuestInvites(f, () => Now).All(), ["Mira.home.json"] = f => Assert(!new HomeFamily(f, () => Now, 1000).On, "A home open"),
                 ["Mira.home-tailnet.json"] = f => Assert(new HomeTailnet(f, () => Now).Client is null, "A client"), ["Mira.friends.json"] = f => Assert(new FriendInvites(f, () => Now).Invites().Count == 0, "An invitation"),
+                ["Mira.subtitles.json"] = f => { var config = new SubtitleConfig(f); Assert(config.Public().Count > 0 && !config.Current.Enabled, "Subtitles on"); }, ["Mira.lists.json"] = f => new AnimeStore(f).Read(Item, x => x.Pending.Count),
             };
             var wrong = new List<string>();
             foreach (var (name, text) in new[]
@@ -161,6 +165,8 @@ internal static class HeldFileTests
                 ("Mira.home.json", """{"profiles":null}"""), ("Mira.home.json", """{"profiles":[null]}"""), ("Mira.home.json", """{"devices":null}"""), ("Mira.home.json", """{"devices":[null]}"""), ("Mira.home.json", """{"downloaders":null}"""),
                 ("Mira.home-tailnet.json", """{"leaving":null}"""),
                 ("Mira.friends.json", """{"invites":null}"""), ("Mira.friends.json", """{"invites":[null]}"""), ("Mira.friends.json", """{"devices":null}"""), ("Mira.friends.json", """{"devices":[null]}"""),
+                ("Mira.subtitles.json", """{"enabled":true,"openSubtitles":null}"""), ("Mira.subtitles.json", """{"enabled":true,"subDl":null}"""), ("Mira.subtitles.json", """{"enabled":true,"languages":null}"""),
+                ("Mira.lists.json", """{"accounts":null}"""), ("Mira.lists.json", """{"links":{"a":null}}"""), ("Mira.lists.json", "{\"accounts\":{\"" + Item + "\":null}}"), ("Mira.lists.json", "{\"accounts\":{\"" + Item + "\":{\"pending\":null}}}"),
             })
             {
                 var file = Path.Combine(root, name); File.WriteAllText(file, text);
@@ -174,6 +180,13 @@ internal static class HeldFileTests
                 foreach (var left in Directory.GetFiles(root)) File.Delete(left);
             }
             Assert(wrong.Count == 0, string.Join(", ", wrong));
+
+            // One text missing in what is otherwise whole: read as any other wrong one, the rest kept.
+            var home = Path.Combine(root, "Mira.home.json"); File.WriteAllText(home, """{"password":{"salt":null,"hash":null,"iterations":1000}}""");
+            Assert(!new HomeFamily(home, () => Now, 1000).On, "A home open");
+            var asked = Path.Combine(root, "Mira.subtitles-queue.json"); File.WriteAllText(asked, $$"""[null,{"itemId":"{{Item}}","language":"fre"}]""");
+            Assert(new SubtitleQueue(asked, () => Now).Count == 1, "The title still waiting");
+            foreach (var left in Directory.GetFiles(root)) File.Delete(left);
 
             // What such a file of links still says is kept to clean up, as for a damaged one.
             var links = Path.Combine(root, "Mira.invites.json"); File.WriteAllText(links, "{\"invites\":[null,{\"id\":\"a\",\"userId\":\"" + Item + "\",\"code\":\"x\"}]}");
