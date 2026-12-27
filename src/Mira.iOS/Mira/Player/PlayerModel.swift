@@ -52,7 +52,9 @@ final class PlayerModel {
     var title = ""
     var subtitle: String?
     /// Where the title is, in seconds; where the finger is while it moves on the timeline.
-    var time: Double = 0
+    var time: Double = 0 {
+        didSet { followChapter() }
+    }
     var duration: Double = 0
     var buffered: Double = 0
     /// How far a title still downloading has come, in seconds (nil: all of it, as any title of the library).
@@ -66,7 +68,12 @@ final class PlayerModel {
     /// The title's picture while its video is waited for.
     let lights = HouseLights()
     /// Chapters' starts, drawn as gaps in the timeline, and their names under the thumbnail.
-    var chapters: [(start: Double, name: String?)] = []
+    var chapters: [(start: Double, name: String?)] = [] {
+        didSet { followChapter() }
+    }
+    /// The chapter playing, by its place in the list. Apart from `time`, which moves four times a second: the « ⚙ » menu
+    /// names it, and a menu drawn again under the finger loses its touches (2026-12-27).
+    private(set) var chapterNow = 0
     /// What Mira can skip and the end credits (Timeline.onBar): the bar is half as thick over them.
     var barPassages: [Passage] = []
     /// « Skip intro », « Next episode »: over the picture while it applies.
@@ -287,9 +294,9 @@ final class PlayerModel {
         chapters.contains { !Timeline.isNumbered($0.name) }
     }
 
-    /// The chapter playing at this moment, by its place in the list.
-    func chapterIndex(at seconds: Double) -> Int {
-        max(0, chapters.lastIndex { $0.start <= seconds + 0.25 } ?? 0)
+    private func followChapter() {
+        let now = chapters.lastIndex { $0.start <= time + 0.25 } ?? 0
+        if now != chapterNow { chapterNow = now }
     }
 
     /// The chapter at this moment, by its name.

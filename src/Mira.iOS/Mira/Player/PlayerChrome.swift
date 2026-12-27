@@ -283,7 +283,7 @@ private struct MoreMenu: View {
             // The chapters, when the file names them (maquette 3 D, I1, 2026-12-03): the one playing checked, a tap goes there.
             if model.hasNamedChapters {
                 Menu {
-                    let current = model.chapterIndex(at: model.time)
+                    let current = model.chapterNow
                     ForEach(Array(model.chapters.enumerated()), id: \.offset) { index, chapter in
                         Button {
                             model.actions?.seek(to: chapter.start)
@@ -295,7 +295,7 @@ private struct MoreMenu: View {
                     }
                 } label: {
                     Text("Chapters")
-                    if let chapter = model.chapter(at: model.time) { Text(verbatim: chapter) }
+                    if model.chapters.indices.contains(model.chapterNow), let chapter = model.chapters[model.chapterNow].name { Text(verbatim: chapter) }
                     Image(systemName: "list.bullet")
                 }
             }

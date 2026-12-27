@@ -120,6 +120,8 @@ final class BreaksTests: MiraUITestCase {
         app.buttons["party.join"].tap()
         XCTAssertTrue(waitForReport("/Start", item: Self.sintel, timeout: 40, after: before), "The group's film did not open on the guest's iPhone. \(lastAsked())")
         let options = app.buttons["player.more"]
+        // Opened while the film plays, its chapters named: drawn again four times a second, this menu never came to rest
+        // before 2026-12-27 (PlayerModel.chapterNow).
         XCTAssertTrue(reveal(options, app), "The player has no options")
         options.tap()
         let leave = app.buttons["Leave the group"]
