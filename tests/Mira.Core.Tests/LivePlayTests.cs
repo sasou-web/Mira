@@ -316,6 +316,9 @@ internal static class LivePlayTests
 
     // ───────── An MP4
 
+    /// <summary>An MP4 that says how long it lasts, and nothing to see in it.</summary>
+    internal static byte[] Lasting(int seconds) => [.. Box("ftyp", "isom"u8.ToArray()), .. Box("mdat", new byte[300]), .. Box("moov", Box("mvhd", Words(0, 0, 0, 1000, seconds * 1000, 0)))];
+
     private static byte[] Box(string type, params byte[] body)
     {
         var box = new byte[8 + body.Length];

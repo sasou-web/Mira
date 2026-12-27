@@ -333,8 +333,9 @@ internal static class TorLinkTests
             // « SherlockHolmes (1954) », and four versions of it.
             var dir = Path.Combine(testRoot, "torlink-numbers-alone");
             var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
-            string Plan(string name, params string[] files) => Asked(name, null, files);
-            string Asked(string name, MediaKind? hint, params string[] files) => string.Join(" | ", MediaPlanner.Plan(name, null, files.Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 180_000_000)).ToList(), libraries, hint: hint)
+            string Plan(string name, params string[] files) => Asked(name, null, null, files);
+            string Lasting(int minutes, string name, params string[] files) => Asked(name, null, minutes, files);
+            string Asked(string name, MediaKind? hint, int? minutes, params string[] files) => string.Join(" | ", MediaPlanner.Plan(name, null, files.Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 180_000_000)).ToList(), libraries, hint: hint, lasts: _ => minutes is { } m ? TimeSpan.FromMinutes(m) : null)
                 .Operations.Select(x => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/')));
             string Show(string title, params int[] episodes) => string.Join(" | ", episodes.Select(e => $"SERIES/{title}/Season 01/{title} - S01E{e:00}.mkv"));
             void Same(string got, string expected) => Assert(got == expected, $"{got}\nexpected: {expected}");
@@ -342,22 +343,32 @@ internal static class TorLinkTests
             Same(Plan("My Show", "My Show/01.mkv", "My Show/02.mkv", "My Show/03.mkv"), Show("My Show", 1, 2, 3));
             Same(Plan("My Show", "My Show/E01.mkv", "My Show/E02.mkv"), Show("My Show", 1, 2));
             Same(Plan("My Show", "My Show/1.mkv", "My Show/2.mkv"), Show("My Show", 1, 2));
-            Same(Plan("My Show", "My Show/01 - The Start.mkv", "My Show/02 - The Rest.mkv"), Show("My Show", 1, 2));
-            Same(Plan("My Show", "My Show/01_TheStart.mkv", "My Show/02_TheRest.mkv"), Show("My Show", 1, 2));
-            Same(Plan("My Show", "My Show/My Show 01.mkv", "My Show/My Show 02 1080p.mkv"), Show("My Show", 1, 2));
+            Same(Plan("My Show", "My Show/01 1080p BluRay x264-GRP.mkv", "My Show/02 1080p BluRay x264-GRP.mkv"), Show("My Show", 1, 2));
+            // With a title, or after the show's, a number is a film's as often: how long they last tells (under an hour), or who asked for a show.
+            foreach (var files in new string[][] { ["My Show/01 - The Start.mkv", "My Show/02 - The Rest.mkv"], ["My Show/01_TheStart.mkv", "My Show/02_TheRest.mkv"], ["My Show/My Show 01.mkv", "My Show/My Show 02 1080p.mkv"], ["My Show/My Show 01 1080p BluRay x264-GRP.mkv", "My Show/My Show 02 1080p BluRay x264-GRP.mkv"] })
+            {
+                Same(Lasting(24, "My Show", files), Show("My Show", 1, 2));
+                Same(Asked("My Show", MediaKind.Series, null, files), Show("My Show", 1, 2));
+                Assert(!Lasting(100, "My Show", files).Contains("SERIES/") && !Plan("My Show", files).Contains("SERIES/"), "As long as films, or nothing known of it");
+            }
             // « Complete »: a show already, all of its episodes among its extras.
             Same(Plan("My Show Complete", "My Show/01.mkv", "My Show/02.mkv"), Show("My Show", 1, 2));
             // The same episode twice, in two files: placed once.
             Same(Plan("My Show", "My Show/01.mkv", "My Show/02.mkv", "My Show/02.mp4").Split(" | ")[..2] is var twice ? string.Join(" | ", twice) : "", Show("My Show", 1, 2));
             // What is no episode's number: films with their years, a pack that says several films, a number of the title, one film's
             // versions, one file alone; nor what was found among films.
-            void Film(string name, MediaKind? hint, params string[] files) { var got = Asked(name, hint, files); Assert(got.StartsWith("FILMS/", StringComparison.Ordinal) && !got.Contains("SERIES/"), $"{name}: {got}"); }
+            void Film(string name, MediaKind? hint, params string[] files) { var got = Asked(name, hint, 110, files); Assert(got.StartsWith("FILMS/", StringComparison.Ordinal) && !got.Contains("SERIES/"), $"{name}: {got}"); }
             Film("Alien", null, "Alien/01 - Alien (1979).mkv", "Alien/02 - Aliens (1986).mkv");
             Film("Alien Collection", null, "Alien/01 - Alien.mkv", "Alien/02 - Aliens.mkv");
             Film("Jump Street 1080p", null, "x/21 Jump Street 1080p.mkv", "x/22 Jump Street 1080p.mkv");
             Film("Toy Story", null, "x/Toy Story 1.mkv", "x/Toy Story 2.mkv", "x/Toy Story 3.mkv");
             Film("Star Wars", null, "x/1 - A New Hope.mkv", "x/2 - The Empire Strikes Back.mkv");
             Film("12 Angry Men", null, "x/12 Angry Men 1080p.mkv", "x/12 Angry Men 720p.mkv");
+            Film("Star Wars", null, "x/Star Wars 01 The Phantom Menace.mkv", "x/Star Wars 02 Attack of the Clones.mkv");
+            Film("Le Seigneur des Anneaux", null, "x/01 - La Communaute de l'anneau.mkv", "x/02 - Les Deux Tours.mkv", "x/03 - Le Retour du roi.mkv");
+            Film("Rocky", null, "x/01 - Rocky.mkv", "x/02 - Rocky II.mkv", "x/03 - Rocky III.mkv");
+            Film("Rocky", null, "x/Rocky 01 1080p.mkv", "x/Rocky 02 1080p.mkv");
+            Film("Best films", null, "x/12 Angry Men.mkv", "x/21 Grams.mkv", "x/28 Days Later.mkv");
             Film("My Film", null, "My Film/01.mkv");
             Film("My Films", MediaKind.Movie, "x/01.mkv", "x/02.mkv");
             return Task.CompletedTask;
@@ -948,6 +959,27 @@ internal static class TorLinkTests
             var specials = importer.Find(new string('b', 40))!;
             string Number(string name) => ReleaseName.Episode(Path.GetFileName(specials.Files.Single(x => x.RelativePath.Contains(name)).Destination), allowAbsolute: false)!.Label;
             Assert(All("Other Show").Split(" | ").Length == 5 && (Number("Beach"), Number("Arcade"), Number("Winter")) == ("S00E02", "S00E03", "S00E04"), "Specials: " + All("Other Show"));
+        });
+        await Test("TorLink : « 01 - Titre » sans rien d’autre : une série quand ses vidéos durent moins d’une heure, sinon des films, d’après les fichiers eux-mêmes", async () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-numbers-lasting"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data")); var downloads = Path.Combine(dir, "downloads");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, downloads, libraries.Movies!, libraries.Series!, libraries.Anime! }) Directory.CreateDirectory(folder);
+            var importer = new TorLinkImporter(Path.Combine(dir, "profile")); var history = new List<object>();
+            async Task<string> Place(char c, string pack, int minutes, params string[] files)
+            {
+                Directory.CreateDirectory(Path.Combine(downloads, pack));
+                foreach (var file in files) System.IO.File.WriteAllBytes(Path.Combine(downloads, pack, file), LivePlayTests.Lasting(minutes * 60));
+                var id = new string(c, 40);
+                history.Add(new { id, name = pack, source = "x1337", sizeBytes = 20, dir = downloads, completedAt = importer.Baseline.AddSeconds(5).ToUnixTimeMilliseconds() });
+                System.IO.File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(history));
+                await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true, requested: new HashSet<string> { id });
+                return string.Join(" | ", importer.Find(id)!.Files.Select(x => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/')).Order(StringComparer.Ordinal));
+            }
+            var show = await Place('a', "Harbour Lights", 26, "01 - The Start.mp4", "02 - The Rest.mp4");
+            Assert(show == "SERIES/Harbour Lights/Season 01/Harbour Lights - S01E01.mp4 | SERIES/Harbour Lights/Season 01/Harbour Lights - S01E02.mp4", show);
+            var films = await Place('b', "Old Heroes", 112, "01 - The Harbour.mp4", "02 - The Lights.mp4");
+            Assert(films.StartsWith("FILMS/", StringComparison.Ordinal) && !films.Contains("SERIES/"), films);
         });
         await Test("TorLink : « 5-01 - Titre » est l’épisode 1 de la saison 5, et un téléchargement que Mira n’arrive pas à ranger n’arrête pas les autres (S-C1)", async () =>
         {

@@ -388,7 +388,7 @@ public sealed class TorLinkImporter
         var known = Entries.Where(x => x.Id != completion.Id).ToList();
         // « Classer comme… » another kind wins over the series it was sent for.
         if (entry.ForcedKind is { } forced && forced != target?.Kind) target = null;
-        var plan = await Task.Run(() => MediaPlanner.Plan(completion.Name, completion.Source, files, libraries, entry.ForcedKind, MediaPlanner.KnownShows(known), target, HintFor(completion.Id), tracked), ct);
+        var plan = await Task.Run(() => MediaPlanner.Plan(completion.Name, completion.Source, files, libraries, entry.ForcedKind, MediaPlanner.KnownShows(known), target, HintFor(completion.Id), tracked, x => LiveIndex.LengthOf(x.Path)), ct);
         if (plan.Ignored is { } reason) { Update(entry with { State = TorLinkImportState.Ignored, Message = reason, UpdatedAt = DateTimeOffset.UtcNow }); return; }
         if (plan.Problem is not null || !Directory.Exists(plan.LibraryRoot))
         {

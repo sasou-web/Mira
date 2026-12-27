@@ -52,20 +52,24 @@ public static class LiveIndex
     /// <summary><see cref="Length"/> of a file still being written, by what has arrived of it; nothing while it can't be opened.</summary>
     public static TimeSpan? LengthOf(string path, LivePieces pieces) => Arrived(path, pieces, Length);
 
-    private static T? Arrived<T>(string path, LivePieces pieces, Func<Reader, long, T?> look) where T : struct
+    /// <summary><see cref="Length"/> of a whole file; nothing when it can't be opened.</summary>
+    public static TimeSpan? LengthOf(string path) => Arrived(path, null, Length);
+
+    private static T? Arrived<T>(string path, LivePieces? pieces, Func<Reader, long, T?> look) where T : struct
     {
         try
         {
             // Never buffered, as in the extension: a buffer reads ahead, the zeros of what hasn't arrived.
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 0);
+            var size = pieces?.FileSize ?? stream.Length;
             return look((offset, count) =>
             {
-                var most = (int)Math.Min(count, pieces.FileSize - offset);
-                if (offset < 0 || most <= 0 || pieces.Available(offset) < most) return null;
+                var most = (int)Math.Min(count, size - offset);
+                if (offset < 0 || most <= 0 || pieces?.Available(offset) < most) return null;
                 var bytes = new byte[most];
                 stream.Position = offset;
                 return stream.ReadAtLeast(bytes, most, false) == most ? bytes : null;
-            }, pieces.FileSize);
+            }, size);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
