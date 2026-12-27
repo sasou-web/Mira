@@ -351,6 +351,9 @@ internal static class TorLinkTests
                 Same(Asked("My Show", MediaKind.Series, null, files), Show("My Show", 1, 2));
                 Assert(!Lasting(100, "My Show", files).Contains("SERIES/") && !Plan("My Show", files).Contains("SERIES/"), "As long as films, or nothing known of it");
             }
+            // Some don't say how long they last: the others tell.
+            var said = MediaPlanner.Plan("My Show", null, [.. Enumerable.Range(1, 4).Select(e => new SourceFile($"/dl/0{e} - Part.mkv", $"My Show/0{e} - {"ABCD"[e - 1]} Day.mkv", 1000))], libraries, lasts: x => x.Path.Contains("03") ? TimeSpan.FromMinutes(26) : null);
+            Assert(said.Kind == MediaKind.Series && said.Operations.Count == 4, $"{said.Kind}, {said.Operations.Count}");
             // « Complete »: a show already, all of its episodes among its extras.
             Same(Plan("My Show Complete", "My Show/01.mkv", "My Show/02.mkv"), Show("My Show", 1, 2));
             // The same episode twice, in two files: placed once.

@@ -471,7 +471,7 @@ public static partial class MediaPlanner
     /// films: told apart by their years or by the pack's name, the same title after each number (« 21 Jump Street »,
     /// « 22 Jump Street »), or a single digit beside a title (« Toy Story 2 », « 2 - The Empire Strikes Back »). Films in a row
     /// are named as episodes are (« 01 - Dr No », « Rocky 01 »): with any title, a show was <paramref name="asked"/> for, or
-    /// most of them last less than an hour.
+    /// most of those that say how long they last less than an hour.
     /// </summary>
     private static bool NumbersAlone(List<SourceFile> mains, bool collection, string show, MediaKind? asked, Func<SourceFile, TimeSpan?>? lasts)
     {
@@ -484,7 +484,9 @@ public static partial class MediaPlanner
         if (titles[0].Length > 0 && titles.Distinct().Count() == 1) return false;
         if (numbers.All(x => !x.Titled) && titles.All(x => x.Length == 0)) return true;
         if (numbers.All(x => x.Digits < 2)) return false;
-        return asked is not null || lasts is not null && mains.Count(x => lasts(x) is { } time && time < TimeSpan.FromHours(1)) * 2 > mains.Count;
+        if (asked is not null || lasts is null) return asked is not null;
+        var times = mains.Select(lasts).OfType<TimeSpan>().ToList();
+        return times.Count(x => x < TimeSpan.FromHours(1)) * 2 > times.Count;
     }
 
     // « Show - 07.5 », « Show S3 - Episode 12.5 »: an episode between two (a recap, a special), numbered as none of the
