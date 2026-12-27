@@ -366,6 +366,10 @@ internal static class FamilyTests
             Assert(AwayFromHome.For(null, true, youReach: true) is { Level: AwayLevel.Ready, Word: "Prêt" }, "No home: this device's own way");
             Assert(AwayFromHome.For(null, true, youReach: false).Level == AwayLevel.Off, "Neither");
             Assert(AwayFromHome.For(null, false, youReach: false) is { Level: AwayLevel.Unknown, Word: "" }, "Still reading: nothing said");
+            // Jellyfin's own PC, without the Tailscale app: that first, never « sign in to built-in Tailscale », which leads nowhere there.
+            Assert(AwayFromHome.For(null, true, youReach: true, appMissing: true) is { Level: AwayLevel.Off } first && first.Title == AwayFromHome.InstallTitle, "Built-in Tailscale signed in on Jellyfin's PC lets nobody in");
+            Assert(AwayFromHome.For(new HomeTailnetState(), true, false, appMissing: true).Title == AwayFromHome.InstallTitle && AwayFromHome.For(null, false, false, appMissing: true).Title == AwayFromHome.InstallTitle, "Before the home's guide, whose first step is in Tailscale's console");
+            Assert(AwayFromHome.For(set, true, false, appMissing: true).Level == AwayLevel.Ready, "The home's links set up: what they say stays");
             return Task.CompletedTask;
         });
 

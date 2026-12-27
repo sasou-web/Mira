@@ -56,6 +56,8 @@ public sealed class BuiltInTailscale
     public bool Offered { get; }
     /// <summary>The Tailscale app connected on this Mac: it reaches the tailnet itself, the node has nothing to add.</summary>
     public bool AppHere { get; set; }
+    /// <summary>Looked for at least once: until then, « not here » is not known.</summary>
+    public bool AppRead { get; private set; }
     /// <summary>The node, once it was needed (signed in before, or « Se connecter à Tailscale »); null before.</summary>
     public BuiltInTailnet? Current => _tailnet;
     /// <summary>What the last of its buttons said (signed in, signed out, its page opened), under them in Réglages.</summary>
@@ -156,8 +158,8 @@ public sealed class BuiltInTailscale
     {
         if (!Offered) return;
         var here = await Task.Run(() => LocalNetwork.ThisPcOnTailnet() is not null);
-        if (here == AppHere) return;
-        AppHere = here;
+        if (here == AppHere && AppRead) return;
+        AppHere = here; AppRead = true;
         Changed?.Invoke(); _shell.TellAppHere();
     }
 

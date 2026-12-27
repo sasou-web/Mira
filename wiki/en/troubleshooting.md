@@ -29,6 +29,7 @@ Mira says what is wrong in its own words, with a button that helps when there is
 
 | Message | What to do |
 | --- | --- |
+| Edge: "isn't commonly downloaded" | Edge holds unsigned files. **…** → **Keep**, then **Keep anyway**. See [If Edge holds the download](windows.md#if-edge-holds-the-download). |
 | "Windows protected your PC" | That is SmartScreen: **More info**, then **Run anyway**. See [Get past SmartScreen](windows.md#get-past-smartscreen). |
 | Windows blocks Mira with no **Run anyway** button | Smart App Control is on. See [If Smart App Control blocks Mira](windows.md#if-smart-app-control-blocks-mira). |
 | Closing the window doesn't quit Mira | It keeps working by the clock. Right-click its icon → **Quit Mira**. See [Mira by the clock](windows.md#mira-by-the-clock). |

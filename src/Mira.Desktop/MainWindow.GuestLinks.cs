@@ -74,17 +74,20 @@ public partial class MainWindow
     {
         var address = list.Address;
         var asking = address is null || _guestAddressEditing;
-        GuestAddressPanel.Visibility = asking ? Visibility.Visible : Visibility.Collapsed;
+        // On Jellyfin's PC, Mira opens Funnel itself: its command and the address by hand only when asked for, or when
+        // Tailscale refused (a newcomer met PowerShell there, 2026-12-27).
+        var here = asking && await JellyfinOnThisPcAsync(client) && ReferenceEquals(client, _client);
+        GuestAddressPanel.Visibility = asking && (!here || _guestAddressEditing) ? Visibility.Visible : Visibility.Collapsed;
         GuestFunnelPanel.Visibility = Visibility.Collapsed;
         GuestCommandBox.Text = GuestLinks.FunnelCommand(client.Connection.Server);
         if (asking)
         {
             if (address is not null && GuestAddressBox.Text.Length == 0) GuestAddressBox.Text = address;
-            // On the PC of Jellyfin with Tailscale, Mira opens Funnel itself; the command stays for another way.
-            if (await JellyfinOnThisPcAsync(client) && ReferenceEquals(client, _client))
+            if (here)
             {
                 GuestFunnelText.Text = GuestLinks.FunnelPrivacy;
                 GuestEnableButton.Visibility = _funnelPage is null ? Visibility.Collapsed : Visibility.Visible;
+                GuestOtherButton.Visibility = _guestAddressEditing ? Visibility.Collapsed : Visibility.Visible;
                 GuestFunnelPanel.Visibility = Visibility.Visible;
             }
         }
@@ -211,13 +214,17 @@ public partial class MainWindow
                 await SaveGuestAddressAsync(address);
                 return;
             }
-            var readable = page is null && await Task.Run(() => TailscaleCli.Read().Readable);
+            var tailscale = page is null ? await Task.Run(TailscaleCli.Read) : null;
+            // Refused by Tailscale: its own answer is worth reading, by the command then shown.
+            if (tailscale is { Readable: true }) { _guestAddressEditing = true; GuestAddressPanel.Visibility = Visibility.Visible; GuestOtherButton.Visibility = Visibility.Collapsed; }
             GuestFunnelStatus.Text = page is not null
                 ? L("Tailscale demande d’abord d’autoriser Funnel : touche « Autoriser Funnel sur Tailscale », accepte sur sa page, puis « Ouvrir Mira à Internet » de nouveau.",
                     "Tailscale first asks to allow Funnel: press “Allow Funnel on Tailscale”, accept on its page, then “Open Mira to the Internet” again.")
-                : readable
+                : tailscale is { Readable: true }
                     ? L("Tailscale n’a pas ouvert Funnel. Lance la commande ci-dessous dans PowerShell pour voir ce qu’il répond.", "Tailscale didn’t open Funnel. Run the command below in PowerShell to see what it says.")
-                    : L("Tailscale ne répond pas sur ce PC : ouvre-le et connecte-toi, puis réessaie.", "Tailscale isn’t answering on this PC: open it and sign in, then try again.");
+                    : tailscale is { Installed: true }
+                        ? L("Tailscale ne répond pas sur ce PC : ouvre-le et connecte-toi, puis réessaie.", "Tailscale isn’t answering on this PC: open it and sign in, then try again.")
+                        : L("Il faut d’abord l’app Tailscale sur ce PC, gratuite (tailscale.com/download) : installe-la, connecte-toi, puis réessaie.", "This PC needs the Tailscale app first, free (tailscale.com/download): install it, sign in, then try again.");
         }
         catch (OperationCanceledException) when (_connectionLifetime.IsCancellationRequested) { GuestFunnelStatus.Text = ""; }
         catch (Exception ex) when (IsExpected(ex)) { GuestFunnelStatus.Text = ServerError(ex); }
@@ -236,6 +243,9 @@ public partial class MainWindow
         // Funnel's address, still to set, is on « Loin de chez toi » (ogsas, 2026-11-20): the page that opens to the Internet.
         if (GuestFunnelPanel.Visibility == Visibility.Visible || GuestAddressPanel.Visibility == Visibility.Visible) SelectSettingsTab("away");
         else { GuestRow.BringIntoView(); return; }
+        // Tailscale is still to install on this PC: the page says so on top, the row comes after.
+        await ReadTailscaleAppAsync();
+        if (TailscaleAppMissing || SettingsOverlay.Visibility != Visibility.Visible) return;
         _ = Dispatcher.BeginInvoke(() => { AwayFunnelRow.IsExpanded = true; AwayFunnelRow.BringIntoView(); if (GuestFunnelPanel.Visibility == Visibility.Visible) GuestFunnelButton.Focus(); else GuestAddressBox.Focus(); }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 

@@ -64,7 +64,14 @@ public partial class MainWindow
     /// <summary>This PC reaches Jellyfin from anywhere by itself: built-in Tailscale signed in, or the Tailscale app here.</summary>
     private bool YouReachAway => (_tailnet?.Reaches ?? _settings.Tailnet) || _tailscaleAppHere;
 
-    private AwayState AwayNow => AwayFromHome.For(_awayHome, _awayKnown, YouReachAway);
+    /// <summary>
+    /// Jellyfin on this PC, its Tailscale app not connected (or not there): nothing reaches it from elsewhere until it is.
+    /// The first thing « Loin de chez toi » asks for, before the home's links.
+    /// </summary>
+    private bool TailscaleAppMissing => JellyfinHere && _tailscaleAppRead && !_tailscaleAppHere;
+    private bool _awayStartInstalls, _awayWatched;
+
+    private AwayState AwayNow => AwayFromHome.For(_awayHome, _awayKnown, YouReachAway, TailscaleAppMissing);
 
     /// <summary>Where away from home stands, told on its page, and beside its name in the list.</summary>
     private void ShowAway()
@@ -72,9 +79,17 @@ public partial class MainWindow
         var away = AwayNow;
         var dot = away.Level switch { AwayLevel.Ready => "Success", AwayLevel.Attention or AwayLevel.Off => "Warning", _ => null };
         // Nothing set up yet by the person who can: what it brings and one button, instead of a line of state.
-        var start = away.Level == AwayLevel.Off && _awayHome is { Connected: false } && _familyGuide == 0;
-        if (start && AwayStart.Child is null)
+        var installs = TailscaleAppMissing;
+        var start = away.Level == AwayLevel.Off && (installs || _awayHome is { Connected: false }) && _familyGuide == 0;
+        if (start && installs && (AwayStart.Child is null || !_awayStartInstalls))
+        {
+            AwayStart.Child = SettingEmpty("globe", AwayFromHome.InstallTitle, AwayFromHome.InstallText, AwayFromHome.Install, () => OpenWebPage(TailscaleNode.Download));
+            // Back from installing it, the page goes on by itself.
+            if (!_awayWatched) { _awayWatched = true; Activated += (_, _) => { if (TailscaleAppMissing && AwaySettings.IsVisible) _ = ReadTailscaleAppAsync(); }; }
+        }
+        else if (start && !installs && (AwayStart.Child is null || _awayStartInstalls))
             AwayStart.Child = SettingEmpty("globe", L("Regarder quand tu n’es pas chez toi", "Watch when you’re not at home"), L("Mira te guide, une seule fois. Il faut un compte Tailscale gratuit.", "Mira guides you, once. You need a free Tailscale account."), HomeGuide.SetUp, () => FamilyGuideGo(1));
+        if (start) _awayStartInstalls = installs;
         AwayStart.Visibility = start ? Visibility.Visible : Visibility.Collapsed;
         AwaySummary.Visibility = away.Level == AwayLevel.Unknown || start ? Visibility.Collapsed : Visibility.Visible;
         AwaySummary.Title = away.Title; AwaySummary.About = away.Text;

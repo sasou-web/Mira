@@ -151,6 +151,8 @@ internal static class ConnectionTests
             await Refused("http://nas:8096", Serve(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("<html>Jellyfin Server is loading</html>", System.Text.Encoding.UTF8, "text/html") }), "pas un serveur Jellyfin");
             // A Jellyfin whose setup wizard was never finished: no account exists, the sign-in would only say « wrong password ».
             await Refused("http://nas:8096", Serve(_ => JsonResponse(new { ServerName = "Salon", Version = "12.4.0", ProductName = "Jellyfin Server", Id = "server-1", StartupWizardCompleted = false })), "pas encore configuré");
+            // On this Windows PC, Mira's own « Installer Jellyfin » finishes it: said before the page in a browser.
+            Assert(ServerAddress.NotSetUp("http://localhost:8096/", here: true) is var here && here.Contains("« Installer Jellyfin »") && here.Contains("http://localhost:8096/web") && !ServerAddress.NotSetUp("http://nas:8096/", here: false).Contains("Installer Jellyfin"), "Jellyfin installed here, not set up: " + ServerAddress.NotSetUp("http://localhost:8096/", here: true));
             Assert((await ServerAddress.DiscoverAsync("http://nas:8096", Serve(_ => JsonResponse(new { ServerName = "Salon", Version = "12.4.0", ProductName = "Jellyfin Server", Id = "server-1", StartupWizardCompleted = true })))).Configured, "A set up Jellyfin read as not set up");
             await Refused("https://nas", Serve(_ => throw new HttpRequestException("TLS", new System.Security.Authentication.AuthenticationException())), "certificat");
             await Refused("nas", Serve(_ => throw new HttpRequestException("refusé")), "Aucun serveur Jellyfin");

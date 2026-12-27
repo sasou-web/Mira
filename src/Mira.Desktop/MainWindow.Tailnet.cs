@@ -17,7 +17,7 @@ public partial class MainWindow
 {
     private BuiltInTailnet? _tailnet;
     /// <summary>The Tailscale app connected on this PC: it reaches the tailnet itself, the node has nothing to add.</summary>
-    private bool _tailscaleAppHere;
+    private bool _tailscaleAppHere, _tailscaleAppRead;
 
     /// <summary>This Mira carries the node (Mira.Desktop.csproj): otherwise nothing of it shows.</summary>
     private static bool TailnetBuilt => TailnetExecutable.Expected is not null;
@@ -171,7 +171,8 @@ public partial class MainWindow
     /// </summary>
     private void RenderTailnetRow()
     {
-        TailnetRow.Visibility = TailnetOffered ? Visibility.Visible : Visibility.Collapsed;
+        // On Jellyfin's PC, built-in Tailscale brings nothing: its app does (AwayStart says so), and this row would send the wrong way.
+        TailnetRow.Visibility = TailnetOffered && !(TailscaleAppMissing && !_settings.Tailnet && _tailnet?.SigningIn != true) ? Visibility.Visible : Visibility.Collapsed;
         if (!TailnetOffered) return;
         var tailnet = _tailnet; var helper = tailnet?.Helper ?? TailnetHelper.Off; var state = tailnet?.State;
         var signedIn = _settings.Tailnet; var signingIn = tailnet?.SigningIn == true; var page = tailnet?.Page;
@@ -277,7 +278,8 @@ public partial class MainWindow
     private async Task ReadTailscaleAppAsync()
     {
         if (!TailnetOffered) return;
-        _tailscaleAppHere = await Task.Run(() => LocalNetwork.ThisPcOnTailnet() is not null);
+        if (_client is { } client) await JellyfinOnThisPcAsync(client);
+        _tailscaleAppHere = await Task.Run(() => LocalNetwork.ThisPcOnTailnet() is not null); _tailscaleAppRead = true;
         RenderTailnet();
     }
 

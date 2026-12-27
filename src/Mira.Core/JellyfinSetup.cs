@@ -16,9 +16,9 @@ namespace Mira.Core;
 public sealed record JellyfinServerPackage(string Version, Uri Url, string Sha256)
 {
     public const long MaximumSize = 600L << 20;
-    public static readonly JellyfinServerPackage Current = new("12.1",
-        new("https://repo.jellyfin.org/files/server/windows/stable/v12.1/amd64/jellyfin_12.1_windows-x64.exe"),
-        "28E11B817B3410C860733591FBB88B9248B8D0B31CF2793B65CE0588CFFE3DA3");
+    public static readonly JellyfinServerPackage Current = new("12.4",
+        new("https://repo.jellyfin.org/files/server/windows/stable/v12.4/amd64/jellyfin_12.4_windows-x64.exe"),
+        "52085AD1156450146FFDBDA16C783683218BFCF9A6FA70B8232C7B6A36B4A9C6");
     public string FileName => Path.GetFileName(Url.AbsolutePath);
 }
 

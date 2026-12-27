@@ -17,6 +17,14 @@ La [dernière version](https://github.com/sasou-web/Mira/releases/latest) propos
 
 Le runtime .NET est inclus : il n’y a rien d’autre à installer.
 
+## Si Edge retient le téléchargement
+
+Microsoft Edge peut retenir le fichier : « Mira-…-setup.exe n’est pas couramment téléchargé ». Là aussi, c’est la signature qui manque, pas un problème dans le fichier. Chrome et Firefox ne demandent rien.
+
+1. Dans la liste **Téléchargements** d’Edge, passe la souris sur le fichier, puis choisis **…** → **Conserver**.
+2. Dans la fenêtre qui s’ouvre, ouvre la flèche à côté de **Supprimer** (**Afficher plus** dans certaines versions) et choisis **Conserver quand même**.
+3. De retour dans la liste : **Ouvrir un fichier**.
+
 ## Passer SmartScreen
 
 Les fichiers Windows de Mira ne sont pas encore signés : Windows SmartScreen peut dire « Windows a protégé votre ordinateur ». Clique sur **Informations complémentaires**, puis **Exécuter quand même**. Tu peux d’abord vérifier que ton fichier est bien celui publié : chaque fichier a son `.sha256` à côté de lui dans la version.
@@ -42,7 +50,7 @@ Tu as alors deux choix :
 
 1. Ouvre Mira. La première fois, un écran de bienvenue explique ce que font Jellyfin et Mira.
 2. Mira cherche Jellyfin sur ce PC, sur le réseau de la maison et sur tes appareils Tailscale, et remplit l’adresse trouvée. Entre ton nom d’utilisateur et ton mot de passe Jellyfin, puis **Se connecter**. Plus de détails dans [Se connecter à Jellyfin](sign-in.md).
-3. Pas encore de Jellyfin ? Choisis **Pas encore de serveur : Mira installe Jellyfin sur ce PC**. Voir [Préparer Jellyfin](jellyfin.md).
+3. Pas encore de Jellyfin ? Choisis **Installer Jellyfin**. Voir [Préparer Jellyfin](jellyfin.md).
 
 ## Le moteur vidéo
 

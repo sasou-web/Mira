@@ -166,6 +166,8 @@ public partial class MainWindow
     // The guide, from the ? of the rail, F1, an empty library, or once after the first connection.
     /// <summary>The ? of the rail and F1: the guide, or, already shown, back to its top without drawing it again.</summary>
     private void Guide_Click(object sender, RoutedEventArgs e) { if (!Shown(GuideOverlay)) OpenGuide(); else if (_guideTopic == "start" && GuideSearchBox.Text.Length == 0) SmoothScroll.ToTop(GuideScroll); else SelectGuideTopic("start"); }
+    /// <summary>« Où mettre mes vidéos ? » of an empty page: the folders, not the list of subjects.</summary>
+    private void EmptyGuide_Click(object sender, RoutedEventArgs e) => OpenGuide(topic: "videos");
     private async void CloseGuide_Click(object sender, RoutedEventArgs e) => await CloseGuideAsync();
     private async Task CloseGuideAsync() { await HideSheetAsync(GuideOverlay, GuideSheet); ForgetBackdrop(); UpdateNavigation(); UpdateHeroClock(); GiveFocusBack(ref _guideOrigin); }
     /// <summary>Once, right after the first connection or the Jellyfin setup, with what is relevant at that moment.</summary>
@@ -202,6 +204,7 @@ public partial class MainWindow
             GuideShortcuts.Children.Add(row);
         }
     }
+    /// <param name="intro">Said on top of the page it opens on, for this time.</param>
     /// <param name="topic">The subject to open on (« Mira sur ton iPhone » from the notice about the firewall), else « Bien démarrer ».</param>
     private async void OpenGuide(string? intro = null, string? topic = null)
     {
@@ -211,13 +214,14 @@ public partial class MainWindow
         if (Shown(SettingsOverlay)) { AutoSaveSettings(); _guideOrigin = _settingsOrigin; _settingsOrigin = null; } else RememberFocus(ref _guideOrigin, GuideOverlay);
         // A title's page or Téléchargements stays under the window, as it was.
         ClosePreview();
-        _guideIntro = intro ?? L("L’essentiel pour bien démarrer.", "The essentials to get you started.");
+        _guideIntro = topic is null && intro is not null ? intro : L("L’essentiel pour bien démarrer.", "The essentials to get you started.");
         GuideTorLinkNav.Visibility = _torlinkEnabled ? Visibility.Visible : Visibility.Collapsed;
         GuideVersion.Text = VersionLine;
         DrawGuideNavigation(); DrawGuideShortcuts(); DrawGuideSettings(); DrawGuideTopics();
         DescribeServerForGuide();
         GuideSearchBox.Clear();
         SelectGuideTopic(topic ?? "start", animate: false);
+        if (topic is not null && intro is not null) GuideDescription.Text = intro;
         ShowSheet(GuideOverlay);
         UpdateNavigation(); UpdateHeroClock();
         _ = Dispatcher.BeginInvoke(() => GuideNavigation.Children.OfType<Button>().FirstOrDefault(x => x.Tag?.ToString() == _guideTopic)?.Focus(), DispatcherPriority.Input);
@@ -488,7 +492,7 @@ public partial class MainWindow
             : ready ? PhoneSetup.Everywhere(facts) is not null
                 ? L("Cette adresse marche chez toi et ailleurs, avec Tailscale intégré à Mira ou l’app Tailscale sur ton iPhone.", "This address works at home and away, with Mira’s built-in Tailscale or the Tailscale app on your iPhone.")
                 // A firewall step left to the person (a public network, « block all »…) keeps the phone out at home.
-                : FirewallDone(steps) ? L("Cette adresse marche sur le Wi-Fi de la maison.", "This address works on your home Wi-Fi.") : L("Chez toi, ton téléphone trouvera Jellyfin une fois l’étape du pare-feu faite.", "At home, your phone will find Jellyfin once the firewall step is done.") : "");
+                : FirewallDone(steps) ? L("Cette adresse marche sur le Wi-Fi de la maison.", "This address works on your home Wi-Fi.") : L($"Chez toi, ton téléphone trouvera Jellyfin une fois l’étape {FirewallStep(steps)} faite.", $"At home, your phone will find Jellyfin once step {FirewallStep(steps)} is done.") : "");
         PhoneAddress.Text = PhoneSetup.Address(facts);
         var link = ready ? PhoneLink.Link(PhoneSetup.Address(facts), facts.Local ? facts.Home : null) : null;
         PhoneQr.Visibility = link is null ? Visibility.Collapsed : Visibility.Visible;
@@ -510,6 +514,8 @@ public partial class MainWindow
         var geometry = Geometry.Parse(path); geometry.Freeze();
         PhoneQrCode.Data = geometry;
     }
+    /// <summary>The number the firewall's step carries on screen: it is called by what is left to do in it (« Ton réseau est compté comme public »), never « the firewall step ».</summary>
+    private static int FirewallStep(IReadOnlyList<PhoneSetup.Step> steps) => steps.TakeWhile(x => x.Key != "firewall").Count() + 1;
     private static bool FirewallDone(IReadOnlyList<PhoneSetup.Step> steps) => steps.All(x => x.Key != "firewall" || x.Mark == PhoneSetup.Mark.Done);
     private void ShowPhoneStatus(string text, bool problem = false)
     {
@@ -540,7 +546,7 @@ public partial class MainWindow
             var button = new Button { Content = action, Style = (Style)FindResource("Quiet"), Padding = new Thickness(12, 5, 12, 5), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12, 0, 0, 0) };
             button.Click += async (_, _) =>
             {
-                if (step.Key == "tailscale") OpenWebPage(action == TailscaleNode.OpenMachines ? TailscaleNode.Machines : "https://tailscale.com/download/windows");
+                if (step.Key == "tailscale") OpenWebPage(action == TailscaleNode.OpenMachines ? TailscaleNode.Machines : TailscaleNode.Download);
                 else if (step.Key == "web" && action == LocalJellyfin.Start && _client is { } client) { button.IsEnabled = false; await StartJellyfinAsync(client); }
                 else if (step.Key == "web" && action == LocalJellyfin.OpenLog) { OpenJellyfinLog(); _ = DescribePhoneAsync(); }
                 else if (step.Key == "keyexpiry") OpenWebPage(TailscaleNode.Machines);
@@ -588,7 +594,7 @@ public partial class MainWindow
                 {
                     case AutostartResult.Refused: problems.Add(L("Windows n’a pas reçu l’autorisation : le pare-feu n’a pas changé.", "Windows didn’t get permission: the firewall hasn’t changed.")); break;
                     case AutostartResult.Failed: problems.Add(L("Le pare-feu ou le démarrage de Jellyfin n’a pas pu être réglé. Réessaie.", "The firewall or Jellyfin’s startup couldn’t be set up. Try again.")); break;
-                    case AutostartResult.KeptPublic: kept = true; problems.Add(L("Windows garde ton réseau en public : l’étape du pare-feu dit où le passer en privé.", "Windows keeps your network public: the firewall step says where to make it private.")); break;
+                    case AutostartResult.KeptPublic: kept = true; problems.Add(L($"Windows garde ton réseau en public : l’étape {FirewallStep(steps)} dit où le passer en privé.", $"Windows keeps your network public: step {FirewallStep(steps)} says where to make it private.")); break;
                 }
             }
             if (PhoneSetup.Is(steps, "tailscale", PhoneSetup.Mark.ToDo))

@@ -95,8 +95,8 @@ public sealed class PartyController : ControllerBase
         var note = reach switch
         {
             "internet" => "Ce lien ouvre ta party depuis Internet, pour tout le monde.",
-            "tailnet" => "Ce lien ne marche que pour ceux qui ont Tailscale sur ton réseau : ouvre Tailscale Funnel sur le PC de Jellyfin (Mira pour Windows le fait) pour qu’il marche partout.",
-            _ => "Ce lien ne marche qu’à la maison : ouvre Tailscale Funnel sur le PC de Jellyfin (Mira pour Windows le fait) pour qu’il marche partout.",
+            "tailnet" => "Ce lien ne marche que pour ceux qui sont sur ton réseau Tailscale. Pour qu’il marche partout : Réglages → Loin de chez toi → Invités d’une party, dans Mira sur le PC de Jellyfin.",
+            _ => "Ce lien ne marche qu’à la maison. Pour qu’il marche partout : Réglages → Loin de chez toi → Invités d’une party, dans Mira sur le PC de Jellyfin.",
         };
         return Answer(new
         {

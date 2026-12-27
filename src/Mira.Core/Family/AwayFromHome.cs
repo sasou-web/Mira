@@ -24,6 +24,13 @@ public sealed record AwayState(AwayLevel Level, string Word, string Title, strin
 /// </summary>
 public static class AwayFromHome
 {
+    // Jellyfin's own computer, without the Tailscale app: what to do first (seen by a newcomer, 2026-12-27: « Sign in to
+    // built-in Tailscale below » led nowhere there).
+    public static string InstallTitle => L("D’abord, Tailscale sur cet ordinateur", "First, Tailscale on this computer");
+    public static string InstallText => L("Jellyfin est ici : installe l’app Tailscale, gratuite, et connecte-toi. C’est par elle que tes appareils et les tiens le trouvent de partout.",
+        "Jellyfin is here: install the Tailscale app, free, and sign in. It’s how your devices and your people find it from anywhere.");
+    public static string Install => L("Installer Tailscale", "Install Tailscale");
+
     /// <summary>The state in a few words, for a tile.</summary>
     public static string Short(AwayLevel level) => level switch
     {
@@ -35,8 +42,13 @@ public static class AwayFromHome
     /// <param name="home">The home's Tailscale as its extension says it; null when this account doesn't administer a home.</param>
     /// <param name="homeKnown">False while the home is being read, or could not be.</param>
     /// <param name="youReach">This device reaches Jellyfin from anywhere by itself (built-in Tailscale signed in, or the Tailscale app here).</param>
-    public static AwayState For(HomeTailnetState? home, bool homeKnown, bool youReach)
+    /// <param name="appMissing">
+    /// Jellyfin runs on this computer, where the Tailscale app isn't connected: the first thing to do, before the home's
+    /// links and whatever built-in Tailscale says (it reaches a Jellyfin elsewhere, it lets nobody reach this one).
+    /// </param>
+    public static AwayState For(HomeTailnetState? home, bool homeKnown, bool youReach, bool appMissing = false)
     {
+        if (appMissing && home is not { Connected: true }) return new(AwayLevel.Off, L("À régler", "Set up"), InstallTitle, InstallText);
         if (home is not null)
         {
             if (!home.Connected)

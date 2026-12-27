@@ -59,8 +59,8 @@ internal static class RelayText
         ["Un administrateur de ce Jellyfin doit d’abord ouvrir Regarder ensemble dans Mira une fois."] = "An administrator of this Jellyfin must first open Watch together in Mira once.",
         ["Un invité ne peut pas inviter."] = "A guest can’t invite others.",
         ["Ce lien ouvre ta party depuis Internet, pour tout le monde."] = "This link opens your party from the Internet, for everyone.",
-        ["Ce lien ne marche que pour ceux qui ont Tailscale sur ton réseau : ouvre Tailscale Funnel sur le PC de Jellyfin (Mira pour Windows le fait) pour qu’il marche partout."] = "This link only works for people on your Tailscale network: open Tailscale Funnel on the Jellyfin PC (Mira for Windows does it) so it works everywhere.",
-        ["Ce lien ne marche qu’à la maison : ouvre Tailscale Funnel sur le PC de Jellyfin (Mira pour Windows le fait) pour qu’il marche partout."] = "This link only works at home: open Tailscale Funnel on the Jellyfin PC (Mira for Windows does it) so it works everywhere.",
+        ["Ce lien ne marche que pour ceux qui sont sur ton réseau Tailscale. Pour qu’il marche partout : Réglages → Loin de chez toi → Invités d’une party, dans Mira sur le PC de Jellyfin."] = "This link only works for people on your Tailscale network. To make it work everywhere: Settings → Away from home → Party guests, in Mira on Jellyfin’s PC.",
+        ["Ce lien ne marche qu’à la maison. Pour qu’il marche partout : Réglages → Loin de chez toi → Invités d’une party, dans Mira sur le PC de Jellyfin."] = "This link only works at home. To make it work everywhere: Settings → Away from home → Party guests, in Mira on Jellyfin’s PC.",
         // « Le foyer » (HomeController).
         ["Ce Jellyfin n’a pas de foyer."] = "This Jellyfin has no home.",
         ["Trop d’essais : attends quelques minutes."] = "Too many tries: wait a few minutes.",
