@@ -51,6 +51,8 @@ internal static class MagnetLinkTests
             Assert(MagnetLinks.FilesOf(LinkOption.Film, contents, None(), None())!.SequenceEqual([0, 1, 2]), "The sample stays out");
             Assert(MagnetLinks.Options(contents, None()) is { Options: [LinkOption.Film], Suggested: LinkOption.Film }, "One proposal");
             Assert(MagnetLinks.Title(LinkOption.Film, contents, None()) == "Le film et ses 2 fichiers de sous-titres", MagnetLinks.Title(LinkOption.Film, contents, None()));
+            var single = MagnetLinks.Read("Millennium.Actress.2001.1080p.BluRay.x264", files[..2]);
+            Assert(MagnetLinks.Title(LinkOption.Film, single, None()) == "Le film et son fichier de sous-titres", MagnetLinks.Title(LinkOption.Film, single, None()));
             var nothing = MagnetLinks.Read("notes", Files(("notes/readme.txt", 10)));
             Assert(!nothing.Episodic && nothing.Films.Count == 0, "No video");
             Assert(MagnetLinks.Nothing(LinkOption.Film, nothing, None(), None()) && !MagnetLinks.Nothing(LinkOption.Film, contents, None(), None()) && !MagnetLinks.Nothing(LinkOption.Film, null, None(), None()), "« Download » only with something to take");

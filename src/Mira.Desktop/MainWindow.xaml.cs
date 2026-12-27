@@ -302,7 +302,7 @@ public partial class MainWindow : Window
         await DisconnectServicesAsync();
         _demo = true; LoginOverlay.Visibility = Visibility.Collapsed; DemoBadge.Visibility = Visibility.Visible;
         AccountLine.Title = L("Mode démonstration", "Demo mode"); SyncLabel.Text = L("○  Données fictives · rien n’est envoyé", "○  Made-up data · nothing is sent");
-        AvatarLetter.Text = "M"; SetPhoto(null);
+        AvatarLetter.Text = PhotoLetter.Text = "M"; SetPhoto(null);
         LibrariesPanel.Children.Clear(); _librariesShown = null; AddLibraryButton(L("Films & séries", "Movies & shows"), null);
         _catalog.View = "home"; _catalog.ParentId = null; SearchBox.Text = "";
         PopulateFilters(new CatalogFilters { Genres = DemoLibrary.Items().SelectMany(x => x.Genres).Distinct().ToArray(), Years = DemoLibrary.Items().Select(x => x.ProductionYear ?? 0).Where(x => x > 0).Distinct().ToArray() });

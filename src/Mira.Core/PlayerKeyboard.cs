@@ -99,7 +99,7 @@ public static class PlayerKeyboard
             "F11" when !mac => L("Plein écran", "Full screen"),
             "F" => L("Plein écran", "Full screen"),
             "D0" => L("Début", "Start"),
-            ['D', var digit and >= '1' and <= '9'] => $"{(digit - '0') * 10} %",
+            ['D', var digit and >= '1' and <= '9'] => Lang.Percent((digit - '0') * 10),
             "E" => L("Épisodes", "Episodes"),
             "I" => L("Mini-lecteur", "Mini player"),
             "P" => L("Précédent", "Previous"),

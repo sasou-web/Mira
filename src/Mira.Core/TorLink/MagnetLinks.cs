@@ -255,6 +255,7 @@ public static class MagnetLinks
         LinkOption.Everything => L("Tout le lien", "Everything in the link"),
         LinkOption.Choose => L("Choisir les épisodes…", "Choose the episodes…"),
         _ => contents.FilmCount > 1 ? Lang.Count(contents.FilmCount, "film", "films", "film", "films")
+            : contents.FilmSubtitles == 1 ? L("Le film et son fichier de sous-titres", "The film and its subtitle file")
             : contents.FilmSubtitles > 0 ? L($"Le film et ses {Lang.Count(contents.FilmSubtitles, "fichier de sous-titres", "fichiers de sous-titres", "subtitle file", "subtitle files")}", $"The film and its {Lang.Count(contents.FilmSubtitles, "fichier de sous-titres", "fichiers de sous-titres", "subtitle file", "subtitle files")}")
             : L("Le film", "The film"),
     };

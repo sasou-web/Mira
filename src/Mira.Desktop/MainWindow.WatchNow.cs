@@ -607,7 +607,7 @@ public partial class MainWindow
         else if (state is { Source: > 1 }) steps.Children.Add(Step("retry", WatchNow.TryingNext, WatchNow.SourceOf(state.Source, state.Sources)));
         else steps.Children.Add(Step(live.Found is null ? "pending" : "active", state is null ? L("Connexion…", "Connecting…") : WatchNow.Words(state).Title, ""));
         // 3 · the start.
-        steps.Children.Add(Step(connected ? "loading" : "pending", WatchNow.LoadingStart, connected ? $"{state!.Percent} %" : ""));
+        steps.Children.Add(Step(connected ? "loading" : "pending", WatchNow.LoadingStart, connected ? Lang.Percent(state!.Percent) : ""));
         if (connected)
         {
             var bar = new Grid { Height = 4, Margin = new Thickness(36, 10, 0, 0) };

@@ -78,7 +78,7 @@ public partial class MainWindow
             VolumeSlider.Value = 0; Mute_Click(this, new());
             Require(!_mpv.Flag("mute") && Math.Abs(VolumeSlider.Value - 20) < .1, "unmuting zero volume restores the last audible level");
             VolumeSlider.Value = 150;
-            Require(Math.Abs(_mpv.Level - 150) < .1 && Math.Abs(_mpv.Number("volume") - 100) < .1 && (_mpv.Get("af") ?? "").Contains(Mira.Core.VolumeBoost.Label) && VolumeText.Text == "150 %",
+            Require(Math.Abs(_mpv.Level - 150) < .1 && Math.Abs(_mpv.Number("volume") - 100) < .1 && (_mpv.Get("af") ?? "").Contains(Mira.Core.VolumeBoost.Label) && VolumeText.Text == Mira.Core.Lang.Percent(150),
                 "above 100 %, mpv stays at 100 and the boost filter adds the rest");
             // « Son de nuit »: its compressor at the head of the chain, before the boost, at once; gone again without touching the boost.
             var nightBefore = _settings.NightSound;
