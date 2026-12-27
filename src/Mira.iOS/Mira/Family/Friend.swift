@@ -48,14 +48,14 @@ final class FriendInvite {
     func start() {
         if let saved = FriendStore.load() {
             wait(saved)
-            Task { _ = await node?.start(key: nil) }
+            Task { _ = await node?.start(key: nil, for: saved.server) }
             return
         }
         guard let session = app?.session, isFriendSession(session) else { return }
         node?.route(session.serverName)
         Task {
             // Signed out without a key: the friend took this iPhone off their network.
-            if await node?.start(key: nil) == "needs-login" { app?.together.notice = FriendText.removed }
+            if await node?.start(key: nil, for: session.server) == "needs-login" { app?.together.notice = FriendText.removed }
         }
     }
 
@@ -85,20 +85,28 @@ final class FriendInvite {
     /// `switching`: leaving another friend's server for this one was agreed to (« Switch servers? »).
     func begin(switching: Bool = false) async {
         guard busy == nil, let link, let node, let app else { return }
-        // Already a friend of another server: its node leaves for this one (the key would not move it).
+        // Already a friend of another server: its session ends, then the node leaves for this one (the key would not move it).
         if let session = app.session, isFriendSession(session), !WayPlan.same(session.server, link.address) {
             // Asked first, as on Windows and Mac: coming back takes a new invite (audit of 2026-12-22, I-6).
             guard switching else {
                 asksSwitch = true
                 return
             }
-            await node.leave()
+            // The node leaves by itself once that Jellyfin is told; the start below waits for it.
             app.signOut()
+        }
+        // Another friend's invite, used and never answered: its wait ends with its network, left for this one.
+        if let old = waiting, !WayPlan.same(old.server, link.address) {
+            polling?.cancel()
+            polling = nil
+            paused = false
+            waiting = nil
+            FriendStore.delete()
         }
         said = nil
         busy = FriendText.reaching
         defer { busy = nil }
-        if let code = await node.start(key: link.key) {
+        if let code = await node.start(key: link.key, for: link.address) {
             // A spent key: the invite was used, or it ended.
             if code == "needs-login" || code == "expired" {
                 self.link = nil
@@ -225,10 +233,17 @@ final class FriendInvite {
         stage = .none
     }
 
-    /// The friend's session signed out here: the node stops carrying it (its state stays; the friend can remove it).
-    func signedOut() {
+    /// The friend's session signed out here: once their Jellyfin is told (`told`, through this node), this iPhone leaves
+    /// their network too, or Tailscale would ignore the next friend's key. A wait goes on through the node.
+    func signedOut(after told: Task<Void, Never>) {
+        if waiting == nil { node?.leaves(after: told) } else { sessionOver() }
+    }
+
+    /// The friend's session ended by itself: the node stops carrying it, its state stays (`HomeNode.start` leaves that
+    /// network when another server's invite comes).
+    func sessionOver() {
         node?.route(nil)
-        Task { await node?.stop() }
+        if waiting == nil { node?.stops() }
     }
 
     // MARK: Mira on and off the screen

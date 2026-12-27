@@ -68,8 +68,9 @@ struct TimelineTests {
         let url = try #require(Bundle(for: Bundled.self).url(forResource: "chapters", withExtension: "json"))
         let fixture = try #require(try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)).object)
         guard case let .array(titles)? = fixture["titles"], case let .array(positions)? = fixture["positions"],
-              case let .array(episodes)? = fixture["episodes"] else { Issue.record("fixture"); return }
-        for row in titles {
+              case let .array(stories)? = fixture["stories"], case let .array(episodes)? = fixture["episodes"] else { Issue.record("fixture"); return }
+        #expect(!stories.isEmpty)
+        for row in titles + stories {
             guard case let .array(x) = row, x.count == 2 else { continue }
             #expect(Timeline.chapterKind(x[0].string) == x[1].string, "« \(x[0].string ?? "null") »")
         }

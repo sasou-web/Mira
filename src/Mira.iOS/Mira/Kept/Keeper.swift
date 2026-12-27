@@ -186,12 +186,10 @@ final class Keeper {
     /// Keeps films and episodes, after those asked before.
     func keep(_ items: [Item]) {
         guard let account, app?.party.guest == nil else { return }
-        var at = Date()
         for item in items where item.isEpisode || item.type == "Movie" {
             guard !copies.contains(where: { $0.id == item.id }) else { continue }
-            let copy = KeptCopy(item: item, added: at)
             // The order they were asked in, a season's episodes too.
-            at = at.addingTimeInterval(0.001)
+            let copy = KeptCopy(item: item, added: KeptRules.added(after: copies, now: .now))
             do { try KeptStore.save(copy, account: account) } catch { continue }
             copies.insert(copy, at: 0)
         }

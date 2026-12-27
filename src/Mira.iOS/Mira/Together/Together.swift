@@ -178,7 +178,7 @@ final class Together {
                 notice = String(localized: "This group no longer exists: ask the person who invited you for a new link.")
                 return
             }
-            if attempt == 0 { notice = String(localized: "Waiting for \(host) to open their group…") }
+            if attempt == 0 { notice = Elision.mend(String(localized: "Waiting for \(host) to open their group…"), host) }
             try? await Task.sleep(for: .seconds(4))
         }
         if asked == partyAsked, let host = link.host { notice = String(localized: "\(host) hasn’t opened their group yet: open the link again once they have.") }
@@ -236,7 +236,7 @@ final class Together {
                 do { try await join(found.groupId) } catch { notice = Messages.text(error) }
                 return
             }
-            if attempt == 0 { notice = String(localized: "Waiting for \(host) to open their group…") }
+            if attempt == 0 { notice = Elision.mend(String(localized: "Waiting for \(host) to open their group…"), host) }
             try? await Task.sleep(for: .seconds(4))
         }
         if asked == partyAsked { notice = String(localized: "\(host) hasn’t opened their group yet: open the link again once they have.") }

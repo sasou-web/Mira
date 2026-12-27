@@ -110,13 +110,13 @@ enum EpisodeShelf {
     static func when(_ run: [Item], today: Day, french: Bool = EpisodeShelf.french) -> String {
         run.count == 1
             ? EpisodeCalendar.dayText(day(run[0]), today: today, french: french)
-            : span(run, today: today, before: french ? "du " : "", between: french ? " au " : " – ", french: french)
+            : span(run, today: today, french: french)
     }
 
-    /// « sorti mardi 20 octobre », « sortis du 8 janv. au 25 juin 2026 ».
+    /// « sorti mardi 20 octobre », « sortis du 8 janv. au 25 juin 2026 », « sortis le 27 mai 2022 » (a season out at once).
     static func aired(_ run: [Item], today: Day, french: Bool = EpisodeShelf.french) -> String {
         if run.count == 1 { return (french ? "sorti " : "aired ") + EpisodeCalendar.dayText(day(run[0]), today: today, french: french) }
-        return (french ? "sortis du " : "aired ") + span(run, today: today, before: "", between: french ? " au " : " – ", french: french)
+        return (french ? "sortis " : "aired ") + span(run, today: today, french: french)
     }
 
     /// The title of a hollow row: the name TheTVDB gave, else « Épisode 6 ».
@@ -199,12 +199,12 @@ enum EpisodeShelf {
     }
 
     // From the first day to the last, the year said once when both share it: « 8 janv. au 25 juin 2026 ».
-    private static func span(_ run: [Item], today: Day, before: String, between: String, french: Bool) -> String {
+    private static func span(_ run: [Item], today: Day, french: Bool) -> String {
         var (first, last) = (day(run[0]), day(run[run.count - 1]))
         if first > last { swap(&first, &last) }
-        if first == last { return before + shortDay(first, today: today, french: french) }
+        if first == last { return (french ? "le " : "") + shortDay(first, today: today, french: french) }
         let apart = first.year != last.year
-        return before + short(first, year: apart, french: french) + between + short(last, year: apart || last.year != today.year, french: french)
+        return (french ? "du " : "") + short(first, year: apart, french: french) + (french ? " au " : " – ") + short(last, year: apart || last.year != today.year, french: french)
     }
 
     private static func day(_ episode: Item) -> Day { EpisodeCalendar.airDay(episode)! }

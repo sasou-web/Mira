@@ -13,6 +13,8 @@ struct HomeNodeTests {
     private final class Node {
         var starts = 0, checks = 0, logouts = 0, stops = 0
         var running = false
+        /// How long its stop takes.
+        var stopTakes: Duration = .zero
 
         var status: TailnetStatus { running ? TailnetStatus(state: "running", relay: "http://127.0.0.1:9/relay-secret-0123456789") : .off }
 
@@ -28,6 +30,7 @@ struct HomeNodeTests {
                 self.logouts += 1
             }, stop: {
                 self.stops += 1
+                if self.stopTakes > .zero { try? await Task.sleep(for: self.stopTakes) }
                 self.running = false
             })
         }
@@ -44,8 +47,8 @@ struct HomeNodeTests {
     }
 
     /// Waits, 5 s at most, until it is so.
-    private func until(_ so: () -> Bool) async -> Bool {
-        for _ in 0..<100 {
+    private func until(within seconds: Int = 5, _ so: () -> Bool) async -> Bool {
+        for _ in 0..<(seconds * 20) {
             if so() { return true }
             try? await Task.sleep(for: .milliseconds(50))
         }
@@ -126,8 +129,48 @@ struct HomeNodeTests {
         #expect(app.friend.asksSwitch && app.session?.server == first, "It left the first friend without a word")
         #expect(node.logouts == 0 && node.starts == starts)
         app.friend.asksSwitch = false
+        // The first friend's stop is not over when the second one's start is asked: it must not undo it.
+        node.stopTakes = .milliseconds(100)
         await app.friend.begin(switching: true)
         #expect(app.session == nil && node.logouts == 1 && node.starts == starts + 1)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(node.running && app.family.node.relay != nil, "The first friend's stop took the second one's node down")
+    }
+
+    @Test("D’un ami à l’autre : l’iPhone quitte le réseau du premier avant d’entrer dans celui du second (C4-2)")
+    func anotherFriend() async throws {
+        let node = Node()
+        FriendStore.delete()
+        HomeNode.forget()
+        let first = try #require(URL(string: "http://100.88.12.34:8096/")), second = try #require(URL(string: "http://100.88.56.78:8096/"))
+        func session() -> Session { Session(server: first, serverId: "", serverName: "Alex", userId: "sam", userName: "Sam", token: "token", deviceId: "mira-friend-0011") }
+        SessionStore.save(session())
+        let app = AppModel()
+        app.family.node.library = node.library
+        defer {
+            SessionStore.delete()
+            over(app)
+        }
+        try #require(app.session != nil, "The Keychain keeps no session")
+        #expect(await until { app.family.node.relay != nil })
+        // Signed out here: off Alex's network by itself, so that the next key is read.
+        app.signOut()
+        // Their Jellyfin is told first, and nothing answers there: its request takes its time.
+        #expect(await until(within: 30) { node.logouts == 1 && !node.running }, "Signed out, it stayed on the first friend's network")
+        app.friend.openLink(JoinLink(kind: .friend, address: second, key: "tskey-auth-second"))
+        await app.friend.begin()
+        #expect(node.logouts == 1 && node.running, "Nothing left to leave")
+        // The same invite pressed again: nothing to leave either, its key may be spent already.
+        await app.friend.begin()
+        #expect(node.logouts == 1)
+        // An invite used and never answered, its page closed, then another friend's.
+        FriendStore.save(FriendWait(server: second, wait: "wait-token"))
+        app.friend.start()
+        #expect(app.friend.stage == .waiting)
+        app.friend.close()
+        app.friend.openLink(JoinLink(kind: .friend, address: first, key: "tskey-auth-first"))
+        await app.friend.begin()
+        #expect(node.logouts == 2 && node.running && FriendStore.load() == nil, "Still on the network of the friend who never answered")
     }
 
     @Test("Le lien d’un autre foyer sur un iPhone déjà dans un foyer rejoint par un lien : il dit de quitter d’abord le premier (H-1)")

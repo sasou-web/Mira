@@ -20,6 +20,14 @@ struct Session: Codable, Sendable, Hashable {
 
     /// What the way to Jellyfin asks of a server found elsewhere (nil without the key).
     var wayProof: Way.Proof? { proofKey.map { Way.Proof(user: userId, key: $0) } }
+
+    /// The same session under the account's new name, when Jellyfin's administrator renamed it; nil while it is the same.
+    func renamed(_ account: AccountInfo) -> Session? {
+        guard account.id == userId, let name = account.name, !name.isEmpty, name != userName else { return nil }
+        var session = self
+        session.userName = name
+        return session
+    }
 }
 
 /// What the whole app shares: the session, kept in the Keychain (only on this iPhone, never in a backup), and this
@@ -184,7 +192,10 @@ final class AppModel {
     private func wayChanged(_ route: WayPlan.Route?, _ hint: WayPlan.Hint?) {
         // A way to Jellyfin again: the copies that wait go on, what was watched here is told.
         if route != nil, route != way { keeper.resume() }
-        if route != nil { learnProof() }
+        if route != nil {
+            learnProof()
+            learnName()
+        }
         if route != way { way = route }
         if hint != wayHint { wayHint = hint }
     }
@@ -232,9 +243,13 @@ final class AppModel {
 
     /// What is new in the series followed: at the start, and back after 15 minutes away.
     func lookForNewEpisodes(comingBack: Bool = false) async {
-        guard party.guest == nil, let client, let account = session?.userId else { return }
-        await newEpisodes.look(client, account: account, comingBack: comingBack)
+        guard let client, let account = newsAccount else { return }
+        await newEpisodes.look(client, account: account, comingBack: comingBack) { [weak self] in self?.newsAccount }
     }
+
+    /// Whose new episodes can be said now: nobody's behind « Who's watching? » (said there, they went by unseen and were
+    /// never said again) nor at a friend's party.
+    var newsAccount: String? { party.guest == nil && !family.shown ? session?.userId : nil }
 
     /// The account's choices compared with its Jellyfin: at the start, and back on the screen after a while.
     func syncChoices(lookAgain: Bool = false) {
@@ -328,7 +343,7 @@ final class AppModel {
         // Signed in: the same server's addresses are learnt; another server waits until this account signs out.
         if let found = await link.find(), found.id.lowercased().filter({ $0 != "-" }) == session.serverId.lowercased().filter({ $0 != "-" }) {
             await Way.shared.teach(link.addresses, id: session.serverId)
-            together.notice = String(localized: "Mira knows \(session.serverName)’s addresses now, at home and away.")
+            together.notice = Elision.mend(String(localized: "Mira knows \(session.serverName)’s addresses now, at home and away."), session.serverName)
         } else {
             together.notice = String(localized: "You’re signed in to \(session.serverName). To use another server, sign out in Settings first.")
         }
@@ -349,6 +364,24 @@ final class AppModel {
             self.session = current
             Way.select(current.server, id: current.serverId, proof: current.wayProof)
         }
+    }
+
+    /// Renamed on Jellyfin since it signed in here: its new name in Settings, and kept with the session. « Watch together »
+    /// looks for this account by its name among the group's, and took it for someone else under the old one. Asked once per
+    /// session and launch; Settings, which reads the account, learns it too.
+    @ObservationIgnored private var nameAsked: String?
+    private func learnName() {
+        guard party.guest == nil, let token = session?.token, nameAsked != token, let client = ownClient else { return }
+        nameAsked = token
+        Task { [weak self] in
+            if let me = try? await client.me() { self?.learned(me, token: token) } else if self?.nameAsked == token { self?.nameAsked = nil }
+        }
+    }
+
+    func learned(_ account: AccountInfo, token: String?) {
+        guard let session, session.token == token, let renamed = session.renamed(account) else { return }
+        SessionStore.save(renamed)
+        self.session = renamed
     }
 
     func signedIn(_ session: Session, typed: String?) {
@@ -609,12 +642,14 @@ final class AppModel {
         SessionStore.delete()
         let serverId = session?.serverId
         let homeSession = family.isHomeSession(session)
-        if friend.isFriendSession(session) { friend.signedOut() }
+        // Told to Jellyfin on the way taken, then the way forgotten with the server's other addresses, and a friend's network
+        // left: the node gone first, their Jellyfin kept this session open.
+        let told = Task { () -> Void in await client?.signOut() }
+        if friend.isFriendSession(session) { friend.signedOut(after: told) }
         session = nil
         if homeSession { family.sessionClosed(hall: hall) }
-        // Told to Jellyfin on the way taken, then the way forgotten with the server's other addresses.
         Task {
-            await client?.signOut()
+            await told.value
             if let serverId, !homeSession { await Way.shared.forget(serverId) }
             // Another profile opened while Jellyfin was told: its way stays (audit I1-11).
             if self.session == nil { self.followServer() }
@@ -670,7 +705,7 @@ final class AppModel {
         SessionStore.delete()
         let homeSession = family.isHomeSession(session)
         // A friend's Jellyfin: its node stops carrying the way, as at a sign-out (audit I1-10).
-        if friend.isFriendSession(session) { friend.signedOut() }
+        if friend.isFriendSession(session) { friend.sessionOver() }
         notice = String(localized: "Your session on Jellyfin has ended. Sign in again.")
         self.session = nil
         // A profile of the home: its session closed on the server (another device opened it, the administrator…): the hall.

@@ -52,6 +52,64 @@ struct ArrivingTests {
         }
     }
 
+    /// The cases of Core (WatchNowTests, ArrivingSeriesTests).
+    @Test("Quel épisode ? Ceux de ses fichiers, sinon de son nom")
+    func packs() throws {
+        func pack(_ name: String, _ files: [(season: Int?, episode: Int)] = [], _ status: String = "downloading", _ progress: Double = 5, checked: Int? = nil) throws -> RemoteLines.Download {
+            var fields: [String: Any] = ["id": "a", "name": name, "status": status, "progress": progress]
+            if !files.isEmpty { fields["episodes"] = files.map { file -> [String: Any] in file.season.map { ["season": $0, "episode": file.episode, "progress": 0] } ?? ["episode": file.episode, "progress": 0] } }
+            if let checked { fields["checked"] = checked }
+            return try JSON.decoder.decode(RemoteLines.Download.self, from: JSONSerialization.data(withJSONObject: fields))
+        }
+        func of(_ name: String, _ files: [(season: Int?, episode: Int)] = []) throws -> DownloadPlay { try #require(DownloadPlays.of(try pack(name, files))) }
+        func under(_ name: String, _ files: [(season: Int?, episode: Int)] = []) throws -> String { DownloadPlays.under(try pack(name, files), try of(name, files), french: false) }
+        // Its name says which: one is chosen, never the first alone.
+        let ranged = try of("Show.S01E01-E08.1080p.WEB-DL-GRP")
+        #expect(ranged.pack && ranged.season == 1 && ranged.episode == nil && ranged.episodes == Array(1...8))
+        #expect(try of("[Judas] Show (Season 4) - S04E29-31").episodes == [29, 30, 31])
+        #expect(try under("Show.S02E01-E12.1080p") == "S2 · E1–12 · arriving")
+        // Its files say how many, never 24.
+        let twelve = (1...12).reversed().map { (season: Int?.some(3), episode: $0) }
+        #expect(try of("Paper.Lanterns.S03.1080p.WEB.x264", twelve).episodes == Array(1...12))
+        #expect(try of("Paper.Lanterns.S03.1080p.WEB.x264", [(nil, 4), (nil, 2)]).episodes == [2, 4], "Files without a season are of the pack's own")
+        #expect(try of("Paper.Lanterns.S03.1080p.WEB.x264", [(3, 1), (3, 2), (0, 1)]).episodes == [1, 2], "A special isn't an episode of the season")
+        #expect(try of("Paper.Lanterns.S03.1080p.WEB.x264", [(1, 1)]).episodes.count == DownloadPlays.guessed, "Files of another season say nothing of this one")
+        // Several seasons: the first there is.
+        #expect(try under("Show.S01-S05.1080p.BluRay") == "Seasons 1 to 5 · arriving")
+        #expect(try under("Show.Complete.Series.1080p.BluRay") == "Complete series · arriving")
+        #expect(DownloadPlays.whole(try of("Show.S01-S05.1080p.BluRay"), french: false) == "Show · Seasons 1 to 5")
+        #expect(try of("Show.S02-S03.1080p").season == 2)
+        let both = (1...10).map { (season: Int?.some(2), episode: $0) } + (1...12).map { (season: Int?.some(3), episode: $0) }
+        #expect(try of("Show.Integrale.1080p", both).season == 2 && of("Show.Integrale.1080p", both).episodes.count == 10)
+        #expect(try under("Show.Integrale.1080p", both) == "Seasons 2 to 3 · arriving")
+        #expect(try under("Show.Complete.Series.1080p", (1...10).map { (season: Int?.some(1), episode: $0) }) == "Season 1 · arriving", "One season after all")
+        // TorLink says what a download holds, not how much of each is there.
+        func held(_ more: [String: Any]) throws -> [Int] {
+            let fields: [String: Any] = ["id": "a", "name": "Paper.Lanterns.S03.1080p.WEB.x264", "status": "downloading", "progress": 5]
+            let read = try JSON.decoder.decode(RemoteLines.Download.self, from: JSONSerialization.data(withJSONObject: fields.merging(more) { $1 }))
+            return try #require(DownloadPlays.of(read)).episodes
+        }
+        let holds: [[String: Any]] = [["season": 3, "episode": 2], ["episode": 1], ["season": 0, "episode": 1]]
+        #expect(try held(["holds": holds]) == [1, 2])
+        #expect(try held(["holds": holds, "episodes": [["season": 3, "episode": 7, "progress": 10]]]) == [7], "Its files first")
+        #expect(try held([:]).count == DownloadPlays.guessed, "Neither, from an older Mira on the server PC")
+    }
+
+    @Test("Tout est arrivé, ses morceaux encore vérifiés : il se regarde toujours")
+    func checking() throws {
+        func film(_ progress: Double, checked: Int?, speed: Double = 0, status: String = "downloading") throws -> RemoteLines.Download {
+            var fields: [String: Any] = ["id": "a", "name": "Dune.2021.2160p.WEB-DL.HEVC", "status": status, "progress": progress, "speed": speed]
+            if let checked { fields["checked"] = checked }
+            return try JSON.decoder.decode(RemoteLines.Download.self, from: JSONSerialization.data(withJSONObject: fields))
+        }
+        let checked = try film(100, checked: 30), play = try #require(DownloadPlays.of(checked))
+        #expect(DownloadPlays.playable(checked) && DownloadPlays.pill(checked, french: false) == "30%" && DownloadPlays.under(checked, play, french: false) == "2021 · checking")
+        // An older Mira there does not say how far the check is.
+        let unsaid = try film(100, checked: nil)
+        #expect(DownloadPlays.playable(unsaid) && DownloadPlays.pill(unsaid, french: false) == "99%")
+        #expect(try !DownloadPlays.playable(film(100, checked: nil, status: "completed")) && !DownloadPlays.playable(film(100, checked: nil, status: "seeding")))
+    }
+
     @Test("L'affiche de TMDB : celle de son année, sinon la première")
     func posters() throws {
         for one in try cases("posters") {

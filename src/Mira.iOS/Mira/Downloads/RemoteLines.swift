@@ -67,7 +67,22 @@ enum RemoteLines {
         var error: String?
         /// The percent of its pieces checked, once all of them came (after 0.9.34); `eta` is then what the check still needs.
         var checked: Int?
+        /// Its episodes, by its files, when the server PC lists them (after 0.9.34).
+        var episodes: [Episode]?
+        /// The same for a download of TorLink's, which says how far it is as a whole, never how much of each came: read when
+        /// `episodes` is missing. A server PC's Mira or an extension from before leaves both out.
+        var holds: [Episode]?
+        var files: [Episode] { (episodes ?? []).isEmpty ? holds ?? [] : episodes ?? [] }
+
+        /// Its season as its file's name says it (nil: numbered since the show's beginning, or the download's own).
+        struct Episode: Decodable, Sendable, Equatable {
+            var season: Int?
+            var episode: Int
+        }
     }
+
+    /// A series followed there; only that there is one is read here.
+    struct Follow: Decodable, Sendable, Equatable {}
 
     struct Placed: Decodable, Sendable, Equatable, Identifiable {
         var id: String
@@ -89,10 +104,33 @@ enum RemoteLines {
         var missing: [Missing]?
         /// This extension makes a stream of a title still arriving that Apple's player reads (after 0.9.33).
         var streams: Bool?
+        var follows: [Follow]?
 
         /// « Play » on a download still coming works from this iPhone now.
         var plays: Bool { streams == true && agent?.online == true && agent?.live == true && agent?.handover == true }
+
+        /// What the screens show of it, as Core: a Jellyfin that has just restarted no longer knows its PC, but the series
+        /// followed there say that Mira was opened on it; and with Mira closed there, a download keeps how far it was,
+        /// without the speed, the time left nor the peers of then, which stood still.
+        var told: State {
+            var state = self
+            if state.agent == nil, state.follows?.isEmpty == false { state.agent = Agent(name: "", online: false, accepting: false) }
+            if state.agent?.online == false {
+                state.downloads = state.downloads?.map { download in
+                    guard download.status == "downloading" else { return download }
+                    var away = download
+                    away.status = RemoteLines.away
+                    away.progress = Double(share(download))
+                    (away.speed, away.eta, away.peers) = (0, nil, 0)
+                    return away
+                }
+            }
+            return state
+        }
     }
+
+    /// Under way when Mira was closed on the server PC.
+    static let away = "away"
 
     struct Search: Decodable, Sendable, Equatable {
         /// running, done, failed.
@@ -237,7 +275,8 @@ enum RemoteLines {
             return (String(localized: "Mira hasn’t been opened on the server PC yet: that’s where it searches and downloads, with TorLink. Open it there, signed in with an administrator account."), false)
         }
         if !agent.online {
-            let name = agent.name
+            // The relay of a Jellyfin just restarted no longer knows its name.
+            let name = agent.name.isEmpty ? (french ? "le PC serveur" : "the server PC") : agent.name
             if let seen = date(agent.seen) {
                 let when = ago(max(0, now.timeIntervalSince(seen)))
                 return (String(localized: "Mira is closed or signed out on \(name) (seen \(when)). Your requests will wait for it and go through when it’s back."), false)
@@ -357,6 +396,8 @@ enum RemoteLines {
             }
             let time = timeLeft(download).map { remaining($0) }
             return join([progress, amountLine(download), rate, time.map { String(localized: "\($0) left") } ?? "", peers > 0 ? String(localized: "\(peers) peers") : ""])
+        // Mira closed on the server PC: how far it was, not the speed nor the time left of then.
+        case away: return join([progress, amountLine(download)])
         case "queued": return join([String(localized: "Queued · \(progress)"), amountLine(download)])
         case "paused": return join([String(localized: "Paused · \(progress)"), amountLine(download)])
         case "stopped": return String(localized: "Stopped · \(progress) · resumes when TorLink reopens on the server PC")
@@ -386,9 +427,10 @@ enum RemoteLines {
         }
     }
 
-    /// Downloads that can be paused, resumed or cancelled from here: under way, waiting, paused, stopped or failed.
+    /// Downloads that can be paused, resumed or cancelled from here: under way, waiting, paused, stopped or failed; asked
+    /// of a PC whose Mira is closed, it waits for it.
     static func controllable(_ download: Download) -> Bool {
-        ["downloading", "queued", "paused", "stopped", "failed"].contains(download.status)
+        ["downloading", "queued", "paused", "stopped", "failed", away].contains(download.status)
     }
 
     /// What Mira for Windows on the server PC says of a title it placed, in its own language: read back in this
@@ -397,8 +439,15 @@ enum RemoteLines {
         ("meilleure version en place, l’ancienne dans la Corbeille", "better version in place, the old one in the Recycle Bin"), ("en attente des fichiers", "waiting for the files"),
         ("dossier de bibliothèque à choisir", "library folder to choose"), ("rangement en cours…", "sorting…"), ("disponible dans Jellyfin", "available in Jellyfin"),
         ("Jellyfin l’ajoute", "Jellyfin is adding it"), ("rangé", "in place"), ("rangé en partie", "partly in place"), ("déjà dans la bibliothèque", "already in the library"),
-        ("échec", "failed"), ("ignoré", "skipped"),
+        ("échec", "failed"), ("ignoré", "skipped"), ("dossier de bibliothèque introuvable", "library folder not found"), ("fichier parti de la bibliothèque", "file gone from the library"),
     ]
+
+    /// The title of what it placed, whose « 9 episodes » is in that PC's language too.
+    static func placedTitle(_ title: String, french: Bool = RemoteLines.french) -> String {
+        guard let found = Regex.first(#" · (\d{1,5}) (?:épisodes?|episodes?)$"#, in: title), let count = found.int(1), let whole = found.text(0) else { return title }
+        let one = french ? count < 2 : count == 1
+        return title.dropLast(whole.count) + " · \(count) " + (french ? "épisode" : "episode") + (one ? "" : "s")
+    }
 
     static func placedLine(_ status: String, french: Bool = RemoteLines.french) -> String {
         func pick(_ pair: (String, String)) -> String { french ? pair.0 : pair.1 }
@@ -414,7 +463,10 @@ enum RemoteLines {
 
 extension JellyfinClient {
     /// « Télécharger sur le PC serveur » (administrators): what the PC of Jellyfin has under way, as the relay holds it.
-    func torLink() async throws -> RemoteLines.State { try await get("Mira/torlink") }
+    func torLink() async throws -> RemoteLines.State {
+        let state: RemoteLines.State = try await get("Mira/torlink")
+        return state.told
+    }
 
     /// Whether this account reaches the relay: an administrator, or let download (« Can download »). False when Jellyfin
     /// refuses it or has no relay, nil when it cannot say.

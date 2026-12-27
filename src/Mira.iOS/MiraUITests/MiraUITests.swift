@@ -485,6 +485,7 @@ final class MiraUITests: MiraUITestCase {
         XCTAssertTrue(waitForLabel(pause, "Pause", timeout: 10), "« Resume » changed nothing: \(log())")
         play.tap()
         XCTAssertTrue(app.buttons["arriving.episode.3"].waitForExistence(timeout: 5), "A season asks for no episode")
+        XCTAssertFalse(app.buttons["arriving.episode.4"].exists, "Its files say three episodes: more are offered")
         settle()
         capture("73-arriving-episodes")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()

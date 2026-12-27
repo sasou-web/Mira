@@ -7953,7 +7953,7 @@
         }
       }
     },
-    "Checked by Jellyfin’s Mira plugin, not by this iPhone. 5 wrong tries lock the profile for 5 minutes, an hour for an administrator.": {
+    "Checked by Jellyfin’s Mira extension, not by this iPhone. 5 wrong tries lock the profile for 5 minutes, an hour for an administrator.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -8723,7 +8723,7 @@
         }
       }
     },
-    "This Jellyfin has no home: its Mira plugin needs updating.": {
+    "This Jellyfin has no home: its Mira extension needs updating.": {
       "localizations": {
         "fr": {
           "stringUnit": {

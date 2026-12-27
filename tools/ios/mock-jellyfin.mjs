@@ -112,7 +112,8 @@ let arriving = null, live = null;
 const arrivingLog = [];
 const downloadsUnderWay = () => [
   { id: 'a1'.repeat(20), name: 'The.Daily.Dweebs.2017.2160p.WEB-DL.HEVC-MIRA.mkv', status: 'downloading', progress: 23, speed: 6_500_000, peers: 14, size: 4_800_000_000, downloaded: 1_104_000_000, eta: 568 },
-  { id: 'b2'.repeat(20), name: 'Caminandes.S01.1080p.WEB-DL.H.264-MIRA', status: 'paused', progress: 41, speed: 0, peers: 0, size: 2_100_000_000, downloaded: 861_000_000 },
+  { id: 'b2'.repeat(20), name: 'Caminandes.S01.1080p.WEB-DL.H.264-MIRA', status: 'paused', progress: 41, speed: 0, peers: 0, size: 2_100_000_000, downloaded: 861_000_000,
+    episodes: [1, 2, 3].map((episode) => ({ season: 1, episode, progress: 0 })) },
 ];
 // POST /Mock/LateSeasons?ms=3000: a series' seasons answered that late (after its page); /Mock/Up back to at once.
 let lateSeasons = 0;
@@ -126,6 +127,9 @@ const marks = [];
 
 const port = Number(process.argv[2] ?? 18097);
 const TOKEN = 'mock-token';
+// Whose session that token is: the last account or profile opened. POST /Mock/Rename?name=Alicia: its administrator
+// renamed it, its session still good (Users/Me says the new name).
+let account = { id: ACCOUNT_ID, name: 'ogsas' };
 // A friend's party on this Jellyfin (Mira's extension): its link's code, and the session of the guest it opens. POST
 // /Mock/PartyAgain: Sam makes a new link (…0002, …0003), and the party of the one before is over, its guest with it (401);
 // /Mock/Up back to the first one.
@@ -162,7 +166,7 @@ const films = [
     'Two strange characters explore a capricious and seemingly infinite machine.'),
   film('a7b6c9d8e1f20a3b4c5d6e7f8a9b0c1d', 'Agent 327: Operation Barbershop', 2017, 4, ['Animation', 'Action'],
     'Agent 327 is investigating a clue that leads him to a shady barbershop in Amsterdam.', { UserData: { Played: false, IsFavorite: true, PlaybackPositionTicks: 0 } }),
-  film('b8c7d0e9f2a31b4c5d6e7f8a9b0c1d2e', 'Sprite Fright', 2021, 10, ['Animation', 'Horror', 'Comedy'],
+  film('b8c7d0e9f2a31b4c5d6e7f8a9b0c1d2e', 'Sprite Fright', 2021, 10, ['Animation', 'Horror', 'Comédie'],
     'When a group of rowdy teenagers trek into an isolated forest, they discover peaceful mushroom creatures that turn out to be an unexpected force of nature.'),
 ];
 // Cast and crew, as Items/{id} gives them (a person's page: Items?personIds=, Items/{person}, Persons?searchTerm=).
@@ -600,6 +604,7 @@ const server = http.createServer(async (req, res) => {
   if (path === '/Mock/ListsLog') return send(res, 200, listsLog);
   if (req.method === 'POST' && path === '/Mock/Arriving') { arriving = downloadsUnderWay(); live = null; arrivingLog.length = 0; discoverOn = extension = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Arrived') { if (live) live.seconds = Number(q.get('seconds') ?? 1e6); return send(res, 204, undefined); }
+  if (req.method === 'POST' && path === '/Mock/Rename') { account = { ...account, name: q.get('name') ?? 'Alicia' }; return send(res, 204, undefined); }
   if (path === '/Mock/ArrivingLog') return send(res, 200, arrivingLog);
   if (req.method === 'POST' && path === '/Mock/HomeOff') { homeOn = false; homeGone = true; homeDevices.clear(); return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Home') { homeOn = true; homeGone = false; homeTries = 5; return send(res, 204, undefined); }
@@ -699,6 +704,7 @@ const server = http.createServer(async (req, res) => {
       }
       device.profile = profile.id;
       revoked = false;
+      account = { id: profile.id, name: profile.name };
       return send(res, 200, { accessToken: TOKEN, userId: profile.id, userName: profile.name, serverId: SERVER_ID, deviceId: device.deviceId });
     }
     if (url.pathname === '/Mira/home/leave' && req.method === 'POST') {
@@ -782,7 +788,8 @@ const server = http.createServer(async (req, res) => {
     const body = JSON.parse(raw || '{}');
     if (body.Pw !== 'mira') return send(res, 401, undefined);
     revoked = false;
-    return send(res, 200, { User: { Id: 'f0e1d2c3b4a5968778695a4b3c2d1e0f', Name: body.Username, ServerId: SERVER_ID }, AccessToken: TOKEN, ServerId: SERVER_ID });
+    account = { id: ACCOUNT_ID, name: body.Username };
+    return send(res, 200, { User: { Id: ACCOUNT_ID, Name: body.Username, ServerId: SERVER_ID }, AccessToken: TOKEN, ServerId: SERVER_ID });
   }
   if ((revoked && !guest) || !(req.headers.authorization ?? '').includes(`Token="${guest ? guestToken() : TOKEN}"`)) return send(res, 401, undefined);
   if (slow) await new Promise((resolve) => setTimeout(resolve, slow));
@@ -817,7 +824,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname.startsWith('/Mira/home/') && ['PUT', 'DELETE', 'POST'].includes(req.method)) return send(res, administrator ? 204 : 403, undefined);
   // The account's policy: allowed to manage collections, not an administrator (but after /Mock/Admin).
-  if (path === '/Users/Me') return send(res, 200, { Id: 'f0e1d2c3b4a5968778695a4b3c2d1e0f', Name: 'ogsas', Policy: { IsAdministrator: administrator, EnableCollectionManagement: true } });
+  if (path === '/Users/Me') return send(res, 200, { Id: account.id, Name: account.name, Policy: { IsAdministrator: administrator, EnableCollectionManagement: true } });
   if (path === '/Items' && q.get('locationTypes') === 'Virtual') return send(res, 200, list(virtualEpisodes));
   if (path === '/Items' && q.get('includeItemTypes') === 'BoxSet') {
     // Search (searchTerm) finds them by name, as Jellyfin; Home's row and the sheet list them all.
@@ -1008,7 +1015,7 @@ const server = http.createServer(async (req, res) => {
       && (!term || x.Name.toLowerCase().includes(term))
       && (!q.get('personIds') || (x.People ?? []).some((p) => p.Id === q.get('personIds')))
       && (!q.get('studioIds') || (x.Studios ?? []).some((p) => p.Id === q.get('studioIds')))
-      && (!q.get('genres') || (x.Genres ?? []).includes(q.get('genres')))
+      && (!q.get('genres') || q.get('genres').split('|').some((name) => (x.Genres ?? []).includes(name)))
       && (!q.get('years') || String(x.ProductionYear) === q.get('years'))
       && (q.get('isPlayed') !== 'false' || !x.UserData?.Played)
       && (q.get('isPlayed') !== 'true' || x.UserData?.Played)

@@ -114,7 +114,8 @@ enum Diagnostics {
         (#"\b[a-z][a-z0-9+.-]*://[^\s"'<>]+"#, "[address]"),
         (#"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#, "[e-mail]"),
         (#"((?:api_?key|token|password|access_token|x-emby-token)\s*[=:]\s*"?)[^\s",;&]+"#, "$1[hidden]"),
-        (#"((?:[A-Z]:)?[\\/](?:Users|home)[\\/])[^\\/\s"']+"#, "$1…"),
+        // The account's folder up to the next separator, « Jean Dupont » whole; last in the path, up to a space or a quote.
+        (#"((?:[A-Z]:)?[\\/](?:Users|home)[\\/])(?:(?:[^\\/:"'<>|*?\r\n]|'(?=\p{L}))+(?=[\\/])|[^\\/\s"']+)"#, "$1…"),
         (#"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b"#, "[address]"),
         (#"\b(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}\b|\b[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?"#, "[address]"),
         (#"\b(?=[A-Za-z_\-+/]*\d)[A-Za-z0-9_\-+/]{24,}={0,2}"#, "[hidden]"),

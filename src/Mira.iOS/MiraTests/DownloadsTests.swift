@@ -129,6 +129,42 @@ struct DownloadsTests {
         #expect(!RemoteLines.controllable(.init(id: "a", name: "x", status: "completed")))
     }
 
+    @Test("Mira fermée sur le PC de Jellyfin : où en était chaque téléchargement, plus sa vitesse d'alors")
+    func away() throws {
+        func state(_ json: String) throws -> RemoteLines.State { try JSON.decoder.decode(RemoteLines.State.self, from: Data(json.utf8)).told }
+        let download = #"{"id": "a", "name": "Dune.2021.1080p", "status": "downloading", "progress": 41, "speed": 2500000, "peers": 34, "size": 3221225472, "downloaded": 1073741824, "eta": 300}"#
+        let agent = #""name": "MAISON-PC", "accepting": true, "live": true, "handover": true"#
+        let open = try #require(try state("{\"agent\": {\(agent), \"online\": true}, \"downloads\": [\(download)]}").downloads?.first)
+        #expect(open.status == "downloading" && RemoteLines.timeLeft(open) == 300 && open.peers == 34)
+        let closed = try state("{\"agent\": {\(agent), \"online\": false}, \"downloads\": [\(download)]}"), left = try #require(closed.downloads?.first)
+        #expect(left.status == RemoteLines.away && RemoteLines.timeLeft(left) == nil && RemoteLines.share(left) == 41 && RemoteLines.controllable(left))
+        let line = RemoteLines.downloadLine(left)
+        #expect(line.contains("41") && line.contains(RemoteLines.amountLine(left)) && line.components(separatedBy: " · ").count == 2, "\(line)")
+        // The sheet open on it stays.
+        #expect(DownloadPlays.playable(left))
+        // Paused there, it still says so.
+        let paused = try state("{\"agent\": {\(agent), \"online\": false}, \"downloads\": [{\"id\": \"a\", \"name\": \"x\", \"status\": \"paused\", \"progress\": 41}]}")
+        #expect(paused.downloads?.first?.status == "paused")
+    }
+
+    @Test("Jellyfin vient de redémarrer : une série suivie dit que Mira a déjà été ouvert sur ce PC")
+    func forgotten() throws {
+        func told(_ json: String) throws -> RemoteLines.State { try JSON.decoder.decode(RemoteLines.State.self, from: Data(json.utf8)).told }
+        let line = RemoteLines.agentLine(try told(#"{"follows": [{"id": "1", "title": "Arcane", "picks": []}], "downloads": []}"#).agent)
+        #expect(!line.ready && line.text.contains(RemoteLines.french ? "sur le PC serveur" : "on the server PC") && line.text != RemoteLines.agentLine(nil).text, "\(line.text)")
+        #expect(try told(#"{"follows": [], "downloads": []}"#).agent == nil && told(#"{"downloads": []}"#).agent == nil)
+    }
+
+    @Test("Ce que le PC serveur dit d'un titre rangé, dans la langue de cet iPhone")
+    func placed() {
+        #expect(RemoteLines.placedLine("dossier de bibliothèque introuvable", french: false) == "library folder not found")
+        #expect(RemoteLines.placedLine("library folder not found", french: true) == "dossier de bibliothèque introuvable")
+        #expect(RemoteLines.placedTitle("Arcane · 9 épisodes", french: false) == "Arcane · 9 episodes")
+        #expect(RemoteLines.placedTitle("Arcane · 1 episode", french: true) == "Arcane · 1 épisode")
+        #expect(RemoteLines.placedTitle("Arcane · 9 episodes", french: true) == "Arcane · 9 épisodes")
+        #expect(RemoteLines.placedTitle("Arcane · S1 · É2", french: false) == "Arcane · S1 · É2")
+    }
+
     /// The cases of RemoteDownloads.Offered (Mira.Core.Tests RemoteDownloadTests), but the PC of Jellyfin's own.
     @Test("Proposé dans les Réglages seulement à un administrateur, avec l'extension de Mira sur Jellyfin")
     func offered() {

@@ -61,7 +61,7 @@ struct AnimeListsRow: View {
     var body: some View {
         let state = app.lists.state
         HStack(spacing: 14) {
-            Image(systemName: "checklist").font(.body).foregroundStyle(Palette.ink).frame(width: 26).accessibilityHidden(true)
+            BoxedSymbol(name: "checklist").font(.body).foregroundStyle(Palette.ink).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: AnimeText.title).font(MiraFont.body).foregroundStyle(Palette.ink)
                 Text(verbatim: line(state)).font(MiraFont.footnote).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
@@ -332,7 +332,7 @@ struct AnimeListsView: View {
 
     private func row(_ title: String, _ detail: String, symbol: String? = nil) -> some View {
         HStack(spacing: 14) {
-            if let symbol { Image(systemName: symbol).font(.body).foregroundStyle(Palette.ink).frame(width: 26).accessibilityHidden(true) }
+            if let symbol { BoxedSymbol(name: symbol).font(.body).foregroundStyle(Palette.ink).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: title).font(MiraFont.body).foregroundStyle(Palette.ink)
                 Text(verbatim: detail).font(MiraFont.footnote).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
@@ -344,7 +344,7 @@ struct AnimeListsView: View {
 
     private func words(_ text: String, symbol: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: symbol).foregroundStyle(Palette.muted).frame(width: 26).accessibilityHidden(true)
+            BoxedSymbol(name: symbol).foregroundStyle(Palette.muted).accessibilityHidden(true)
             Text(verbatim: text).font(MiraFont.footnote).foregroundStyle(Palette.muted)
         }
         .listRowBackground(Palette.surface)

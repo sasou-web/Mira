@@ -324,6 +324,7 @@ struct SettingsView: View {
 
     private func load() async {
         guard let client = app.client else { return }
+        let token = client.token
         async let account = try? client.me()
         async let info = try? client.publicInfo()
         async let quick = client.quickConnectEnabled()
@@ -336,7 +337,10 @@ struct SettingsView: View {
         if allowed == false, miraExtension == true, await client.torLinkAllowed() == true { allowed = true }
         downloadsOffered = RemoteLines.offered(administrator: allowed, miraExtension: miraExtension, before: downloadsOffered)
         // Not read this time: the account known stays (its photo and the Server section no longer went, audit I1-12).
-        if let mine { me = mine }
+        if let mine {
+            me = mine
+            app.learned(mine, token: token)
+        }
         jellyfinVersion = await info?.version
         quickConnect = await quick
     }
@@ -501,6 +505,8 @@ struct ApproveDeviceSheet: View {
 /// Users/Me: what Settings shows of the account.
 struct AccountInfo: Codable, Sendable {
     struct Policy: Codable, Sendable { var isAdministrator: Bool?; var enableCollectionManagement: Bool? }
+    var id: String?
+    var name: String?
     var primaryImageTag: String?
     var policy: Policy?
     var isAdministrator: Bool { policy?.isAdministrator == true }

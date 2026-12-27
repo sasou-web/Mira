@@ -194,8 +194,10 @@ struct JellyfinClient: Sendable {
         try await get("UserItems/Resume", cards.merging(["limit": String(limit), "mediaTypes": "Video", "includeItemTypes": "Movie,Episode", "enableUserData": "true", "enableTotalRecordCount": "false"]) { $1 }, as: ItemList.self).items ?? []
     }
 
+    /// Without the first episode of every series never started, which Jellyfin 10.9 and 10.10 send an account that has
+    /// finished none: they came under « Continue watching ».
     func nextUp(limit: Int = 16) async throws -> [Item] {
-        try await get("Shows/NextUp", cards.merging(["limit": String(limit), "enableResumable": "false", "enableRewatching": "false", "enableTotalRecordCount": "false"]) { $1 }, as: ItemList.self).items ?? []
+        try await get("Shows/NextUp", cards.merging(["limit": String(limit), "disableFirstEpisode": "true", "enableResumable": "false", "enableRewatching": "false", "enableTotalRecordCount": "false"]) { $1 }, as: ItemList.self).items ?? []
     }
 
     /// What was watched lately, to order Continue watching by the last activity on each film or series.

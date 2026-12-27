@@ -171,6 +171,56 @@ final class BreaksTests: MiraUITestCase {
         XCTAssertTrue(waitForReport("/Start", item: ids[2], timeout: 20, after: starts[2]), "Play did not start the next episode. \(lastAsked())")
     }
 
+    /// A film still coming, played up to what has arrived: a jump back plays again from there, and paused while it waits, it
+    /// stays paused once the rest has come (both did nothing before the 1.0 once Apple's player had given up, and the film
+    /// started again by itself).
+    @MainActor
+    func testArrivingPaused() throws {
+        XCUIApplication().terminate()
+        let app = home()
+        mock("/Mock/Arriving")
+        openTab(app, "tab.movies")
+        let film = app.buttons["arriving." + String(repeating: "a1", count: 20)]
+        XCTAssertTrue(film.waitForExistence(timeout: 25), "Movies has no film still coming")
+        film.tap()
+        let play = app.buttons["arriving.play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5), "Its poster opened no sheet")
+        play.tap()
+        let back = app.buttons["player.back10"], note = app.descendants(matching: .any)["player.note"]
+        XCTAssertTrue(back.waitForExistence(timeout: 30), "Its player never opened. \(lastAsked())")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(note.waitForExistence(timeout: 45), "Nothing said the rest isn't here, at \(seconds(app) ?? -1) s")
+        // Longer than Apple's player waits for a segment: the stream is let go.
+        Thread.sleep(forTimeInterval: 20)
+        let edge = try XCTUnwrap(seconds(app), "The timeline says no time")
+        XCTAssertTrue(reveal(back, app), "The player shows no Back 10 seconds")
+        back.tap()
+        XCTAssertTrue(waitFor({ (seconds(app) ?? edge) < edge - 5 }, timeout: 5), "Back 10 seconds does nothing while the rest is waited for, at \(seconds(app) ?? -1) s")
+        XCTAssertTrue(waitFor({ (seconds(app) ?? 0) >= edge - 2 }, timeout: 40), "It does not play again from there, at \(seconds(app) ?? -1) s")
+        XCTAssertTrue(note.waitForExistence(timeout: 20), "At the end of what has arrived again, nothing says so")
+        Thread.sleep(forTimeInterval: 20)
+        let minimize = app.buttons["player.minimize"]
+        XCTAssertTrue(reveal(minimize, app), "The player shows no Reduce button")
+        minimize.tap()
+        XCUIDevice.shared.orientation = .portrait
+        let small = app.buttons["mini.play"]
+        XCTAssertTrue(small.waitForExistence(timeout: 10), "The reduced player has no Pause")
+        XCTAssertEqual(small.label, "Pause")
+        small.tap()
+        XCTAssertTrue(waitForLabel(small, "Play", timeout: 5), "Pause does nothing while the rest is waited for")
+        mock("/Mock/Arrived?seconds=999")
+        Thread.sleep(forTimeInterval: 15)
+        XCTAssertEqual(small.label, "Play", "Paused while it waited, the film plays on by itself")
+        app.descendants(matching: .any)["mini"].tap()
+        let big = app.buttons["player.play"]
+        XCTAssertTrue(reveal(big, app), "The player did not come back")
+        let left = try XCTUnwrap(seconds(app), "The timeline says no time")
+        XCTAssertEqual(left, edge, accuracy: 3, "The film is not where it was paused")
+        big.tap()
+        XCTAssertTrue(waitFor({ (seconds(app) ?? 0) > left + 2 }, timeout: 30), "The film does not go on at Play")
+        closePlayer(app)
+    }
+
     /// A title removed from Jellyfin since its card was drawn: its page says so, with nothing to ask again.
     @MainActor
     func testRemovedTitle() throws {
@@ -184,6 +234,37 @@ final class BreaksTests: MiraUITestCase {
         XCTAssertFalse(app.buttons["Try again"].exists, "A title removed from Jellyfin can be asked again")
         settle()
         capture("B6-removed-title")
+    }
+
+    /// The administrator renamed the account on Jellyfin: its session stays good, and Mira learns the new name (B1-20).
+    @MainActor
+    func testRenamedAccount() throws {
+        let app = home()
+        mock("/Mock/Rename?name=Alicia")
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-mira-reset" }
+        app.launch()
+        XCTAssertTrue(app.buttons["tab.settings"].waitForExistence(timeout: 20), "Mira opened again did not reach the library")
+        openSettings(app)
+        XCTAssertTrue(app.descendants(matching: .any)["Alicia"].firstMatch.waitForExistence(timeout: 15), "Settings keeps the name of before. \(shown(app, ["StaticText", "Other"]))")
+    }
+
+    /// Jellyfin keeps « Comédie » beside « Comedy »: one line in the filters, asked under both names (C6-O2).
+    @MainActor
+    func testOneLinePerGenre() throws {
+        let app = home()
+        openTab(app, "tab.movies")
+        let chip = app.buttons["Genre"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 15), "Movies has no Genre filter")
+        chip.tap()
+        let comedy = app.buttons.matching(NSPredicate(format: "label == 'Comedy'"))
+        XCTAssertTrue(comedy.firstMatch.waitForExistence(timeout: 10), "The Genre filter has no Comedy")
+        XCTAssertFalse(app.buttons["Comédie"].exists, "« Comédie » beside « Comedy »")
+        settle()
+        capture("B7-one-line-per-genre")
+        comedy.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["3 movies"].waitForExistence(timeout: 10), "« Comedy » leaves out the film filed under « Comédie »")
+        XCTAssertTrue(app.buttons["Sprite Fright, 2021"].firstMatch.exists, "The film filed under « Comédie » is not there")
     }
 
     // MARK: Helpers

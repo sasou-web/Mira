@@ -183,6 +183,8 @@ struct CollectionSheet: View {
     @State private var busy = false
     /// The collection the title was put in last: « View collection » opens it.
     @State private var filled: Item?
+    /// A collection changed here: its card in Movies or Shows, Home's row and its page are read again once this closes.
+    @State private var changed = false
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -224,7 +226,7 @@ struct CollectionSheet: View {
                             .onSubmit { Task { await create() } }
                             .accessibilityLabel(Text("Collection name"))
                             .accessibilityIdentifier("collection.name")
-                        Button("Create") { Task { await create() } }
+                        Button { Task { await create() } } label: { Text("Create").foregroundStyle(Palette.onAccent) }
                             .buttonStyle(.glassProminent)
                             .disabled(busy || TitleCollections.clean(name).isEmpty)
                             .accessibilityIdentifier("collection.create")
@@ -263,6 +265,7 @@ struct CollectionSheet: View {
         }
         .presentationDetents([.medium, .large])
         .task { await load() }
+        .onDisappear { if changed { app.playbackChanged() } }
     }
 
     /// A collection: its name and count, ticked when it holds the title; a touch puts the title in or takes it out.
@@ -317,6 +320,8 @@ struct CollectionSheet: View {
         defer { busy = false }
         do {
             try await client.setInCollection(collection.id, ids: [item.id], inside: !inside)
+            ShelfGrouping.shared.forget()
+            changed = true
             var held = holding ?? []
             if inside { held.remove(collection.id) } else { held.insert(collection.id) }
             holding = held
@@ -343,6 +348,8 @@ struct CollectionSheet: View {
         defer { busy = false }
         do {
             let id = try await client.createCollection(clean, ids: [item.id])
+            ShelfGrouping.shared.forget()
+            changed = true
             var made = Item(id: id, name: clean, type: "BoxSet")
             made.childCount = 1
             collections.append(made)

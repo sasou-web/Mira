@@ -108,13 +108,20 @@ enum Timeline {
     private static let recap = "recap|recapitulatif|previously|precedemment|resume de l[^\\n]episode precedent"
     private static let preview = "preview|next episode|prochain episode|apercu|bande annonce|yokoku"
     // An opening by its name; « Intro » alone is weaker: many releases call the cold open « Intro » and the theme « OP ».
-    private static let opening = "opening|ouverture|theme song|op\\s?\\p{Nd}{0,2}|generique (?:de )?(?:debut|d[^\\n]ouverture)"
-    private static let introWord = "intro|introduction"
+    private static let opening = "theme song|op\\p{Nd}{1,2}|opening (?:credits?|titles?|theme|song|sequence)|(?:theme|chanson|sequence|credits?|generique) d[^\\n]ouverture|generique (?:de )?debut"
+    private static let introWord = "intro"
+    // Words a story's own chapters carry too (« Ed Gets a Job », « Opening Night », « A Happy Ending »): they name a
+    // passage only where a part of the title says nothing else, but for a number or a small word (« ED 2 », « The Ending
+    // Theme », « Opening - Unravel »), or when « OP » and « ED » stand in capitals before the song's name (« OP Unravel »).
+    private static let before = "^(?:(?:the|l|le|main|first|second|new|creditless|clean|\\p{Nd}{1,2}(?:st|nd|rd|th)?)[\\s.]+)*"
+    private static let after = "(?:\\s?#?\\p{Nd}{1,2})?(?:\\s+(?:credits?|theme|song|titles?|sequence|animation|music|movie|video|version|logos?|part|tv|vf|vo|v?\\p{Nd}{1,2}))*$"
+    private static let openingAlone = "opening|ouverture|op", endingAlone = "ending|ed", introductionAlone = "introduction"
+    private static let parts = "[:|/()\\[\\]\"“”«»「」『』【】・~–—]|\\s-\\s"
     // The cold open, before the opening: part of the story, never skipped (« Avant-générique », « Pre-OP », « Prologue »).
     private static let coldOpen = "cold open|prologue|avant generique|(?:pre|before|avant)\\s*(?:l[^\\n]|le\\s+|the\\s+)?(?:opening|op|intro|generique)"
     // After the credits, or in the middle of them: a scene of its own, never a passage (« Post-Credits Scene », « Post-ED »).
     private static let afterCredits = "stinger|(?:post|after|mid|apres)\\s*(?:l[^\\n]|le\\s+|the\\s+)?(?:end\\s+)?(?:credits?|ending|outro|ed\\s?\\p{Nd}{0,2}|opening|op\\s?\\p{Nd}{0,2}|intro|generique)"
-    private static let outro = "ending|outro|credits|end credits|ed\\s?\\p{Nd}{0,2}|generique (?:de )?fin"
+    private static let outro = "ending (?:theme|song|sequence)|outro|credits|end credits|ed\\p{Nd}{1,2}|generique (?:de )?fin"
     private static let generic = "generique"
 
     private static func plain(_ text: String) -> String {
@@ -128,6 +135,29 @@ enum Timeline {
         return expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
+    private static func matches(_ pattern: String, _ text: String) -> Bool {
+        guard let expression = try? NSRegularExpression(pattern: pattern) else { return false }
+        return expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    private static func parts(of title: String) -> [String] {
+        title.replacingOccurrences(of: parts, with: "\n", options: .regularExpression).components(separatedBy: "\n")
+    }
+
+    /// A part of the title (« Chapter 1: Opening », « Opening - Unravel ») that is one of the words and nothing of a story.
+    private static func alone(_ words: String, _ title: String) -> Bool {
+        parts(of: title).contains { matches("\(before)(?:\(words))\(after)", plain($0).trimmingCharacters(in: CharacterSet(charactersIn: " .,!?…"))) }
+    }
+
+    /// « OP » or « ED » in capitals before a song's name, unless the whole title is in capitals (« ED GETS A JOB »).
+    private static func inCapitals(_ word: String, _ title: String) -> Bool {
+        parts(of: title).contains { matches("^\\s*\(word)\\s(?!(?:[^\\p{Ll}]*\\p{Lu})[^\\p{Ll}]*$)", $0) }
+    }
+
+    private static func namesOpening(_ title: String, _ text: String) -> Bool {
+        finds(opening, text) || alone(openingAlone, title) || inCapitals("OP", title)
+    }
+
     /// The kind of passage a chapter title names; a bare « Générique » is the opening before the middle, the credits after.
     static func chapterKind(_ title: String?, start: Double = 0, duration: Double = 0) -> String? {
         guard let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -135,8 +165,8 @@ enum Timeline {
         if finds(recap, text) { return "Recap" }
         if finds(preview, text) { return "Preview" }
         if finds(coldOpen, text) || finds(afterCredits, text) { return nil }
-        if finds(opening, text) || finds(introWord, text) { return "Intro" }
-        if finds(outro, text) { return "Outro" }
+        if namesOpening(title, text) || finds(introWord, text) || alone(introductionAlone, title) { return "Intro" }
+        if finds(outro, text) || alone(endingAlone, title) || inCapitals("ED", title) { return "Outro" }
         if finds(generic, text) { return duration > 0 && start > duration / 2 ? "Outro" : "Intro" }
         return nil
     }
@@ -150,7 +180,7 @@ enum Timeline {
     private static func isBareIntro(_ title: String?) -> Bool {
         guard let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         let text = plain(title)
-        return finds(introWord, text) && !finds(opening, text) && !finds(generic, text)
+        return (finds(introWord, text) || alone(introductionAlone, title)) && !namesOpening(title, text) && !finds(generic, text)
     }
 
     /// A chapter with an end: its passage when it names one, and whether it is the cold open.

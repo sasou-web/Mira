@@ -166,9 +166,17 @@ final class Tailnet {
     /// node waits for the next sign-in.
     func signOut() async {
         failure = nil
-        do { try await TailscaleLibrary.logout() } catch { failure = Self.text(error) }
-        await refresh()
-        watch()
+        do { try await TailscaleLibrary.logout() } catch {
+            failure = Self.text(error)
+            await refresh()
+            watch()
+            return
+        }
+        // Started afresh: signed out, the node forgets its name, and the next sign-in brought this iPhone back under another.
+        watching?.cancel()
+        await TailscaleLibrary.stop()
+        apply(.off)
+        await start()
     }
 
     /// The node's state read while Mira is on screen: every second while it connects, every 3 s while a sign-in or an

@@ -177,9 +177,11 @@ final class Family {
     /// a new link of this home, was opened: that link's card instead, its key to use.
     private func reach(_ home: HomeMembership, key: String?, hallOnFailure: Bool = false, opened: HomeLink? = nil) async -> Bool {
         guard home.throughTailnet || key != nil else { return true }
+        // What was under way goes on being said after it (« Opening Sam's profile… »), its buttons still off.
+        let before = busy
         if node.relay == nil { busy = HomeText.reaching(home.name) }
-        let code = await node.start(key: key)
-        busy = nil
+        let code = await node.start(key: key, for: home.server)
+        busy = before
         guard let code else { return true }
         if let opened, opened.bringsBack(code), stage == .hall {
             askPassword(opened, name: home.name)
@@ -217,7 +219,7 @@ final class Family {
     func open(_ profile: HomeProfile, pin: String?) async {
         guard busy == nil, let home = membership, let app else { return }
         if case .pin = stage { said = nil }
-        busy = String(localized: "Opening \(profile.name)’s profile…")
+        busy = Elision.mend(String(localized: "Opening \(profile.name)’s profile…"), profile.name)
         defer { busy = nil }
         guard await reach(home, key: nil), let api = api(home) else { return }
         do {

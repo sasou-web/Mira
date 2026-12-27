@@ -170,12 +170,12 @@ enum Discovery {
 
     /// The genre of most of the library's films, as TMDB numbers it, named in Mira's language (`genreName`: never
     /// Jellyfin's « Drame » in Mira in English); nil when none is known.
-    static func topGenre(_ films: [Item]) -> (name: String, id: Int)? {
+    static func topGenre(_ films: [Item], id number: (String) -> Int? = { genreId($0) }) -> (name: String, id: Int)? {
         var count: [Int: (name: String, count: Int)] = [:]
         for film in films {
-            var seen = Set<String>()
-            for genre in film.genres ?? [] where seen.insert(genre.lowercased()).inserted {
-                guard let id = genreId(genre) else { continue }
+            var seen = Set<Int>()
+            for genre in film.genres ?? [] {
+                guard let id = number(genre), seen.insert(id).inserted else { continue }
                 count[id] = (count[id]?.name ?? genre, (count[id]?.count ?? 0) + 1)
             }
         }
@@ -190,6 +190,7 @@ enum Discovery {
             36: ("Histoire", "History"), 27: ("Horreur", "Horror"), 10402: ("Musique", "Music"), 9648: ("Mystère", "Mystery"), 10749: ("Romance", "Romance"),
             878: ("Science-Fiction", "Science Fiction"), 10770: ("Téléfilm", "TV Movie"), 53: ("Thriller", "Thriller"), 10752: ("Guerre", "War"), 37: ("Western", "Western"),
             10759: ("Action & Aventure", "Action & Adventure"), 10765: ("Science-Fiction & Fantastique", "Sci-Fi & Fantasy"), 10768: ("Guerre & Politique", "War & Politics"),
+            10762: ("Enfants", "Kids"), 10763: ("Actualités", "News"), 10764: ("Téléréalité", "Reality"), 10766: ("Feuilleton", "Soap"), 10767: ("Talk-show", "Talk"),
         ]
         guard let name = names[id] else { return fallback }
         return words(name.0, name.1)
@@ -347,7 +348,7 @@ enum Discovery {
 
     // MARK: Texts (Core's, word for word)
 
-    static func personRow(_ name: String) -> String { words("Plus de \(name)", "More from \(name)") }
+    static func personRow(_ name: String) -> String { words("Plus \(Elision.de(name))", "More from \(name)") }
     static func personWhy(_ owned: Int, director: Bool) -> String {
         director ? words("Tu as \(owned) de ses films", "You have \(owned) of their films") : words("Dans \(owned) de tes films", "In \(owned) of your films")
     }

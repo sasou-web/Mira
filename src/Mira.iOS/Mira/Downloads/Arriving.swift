@@ -14,19 +14,34 @@ struct DownloadPlay: Equatable, Hashable, Sendable {
     var episode: Int?
     var episodes: [Int] = []
     var anime = false
+    /// More than one season (« S01-S05 »), the last one nil when nothing says how many (« Complete Series »); « Play »
+    /// starts with `season`, the first there is.
+    var several: Releases.Seasons?
+    /// Its name says which episodes of its season it has: « S02E01-E12 », « S02E09-E10 ».
+    var ranged = false
     /// A pack: one of its episodes is chosen first.
     var pack: Bool { !episodes.isEmpty }
+
+    /// What it brings of the series: « Season 2 », « Seasons 1 to 5 », « Complete series »; nil when only its episodes say it.
+    func seasonWords(french: Bool) -> String? {
+        if let several {
+            guard let last = several.last else { return french ? "Série complète" : "Complete series" }
+            return french ? "Saisons \(several.first) à \(last)" : "Seasons \(several.first) to \(last)"
+        }
+        return season.map { $0 == 0 ? (french ? "Épisodes spéciaux" : "Specials") : french ? "Saison \($0)" : "Season \($0)" }
+    }
 }
 
 enum DownloadPlays {
-    /// The most episodes a pack offers when its name does not say how many (a long season, a cour of anime).
+    /// The most episodes a pack offers when neither its files nor its name say how many (a long season, a cour of anime).
     static let guessed = 24
 
     /// Whether a download can be played while it comes: under way, waiting or paused (never failed, never finished,
-    /// which is in the library or about to be), and a video by its name.
+    /// which is in the library or about to be), and a video by its name. One that came whole and whose pieces are still
+    /// checked (an hour for a big film on a slow disk) is neither: what is checked of it plays.
     static func playable(_ download: RemoteLines.Download) -> Bool {
-        ["downloading", "queued", "paused", "stopped", "checking", "metadata"].contains(download.status)
-            && (download.progress ?? 0) < 100 && of(download) != nil
+        ["downloading", "queued", "paused", "stopped", "checking", "metadata", RemoteLines.away].contains(download.status)
+            && ((download.progress ?? 0) < 100 || RemoteLines.checking(download)) && of(download) != nil
     }
 
     /// What « Play » plays for this download; nil when its name says nothing of a title.
@@ -37,21 +52,36 @@ enum DownloadPlays {
         guard release.pack || release.episode != nil || release.season != nil || release.absolute else {
             return DownloadPlay(title: release.title, year: release.year, series: false)
         }
-        let season = release.season ?? (release.absolute ? nil : 1)
-        guard release.pack else {
-            return DownloadPlay(title: release.title, year: release.year, series: true, season: season, episode: release.episode, anime: anime)
+        // « S02E09-E10 » has two: one is chosen, as in a whole season.
+        let ranged = (release.lastEpisode ?? 0) > (release.episode ?? .max)
+        guard release.pack || ranged else {
+            return DownloadPlay(title: release.title, year: release.year, series: true, season: release.season ?? (release.absolute ? nil : 1), episode: release.episode, anime: anime)
         }
-        let first = release.episode.flatMap { $0 > 0 ? $0 : nil } ?? 1
-        let last = release.lastEpisode.flatMap { $0 >= first && $0 - first < 500 ? $0 : nil } ?? first + guessed - 1
-        return DownloadPlay(title: release.title, year: release.year, series: true, season: season, episodes: Array(first...last), anime: anime)
+        var season = release.season ?? (release.absolute ? nil : release.seasons?.first ?? 1)
+        var several = release.season == nil && !release.absolute ? release.seasons ?? Releases.Seasons(first: 1, last: nil) : nil
+        let listed = download.files
+        if several != nil {
+            let there = Set(listed.compactMap { $0.season ?? season }.filter { $0 > 0 }).sorted()
+            if let first = there.first { (season, several) = (first, there.count > 1 ? Releases.Seasons(first: first, last: there.last) : nil) }
+        }
+        // Its files, when the server PC lists them, say better than its name which episodes are in it.
+        var episodes = Set(listed.filter { ($0.season ?? season) == season }.map(\.episode)).sorted()
+        if episodes.isEmpty {
+            let first = release.episode.flatMap { $0 > 0 ? $0 : nil } ?? 1
+            let last = release.lastEpisode.flatMap { $0 >= first && $0 - first < 500 ? $0 : nil } ?? first + guessed - 1
+            episodes = Array(first...last)
+        }
+        return DownloadPlay(title: release.title, year: release.year, series: true, season: season, episodes: episodes, anime: anime, several: several, ranged: ranged && season != nil)
     }
 
     /// Under the title on the library's card: « 2017 · arriving », « Season 1 · paused ». Its time left is in its sheet,
     /// a card on the iPhone being too narrow for it (Windows and the Mac write it here).
     static func under(_ download: RemoteLines.Download, _ play: DownloadPlay, french: Bool = RemoteLines.french) -> String {
         var parts: [String] = []
-        if play.pack {
-            parts.append(play.season.map { french ? "Saison \($0)" : "Season \($0)" } ?? (french ? "\(play.episodes.count) épisodes" : "\(play.episodes.count) episodes"))
+        if play.ranged, let season = play.season, let first = play.episodes.first, let last = play.episodes.last {
+            parts.append("S\(season) · E\(first)" + (last > first ? "–\(last)" : ""))
+        } else if play.pack {
+            parts.append(play.seasonWords(french: french) ?? (french ? "\(play.episodes.count) épisodes" : "\(play.episodes.count) episodes"))
         } else if play.series, let episode = play.episode {
             parts.append(play.season.map { "S\($0) · E\(episode)" } ?? (french ? "Épisode \(episode)" : "Episode \(episode)"))
         } else if let year = play.year {
@@ -60,7 +90,7 @@ enum DownloadPlays {
         switch download.status {
         case "paused", "stopped": parts.append(french ? "en pause" : "paused")
         case "queued": parts.append(french ? "en attente" : "waiting")
-        default: parts.append(french ? "arrive" : "arriving")
+        default: parts.append(RemoteLines.checking(download) ? (french ? "vérification" : "checking") : french ? "arrive" : "arriving")
         }
         return parts.joined(separator: " · ")
     }
@@ -68,8 +98,11 @@ enum DownloadPlays {
     /// The pill on the card: its percent (never 100 on a card still coming), or « Paused ».
     static func pill(_ download: RemoteLines.Download, french: Bool = RemoteLines.french) -> String {
         if paused(download) { return french ? "En pause" : "Paused" }
-        return percent(min(99, RemoteLines.percent(download.progress)), french: french)
+        return percent(share(download), french: french)
     }
+
+    /// How far it is: what came of it, then the share checked while its pieces are, never 100 before the end.
+    static func share(_ download: RemoteLines.Download) -> Int { min(99, RemoteLines.share(download)) }
 
     static func paused(_ download: RemoteLines.Download) -> Bool { download.status == "paused" || download.status == "stopped" }
 
@@ -78,7 +111,7 @@ enum DownloadPlays {
 
     /// What the whole download is: « Frieren · Season 1 » for a pack, whatever episode of it is played.
     static func whole(_ play: DownloadPlay, french: Bool = RemoteLines.french) -> String {
-        play.title + (play.season.map { french ? " · Saison \($0)" : " · Season \($0)" } ?? "")
+        play.title + (play.seasonWords(french: french).map { " · \($0)" } ?? "")
     }
 
     /// Under the title in its sheet: « 2017 · 1080p · Remux », « S2 · E4 · 1080p ».
@@ -86,8 +119,8 @@ enum DownloadPlays {
         var parts: [String] = []
         if let episode = episode ?? play.episode, play.series {
             parts.append(play.season.map { "S\($0) · E\(episode)" } ?? (french ? "Épisode \(episode)" : "Episode \(episode)"))
-        } else if play.series, let season = play.season {
-            parts.append(french ? "Saison \(season)" : "Season \(season)")
+        } else if play.series, let words = play.seasonWords(french: french) {
+            parts.append(words)
         } else if let year = play.year {
             parts.append(String(year))
         }
