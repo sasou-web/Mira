@@ -71,10 +71,10 @@ public sealed class GuestLinksSection
         };
         if (_link is { } party)
         {
-            var near = party.Everywhere || party.Reach is null;
-            _party.Dot = near ? null : Ui.Warning;
+            var near = party.Reaches.Length == 0;
+            _party.State = party.Reaches; _party.Dot = near ? null : Ui.Warning;
             _party.Extra = SettingActions(SettingAction(L("Nouveau lien…", "New link…"), () => _ = RenewAsync(), "quiet"),
-                SettingAction(L("Copier", "Copy"), () => _ = CopyAsync(party.Link), name: L("Copier le lien de ta party", "Copy your party link")));
+                SettingAction(L("Copier", "Copy"), () => _ = CopyAsync(party), name: L("Copier le lien de ta party", "Copy your party link")));
             var field = new TextBox { Text = party.Link, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontSize = 14, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0) };
             Avalonia.Automation.AutomationProperties.SetName(field, L("Lien de ta party", "Your party link"));
             about.Children.Add(field);
@@ -85,7 +85,7 @@ public sealed class GuestLinksSection
         {
             // Only the party's guests: the older one-device links went with Mira web, swept by the extension after 7 days unused.
             var guests = (list.Invites ?? []).Where(x => x.Party).ToList();
-            _party.State = guests.Count == 0 ? "" : Lang.Count(guests.Count, "invité", "invités", "guest", "guests");
+            if (guests.Count > 0) _party.State = Lang.Count(guests.Count, "invité", "invités", "guest", "guests");
             if (guests.Count == 0)
                 rows.Add(SettingBody(SettingNote(L("Personne pour l’instant. Chaque appareil qui ouvre ton lien sans compte ici y apparaît, avec le prénom donné.", "Nobody yet. Each device that opens your link without an account here shows up, with the first name given."))));
             rows.AddRange(guests.Select(invite => SettingOf(invite.Name, GuestLinks.State(invite, DateTimeOffset.Now),
@@ -160,11 +160,11 @@ public sealed class GuestLinksSection
         await LoadAsync();
     }
 
-    private async Task CopyAsync(string link)
+    private async Task CopyAsync(PartyLink party)
     {
         if (TopLevel.GetTopLevel(_shell)?.Clipboard is not { } clipboard) { _status.Text = L("Copie impossible ici : sélectionne le lien.", "Can’t copy here: select the link."); return; }
-        await clipboard.SetTextAsync(GuestLinks.Message(link));
-        _status.Text = L("Lien copié : envoie-le à qui tu veux.", "Link copied: send it to whoever you like.");
+        await clipboard.SetTextAsync(GuestLinks.Message(party.Link));
+        _status.Text = party.Copied;
     }
 
     private async Task RemoveAsync(GuestLink invite)

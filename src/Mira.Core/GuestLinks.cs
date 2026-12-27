@@ -222,6 +222,19 @@ public sealed record PartyLink(
 
     /// <summary>What to tell the host about who the link reaches: why a Funnel address does not answer, when it does not.</summary>
     [JsonIgnore] public string? Said => Reach == "internet" && !Everywhere && !string.IsNullOrWhiteSpace(Tunnel?.Text) ? Tunnel.Text : Note;
+
+    /// <summary>In two words, on its line in Settings: how far the link goes when it is not everywhere, or nothing.</summary>
+    [JsonIgnore]
+    public string Reaches => Everywhere ? "" : Reach switch
+    {
+        null => "",
+        "home" => L("À la maison seulement", "At home only"),
+        "tailnet" => L("Sur ton Tailscale seulement", "On your Tailscale only"),
+        _ => L("Ne répond pas", "Not answering"),
+    };
+
+    /// <summary>Once copied: whom to send it to, or that it does not open everywhere, before a friend finds out (a newcomer, 2026-12-27).</summary>
+    [JsonIgnore] public string Copied => Reaches.Length == 0 || string.IsNullOrWhiteSpace(Said) ? L("Lien copié : envoie-le à qui tu veux.", "Link copied: send it to whoever you like.") : L("Lien copié. ", "Link copied. ") + Said;
 }
 
 /// <summary>
