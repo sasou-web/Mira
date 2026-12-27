@@ -55,6 +55,7 @@ public partial class MainWindow
                         || Descendants<FrameworkElement>(chip).Append(chip).Any(x => LayoutInformation.GetLayoutClip(x) is not null))
                         throw new InvalidOperationException($"The chip « {Accessible.ContentText(chip.Content)} » is cut off in a window {width} wide.");
                 if (RefreshButton.TranslatePoint(new Point(RefreshButton.ActualWidth, 0), CatalogTools).X > CatalogTools.ActualWidth + 0.5) throw new InvalidOperationException($"« Actualiser » is cut off in a window {width} wide.");
+                if (new[] { RandomButton, FavoritesFilter, RefreshButton }.Any(x => Math.Abs(x.ActualHeight - FiltersToggle.ActualHeight) > 0.5)) throw new InvalidOperationException($"The page's buttons are not as tall as « Filtrer » in a window {width} wide.");
             }
             Width = 1440; Height = 960;
             await Page("Movie", "03-films");

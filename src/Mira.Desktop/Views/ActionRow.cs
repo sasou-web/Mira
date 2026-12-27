@@ -35,8 +35,8 @@ public sealed class ActionRow : Panel
     internal const double Round = 46;
     /// <summary>The corners of every button of the row, Lecture's too: one curve along the whole line.</summary>
     public static readonly CornerRadius Corners = new(Round * .32);
-    /// <summary>The padding of an icon alone, as the page's buttons that never have a label (« … »).</summary>
-    private static readonly Thickness IconOnly = new(15, 13, 15, 13);
+    /// <summary>The room on each side of an icon alone, as the page's buttons that never have a label (« … »).</summary>
+    private const double IconSides = 15;
     /// <summary>What a button had before it lost its label: its padding, and whether its tooltip is the label Mira gave it.</summary>
     private sealed record Labelled(Thickness Padding, string? Tip);
     private static readonly ConditionalWeakTable<Button, Labelled> Compact = new();
@@ -103,6 +103,8 @@ public sealed class ActionRow : Panel
             foreach (var button in shown.OfType<Button>().Where(x => GetShrink(x) > 0).OrderBy(GetShrink))
             {
                 var before = button.DesiredSize.Width;
+                // As tall as with its words: an icon is lower than a line of text, and what is under the row would move.
+                button.Height = Math.Max(0, button.DesiredSize.Height - button.Margin.Top - button.Margin.Bottom);
                 Show(button, false); button.Measure(infinite);
                 width -= before - button.DesiredSize.Width;
                 if (width <= availableSize.Width) break;
@@ -148,7 +150,7 @@ public sealed class ActionRow : Panel
         {
             if (before is not null)
             {
-                button.Padding = before.Padding;
+                button.Padding = before.Padding; button.ClearValue(FrameworkElement.HeightProperty);
                 if (before.Tip is not null && Equals(button.ToolTip, before.Tip)) button.ClearValue(FrameworkElement.ToolTipProperty);
                 Compact.Remove(button);
             }
@@ -159,7 +161,7 @@ public sealed class ActionRow : Panel
             // A tooltip of its own (« Garder ce film sur ce PC… ») says more than the label: kept.
             var tip = button.ToolTip is null && text.Text.Length > 0 ? text.Text : null;
             if (!compact) Compact.Add(button, new Labelled(button.Padding, tip));
-            button.Padding = IconOnly; if (tip is not null) button.ToolTip = tip;
+            button.Padding = new Thickness(IconSides, button.Padding.Top, IconSides, button.Padding.Bottom); if (tip is not null) button.ToolTip = tip;
             text.Visibility = Visibility.Collapsed;
         }
         // A hidden label changes the size of each element between it and the button, which only knows it once measured again.
