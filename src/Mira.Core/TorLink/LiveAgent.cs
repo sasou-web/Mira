@@ -541,7 +541,9 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
 
         var release = session.Work.Releases[session.Source];
         var runtime = WatchNow.Runtime(ReleaseRanking.Parse(release.Name), null, session.Work.Runtime);
-        var verdict = WatchNow.Judge(pieces, session.Speed, runtime);
+        // What a player reads at its end, looked for in the file itself: more than its last piece, sometimes.
+        if (!session.Played && session.Path is { } path && WatchNow.Ended(pieces)) session.Index ??= LiveIndex.StartOf(path, pieces);
+        var verdict = WatchNow.Judge(pieces, session.Speed, runtime, session.Index);
         // Before it plays, what another of its episodes gets counts too: in the torrent's order, this one's turn comes after.
         DateTimeOffset growth;
         lock (_gate) growth = session.Played ? session.LastGrowth : _sessions.Where(x => x.Torrent == download).Max(x => x.LastGrowth);
@@ -605,6 +607,8 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         public long PieceSize { get; set; }
         public string? Path { get; set; }
         public LivePieces? Pieces { get; set; }
+        /// <summary>Where what a player reads at the end of the file starts (<see cref="LiveIndex.Start"/>).</summary>
+        public long? Index { get; set; }
         public int Peers { get; set; }
         public int Percent { get; set; }
         public TimeSpan? Eta { get; set; }
@@ -617,7 +621,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         public void Reset(int source, DateTimeOffset now)
         {
             (Source, Started, LastGrowth, LastBytes, Played, ReadyAt, Seen) = (source, now, now, 0, false, null, false);
-            (File, Offset, PieceSize, Path, Pieces, Percent, Eta, Speed, Peers) = (null, 0, 0, null, null, 0, null, 0, 0);
+            (File, Offset, PieceSize, Path, Pieces, Index, Percent, Eta, Speed, Peers) = (null, 0, 0, null, null, null, 0, null, 0, 0);
             _samples.Clear();
             Refresh();
         }

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO;
 using System.Text;
+using Mira.Core.TorLink;
 using Mira.Jellyfin.LivePlay;
 using static TestSupport;
 
@@ -51,6 +52,31 @@ internal static class LivePlayTests
                     _ = LiveKeyframes.Read(All(broken), broken.Length);
                 }
             }
+            return Task.CompletedTask;
+        });
+
+        await Test("Lire en téléchargeant : où commence ce qu'un lecteur lit à la fin d'une vidéo, d'après la vidéo elle-même", () =>
+        {
+            static LiveIndex.Reader Until(byte[] file, long arrived) => (offset, count) => offset < 0 || offset >= arrived ? null : All(file)(offset, count);
+            byte[] ending = Mp4(front: false), leading = Mp4(front: true);
+            var moov = 12 + 8 + 5000;
+            Assert(LiveIndex.Start(Until(ending, ending.Length), ending.Length) == moov, "The index of an MP4, after its pictures");
+            Assert(LiveIndex.Start(Until(ending, 2000), ending.Length) == moov, "Known before it arrives: the pictures say where they stop");
+            Assert(LiveIndex.Start(Until(leading, 2000), leading.Length) == leading.Length, "In front: nothing read at the end");
+            var mkv = Matroska([0, 2000, 9500, 16000], cues: true);
+            var cues = mkv.AsSpan().LastIndexOf<byte>([0x1C, 0x53, 0xBB, 0x6B]);
+            Assert(LiveIndex.Start(Until(mkv, mkv.Length - cues), mkv.Length) == cues, $"The index of an MKV, from its table of contents: {LiveIndex.Start(Until(mkv, cues), mkv.Length)}, not {cues}");
+            var bare = Matroska([0, 2000], cues: false);
+            Assert(LiveIndex.Start(Until(bare, bare.Length), bare.Length) == bare.Length, "An MKV without one");
+            Assert(LiveIndex.Start(Until(mkv, 0), mkv.Length) is null && LiveIndex.Start(Until(new byte[4096], 4096), 4096) is null, "Not here yet, or another format");
+            var random = new Random(11);
+            foreach (var file in new[] { ending, leading, mkv })
+                for (var i = 0; i < 2000; i++)
+                {
+                    var broken = (byte[])file.Clone();
+                    for (var j = 0; j < 4; j++) broken[random.Next(Math.Min(400, broken.Length))] = (byte)random.Next(256);
+                    Assert(LiveIndex.Start(Until(broken, broken.Length), broken.Length) is null or >= 0, "Bytes changed anywhere never throw");
+                }
             return Task.CompletedTask;
         });
 

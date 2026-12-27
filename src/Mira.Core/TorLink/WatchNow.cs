@@ -292,8 +292,9 @@ public static partial class WatchNow
     /// enough in hand that playing never catches up with the download. Playing at b bytes/s while x bytes are in hand and the
     /// rest arrives at r: x + r·t ≥ b·t until the end, the worst at the end, so x ≥ size·(1 − r/b) (r counted at
     /// <see cref="Margin"/>). Slower: the time until then, said as <see cref="LivePhase.Slow"/> past two minutes.
+    /// <paramref name="index"/>: where what a player reads at the end of the file starts (<see cref="LiveIndex.Start"/>).
     /// </summary>
-    public static LiveVerdict Judge(LivePieces pieces, double speed, TimeSpan runtime)
+    public static LiveVerdict Judge(LivePieces pieces, double speed, TimeSpan runtime, long? index = null)
     {
         if (pieces.Whole) return new(LivePhase.Ready, 100, TimeSpan.Zero);
         var size = Math.Max(1, pieces.FileSize);
@@ -303,19 +304,31 @@ public static partial class WatchNow
         var safe = rate >= bitrate ? 0 : (long)Math.Ceiling(size * (1 - rate / bitrate));
         var need = Math.Min(size, Math.Max(start, safe));
         var have = pieces.Available(0);
-        var tail = Ended(pieces);
+        var tail = Ended(pieces, index);
         var percent = (int)Math.Clamp(Math.Floor(100.0 * have / need), 0, 99);
         if (have >= need && tail) return new(LivePhase.Ready, 100, TimeSpan.Zero);
-        TimeSpan? eta = rate > 0 ? TimeSpan.FromSeconds(Math.Ceiling((need - Math.Min(have, need) + (tail ? 0 : TailBytes)) / Math.Max(1, speed))) : null;
+        // The start is there and not the end: it comes with the rest, in order.
+        var left = have < need ? need - have + (tail ? 0 : Math.Min(TailBytes, Ends(pieces))) : size - pieces.Bytes;
+        TimeSpan? eta = rate > 0 ? TimeSpan.FromSeconds(Math.Ceiling(left / Math.Max(1, speed))) : null;
         var slow = safe > start && eta is { } e && e > TimeSpan.FromMinutes(2);
         return new(slow ? LivePhase.Slow : LivePhase.Loading, percent, eta);
     }
 
-    /// <summary>What qBittorrent fetches first at each end with « first and last pieces first »: 1 % of the file, at least a piece.</summary>
-    private static long Ends(LivePieces pieces) => Math.Max(1, (long)Math.Ceiling(Math.Max(1, pieces.FileSize) * 0.01 / Math.Max(1, pieces.PieceSize))) * Math.Max(1, pieces.PieceSize);
+    /// <summary>How many pieces qBittorrent fetches first at each end with « first and last pieces first »: 1 % of the file, at least one.</summary>
+    private static long EndPieces(LivePieces pieces) => Math.Max(1, (long)Math.Ceiling(Math.Max(1, pieces.FileSize) * 0.01 / Math.Max(1, pieces.PieceSize)));
+    private static long Ends(LivePieces pieces) => EndPieces(pieces) * Math.Max(1, pieces.PieceSize);
 
-    /// <summary>Its end is there; never more than <see cref="TailBytes"/> asked (sequential downloads bring the rest of the end only at the end).</summary>
-    public static bool Ended(LivePieces pieces) => pieces.Tail(Math.Min(TailBytes, Ends(pieces)));
+    /// <summary>
+    /// Its end is there: the last pieces qBittorrent fetches first, however little of the file the very last holds (one more
+    /// only comes with the rest, in order), never more than <see cref="TailBytes"/>; and all that a player reads there
+    /// (<paramref name="index"/>) when it is known.
+    /// </summary>
+    public static bool Ended(LivePieces pieces, long? index = null)
+    {
+        var count = (int)Math.Min(EndPieces(pieces), pieces.Arrived.Length);
+        var last = pieces.Arrived.Length == 0 || pieces.Arrived.AsSpan(pieces.Arrived.Length - count).IndexOf(false) < 0;
+        return (last || pieces.Tail(TailBytes)) && (index is not { } at || at >= pieces.FileSize || pieces.Tail(pieces.FileSize - at));
+    }
 
     /// <summary>The start came and went on without the end: qBittorrent no longer fetches its first and last pieces first.</summary>
     public static bool EndForgotten(LivePieces pieces) => !Ended(pieces) && pieces.Available(0) >= Ends(pieces) + MinStart;
