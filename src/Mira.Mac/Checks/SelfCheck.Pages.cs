@@ -26,6 +26,7 @@ public static partial class SelfCheck
         await TileKeyboardAsync(window, mock, check);
         await SettingsKeptAsync(window, mock, check);
         await FileFiltersAsync(window, check);
+        await NarrowHeadsAsync(window, output, check, capture);
         // « On this Mac »: a series' episodes under the same poster, each with its number and its name.
         var copy = Cards.Poster(new MediaItem { Id = "copy", Type = "Episode", SeriesName = "Dark", Name = "Part three", ParentIndexNumber = 2, IndexNumber = 3 }, null, _ => { });
         var said = AutomationProperties.GetName(copy) ?? "";
@@ -45,6 +46,53 @@ public static partial class SelfCheck
         var films = await OfferedAsync("Movie"); var series = await OfferedAsync("Series");
         check(films == string.Join(", ", Lang.L("Image", "Picture"), Lang.L("Note", "Rating"), Lang.L("Sous-titres", "Subtitles")) && series == Lang.L("Note", "Rating"),
             "filtres : avant Jellyfin 12, l’image et les sous-titres se filtrent sur les films, pas sur les séries", $"Films : {films} ; Séries : {series}");
+        window.Go("home"); await Until(() => window.Current is HomePage, 5);
+    }
+
+    /// <summary>
+    /// The head of a page in the smallest window: the filters chosen on Films, each whole with the ✕ that removes it, beside
+    /// or under its buttons, and what Discover is picked from, never cut short (tour of the pages, 2026-12-27).
+    /// </summary>
+    private static async Task NarrowHeadsAsync(MainWindow window, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        var size = (window.Width, window.Height);
+        window.Go("Movie"); await Until(() => window.Current is BrowsePage { Items.Count: > 0 }, 10); await Task.Delay(600);
+        var page = (BrowsePage)window.Current!;
+        ComboBox Box(string name) => page.GetLogicalDescendants().OfType<ComboBox>().First(x => AutomationProperties.GetName(x) == name);
+        List<Button> Named(params string[] names) => [.. page.GetVisualDescendants().OfType<Button>().Where(x => x.IsEffectivelyVisible && names.Contains(AutomationProperties.GetName(x)))];
+        List<Button> Chips() => [.. page.GetVisualDescendants().OfType<Button>().Where(x => x.IsEffectivelyVisible && AutomationProperties.GetName(x) is { } name
+            && (name.StartsWith("Retirer le filtre ", StringComparison.Ordinal) || name.StartsWith("Remove the ", StringComparison.Ordinal)))];
+        List<Button> Beside() => Named(RandomTitle.Label, Lang.L("Favoris", "Favorites"), Lang.L("Actualiser la bibliothèque", "Refresh the library"));
+        Rect Place(Control control) => new(control.TranslatePoint(default, window) ?? default, control.Bounds.Size);
+        bool Words() => Beside().All(x => x.GetVisualDescendants().OfType<TextBlock>().Any(y => y.IsEffectivelyVisible));
+        // The end of a chip is where its ✕ is, or its last letter: both must be what the pointer finds there.
+        string Wrong() => string.Join(" ; ", Chips().Select(chip => (Chip: chip, At: Place(chip)))
+            .Where(x => Beside().Any(y => Place(y).Intersects(x.At)) || x.At.Right > window.Bounds.Width || new[] { x.At.X + 10, x.At.Right - 10 }.Any(at => (window.InputHitTest(new Point(at, x.At.Center.Y)) as Visual)?.FindAncestorOfType<Button>(includeSelf: true) != x.Chip))
+            .Select(x => $"{AutomationProperties.GetName(x.Chip)} {x.At}"));
+        try
+        {
+            window.Width = 1440; window.Height = 900; await Task.Delay(400);
+            Box(Lang.L("Progression", "Progress")).SelectedIndex = 1; await Task.Delay(500);
+            check(Chips().Count == 1 && Wrong().Length == 0 && Beside().Count == 3 && Words(), "films : dans une grande fenêtre, un filtre choisi à côté des boutons, avec leurs mots", $"{Chips().Count} filtre(s), {Beside().Count} boutons, mots {Words()} {Wrong()}");
+            window.Width = 960; window.Height = 600; await Task.Delay(500);
+            // Settled for good: a bar that asks to be laid out again each time it is would never be.
+            var settled = Chips().FirstOrDefault()?.FindAncestorOfType<CatalogBar>()?.IsMeasureValid == true;
+            check(Chips().Count == 1 && Wrong().Length == 0 && settled, "films : dans une petite fenêtre, un filtre choisi reste entier", $"{Wrong()} posée {settled}");
+            Box(Lang.L("Note", "Rating")).SelectedIndex = 1; Box(Lang.L("Sous-titres", "Subtitles")).SelectedIndex = 1; await Task.Delay(700);
+            capture(window, output, "31-pages-narrow-filters");
+            check(Chips().Count == 3 && Wrong().Length == 0 && Beside().Count == 3, "films : dans une petite fenêtre, trois filtres choisis restent entiers", $"{Chips().Count} filtre(s), {Beside().Count} boutons ; {Wrong()}");
+            foreach (var name in new[] { Lang.L("Progression", "Progress"), Lang.L("Note", "Rating"), Lang.L("Sous-titres", "Subtitles") }) Box(name).SelectedIndex = 0;
+            window.Go("discover"); await Until(() => window.Current is DiscoverPage { BlocksShown.Count: > 0 }, 15); await Task.Delay(500);
+            var week = Mira.Core.Discover.Magazine.WeekOf(DateOnly.FromDateTime(DateTime.Now)); var cut = new List<string>();
+            foreach (var width in new[] { 1180, 960 })
+            {
+                window.Width = width; await Task.Delay(400); capture(window, output, $"31-pages-discover-{width}");
+                var line = window.Current!.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(x => x.IsEffectivelyVisible && x.Text?.StartsWith(week, StringComparison.Ordinal) == true);
+                if (line is null || line.TextLayout.TextLines.Any(x => x.HasCollapsed)) cut.Add($"{width} : {line?.Text ?? "absente"}");
+            }
+            check(cut.Count == 0, "découvrir : la phrase sous le titre entière dans une petite fenêtre", string.Join(" ; ", cut));
+        }
+        finally { (window.Width, window.Height) = size; await Task.Delay(300); }
         window.Go("home"); await Until(() => window.Current is HomePage, 5);
     }
 

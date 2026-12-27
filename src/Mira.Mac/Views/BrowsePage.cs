@@ -72,7 +72,7 @@ public sealed partial class BrowsePage : Page
     private bool _randomBusy;
     private readonly Panel _filters;
     /// <summary>The filters that narrow the list, as chips beside « Trier par » (removed by their ✕), as on Windows.</summary>
-    private readonly StackPanel _active = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly WrapPanel _active = new() { ItemSpacing = 8, LineSpacing = 8, Margin = new Thickness(14, 0, 0, 0) };
     private readonly TextBlock _filtersCount = new() { FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
     private readonly Control _libraryField;
     private readonly TextBlock _gridTitle = Ui.SectionTitle("");
@@ -188,13 +188,10 @@ public sealed partial class BrowsePage : Page
             box.SelectionChanged += (_, _) => { if (!_filling) { ShowTools(); _ = ReloadAsync(); } };
         }
         _sort.SelectionChanged += (_, _) => { if (!_filling) KeepSort(); };
-        // Columns added left to right, so that Tab goes as the eye does: Filter, Sort by, the filters on, Random, Favorites,
-        // Refresh (a dock panel docked from the right reversed it, as on Windows: Dell, 2026-12-11).
-        var tools = new Grid { Margin = new Thickness(0, 0, 0, 18), ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto") };
-        _favorites.Margin = _random.Margin = new Thickness(0, 0, 12, 0);
-        var left = Ui.Row(0, _filtersToggle, new TextBlock { Text = L("Trier par", "Sort by"), Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 10, 0) }, _sort, _active);
-        Grid.SetColumn(_random, 1); Grid.SetColumn(_favorites, 2); Grid.SetColumn(refresh, 3);
-        tools.Children.Add(left); tools.Children.Add(_random); tools.Children.Add(_favorites); tools.Children.Add(refresh);
+        // Tab goes as the eye does: Filter, Sort by, the filters on, Random, Favorites, Refresh (Dell, 2026-12-11).
+        var tools = new CatalogBar([_filtersToggle, new TextBlock { Text = L("Trier par", "Sort by"), Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 10, 0) }, _sort],
+            _active, [_random, _favorites, refresh]);
+        tools.Margin = new Thickness(0, 0, 0, 18);
         Control Labelled(string label, ComboBox box)
         {
             box.HorizontalAlignment = HorizontalAlignment.Stretch;

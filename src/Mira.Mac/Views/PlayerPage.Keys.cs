@@ -110,7 +110,7 @@ public sealed partial class PlayerPage
         var target = LiveClamp(Math.Min(_session.Duration * tenth / 10, Math.Max(0, _session.Duration - .5)));
         _seekSettle?.Stop();
         if (!_mpv.TryCommand("seek", target.ToString(CultureInfo.InvariantCulture), "absolute+exact")) return;
-        Hold(target); ShowSeekPill($"{tenth * 10} %"); ShowControls(); SeekedForGroup();
+        Hold(target); ShowSeekPill(L($"{tenth * 10} %", $"{tenth * 10}%")); ShowControls(); SeekedForGroup();
     }
 
     /// <summary>

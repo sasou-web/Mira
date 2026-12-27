@@ -1880,7 +1880,7 @@ public static partial class SelfCheck
                     Key(window, Avalonia.Input.Key.Left, KeyModifiers.Shift);
                     Check(await Until(() => player.Position < 1.5, 6) && player.SeekPillText == "−60 s", "lecteur : ⇧← recule d’une minute", $"{player.Position:0.0}, « {player.SeekPillText} »");
                     Key(window, Avalonia.Input.Key.D5);
-                    Check(await Until(() => Math.Abs(player.Position - player.Duration / 2) < 2, 6) && player.SeekPillText == "50 %", "lecteur : 5 va à la moitié du titre", $"{player.Position:0.0} sur {player.Duration:0.0}, « {player.SeekPillText} »");
+                    Check(await Until(() => Math.Abs(player.Position - player.Duration / 2) < 2, 6) && player.SeekPillText == Lang.L("50 %", "50%"), "lecteur : 5 va à la moitié du titre", $"{player.Position:0.0} sur {player.Duration:0.0}, « {player.SeekPillText} »");
                     Key(window, Avalonia.Input.Key.Space, presses: 4);
                     await Task.Delay(500);
                     var paused = engine.Flag("pause");
