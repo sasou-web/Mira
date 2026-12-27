@@ -773,9 +773,6 @@ public sealed partial class DownloadsPage : Page
             await ControlAsync(download, "delete");
     }
 
-    /// <summary>What makes a line another one, buttons included: whole, its pieces are being checked (<see cref="RemoteLines.Checking"/>).</summary>
-    private static string LineShape(BoardLine line, RelayStatus? status) => line.Download is { } d ? $"d{d.Status}{d.Progress >= 100}{status?.Controls.Any(x => x.Target == d.Id)}" : line.Request is { } r ? $"r{r.State}" : $"p{line.Pick?.State}";
-
     /// <summary>The wide row at rest: picture, name and quality, then the bar and the columns (or what it waits for), then its buttons.</summary>
     private RowData WideLine(BoardLine line, DateTimeOffset now)
     {
@@ -784,7 +781,7 @@ public sealed partial class DownloadsPage : Page
         var waiting = RemoteBoard.Waiting(line, now) ?? (download is not null && status?.Controls.FirstOrDefault(x => x.Target == download.Id) is { } pending ? RemoteLines.ActionLine(pending.Action) : null);
         var columns = download is not null && waiting is null ? RemoteBoard.Columns(download) : (Amount: "", Rate: "", Left: "", Peers: "");
         string[] texts = waiting is not null ? [waiting] : [RemoteBoard.Percent(download!), columns.Amount, columns.Rate, columns.Left, columns.Peers];
-        var shape = $"{LineShape(line, status)}|{waiting is null}|{PosterShape(line.PosterId)}|{_narrow}|{Shell.CanPlayDownloads}";
+        var shape = $"{RemoteBoard.Shape(line, status)}|{waiting is null}|{PosterShape(line.PosterId)}|{_narrow}|{Shell.CanPlayDownloads}";
         return new("w:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, texts, download is null ? null : RemoteLines.Share(download), () => MakeWideLine(line, waiting is not null, status));
     }
 
@@ -859,7 +856,7 @@ public sealed partial class DownloadsPage : Page
         var thin = _side < 428;
         var said = RemoteBoard.Waiting(line, now) ?? (download is not null && status?.Controls.FirstOrDefault(x => x.Target == download.Id) is { } pending ? RemoteLines.ActionLine(pending.Action) : null) ?? (thin ? RemoteLines.Brief(download!) : RemoteLines.Download(download!, column: true));
         var withBar = download is not null && download.Status is "downloading" or "queued" or "paused" or "stopped" or ArrivingShows.Away;
-        var shape = $"{LineShape(line, status)}|{withBar}|{PosterShape(line.PosterId)}|{thin}|{Shell.CanPlayDownloads}";
+        var shape = $"{RemoteBoard.Shape(line, status)}|{withBar}|{PosterShape(line.PosterId)}|{thin}|{Shell.CanPlayDownloads}";
         return new("c:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, [said], withBar ? RemoteLines.Share(download!) : null, () => MakeCompactLine(line, withBar, status, thin));
     }
 

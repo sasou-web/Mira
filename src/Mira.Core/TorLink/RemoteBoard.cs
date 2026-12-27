@@ -102,6 +102,15 @@ public static class RemoteBoard
     public static string Percent(RelayDownload download) => L($"{RemoteLines.Share(download)} %", $"{RemoteLines.Share(download)}%");
 
     /// <summary>
+    /// What makes a line another one, to draw again rather than change its figures in place. Its buttons: whole, its pieces
+    /// are being checked (<see cref="RemoteLines.Checking"/>). What it is called: a link pasted without a name goes by its
+    /// code until qBittorrent reads its content, and nothing else changes when the name comes.
+    /// </summary>
+    public static string Shape(BoardLine line, RelayStatus? status) => string.Join("|",
+        line.Download is { } d ? $"d{d.Status}{d.Progress >= 100}{status?.Controls.Any(x => x.Target == d.Id)}" : line.Request is { } r ? $"r{r.State}" : $"p{line.Pick?.State}",
+        line.Title, line.Year, line.Episode, line.Quality, line.Full, line.PosterId, line.Episodic);
+
+    /// <summary>
     /// The columns of a download in the wide queue: what it has of its size, its speed (or its state when nothing comes:
     /// « Paused », « Queued », « Looking for peers… », « Checking… » with the time the check still needs), the time left and its
     /// peers; empty where there is nothing to say.
