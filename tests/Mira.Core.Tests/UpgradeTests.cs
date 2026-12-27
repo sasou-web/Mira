@@ -1,4 +1,6 @@
 using System.IO;
+using System.Net;
+using System.Net.Http;
 using System.Text.Json;
 using Mira.Core;
 using Mira.Core.TorLink;
@@ -263,12 +265,13 @@ internal static class UpgradeTests
             try
             {
                 var old = Path.Combine(title, "Dune (2021).mkv"); File.WriteAllBytes(old, new byte[10]);
-                var better = Path.Combine(downloads, "Dune.2021.1080p.BluRay.x264-GRP.mkv"); File.WriteAllBytes(better, new byte[20]);
+                // Its one file is not named after the torrent: only qBittorrent says which it is (Dell, 2026-12-27).
+                var better = Path.Combine(downloads, "dune-grp-1080p.mkv"); File.WriteAllBytes(better, new byte[20]);
                 var runtime = TimeSpan.FromMinutes(155);
                 var importer = new TorLinkImporter(Path.Combine(dir, "profile"));
                 importer.ExpectReplacement(new() { Id = Hash(1), ItemId = ItemId, Title = "Dune (2021)", OldPath = old, Runtime = runtime.Ticks });
                 QBittorrentTorrent Torrent(double progress) => new(Hash(1), "Dune.2021.1080p.BluRay.x264-GRP", progress < 1 ? "downloading" : "stoppedUP", progress, 0, 0, 20, 20, 0, downloads, better, QBittorrentSettings.Category, 0, 0);
-                async Task<QBittorrentHistory> History(double progress) => await QBittorrentHistory.ReadAsync([Torrent(progress)], (_, _) => Task.FromResult<List<TorrentFileEntry>>([new(Path.GetFileName(better), 20)]), new HashSet<string>(), CancellationToken.None);
+                async Task<QBittorrentHistory> History(double progress) => await QBittorrentHistory.ReadAsync([Torrent(progress)], (_, _) => Task.FromResult<List<TorrentFileEntry>>([new(Path.GetFileName(better), 20)]), importer.Settled(), CancellationToken.None);
                 Assert(importer.Due(await History(.5)).Count == 0, "Not finished");
                 var history = await History(1);
                 Assert(await importer.ProcessAsync(history, new MediaLibraries(films, null, null), ImportMode.Share, automatic: false, [Hash(1)]) == 0, "Never beside the old one");
@@ -277,13 +280,27 @@ internal static class UpgradeTests
                 var snapshot = new TitleSnapshot([], []);
                 var failed = await importer.ReplaceAsync(Hash(1), history, ImportMode.Share, (_, _) => Task.FromResult(new ReplacementCheck(snapshot)), (_, _) => Task.FromResult<TimeSpan?>(null), Recycle);
                 Assert(failed is { State: ReplacementState.Failed } && importer.Find(Hash(1))!.Message!.Contains("dans qBittorrent", StringComparison.Ordinal), "Where the download is: " + importer.Find(Hash(1))!.Message);
-                importer.ReplaceAgain(Hash(1));
+                Assert(importer.Settled().Contains(Hash(1)), "Refused: its files are not asked for again");
+                importer.ReplaceAgain(Hash(1)); history = await History(1);
                 Assert(importer.Due(history) is [{ Id: var due, Message: null }] && due == Hash(1), "« Try again »: due once more (Dell, 2026-12-27)");
                 var swapped = await importer.ReplaceAsync(Hash(1), history, ImportMode.Share, (_, _) => Task.FromResult(new ReplacementCheck(snapshot)), (_, _) => Task.FromResult<TimeSpan?>(runtime), Recycle);
                 Assert(swapped is { State: ReplacementState.Swapped } && new FileInfo(old).Length == 20, $"Replaced: {swapped}");
                 Assert(File.Exists(better) && importer.Find(Hash(1)) is { State: TorLinkImportState.Imported, MovedOut: false }, "qBittorrent keeps its file: it may still share it (a private one, 72 hours)");
             }
             finally { if (downloads.StartsWith("/dev/shm", StringComparison.Ordinal)) Directory.Delete(downloads, recursive: true); }
+        });
+
+        await Test("Meilleure version : un compte qui ne voit pas la bibliothèque du titre n'a rien à recopier, et n'empêche rien", async () =>
+        {
+            using var client = new JellyfinClient(new("http://jellyfin.test/", "user-1", "Alex", "secret", "device"), new Handler(request =>
+            {
+                var hidden = request.RequestUri!.Query.Contains("userId=user-2", StringComparison.Ordinal); var broken = request.RequestUri.Query.Contains("userId=user-3", StringComparison.Ordinal);
+                return Task.FromResult(new HttpResponseMessage(hidden ? HttpStatusCode.NotFound : broken ? HttpStatusCode.InternalServerError : HttpStatusCode.OK) { Content = new StringContent("""{"Played":true,"PlayCount":2}""", System.Text.Encoding.UTF8, "application/json") });
+            }));
+            Assert(await client.UserDataOfAsync(ItemId, "user-1") is { Kept: true, PlayCount: 2 }, "Its own state");
+            Assert(await client.UserDataOfAsync(ItemId, "user-2") is null, "404 from an account without this library: nothing to copy (Dell, 2026-12-27)");
+            var said = false; try { await client.UserDataOfAsync(ItemId, "user-3"); } catch (HttpRequestException) { said = true; }
+            Assert(said, "Jellyfin in trouble: not taken for « nothing to copy »");
         });
 
         await Test("Meilleure version : le relais ne la confie qu'à un Mira qui sait remplacer, une seule à la fois par titre", () =>

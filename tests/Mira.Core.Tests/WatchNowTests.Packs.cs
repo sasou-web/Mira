@@ -836,7 +836,7 @@ internal static partial class WatchNowTests
             {
                 var torrents = (await pc.Client.TorrentsAsync(ct)).Where(x => !agent.Unfinished(x.Hash)).ToList();
                 foreach (var done in torrents.Where(QBittorrentDownloads.StopsSharing)) await pc.Client.ControlAsync(done.Hash, "pause", ct);
-                var history = await QBittorrentHistory.ReadAsync(torrents, pc.Client.FilesAsync, importer.Entries.Where(x => !TorLinkImporter.NeedsFiles(x)).Select(x => x.Id).ToHashSet(), ct);
+                var history = await QBittorrentHistory.ReadAsync(torrents, pc.Client.FilesAsync, importer.Settled(), ct);
                 var fresh = history.ReadHistory()!.Select(x => x.Id).Where(x => importer.Find(x) is null).ToList();
                 await importer.ProcessAsync(history, new MediaLibraries(null, series, null), ImportMode.Share, automatic: false, fresh, ct);
             }

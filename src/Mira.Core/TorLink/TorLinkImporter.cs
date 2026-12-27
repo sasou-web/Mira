@@ -220,6 +220,15 @@ public sealed class TorLinkImporter
     public DateTimeOffset Baseline { get { lock (_sync) return _log.Baseline; } }
     public IReadOnlyList<TorLinkImportEntry> Entries { get { lock (_sync) return _log.Entries.ToList(); } }
     public TorLinkImportEntry? Find(string id) { lock (_sync) return _log.Entries.FirstOrDefault(x => x.Id == id); }
+    /// <summary>
+    /// The downloads whose files are not wanted any more, so not asked of qBittorrent at every look (<see cref="QBittorrentHistory.ReadAsync"/>).
+    /// Not a better version tried again after a refusal: its entry says « failed » until it takes its title's place.
+    /// </summary>
+    public ISet<string> Settled()
+    {
+        var replacing = Replacements.Where(x => x.State is ReplacementState.Waiting or ReplacementState.Swapping).Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Entries.Where(x => !NeedsFiles(x) && !replacing.Contains(x.Id)).Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
 
     /// <summary>« Suivre une série »: this download (its info hash) goes to <paramref name="target"/> once finished.</summary>
     public void Expect(string id, ImportTarget target)
