@@ -49,7 +49,7 @@ public static partial class SelfCheck
         try
         {
             await Push(Pad.Menu); await Until(() => In(player.TracksButton), 5);
-            check(In(player.TracksButton), what + "à la manette : ☰ ouvre l’audio et les sous-titres, le focus dedans", At());
+            check(In(player.TracksButton), what + "à la manette : ☰ ouvre l’audio et les sous-titres, le focus dedans", $"{At()} (manette lue {MacGamepad.ForcedRead}, fenêtre devant {window.IsActive})");
             await Task.Delay(300); ScreenColour(Path.Combine(output, "08c2-player-menu-pad.png"));
             // Everywhere in it, but « Load a file… », whose window a controller cannot drive.
             var seen = new HashSet<string>(); var file = false;
