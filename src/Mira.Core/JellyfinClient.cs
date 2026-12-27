@@ -939,10 +939,15 @@ public sealed partial class JellyfinClient : IDisposable
         using var response = await _http.PostAsJsonAsync($"UserItems/{Uri.EscapeDataString(id)}/UserData?userId={Connection.UserId}", new { PlaybackPositionTicks = Math.Max(0, ticks) }, Json.Options, ct);
         await CheckAsync(response);
     }
-    /// <summary>An account's state of a title (an administrator reads anyone's): « Remplacer par une meilleure version » copies it onto the new file.</summary>
-    public async Task<SavedUserData> UserDataOfAsync(string id, string userId, CancellationToken ct = default)
+    /// <summary>
+    /// An account's state of a title (an administrator reads anyone's): « Remplacer par une meilleure version » copies it
+    /// onto the new file. Null for an account that does not see the title's library (Jellyfin answers 404).
+    /// </summary>
+    public async Task<SavedUserData?> UserDataOfAsync(string id, string userId, CancellationToken ct = default)
     {
-        var data = await GetAsync<JsonElement>($"UserItems/{Uri.EscapeDataString(id)}/UserData?userId={Uri.EscapeDataString(userId)}", ct);
+        JsonElement data;
+        try { data = await GetAsync<JsonElement>($"UserItems/{Uri.EscapeDataString(id)}/UserData?userId={Uri.EscapeDataString(userId)}", ct); }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound) { return null; }
         bool Flag(string name) => data.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
         long Number(string name) => data.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : 0;
         return new(userId, Flag("Played"), (int)Math.Clamp(Number("PlayCount"), 0, int.MaxValue), Math.Max(0, Number("PlaybackPositionTicks")), Flag("IsFavorite"),
