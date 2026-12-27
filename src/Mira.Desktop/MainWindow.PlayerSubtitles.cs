@@ -141,7 +141,7 @@ public partial class MainWindow
         if (!await mpv.CommandAsync("sub-add", address, "select", subtitle.AddedTitle, subtitle.Language ?? "")) return false;
         if (generation != _playGeneration || _mpv is null) return false;
         var track = ConvertedTracks.IdOf(mpv.Get("track-list"), address) ?? mpv.Get("sid");
-        _besideSubtitles.Added(track, subtitle.Path); ShownFromServer(subtitle.Path, track);
+        _textChosen = null; _besideSubtitles.Added(track, subtitle.Path); ShownFromServer(subtitle.Path, track);
         RememberTracks();
         return true;
     }

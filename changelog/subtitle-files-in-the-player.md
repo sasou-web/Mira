@@ -1,2 +1,3 @@
 - **Subtitle files, without a slip (Windows)**: adding or deleting a subtitle file while a title plays could leave its timing on the wrong track, bring back the deleted one, or show another language when you came back to a converted title. Each track keeps its place now, and a deleted file leaves the screen at once.
 - **Blu-ray subtitles beside a film (Windows, Mac)**: a film with its picture subtitles in a file of their own (.sup) was converted from start to end, even at home and on “Maximum”. It now plays as it is, and those subtitles are in the menu (Jellyfin 10.11 or later).
+- **Your own subtitles stay on screen (Windows)**: while Jellyfin converted a title, its subtitles could take minutes to come, then replace the file you had loaded or picked meanwhile.

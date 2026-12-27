@@ -95,7 +95,7 @@ public partial class MainWindow
         var stream = await ServerStreams.OpenAsync(client, _speed, _settings.Quality, item, new StreamWish(_session.Position, audio, burn, memory, _qualityCeiling), _settings.AudioLanguage, ReachableFileAsync);
         // A newer choice asked meanwhile (two qualities in a row on a slow connection): the last one wins, whichever answers
         // first; the first to answer won, and the menu said the other (analysis of 2026-12-17, W2-4).
-        if (generation != _playGeneration || !_playing || _mpv is null || request != _reopenRequest || !ReferenceEquals(before, _stream)) return false;
+        if (generation != _playGeneration || !_playing || _mpv is null || request != _reopenRequest || _stream?.PlaySessionId != before.PlaySessionId) return false;
         // Paused or played on while Jellyfin answered: as it is now, not as it was when asked (GPT-L05).
         var keepPaused = paused ?? _mpv.Flag("pause");
         if (!always && !stream.Converted && !before.Converted && stream.Location == before.Location) { EndReopenLoading(); return false; }
@@ -322,7 +322,7 @@ public partial class MainWindow
         _textChosen = null; _mpv.Set("sid", id);
         return true;
     }
-    /// <summary>The conversion's text subtitles last chosen (null: none), and those on their way from Jellyfin.</summary>
+    /// <summary>The conversion's text subtitles last chosen (null: none, or a file of the person's), and those on their way from Jellyfin.</summary>
     private int? _textChosen;
     private readonly HashSet<(ConvertedTracks, int)> _textFetching = [];
     /// <summary>
@@ -333,15 +333,15 @@ public partial class MainWindow
     {
         if (_mpv is not { } mpv) return;
         var generation = _playGeneration; bool added;
-        try { added = await mpv.CommandAsync("sub-add", url, "select", track.AddedTitle, track.Language ?? ""); }
+        // « auto »: shown below, and only if they are still the ones chosen (none, other subtitles or a file loaded meanwhile stand).
+        try { added = await mpv.CommandAsync("sub-add", url, "auto", track.AddedTitle, track.Language ?? ""); }
         finally { _textFetching.Remove((converted, chosen)); }
-        if (!added || generation != _playGeneration || !ReferenceEquals(converted, _converted) || _mpv is null) return;
-        var id = ConvertedTracks.IdOf(_mpv.Get("track-list"), url);
-        if (id is not null) converted.Added(chosen, id);
-        // Chosen again in the meantime (none, or other subtitles): that choice stands.
-        if (_textChosen != chosen) { ShowConvertedText(_textChosen); return; }
-        // Another asked for before it, arrived after: mpv shows the last one to come.
-        if (id is not null && _mpv.Get("sid") != id) _mpv.Set("sid", id);
+        if (!added || generation != _playGeneration || _mpv is null || _converted is not { } now || now.Stream.PlaySessionId != converted.Stream.PlaySessionId) return;
+        // Under the number they have now: a file kept beside the title meanwhile moves them all (RenumberTracks).
+        if (BesideSubtitles.IndexNow(converted.Stream.Source.MediaStreams, now.Stream.Source.MediaStreams, chosen) is not { } index || ConvertedTracks.IdOf(_mpv.Get("track-list"), url) is not { } id) return;
+        now.Added(index, id);
+        if (_textChosen != index) return;
+        if (_mpv.Get("sid") != id) _mpv.Set("sid", id);
         if (remember) RememberTracks();
     }
 }
