@@ -32,6 +32,10 @@ on:
         description: "A UI test to film on the simulator (testOpeningFilm): the film is committed to this branch, to fetch, then drop; never on main"
         required: false
         type: string
+      only:
+        description: "One UI test to play alone while it is written (MiraUITests/BreaksTests/testArrivingPaused): the recette's job with it, no other"
+        required: false
+        type: string
       quick:
         description: "Quick fix release (tools/release.ps1 -Quick): no simulator, tests or captures, which main and pull requests already ran; the French check and the .ipa stay"
         required: false
@@ -50,6 +54,7 @@ env:
   HOMEBREW_NO_ANALYTICS: "1"
 jobs:
   build:
+    if: ${{ !inputs.only }}
     # Apple Silicon, Xcode 26 (iOS 26 SDK, Swift 6.2 or later).
     runs-on: macos-26
     # Every step ended in 59 min on 2026-12-20 (the simulator took 9 of them to boot) and the job was cancelled while
@@ -448,13 +453,16 @@ jobs:
       - name: The recette on the simulator
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
+          ONLY: ${{ inputs.only }}
         run: |
           mkdir -p .artifacts
           node tools/ios/mock-jellyfin.mjs > .artifacts/mock-jellyfin.log 2>&1 &
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:18097/System/Info/Public > /dev/null && break; sleep 0.5; done
           status=0
+          set -- -only-testing:MiraUITests/RecetteTests -only-testing:MiraUITests/BreaksTests
+          [ -z "$ONLY" ] || set -- "-only-testing:$ONLY"
           xcodebuild test -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -destination "id=$UDID" -resultBundlePath .artifacts/recette.xcresult \
-            -retry-tests-on-failure -test-iterations 2 -only-testing:MiraUITests/RecetteTests -only-testing:MiraUITests/BreaksTests > .artifacts/recette.log 2>&1 || status=$?
+            -retry-tests-on-failure -test-iterations 2 "$@" > .artifacts/recette.log 2>&1 || status=$?
           grep -E "error:|Test Case .* (passed|failed|skipped)|\*\* TEST|MIRA-RECETTE" .artifacts/recette.log | tail -120 || true
           # The steps of the tests that failed, each with its time: the end of the log is only the last test's.
           [ $status -eq 0 ] || { awk '/^Test Case .* started/ { n = 0 } { step[n++] = $0 } /^Test Case .* failed/ { for (i = (n > 250 ? n - 250 : 0); i < n; i++) print step[i]; n = 0 }' .artifacts/recette.log
@@ -496,7 +504,7 @@ jobs:
   recette-report:
     # The recette's report, step by step (tools/recette/report.mjs): the build's UI tests and the recette's, read from
     # their logs. In the run's summary.
-    if: ${{ always() && !inputs.quick && inputs.release == '' && !github.event.pull_request.draft }}
+    if: ${{ always() && !inputs.quick && !inputs.only && inputs.release == '' && !github.event.pull_request.draft }}
     needs: [build, recette]
     runs-on: ubuntu-latest
     timeout-minutes: 10
