@@ -1,5 +1,5 @@
 name: Upgrade check (throwaway)
-# Not for main: published versions of Mira updated to a test build numbered 1.0.0 on a clean Windows. No secret, no artifact, no release.
+# Not for main: published versions of Mira updated to a test build numbered 1.0.0 on a clean Windows. No secret, no artifact, no release. Replayed on main 198e4a38 (new installer).
 on:
   push:
     branches: [claude/project-thread-jw3yb6]
