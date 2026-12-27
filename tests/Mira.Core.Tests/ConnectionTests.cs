@@ -887,6 +887,9 @@ internal static class ConnectionTests
             Assert(FriendReach.NoAnswer("http://192.168.1.42:8096/")!.Contains("192.168.1.42 est une adresse de maison") && FriendReach.NoAnswer("http://100.88.12.34:8096/")!.Contains("adresse Tailscale")
                 && FriendReach.NoAnswer("https://jellyfin.example.test/") is null, "No answer");
             // Aide's guide speaks of « ton ami », at the start of a sentence too.
+            // « Juste pour ce soir ? » says when the link given stops at home: a friend somewhere else would open nothing.
+            var party = new PartyLink("abc", "http://192.168.1.42:8096/Mira/party/abc", null, "home", "Ce lien ne marche qu’à la maison.");
+            Assert(FriendReach.PartyLine(party) == FriendReach.Party + " Ce lien ne marche qu’à la maison." && FriendReach.PartyLine(party with { Reach = "internet" }) == FriendReach.Party, "Party line");
             Assert(FriendReach.Capital(FriendReach.AFriend) == "Ton ami" && FriendReach.Capital("Sam") == "Sam" && FriendReach.Capital("") == "", "Capital");
             return Task.CompletedTask;
         });

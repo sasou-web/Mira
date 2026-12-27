@@ -245,11 +245,14 @@ public partial class MainWindow
         if (action is not null) { action.Margin = new Thickness(16, 0, 0, 0); action.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(action, 2); grid.Children.Add(action); }
         return grid;
     }
-    private static StackPanel FriendNote(string icon, string text, string ink)
+    private static Grid FriendNote(string icon, string text, string ink)
     {
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        line.Children.Add(new Icon { Kind = icon, Width = 14, Height = 14, Foreground = Palette.Get(ink), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-        line.Children.Add(new TextBlock { Text = text, FontSize = 12, Foreground = Palette.Get(ink), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        // The words in the width left: in a row without one, a long note never wrapped and lost its end.
+        var line = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); line.ColumnDefinitions.Add(new ColumnDefinition());
+        line.Children.Add(new Icon { Kind = icon, Width = 14, Height = 14, Foreground = Palette.Get(ink), Margin = new Thickness(0, 1, 6, 0), VerticalAlignment = VerticalAlignment.Top });
+        var words = new TextBlock { Text = text, FontSize = 12, Foreground = Palette.Get(ink), TextWrapping = TextWrapping.Wrap };
+        Grid.SetColumn(words, 1); line.Children.Add(words);
         AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Polite);
         return line;
     }
@@ -456,7 +459,7 @@ public partial class MainWindow
         try { party = await client.PartyAsync(ct: _connectionLifetime.Token); }
         catch (Exception ex) when (ex is RelayRefusedException || IsExpected(ex)) { }
         if (party is null || !ReferenceEquals(client, _client) || FriendDone.Visibility != Visibility.Visible) return;
-        FriendPartyText.Text = FriendReach.Party;
+        FriendPartyText.Text = FriendReach.PartyLine(party);
         FriendPartyButton.Content = FriendReach.CopyParty;
         FriendPartyButton.Tag = party.Link;
         FriendPartyLine.Visibility = Visibility.Visible;

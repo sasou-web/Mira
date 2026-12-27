@@ -355,11 +355,13 @@ public sealed class FriendsSection
         if (action is not null) { action.Margin = new Thickness(16, 0, 0, 0); action.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(action, 2); grid.Children.Add(action); }
         return grid;
     }
-    private static StackPanel Note(string icon, string text, IBrush ink)
+    private static Grid Note(string icon, string text, IBrush ink)
     {
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 4, 0, 0) };
-        line.Children.Add(new Icon(icon, 14) { Foreground = ink, VerticalAlignment = VerticalAlignment.Center });
-        line.Children.Add(new TextBlock { Text = text, FontSize = 12, Foreground = ink, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        // The words in the width left, as on Windows: in a row without one, a long note never wrapped and lost its end.
+        var line = new Grid { ColumnDefinitions = new("Auto,*"), Margin = new Thickness(0, 4, 0, 0) };
+        line.Children.Add(new Icon(icon, 14) { Foreground = ink, Margin = new Thickness(0, 1, 6, 0), VerticalAlignment = VerticalAlignment.Top });
+        var words = new TextBlock { Text = text, FontSize = 12, Foreground = ink, TextWrapping = TextWrapping.Wrap };
+        Grid.SetColumn(words, 1); line.Children.Add(words);
         Avalonia.Automation.AutomationProperties.SetLiveSetting(line, Avalonia.Automation.AutomationLiveSetting.Polite);
         return line;
     }
@@ -429,10 +431,10 @@ public sealed class FriendsSection
         _party.Children.Clear();
         var copy = Ui.Action(FriendReach.CopyParty, "link", "quiet", () => _ = CopyAsync(party.Link, _status));
         DockPanel.SetDock(copy, Dock.Right); copy.Margin = new Thickness(12, 0, 0, 0); copy.VerticalAlignment = VerticalAlignment.Center;
-        var icon = new Icon("users", 15) { Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 9, 0) };
+        var icon = new Icon("users", 15) { Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) };
         DockPanel.SetDock(icon, Dock.Left);
         _party.Children.Add(copy); _party.Children.Add(icon);
-        _party.Children.Add(new TextBlock { Text = FriendReach.Party, FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        _party.Children.Add(new TextBlock { Text = FriendReach.PartyLine(party), FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         _party.IsVisible = true;
     }
     // —— A friend's link (maquette A « Le lien ») ——
