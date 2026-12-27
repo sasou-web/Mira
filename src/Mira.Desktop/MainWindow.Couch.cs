@@ -150,10 +150,21 @@ public partial class MainWindow
     private bool ChosenByEnter(DependencyObject? focused, KeyEventArgs e)
     {
         if (e.Key != Key.Enter || e.IsRepeat) return false;
-        if (focused is ToggleButton) Press(Key.Space);
+        if (focused is ToggleButton choice) Click(choice);
         else if (focused is ComboBox { IsDropDownOpen: false } combo) combo.IsDropDownOpen = true;
         else return false;
         e.Handled = true; return true;
+    }
+    /// <summary>
+    /// Clicked as WPF clicks a <see cref="Button"/> for Enter. Never by a Space made up here: WPF then gives the choice the
+    /// mouse until the key is up, and the player's menu, which closes once it loses the mouse, closed as a controller chose.
+    /// </summary>
+    private static void Click(ToggleButton choice)
+    {
+        if (PresentationSource.FromVisual(choice) is not { } source) return;
+        KeyboardNavigation.SetAcceptsReturn(choice, true);
+        try { choice.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent }); }
+        finally { choice.ClearValue(KeyboardNavigation.AcceptsReturnProperty); }
     }
     /// <summary>
     /// The same in a menu opened by the code (an anime's status, « Which anime is Season 1? »): a <see cref="Popup"/> outside the
@@ -162,7 +173,7 @@ public partial class MainWindow
     private static void MenuPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None || Application.Current?.Windows.OfType<MainWindow>().FirstOrDefault() is not { InCouchMode: true } window) return;
-        if (window._playing && !window._miniPlayer || !window.InAnotherWindow(sender as DependencyObject)) return;
+        if (!window.InAnotherWindow(sender as DependencyObject)) return;
         window.ChosenByEnter(Keyboard.FocusedElement as DependencyObject, e);
     }
 
@@ -196,10 +207,10 @@ public partial class MainWindow
     }
 
     /// <summary>The controls of <paramref name="scope"/> the focus can go to, where they are drawn in the window.</summary>
-    private List<(FrameworkElement Control, CardGrid.Box Box)> CouchTargets(List<FrameworkElement> scope)
+    private List<(FrameworkElement Control, CardGrid.Box Box)> CouchTargets(List<FrameworkElement> scope) => CouchTargets(scope, (Visual)Content);
+    private List<(FrameworkElement Control, CardGrid.Box Box)> CouchTargets(List<FrameworkElement> scope, Visual root)
     {
         var found = new List<(FrameworkElement, CardGrid.Box)>();
-        var root = (Visual)Content;
         foreach (var top in scope) Walk(top);
         return found;
         void Walk(DependencyObject node)
@@ -299,6 +310,52 @@ public partial class MainWindow
     }
     private static void Give(FrameworkElement control) { control.Focus(); control.BringIntoView(); }
 
+    /// <summary>
+    /// A controller's arrow in a menu made by the code (the player's, « Which episode? », an anime's status): a
+    /// <see cref="Popup"/>, outside the window's tree. WPF moves the focus there for a key Windows sent, never for one raised
+    /// by <see cref="Press"/>, and the player's lists keep the arrows to themselves (Tab leaves them, which a controller
+    /// hasn't): the nearest control that way, as on a page. False: no such menu, or its control reads the arrow itself.
+    /// </summary>
+    private bool MoveInMenu(CardGrid.Direction way)
+    {
+        var focused = Keyboard.FocusedElement as FrameworkElement;
+        var source = PlayerOptionsPopup.IsOpen ? PresentationSource.FromVisual(PlayerMenu) : focused is null ? null : PresentationSource.FromVisual(focused);
+        if (source?.RootVisual is not FrameworkElement root || root.GetType().Name != "PopupRoot") return false;
+        var across = way is CardGrid.Direction.Left or CardGrid.Direction.Right;
+        if (focused is ComboBoxItem or MenuItem or ComboBox { IsDropDownOpen: true } || focused is Slider slider && (slider.Orientation == Orientation.Horizontal) == across) return false;
+        // « Load a file… » opens Windows' own window, which a controller neither drives nor closes.
+        var targets = CouchTargets([root], root).Where(x => x.Control != LoadSubtitleButton).ToList();
+        var from = targets.FindIndex(x => ReferenceEquals(x.Control, focused));
+        _keyboardNavigation = true; Accessible.SetFocusRingShown(this, true);
+        if (from < 0)
+        {
+            if ((PlayerOptionsPopup.IsOpen ? CurrentMenuChoice() : null) is { } chosen) Give(chosen);
+            else if (Couch.First([.. targets.Select(x => x.Box)]) is { } first) Give(targets[first].Control);
+        }
+        else if (Couch.Next([.. targets.Select(x => x.Box)], targets[from].Box, way) is { } next) Give(targets[next].Control);
+        return true;
+    }
+
+    /// <summary>
+    /// ☰: the player's menus, audio and subtitles first, or away with the one open; LB and RB then go to the episodes and ⋮
+    /// (quality, sleep timer), in their buttons' order. The focus goes back to the picture, not to the menu's button: on the
+    /// bar it would keep it over the film, with no pointer to take it away.
+    /// </summary>
+    private void PlayerMenus(int step = 0)
+    {
+        if (PlayerErrorShown) return;
+        var open = PlayerOptionsPopup.IsOpen;
+        if (open && step == 0) { PlayerOptionsPopup.IsOpen = false; PlayerSurface.Focus(); return; }
+        var buttons = new[] { PlayerTracksButton, PlayerEpisodesButton, PlayerMoreButton }.Where(x => x.IsEnabled && x.Visibility == Visibility.Visible).ToList();
+        if (buttons.Count == 0) return;
+        var at = open ? buttons.IndexOf(_menuAnchor!) : -1;
+        var next = buttons[Math.Clamp(at + step, 0, buttons.Count - 1)];
+        if (open && ReferenceEquals(next, _menuAnchor)) return;
+        PlayerOptionsPopup.IsOpen = false;
+        // Once the menu left is gone: closing puts out every menu button's light.
+        Dispatcher.BeginInvoke(() => { if (_playing && !_miniPlayer && !PlayerOptionsPopup.IsOpen) TogglePlayerMenu(next); }, DispatcherPriority.Input);
+    }
+
     // —— A game controller ——
 
     private void ReadPad()
@@ -322,7 +379,7 @@ public partial class MainWindow
         _pad.Interval = InCouchMode ? TimeSpan.FromMilliseconds(16) : TimeSpan.FromSeconds(2);
         if (!InCouchMode) return;
         foreach (var button in _padReader.Read(state, _padClock.Elapsed))
-            if (Couch.For(button, playing: _playing && !_miniPlayer) is { } action) Do(action);
+            if (Couch.For(button, playing: _playing && !_miniPlayer, menu: PlayerOptionsPopup.IsOpen) is { } action) Do(action);
     }
 
     /// <summary>A controller's button, done as its key would be (<see cref="Couch.For"/>).</summary>
@@ -333,19 +390,27 @@ public partial class MainWindow
         Accessible.UseController(true);
         switch (action)
         {
-            case Couch.Action.Up: Press(Key.Up); break;
-            case Couch.Action.Down: Press(Key.Down); break;
-            case Couch.Action.Left: Press(Key.Left); break;
-            case Couch.Action.Right: Press(Key.Right); break;
+            case Couch.Action.Up: if (!MoveInMenu(CardGrid.Direction.Up)) Press(Key.Up); break;
+            case Couch.Action.Down: if (!MoveInMenu(CardGrid.Direction.Down)) Press(Key.Down); break;
+            case Couch.Action.Left: if (!MoveInMenu(CardGrid.Direction.Left)) Press(Key.Left); break;
+            case Couch.Action.Right: if (!MoveInMenu(CardGrid.Direction.Right)) Press(Key.Right); break;
             case Couch.Action.Select: Press(Key.Enter); break;
-            case Couch.Action.Back: Press(Key.Escape); break;
+            case Couch.Action.Back:
+                var menu = PlayerOptionsPopup.IsOpen; Press(Key.Escape);
+                // Not on the menu's button, which would keep the bar over the film.
+                if (menu && !PlayerOptionsPopup.IsOpen && _playing && !_miniPlayer) PlayerSurface.Focus();
+                break;
+            case Couch.Action.Menus: PlayerMenus(); break;
             case Couch.Action.PlayPause: Press(Key.Space); break;
             case Couch.Action.Subtitles: Press(Key.C); break;
             case Couch.Action.Skip: Press(Key.S); break;
             case Couch.Action.JumpBack: if (_playing) { SeekRelative(-LongJump); ShowPlayerControls(); } break;
             case Couch.Action.JumpForward: if (_playing) { SeekRelative(LongJump); ShowPlayerControls(); } break;
             case Couch.Action.Search: if (CouchScope().Contains(NavigationRail)) { SearchNav_Click(this, new()); } break;
-            case Couch.Action.PreviousPage or Couch.Action.NextPage: TurnRail(action == Couch.Action.NextPage ? 1 : -1); break;
+            case Couch.Action.PreviousPage or Couch.Action.NextPage:
+                var step = action == Couch.Action.NextPage ? 1 : -1;
+                if (_playing && !_miniPlayer) PlayerMenus(step); else TurnRail(step);
+                break;
         }
     }
     /// <summary>
