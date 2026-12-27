@@ -96,6 +96,7 @@ public partial class MainWindow
             if (_args.Contains("--smooth-navigation")) { await MeasureNavigationAsync(Measure, text => note += text); return; }
 
             await Measure("Accueil : au repos", () => Task.Delay(1500));
+            await MeasureBannerMenuAsync(Measure, text => note += text);
             await Measure("Accueil : molette vers le bas", () => Wheel(LibraryScroll, 10, 75, down: true), LibraryScroll);
             await Measure("Accueil : molette vers le haut", () => Wheel(LibraryScroll, 10, 75, down: false), LibraryScroll);
             await Measure("Films : ouverture (1re fois)", async () => { await GoToPageAsync("Movie"); await Task.Delay(1200); });
