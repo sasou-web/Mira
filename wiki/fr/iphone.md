@@ -59,9 +59,9 @@ Rien d’autre à installer : sur Mac, c’est le Finder qui parle à l’iPhone
    https://miracinema.app/altstore.json
    ```
 2. Ouvre la source **Mira** → **Mira** → **FREE**. AltStore télécharge l’app, la signe et l’installe.
-3. Ouvre Mira et connecte-toi à Jellyfin. La première fois sur le Wi-Fi de la maison, iOS demande l’accès au **réseau local** : touche **Autoriser**, sinon Mira ne voit pas Jellyfin chez toi.
+3. Ouvre Mira, tape l’adresse du PC où tourne Jellyfin, touche **Continuer**, puis connecte-toi avec ton nom d’utilisateur et ton mot de passe. Tu préfères ne pas taper l’adresse ? Scanne le QR code ci-dessous. La première fois sur le Wi-Fi de la maison, iOS demande l’accès au **réseau local** : touche **Autoriser**, sinon Mira ne voit pas Jellyfin chez toi.
 
-Sous Windows, la carte **Mira sur ton iPhone** du guide (et sur Mac, **Réglages → Compte**) montre un **QR code** : scanne-le avec l’appareil photo de l’iPhone et Mira s’ouvre avec ton serveur déjà trouvé ; il ne reste que ton compte à taper. Tu peux aussi te connecter avec un code : **Se connecter avec un code** affiche six chiffres, qu’un administrateur valide dans Mira pour Windows ou Mac (**Réglages → Famille & amis → Amis → Autoriser un appareil avec un code**) ou sur la page web de Jellyfin. Quick Connect doit être activé dans Jellyfin.
+Dans Mira pour Windows, sur le PC où tourne Jellyfin, **Aide → Mira sur ton iPhone** (et sur Mac, **Réglages → Compte**) montre un **QR code** : scanne-le avec l’appareil photo de l’iPhone et Mira s’ouvre avec ton serveur déjà trouvé ; il ne reste que ton compte à taper. Tu peux aussi te connecter avec un code : **Se connecter avec un code** affiche six chiffres, qu’un administrateur valide dans Mira pour Windows ou Mac (**Réglages → Famille & amis → Amis → Autoriser un appareil avec un code**) ou sur la page web de Jellyfin. Quick Connect doit être activé dans Jellyfin.
 
 ## Au quotidien
 

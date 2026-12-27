@@ -41,7 +41,7 @@ Elle retire seulement de Mira la marque « téléchargé depuis Internet ». Ell
 
 ## Première connexion
 
-Tape l’adresse de ton serveur (`192.168.1.20`, `nas:8096`…), ton nom d’utilisateur et ton mot de passe. Mira trouve seule le bon port et le bon protocole. Hors de chez toi, utilise l’adresse Tailscale du serveur, ou laisse [Tailscale intégré](away.md) le joindre sans l’app Tailscale.
+Chez toi, Mira cherche ton Jellyfin et remplit son adresse. Sinon, tape-la (`192.168.1.20`, `nas:8096`…). Puis ton nom d’utilisateur et ton mot de passe. Mira trouve seule le bon port et le bon protocole. Hors de chez toi, utilise l’adresse Tailscale du serveur, ou laisse [Tailscale intégré](away.md) le joindre sans l’app Tailscale.
 
 Ton mot de passe n’est jamais gardé : Mira garde seulement la session ouverte par Jellyfin, dans le trousseau de ton Mac (élément « Mira »). Le reste est dans `~/Library/Application Support/Mira`, lisible par ton compte macOS seulement.
 
