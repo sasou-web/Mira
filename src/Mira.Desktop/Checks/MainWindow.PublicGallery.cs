@@ -71,7 +71,17 @@ public partial class MainWindow
             // No picture of its name: a long one goes on two lines, whole (Dell, 2026-12-27: one line, cut).
             var named = DetailTitle.Text; DetailTitle.Text = "Cedar Harbor Signal Station by Night"; await CaptureAsync(output, "06-film-long-name"); UpdateLayout();
             if (DetailTitle.IsVisible && DetailTitle.ActualHeight < 2 * DetailTitle.LineHeight - 1) throw new InvalidOperationException($"A film's long name holds on {DetailTitle.ActualHeight:0} px, lines of {DetailTitle.LineHeight:0}.");
-            DetailTitle.Text = named; UpdateLayout();
+            // Longer still, in a window that is not wide: smaller, never without its end (48 letters at 1280 × 800: Dell, 2026-12-27).
+            await AtAnySizeAsync(async () =>
+            {
+                foreach (var (width, height) in new[] { (1440, 960), (1280, 800), (1024, 768), (960, 600) })
+                {
+                    Width = width; Height = height; DetailTitle.Text = "Cedar Harbor and the Last Signal Station by Night"; await CaptureAsync(output, $"06-film-longer-name-{width}"); PlaceFilmFront(); UpdateLayout();
+                    var whole = Copy(DetailTitle, DetailTitle.Text); whole.Measure(new Size(Math.Min(DetailTitle.MaxWidth, DetailHeroText.ActualWidth), double.PositiveInfinity));
+                    if (DetailTitle.IsVisible && whole.DesiredSize.Height > DetailTitle.ActualHeight + 1) throw new InvalidOperationException($"A film's name of {DetailTitle.Text.Length} letters at {width} × {height}: {whole.DesiredSize.Height:0} px at {DetailTitle.FontSize:0} px a letter, {DetailTitle.ActualHeight:0} shown.");
+                }
+            });
+            DetailTitle.Text = named; PlaceFilmFront(); Width = 1440; Height = 960; UpdateLayout();
             // Every button a title's page can have, at Mira's smallest window: one line that never cuts a button off;
             // Lecture and « Regarder ensemble » keep their words, the others are round icons named for the Narrator and in their tooltip (or their word when on).
             // (A runner's screen is too small for a wide window: Windows keeps a window within it.)
@@ -299,7 +309,10 @@ public partial class MainWindow
                 if (Descendants<Button>(ServerQueueCompact).FirstOrDefault(x => x.IsVisible && x.Content is FrameworkElement inside && inside.ActualWidth > x.ActualWidth) is { } cut)
                     throw new InvalidOperationException($"The search at {size.Name}: the button « {System.Windows.Automation.AutomationProperties.GetName(cut)} » of the queue is cut.");
                 // The title gives way, never the count (« 15 » read « 1 » on the Dell in French, 2026-12-24).
-                var (title, count) = (ServerPlacedFoldTitle.Text, ServerPlacedFoldCount.Text); ServerPlacedFoldTitle.Text = "Rangés dans ta bibliothèque"; ServerPlacedFoldCount.Text = "15"; UpdateLayout();
+                var (title, count) = (ServerPlacedFoldTitle.Text, ServerPlacedFoldCount.Text); ServerPlacedFoldCount.Text = "115"; UpdateLayout();
+                var meant = new TextBlock { Text = title, FontSize = 14, FontWeight = ServerPlacedFoldTitle.FontWeight, FontFamily = ServerPlacedFoldTitle.FontFamily }; meant.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                if (ServerPlacedFold.IsVisible && ServerPlacedFoldTitle.ActualWidth < meant.DesiredSize.Width - .6) throw new InvalidOperationException($"The search at {size.Name}: « {title} » is cut at {ServerPlacedFoldTitle.ActualWidth:0.#} of {meant.DesiredSize.Width:0.#} px.");
+                ServerPlacedFoldTitle.Text = "Rangés dans ta bibliothèque, sur le PC serveur"; ServerPlacedFoldCount.Text = "15"; UpdateLayout();
                 var number = new TextBlock { Text = "15", FontSize = 14, FontWeight = ServerPlacedFoldCount.FontWeight, FontFamily = ServerPlacedFoldCount.FontFamily }; number.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 if (ServerPlacedFold.IsVisible && (ServerPlacedFoldCount.ActualWidth < number.DesiredSize.Width - .6 || ServerPlacedFoldCount.TransformToAncestor(ServerPlacedFold).Transform(new Point(ServerPlacedFoldCount.ActualWidth, 0)).X > ServerPlacedChevron.TransformToAncestor(ServerPlacedFold).Transform(new Point()).X))
                     throw new InvalidOperationException($"The search at {size.Name}: the count of « {ServerPlacedFoldTitle.Text} » is cut at {ServerPlacedFoldCount.ActualWidth:0.#} of {number.DesiredSize.Width:0.#} px.");

@@ -60,7 +60,7 @@ internal static class BoardTests
                 "Vérifiés à 30 % : la part, la barre et le temps restant le disent, pas un « 100 % » qui ne bouge plus : " + RemoteBoard.Columns(part));
             // Under a minute, « reste moins d’une minute » held neither in its column nor beside a search (Dell, 2026-12-27).
             var ending = queue[2].Download! with { Eta = 20 };
-            Assert(RemoteBoard.Columns(ending).Left == "reste 1 min" && RemoteLines.Brief(ending).EndsWith(" · reste 1 min", StringComparison.Ordinal) && RemoteLines.Download(ending).Contains("reste moins d’une minute"),
+            Assert(RemoteBoard.Columns(ending).Left == "reste 1 min" && RemoteLines.Brief(ending).EndsWith(" · reste 1 min", StringComparison.Ordinal) && RemoteLines.Download(ending, column: true).Contains(" · reste 1 min · ") && RemoteLines.Download(ending).Contains(" · reste moins d’une minute · "),
                 "Moins d’une minute : court dans une colonne, en toutes lettres dans la phrase : " + RemoteBoard.Columns(ending).Left + " | " + RemoteLines.Brief(ending) + " | " + RemoteLines.Download(ending));
             Assert(RemoteLines.Brief(part) == "vérification à 30 % · reste 1 h 05" && RemoteLines.Share(part with { Checked = 100 }) == 99, "Colonne étroite ; jamais 100 % avant la fin : " + RemoteLines.Brief(part));
             Assert(RemoteLines.Share(part with { Speed = 5 }) == 100 && RemoteLines.Share(part with { Progress = 41 }) == 41 && RemoteLines.Share(part with { Status = "paused" }) == 100, "Un morceau redemandé, un téléchargement en cours ou en pause : ce qui est arrivé.");

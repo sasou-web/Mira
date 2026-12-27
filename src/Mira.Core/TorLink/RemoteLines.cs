@@ -185,20 +185,21 @@ public static partial class RemoteLines
 
     /// <summary>
     /// A download in TorLink: « 42 % · 1,2 Go sur 2,9 Go · 2,4 Mo/s · reste 12 min · 12 pairs », « En pause · 42 % »,
-    /// « Arrêté · 42 % », « vérification à 30 % · 53 Go · reste 1 h 05 ».
+    /// « Arrêté · 42 % », « vérification à 30 % · 53 Go · reste 1 h 05 ». In a <paramref name="column"/>, the queue beside a
+    /// search, a last minute is « reste 1 min » (<see cref="ShortLeft"/>).
     /// </summary>
-    public static string Download(RelayDownload download)
+    public static string Download(RelayDownload download, bool column = false)
     {
-        var progress = RemoteBoard.Percent(download);
+        var progress = RemoteBoard.Percent(download); var left = column ? ShortLeft(download) : Left(download);
         var peers = Math.Max(0, download.Peers);
         switch (download.Status)
         {
             case "downloading":
                 var rate = Speed(download.Speed);
                 if (Checking(download)) return download.Checked is null ? Join(progress, Amount(download), L("vérification des morceaux avant le rangement…", "checking the pieces before adding it to your library…"))
-                    : Join(Checked(download), Amount(download), Left(download));
+                    : Join(Checked(download), Amount(download), left);
                 if (rate.Length == 0) return Join(progress, Amount(download), peers switch { 0 => L("recherche de pairs…", "looking for peers…"), 1 => L("1 pair, en attente de données", "1 peer, waiting for data"), _ => L($"{peers} pairs, en attente de données", $"{peers} peers, waiting for data") });
-                return Join(progress, Amount(download), rate, Left(download), peers switch { 0 => "", 1 => L("1 pair", "1 peer"), _ => L($"{peers} pairs", $"{peers} peers") });
+                return Join(progress, Amount(download), rate, left, peers switch { 0 => "", 1 => L("1 pair", "1 peer"), _ => L($"{peers} pairs", $"{peers} peers") });
             // Mira closed on the server PC: how far it was, not the speed nor the time left of then.
             case ArrivingShows.Away: return Join(progress, Amount(download));
             case "queued": return Join(L("En file d’attente · ", "Queued · ") + progress, Amount(download));

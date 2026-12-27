@@ -116,6 +116,7 @@ public partial class MainWindow
             fold.Height = narrow ? 44 : 52; fold.Padding = new Thickness(narrow ? 14 : 18, 0, narrow ? 12 : 16, 0); fold.Margin = new Thickness(0, narrow ? 8 : 10, 0, 0);
             line.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         }
+        NameServerPlacedFold(); ServerFollowsFoldCount.Margin = ServerPlacedFoldCount.Margin = new Thickness(10, 0, narrow ? 0 : 12, 0);
         // The queue's columns change: its rows are made again.
         foreach (var key in _serverRows.Keys.Where(x => x.StartsWith("w:", StringComparison.Ordinal)).ToList()) _serverRows.Remove(key);
         if (_serverStatus is { } status) RenderServerStatus(status, DateTimeOffset.UtcNow);
@@ -522,7 +523,7 @@ public partial class MainWindow
         var download = line.Download;
         // Beside a search in a small window: the state without the size and the peers.
         var thin = _serverSide < 428;
-        var said = RemoteBoard.Waiting(line, now) ?? (download is not null && status?.Controls.FirstOrDefault(x => x.Target == download.Id) is { } pending ? RemoteLines.ActionLine(pending.Action) : null) ?? (thin ? RemoteLines.Brief(download!) : RemoteLines.Download(download!));
+        var said = RemoteBoard.Waiting(line, now) ?? (download is not null && status?.Controls.FirstOrDefault(x => x.Target == download.Id) is { } pending ? RemoteLines.ActionLine(pending.Action) : null) ?? (thin ? RemoteLines.Brief(download!) : RemoteLines.Download(download!, column: true));
         var bar = download is not null && download.Status is "downloading" or "queued" or "paused" or "stopped" or ArrivingShows.Away;
         var shape = $"{LineShape(line, status)}|{bar}|{PosterShape(line.PosterId)}|{thin}|{CanPlayDownloads}";
         return new("c:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, [said], bar ? RemoteLines.Share(download!) : null, () => MakeCompactLine(line, bar, status, thin));
@@ -552,9 +553,9 @@ public partial class MainWindow
         var failed = line.Download?.Status == "failed" || line.Request?.State == "failed" || line.Pick?.State == "failed";
         var said = new TextBlock { FontSize = 12, Foreground = Palette.Get(failed ? "WarningText" : "Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Tag = "keep" };
         // Under a bar, its state runs under the buttons too: beside them, « 62 % · 11,4 Mo/s · reste 5 min » was cut at 264 px.
-        // Without one (waiting, done, failed), it is a sentence: two lines at most.
+        // Without one (waiting, done, failed), it is a sentence: three lines at most.
         if (withBar) { said.Margin = new Thickness(left, 0, 6, 0); Grid.SetRow(said, 1); Grid.SetColumn(said, 1); Grid.SetColumnSpan(said, 2); grid.Children.Add(said); }
-        else { said.Margin = new Thickness(0, 3, 0, 0); said.TextWrapping = TextWrapping.Wrap; said.MaxHeight = 36; text.Children.Add(said); }
+        else { said.Margin = new Thickness(0, 3, 0, 0); said.TextWrapping = TextWrapping.Wrap; said.MaxHeight = 54; text.Children.Add(said); }
         Grid.SetColumn(text, 1); grid.Children.Add(text);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         foreach (var button in LineActions(line, status, thin)) { if (thin) button.Width = 28; actions.Children.Add(button); }
