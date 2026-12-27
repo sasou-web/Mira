@@ -143,7 +143,7 @@ public sealed partial class PlayerPage : UserControl
         _more.Flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight, ShowMode = FlyoutShowMode.Standard };
         ((Flyout)_tracks.Flyout).Opening += (_, _) => { _subtitleView = false; _look = LookPage.None; _subtitleAsk = null; ((Flyout)_tracks.Flyout).Content = TracksMenu(); AboveBar((Flyout)_tracks.Flyout, _tracks); };
         ((Flyout)_more.Flyout).Opening += (_, _) => { ((Flyout)_more.Flyout).Content = FitAbove(MoreMenu()); AboveBar((Flyout)_more.Flyout, _more); };
-        MarkWhileOpen(_tracks); MarkWhileOpen(_more);
+        MarkWhileOpen(_tracks); MarkWhileOpen(_more); ReadMenuKeys(_tracks); ReadMenuKeys(_more);
         var play = new Button { Content = _pauseIcon, Classes = { "player" } }; play.Click += (_, _) => TogglePause();
         ToolTip.SetTip(play, L("Lecture / pause · Espace", "Play / pause · Space"));
         var mute = new Button { Content = _volumeIcon, Classes = { "player" } }; mute.Click += (_, _) => ToggleMute();
@@ -408,9 +408,7 @@ public sealed partial class PlayerPage : UserControl
             {
                 _shell.NotAnswered(ex);
                 // Kept on this Mac, its file gone since (a disk unplugged, thrown away) and Jellyfin out of reach: the file is what to look at.
-                if (MainWindow.NoAnswer(ex) && _shell.CopyOf(item.Id) is { Complete: true } && _shell.KeptCopy(item.Id) is null)
-                    await FailAsync(L("Ce titre était gardé sur ce Mac, mais son fichier n’y est plus, et Jellyfin ne répond pas. Rebranche le disque où il est gardé, ou réessaie quand Jellyfin répondra.",
-                        "This title was kept on this Mac, but its file is gone and Jellyfin isn’t answering. Plug in the disk it’s kept on, or try again once Jellyfin answers."), item);
+                if (MainWindow.NoAnswer(ex) && _shell.MissingCopy(item.Id) is { } missing) await FailAsync(missing, item);
                 else if (_shell.Tailnet.Says(session.Connection.Server, ex) is { } said) await FailAsync(said.Text, item, said.Action, said.Act);
                 else await FailAsync(started + Errors.Friendly(ex), item);
             }
@@ -1030,7 +1028,7 @@ public sealed partial class PlayerPage : UserControl
     /// </summary>
     private Control TwoFloors(StackPanel audio, StackPanel subtitles)
     {
-        var load = PairButton("plus", L("Charger un fichier…", "Load a file…"), L("Charger un fichier de sous-titres", "Load a subtitle file"), () => _ = LoadSubtitleAsync());
+        var load = PairButton("plus", L("Charger un fichier…", "Load a file…"), L("Charger un fichier de sous-titres", "Load a subtitle file"), () => _ = LoadSubtitleAsync()); load.Tag = MainWindow.FileWindow;
         // Not halves: « Charger un fichier… » needs more.
         var files = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 8, 0, 4) };
         files.Children.Add(load);
@@ -1075,6 +1073,8 @@ public sealed partial class PlayerPage : UserControl
     {
         if (_mpv is null) return;
         _mpv.Set(property, id);
+        // Chosen by hand: a conversion's subtitles still on their way do not take its place.
+        if (property == "sid") _textChosen = null;
         RememberTracks();
     }
     /// <summary>
@@ -1116,10 +1116,17 @@ public sealed partial class PlayerPage : UserControl
         var inGroup = Group.Active && Group.Group is not null;
         if (inGroup || _shell.Session is not null && !_shell.InParty && _playingCopy is null)
         {
-            var together = MenuHeading(L("Regarder ensemble", "Watch together")); together.Margin = new Thickness(12, 16, 12, 8);
-            menu.Children.Add(together);
             var group = Group.Group;
-            var people = new TextBlock { Text = inGroup && group is not null ? Together.GroupText(group) : L("Avec un ami, chacun chez soi", "With a friend, each at home"), FontSize = 13.5, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var together = MenuHeading(L("Regarder ensemble", "Watch together")); together.Margin = default;
+            var heading = new DockPanel { Margin = new Thickness(12, 16, 12, 8) };
+            // How many beside the heading, as on Windows: after the name, beside two buttons, it was cut.
+            if (inGroup && group is not null)
+            {
+                var count = new TextBlock { Text = Together.People(Math.Max(1, group.Participants.Count)), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
+                DockPanel.SetDock(count, Dock.Right); heading.Children.Add(count);
+            }
+            heading.Children.Add(together); menu.Children.Add(heading);
+            var people = new TextBlock { Text = inGroup && group is not null ? group.Label : L("Avec un ami, chacun chez soi", "With a friend, each at home"), FontSize = 13.5, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             if (inGroup && group is { Participants.Count: > 0 }) ToolTip.SetTip(people, string.Join(", ", group.Participants));
             var line = new DockPanel { Margin = new Thickness(12, 0) };
             if (inGroup)
@@ -1142,8 +1149,8 @@ public sealed partial class PlayerPage : UserControl
         // Last, as on Windows: what is playing and how.
         if (PlaybackInfo() is { } info)
         {
-            var heading = MenuHeading(L("Informations", "Info")); heading.Margin = new Thickness(12, 16, 12, 8);
-            menu.Children.Add(heading); menu.Children.Add(info);
+            var about = MenuHeading(L("Informations", "Info")); about.Margin = new Thickness(12, 16, 12, 8);
+            menu.Children.Add(about); menu.Children.Add(info);
             if (GreyRepairLine() is { } grey) menu.Children.Add(grey);
         }
         return menu;
@@ -1296,8 +1303,8 @@ public sealed partial class PlayerPage : UserControl
     }
     public void RefreshMenus()
     {
-        if (_tracks.Flyout is Flyout { IsOpen: true } tracks) tracks.Content = TracksMenu();
-        if (_more.Flyout is Flyout { IsOpen: true } more) more.Content = FitAbove(MoreMenu());
+        Rebuild(_tracks, TracksMenu);
+        Rebuild(_more, () => FitAbove(MoreMenu()));
     }
     private async Task LoadSubtitleAsync()
     {
@@ -1313,6 +1320,7 @@ public sealed partial class PlayerPage : UserControl
     internal async Task LoadSubtitleAsync(string path)
     {
         if (_mpv?.TryCommand("sub-add", path, "select") != true) { _shell.Notice(L("Ce fichier de sous-titres n’a pas pu être chargé.", "This subtitle file couldn’t be loaded.")); return; }
+        _textChosen = null;
         if (!_ownSubtitles.Contains(path)) _ownSubtitles.Add(path);
         await KeepLoadedSubtitleAsync(path);
     }
@@ -1326,17 +1334,22 @@ public sealed partial class PlayerPage : UserControl
         if (!_shell.Settings.KeepLoadedSubtitles || _shell.Session is not { } session || _session.Item is not { } item) return;
         if (JellyfinSubtitles.Guess(Path.GetFileName(file), _shell.Settings.SubtitleLanguage) is not { } guess) return;
         var sent = (item.Id, Path.GetFullPath(file));
-        // The track just added, while this stream plays: its row gets its bin once Jellyfin lists the file.
-        var mpv = _mpv; var track = mpv?.Get("sid"); var load = mpv?.Loads;
-        void Listed(string? path) { if (mpv is not null && ReferenceEquals(mpv, _mpv) && mpv.Loads == load) _besideSubtitles.Added(track, path); }
-        if (!_subtitlesSent.TryAdd(sent, null)) { Listed(_subtitlesSent[sent]); return; }
         var generation = _generation; var client = session.Client;
+        // The file just loaded, while this title plays: its row gets its bin once Jellyfin lists the file.
+        async Task ListedAsync(string? path)
+        {
+            if (path is null || generation != _generation) return;
+            await ReadTracksAgainAsync(client, item.Id, _session.Source?.Id, generation);
+            if (generation != _generation || _mpv is not { } mpv || ConvertedTracks.IdOf(mpv.Get("track-list"), file) is not { } track) return;
+            _besideSubtitles.Added(track, path); ShownFromServer(path, track); RefreshMenus();
+        }
+        if (!_subtitlesSent.TryAdd(sent, null)) { await ListedAsync(_subtitlesSent[sent]); return; }
         try
         {
             if (await client.CanManageSubtitlesAsync(session.Lifetime) == false) { _subtitlesSent.Remove(sent); return; }
             var (said, failed, path) = await JellyfinSubtitles.KeepLoadedAsync(client, item.Id, _session.Source?.Id, file, guess,
                 step => { if (generation == _generation) SaySubtitle(step, 0); }, TimeSpan.FromSeconds(30), session.Lifetime);
-            if (failed) _subtitlesSent.Remove(sent); else { _subtitlesSent[sent] = path; Listed(path); }
+            if (failed) _subtitlesSent.Remove(sent); else { _subtitlesSent[sent] = path; await ListedAsync(path); }
             SaySubtitle(said, 8, failed, generation);
         }
         catch (Exception ex) when (Errors.Expected(ex)) { _subtitlesSent.Remove(sent); SaySubtitle(JellyfinSubtitles.NotKeptText + Errors.Friendly(ex), 8, true, generation); }

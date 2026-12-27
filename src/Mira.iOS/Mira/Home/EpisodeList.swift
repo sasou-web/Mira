@@ -14,6 +14,8 @@ struct EpisodeList: View {
     var round = 0
     /// Told once the season's episodes are on screen, or that there are none to show: the series' size waits for it.
     var episodesShown: (() -> Void)?
+    /// Told the seasons as Jellyfin gives them: the page counts them (ItemText.seasons).
+    var seasonsRead: (([Item]) -> Void)?
     /// Told which season shows, and the episode to come in it: the page's « My list » line is about that season.
     var seasonShown: ((AnimeAsk?) -> Void)?
     @Environment(AppModel.self) private var app
@@ -312,6 +314,7 @@ struct EpisodeList: View {
             seasons = try await client.seasons(series.id)
             unread.remove(.seasons)
             seasonsLoaded = true
+            seasonsRead?(seasons)
             // The season unchanged and already read (the page shown again): `.task(id: season)` reads it again, once
             // (audit I1-2).
             if !chooseSeason(), season.map({ loaded[$0] == nil }) ?? true { await loadEpisodes() }
@@ -556,6 +559,9 @@ struct EpisodeTileTitle: View {
             .font(MiraFont.bold(15, .subheadline))
             .lineLimit(2)
             .multilineTextAlignment(.leading)
+            // As high as its words: a tile shares its row's height evenly between picture and words, and a long name lost
+            // its second line (« The Man fro… ») with room left under it.
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -595,10 +601,9 @@ struct EpisodeTile: View {
                     }
                     .overlay(alignment: .topTrailing) {
                         if watched {
-                            Image(systemName: "checkmark")
+                            BoxedSymbol(name: "checkmark", side: 22, square: true)
                                 .font(.caption2.weight(.heavy))
                                 .foregroundStyle(.white)
-                                .frame(width: 22, height: 22)
                                 .background(.black.opacity(0.62), in: .circle)
                                 .padding(7)
                         }
@@ -617,10 +622,9 @@ struct EpisodeTile: View {
                     .overlay {
                         if isNext {
                             // White as the page's Play, as on Windows and the Mac: the tile wears no frame of its own.
-                            Image(systemName: "play.fill")
+                            BoxedSymbol(name: "play.fill", side: 36, square: true)
                                 .font(.footnote.weight(.bold))
                                 .foregroundStyle(Palette.onAccent)
-                                .frame(width: 36, height: 36)
                                 .background(Palette.ink, in: .circle)
                         }
                     }
@@ -644,9 +648,10 @@ struct EpisodeTile: View {
                             Text(verbatim: detail).font(MiraFont.footnote).foregroundStyle(Palette.muted).lineLimit(1)
                         }
                         if hidden {
-                            Text("Not watched yet: summary hidden.").font(MiraFont.footnote).italic().foregroundStyle(Palette.faint).lineLimit(2)
+                            Text("Not watched yet: summary hidden.").font(MiraFont.footnote).italic().foregroundStyle(Palette.faint).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         } else if case let overview = OverviewText.plain(episode.overview, flat: true), !overview.isEmpty {
                             Text(verbatim: overview).font(MiraFont.footnote).foregroundStyle(Palette.faint).lineLimit(2).multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

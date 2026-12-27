@@ -178,7 +178,7 @@ public partial class MainWindow
         [
             (["Ctrl", "K"], L("chercher", "search")), (["Ctrl", L("1 à 5", "1 to 5")], L("pages du rail", "sidebar pages")),
             ([L("Espace", "Space")], L("lecture ou pause", "play or pause")), (["←", "→"], L("10 s en arrière, en avant", "10 s back, forward")),
-            (["Shift", "← →"], L("1 min en arrière, en avant", "1 min back, forward")), (["0", L("à", "to") + " 9"], L("aller à 0 – 90 %", "jump to 0 – 90 %")),
+            (["Shift", "← →"], L("1 min en arrière, en avant", "1 min back, forward")), (["0", L("à", "to") + " 9"], L("aller à 0 – 90 %", "jump to 0–90%")),
             (["F", "F11"], L("plein écran", "full screen")), (["C"], L("sous-titres", "subtitles")),
             (["↑", "↓"], L("volume", "volume")), (["M"], L("couper le son", "mute")),
             (["S"], L("passer l’intro ou le générique", "skip the intro or credits")), (["E"], L("épisodes", "episodes")),
@@ -189,7 +189,7 @@ public partial class MainWindow
         ];
         foreach (var (keys, text) in shortcuts)
         {
-            var row = new DockPanel { Width = 205, Margin = new Thickness(0, 0, 10, 10) };
+            var row = new DockPanel { Margin = new Thickness(0, 0, 10, 10) };
             foreach (var key in keys)
                 row.Children.Add(new Squircle
                 {

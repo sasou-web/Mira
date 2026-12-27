@@ -99,7 +99,7 @@ public static class PlayerKeyboard
             "F11" when !mac => L("Plein écran", "Full screen"),
             "F" => L("Plein écran", "Full screen"),
             "D0" => L("Début", "Start"),
-            ['D', var digit and >= '1' and <= '9'] => $"{(digit - '0') * 10} %",
+            ['D', var digit and >= '1' and <= '9'] => Lang.Percent((digit - '0') * 10),
             "E" => L("Épisodes", "Episodes"),
             "I" => L("Mini-lecteur", "Mini player"),
             "P" => L("Précédent", "Previous"),
@@ -145,20 +145,21 @@ public static class PlayerKeyboard
 
     private static IReadOnlyList<IReadOnlyList<Cap>> PcRows(bool azerty)
     {
-        var function = new List<Cap> { K("Esc", "Escape"), Gap(1) };
+        // The names Help gives them (MainWindow.Guide), on a QWERTY read in French too.
+        var function = new List<Cap> { K(L("Échap", "Esc"), "Escape"), Gap(1) }; var enter = L("Entrée", "Enter");
         for (var group = 0; group < 3; group++)
         {
             if (group > 0) function.Add(Gap(.5));
             for (var n = 1; n <= 4; n++) { var f = group * 4 + n; function.Add(K("F" + f, "F" + f)); }
         }
-        Cap[] block1 = [Gap(.5), K("Ins"), K("Home"), K("PgUp", "PageUp")], block2 = [Gap(.5), K("Del"), K("End"), K("PgDn", "PageDown")];
+        Cap[] block1 = [Gap(.5), K(L("Inser", "Ins")), K(L("Origine", "Home")), K(L("Pg préc.", "PgUp"), "PageUp")], block2 = [Gap(.5), K(L("Suppr", "Del")), K(L("Fin", "End")), K(L("Pg suiv.", "PgDn"), "PageDown")];
         Cap[] bottom = [K("Ctrl", "LeftCtrl", 1.25), K("Win", null, 1.25), K("Alt", null, 1.25), K(L("Espace", "Space"), "Space", 6.25), K(azerty ? "AltGr" : "Alt", null, 1.25), K("Fn", null, 1.25), K("Menu", null, 1.25), K("Ctrl", null, 1.25), Gap(.5), K("←", "Left"), K("↓", "Down"), K("→", "Right")];
         if (azerty)
             return
             [
                 function,
                 [K("²"), .. Digits("&é\"'(-è_çà"), K(")"), K("="), K("⌫", null, 2), .. block1],
-                [K("Tab", null, 1.5), .. Letters("AZERTYUIOP"), K("^"), K("$"), K("Enter", null, 1.5), .. block2],
+                [K("Tab", null, 1.5), .. Letters("AZERTYUIOP"), K("^"), K("$"), K(enter, null, 1.5), .. block2],
                 [K("Caps", null, 1.75), .. Letters("QSDFGHJKLM"), K("ù"), K("*"), K("", null, 1.25)],
                 // On an AZERTY the comma's key is OemComma, the semicolon's next to it OemPeriod: a frame back, a frame forward.
                 [K("Shift", null, 1.25), K("<"), .. Letters("WXCVBN"), K(",", "OemComma", 1, "?"), K(";", "OemPeriod", 1, "."), K(":"), K("!"), K("Shift", "RightShift", 2.75), Gap(1.5), K("↑", "Up")],
@@ -169,7 +170,7 @@ public static class PlayerKeyboard
             function,
             [K("`"), .. Digits("!@#$%^&*()"), K("-"), K("="), K("⌫", null, 2), .. block1],
             [K("Tab", null, 1.5), .. Letters("QWERTYUIOP"), K("["), K("]"), K("\\", null, 1.5), .. block2],
-            [K("Caps", null, 1.75), .. Letters("ASDFGHJKL"), K(";"), K("'"), K("Enter", null, 2.25)],
+            [K("Caps", null, 1.75), .. Letters("ASDFGHJKL"), K(";"), K("'"), K(enter, null, 2.25)],
             [K("Shift", null, 2.25), .. Letters("ZXCVBNM"), K(",", "OemComma", 1, "<"), K(".", "OemPeriod", 1, ">"), K("/", null, 1, "?"), K("Shift", "RightShift", 2.75), Gap(1.5), K("↑", "Up")],
             bottom,
         ];

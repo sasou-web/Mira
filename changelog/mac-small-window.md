@@ -1,0 +1,1 @@
+- **Filters always whole (Mac)**: in a small window, the ✕ that removes a filter could hide under “Random”. The buttons beside it now give up their words first, then the filters go on a second line. Discover's introduction is no longer cut short either.

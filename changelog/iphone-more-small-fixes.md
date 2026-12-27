@@ -1,0 +1,15 @@
+- **From one friend's server to another (iPhone)**: after signing out of a friend's server, another friend's invite never worked (“Your friend's server didn't answer”). It now lets you in.
+- **One genre, one line (iPhone)**: with details in two languages, the Genre filter showed “Comédie” and “Comedy”, each with only some of your titles. They are now one line that shows them all.
+- **A pack that says its episodes (iPhone)**: Play on a download of several episodes offered 24 of them whatever it held, or started the first one without asking. It now shows the ones that are really in it.
+- **Watch while it's being checked (iPhone)**: a title that had just finished downloading left Movies and couldn't be played until its check was over. You can now start it right away.
+- **Downloads when the server PC's Mira is closed (iPhone)**: speed and time left stayed frozen on their last numbers. The page now says that Mira is closed there.
+- **Chapters of a story are no longer skipped (iPhone)**: a chapter called “Ed Gets a Job” or “A Happy Ending” was taken for an opening or for credits.
+- **New episodes for the right person (iPhone)**: in a home, one profile's new episodes could show on another's Home, or behind “Who's watching?”, and were never shown again.
+- **A collection's card up to date (iPhone)**: a title added to a grouped collection, or taken out of it, now changes its card in Movies and Shows at once.
+- **Your new name (iPhone)**: renamed on Jellyfin, your account kept its old name in Mira until you signed in again.
+- **Discover knows your shows better (iPhone)**: genres like “Sci-Fi & Fantasy” weren't counted in the one it suggests most from.
+- **A pause while the rest arrives (iPhone)**: in a title still downloading, a pause or a step back while waiting for what comes next was forgotten.
+- **Episode names in full (iPhone)**: a name of more than a few words was cut (“The Man fro…”) with room left under it, and its summary lost a line. Both now take their two lines.
+- **Buttons you can read (iPhone)**: “Create” in “Add to a collection”, “See” for new episodes and “Keep watching” were white on white.
+- **Large text (iPhone)**: the “…” of a title's page was twice the size of its neighbors, icons in Settings came out of their row, and checks out of their circle. They now stay in place.
+- **How far you are, on a title's page (iPhone)**: the line under the title showed only the part you've watched. It now shows the whole length too.

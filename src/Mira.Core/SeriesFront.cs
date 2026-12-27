@@ -22,6 +22,8 @@ public static class SeriesFront
     public const double FactsLine = 19;
     /// <summary>The title's name in place of a logo: its largest and least size.</summary>
     public const double NameMost = 68, NameLeast = 34;
+    /// <summary>A film's or an episode's name goes smaller before its end is cut: beside the right column, its text is narrower.</summary>
+    public const double FilmLeast = 28;
 
     /// <summary>
     /// Where things are, from the page's top: <paramref name="Still"/> a tile's picture, <paramref name="Logo"/> the logo's
@@ -59,28 +61,38 @@ public static class SeriesFront
     /// The largest size at which the title's name fits the logo's room (<paramref name="room"/>) on two lines, from what
     /// <paramref name="measured"/> says it takes at a size (its lines, its height); the least one when none does: it is then cut.
     /// </summary>
-    public static double NameSize(double room, Func<double, (int Lines, double Height)> measured, double most = NameMost)
+    public static double NameSize(double room, Func<double, (int Lines, double Height)> measured, double most = NameMost, double least = NameLeast)
     {
-        for (var size = most; size > NameLeast; size -= 2)
+        for (var size = most; size > least; size -= 2)
             if (measured(size) is { Lines: <= 2, Height: var height } && height <= room + .5) return size;
-        return NameLeast;
+        return least;
     }
     public static double NameLine(double size) => Math.Round(size * 70 / 68);
 
     /// <summary>
     /// The longest beginning of a summary that <paramref name="fits"/> (with « … Read more » after it), cut between two
-    /// words, without the comma or the dash it would end on.
+    /// words, without the comma or the dash it would end on; between two characters in Japanese, Chinese or Thai, which put
+    /// no space between words, as a line's end does there (the whole summary showed, « Read more » after it).
     /// </summary>
     public static string Cut(string text, Func<string, bool> fits)
     {
-        var ends = new List<int>();
-        for (var i = 1; i < text.Length; i++) if (char.IsWhiteSpace(text[i]) && !char.IsWhiteSpace(text[i - 1])) ends.Add(i);
-        if (ends.Count == 0) return text;
-        string At(int index) => text[..ends[index]].TrimEnd(' ', '\n', '\r', '\t', '\u00A0', '\u202F', ',', ';', ':', '.', '…', '-', '–', '—');
-        int low = 0, high = ends.Count - 1;
-        while (low < high) { var middle = (low + high + 1) / 2; if (fits(At(middle))) low = middle; else high = middle - 1; }
-        return At(low);
+        var characters = System.Globalization.StringInfo.ParseCombiningCharacters(text).Where(i => i > 0).ToList();
+        var ends = characters.Where(i => char.IsWhiteSpace(text[i]) ? !char.IsWhiteSpace(text[i - 1]) : Unspaced(text[i]) && !char.IsWhiteSpace(text[i - 1]) || Unspaced(text[i - 1])).ToList();
+        string At(int end) => text[..end].TrimEnd(' ', '\n', '\r', '\t', '\u00A0', '\u202F', '\u3000', ',', ';', ':', '.', '…', '-', '–', '—', '、', '。', '，', '：', '；', '・', '「', '『', '（');
+        string? Longest(List<int> places)
+        {
+            if (places.Count == 0) return null;
+            int low = 0, high = places.Count - 1;
+            while (low < high) { var middle = (low + high + 1) / 2; if (fits(At(places[middle]))) low = middle; else high = middle - 1; }
+            return At(places[low]);
+        }
+        var cut = Longest(ends);
+        // A first word longer than the room itself: cut inside it.
+        if ((cut is null || !fits(cut)) && Longest(characters) is { } inside && fits(inside)) return inside;
+        return cut ?? text;
     }
+    /// <summary>A letter of a script written without spaces: Thai to Burmese, Khmer, and kana, ideographs, their punctuation and their second halves.</summary>
+    private static bool Unspaced(char c) => c is >= '\u0E00' and <= '\u109F' and not (>= '\u0F00' and <= '\u0FFF') or >= '\u1780' and <= '\u17FF' or >= '\u3001' and <= '\u9FFF' and not (>= '\u3130' and <= '\u318F') or >= '\uF900' and <= '\uFAFF' or >= '\uFF01' and <= '\uFF9F' or >= '\uD840' and <= '\uD8BF';
 
     /// <summary>« 2023 – 2024 · Ended · ★ 8.8 · FR-12 »: the series alone; its seasons are the pills, its files <see cref="Copy"/>, when an episode ends <see cref="PlayTip"/>.</summary>
     public static string Facts(MediaItem series) => string.Join("  ·  ", TitleDates.Years(series)

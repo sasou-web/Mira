@@ -143,6 +143,17 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=player-menus: the player's menus from the keys and a controller, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "player-menus")
+            {
+                await window.PlayAsync((await window.Session!.Client.EpisodesAsync("series-1")).Items[0], fromStart: true);
+                if (await Until(() => window.Player is { IsFileLoaded: true } ready && ready.EpisodesButton.IsEnabled, 30)) await PlayerMenusAsync(window, window.Player!, output, Check);
+                else Check(false, "menus du lecteur : l’épisode s’ouvre", window.NoticeText ?? "");
+                await window.StopPlaybackAsync();
+                exit = results.Count > 0 && results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=subtitles-back: the subtitles of a film over the network once the Mac wakes, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "subtitles-back")
             {
@@ -331,7 +342,7 @@ public static partial class SelfCheck
             {
                 var under = home.CrossingRows().First().TranslatePoint(default, home);
                 var (said, name, banner, spot) = home.GroupChipForCheck([new("own", "Contrôle's group", [window.Session!.Connection.UserName], "Idle"), new("sam", "Sam's group", ["Sam", "Noa"], "Playing")]);
-                Check(said == Lang.L("Regarder avec Sam et Noa", "Watch with Sam and Noa") && name!.Contains("Sam's group", StringComparison.Ordinal), "accueil : le groupe ouvert, celui des autres d’abord", $"« {said} », « {name} »");
+                Check(said == Lang.L("Regarder avec Sam et Noa", "Watch with Sam and Noa") && name!.Contains(Lang.L("« Groupe de Sam »", "“Sam’s group”"), StringComparison.Ordinal), "accueil : le groupe ouvert, celui des autres d’abord, dans la langue de cette Mira", $"« {said} », « {name} »");
                 Check(banner && Math.Abs(spot.Height - 36) < 1 && spot.Right <= home.Bounds.Width - 40 && home.CrossingRows().First().TranslatePoint(default, home) == under, "accueil : la pastille du groupe sur la bannière, aucune rangée ne bouge", $"{spot}");
                 await Task.Delay(200); Capture(window, output, "02a-home-group");
                 (said, name, _, _) = home.GroupChipForCheck([new("own", "Contrôle's group", [window.Session!.Connection.UserName], "Idle")]);
@@ -617,10 +628,12 @@ public static partial class SelfCheck
             // —— Notifications of the Mac, as Windows': « Nouvel épisode » of a series followed, once; the first look only marks ——
             if (mock is not null)
             {
-                window.Settings.EpisodeNotices = true; window.Settings.EpisodesSeenFor = "";
+                window.Settings.EpisodeNotices = true; NewEpisodes.ForgetMarks(window.Settings); var mine = NewEpisodes.Account(window.Session!.Connection);
                 var before = MacNotifications.Shown.Count;
                 await window.LookForNewEpisodesAsync();
-                Check(MacNotifications.Shown.Count == before && window.Settings.EpisodesSeenFor.Length > 0, "notifications : le premier regard ne fait que poser la marque", window.Settings.EpisodesSeenFor);
+                Check(MacNotifications.Shown.Count == before && NewEpisodes.MarkOf(window.Settings, mine) is not null, "notifications : le premier regard ne fait que poser la marque", string.Join(", ", window.Settings.EpisodeMarks.Keys));
+                // Another profile opened meanwhile: its own mark, never this one's.
+                window.Settings.EpisodeMarks["http://192.168.1.42:8096/ sam"] = new(DateTimeOffset.UtcNow, []);
                 mock.NewEpisodeAt = DateTimeOffset.UtcNow;
                 await window.LookForNewEpisodesAsync();
                 var told = MacNotifications.Shown.Skip(before).ToList();
@@ -676,6 +689,10 @@ public static partial class SelfCheck
                 // Asked together: the titles never wait for the genres and years (slower here), as on Windows.
                 Check(await Until(() => window.Current is BrowsePage { Items.Count: > 0, ChoicesPending: true }, 5), "films : la grille sans attendre les genres et les années",
                     window.Current is BrowsePage { } asked ? $"{asked.Items.Count} films, filtres en route {asked.ChoicesPending}" : "");
+                // Nothing known of them yet: « All », not two empty boxes beside the others.
+                var unsaid = window.Current is BrowsePage waiting ? waiting.GetLogicalDescendants().OfType<ComboBox>().Where(x => x.SelectedItem is not (string { Length: > 0 }) && x.ItemCount == 0)
+                    .Select(Avalonia.Automation.AutomationProperties.GetName).Where(x => x == Lang.L("Genre", "Genre") || x == Lang.L("Année", "Year")).ToList() : ["?"];
+                Check(unsaid.Count == 0, "films : « Tous » dans les filtres dont les choix sont encore en route", unsaid.Count == 0 ? "" : "vides : " + string.Join(", ", unsaid));
                 mock.SlowChoices = default;
                 var blurred = await Until(() => window.Current is BrowsePage { Items.Count: > 0, SkeletonCards: 0 } page && Cards.Blurred(page) > 0, 10);
                 await Task.Delay(300); Capture(window, output, "03-films-blur");
@@ -1408,6 +1425,11 @@ public static partial class SelfCheck
                 withHome.Family.SendLinkForCheck();
                 var linked = await Until(() => withHome.Family.LinkShown, 10);
                 await Task.Delay(500); Capture(window, output, "07c3b-settings-home-link");
+                // The link is longer than its box: whole lines of it, never half of one at the bottom.
+                var linkBox = window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(x => x.IsReadOnly && Avalonia.Automation.AutomationProperties.GetName(x) == Lang.L("Lien du foyer", "Home link"));
+                var linkText = linkBox?.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().FirstOrDefault();
+                var linkRows = linkText?.TextLayout.TextLines is { Count: > 0 } rows && linkBox!.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is { } linkView ? linkView.Viewport.Height / rows[0].Height : -1;
+                Check(linkRows > 1 && Math.Abs(linkRows - Math.Round(linkRows)) < .1, "réglages : le lien du foyer montre des lignes entières", $"{linkRows:0.00} lignes");
                 Press(window, Avalonia.Input.Key.Escape); await Task.Delay(300);
                 Check(on && linked && withHome.Family.Said.Contains(Mira.Core.Family.HomeText.AdminNeedsPin),
                     "réglages : foyer (lien et QR code, profils, appareils)", withHome.Family.Said);
@@ -1522,7 +1544,7 @@ public static partial class SelfCheck
                     window.Settings.AudioLanguage = audio; window.Settings.SubtitleLanguage = subtitles;
                     // A name cut short slides to show its end while the pointer rests on its row, and comes back once it has left.
                     MacMotion.Override(reduced: false);
-                    var slider = downloads.GetVisualDescendants().OfType<SlidingText>().Where(x => x.IsCut).MaxBy(x => x.Overflow);
+                    var slider = downloads.GetVisualDescendants().OfType<SlidingText>().Where(x => x.IsCut && x.IsEffectivelyVisible).MaxBy(x => x.Overflow); // not one of the search's queue, kept hidden: it never slides
                     var unmoved = downloads.GetVisualDescendants().OfType<SlidingText>().Where(x => !x.IsCut && x.IsEffectivelyVisible).ToList();
                     slider?.HoverForCheck(true); foreach (var other in unmoved) other.HoverForCheck(true);
                     await Task.Delay(300);
@@ -1858,7 +1880,7 @@ public static partial class SelfCheck
                     Key(window, Avalonia.Input.Key.Left, KeyModifiers.Shift);
                     Check(await Until(() => player.Position < 1.5, 6) && player.SeekPillText == "−60 s", "lecteur : ⇧← recule d’une minute", $"{player.Position:0.0}, « {player.SeekPillText} »");
                     Key(window, Avalonia.Input.Key.D5);
-                    Check(await Until(() => Math.Abs(player.Position - player.Duration / 2) < 2, 6) && player.SeekPillText == "50 %", "lecteur : 5 va à la moitié du titre", $"{player.Position:0.0} sur {player.Duration:0.0}, « {player.SeekPillText} »");
+                    Check(await Until(() => Math.Abs(player.Position - player.Duration / 2) < 2, 6) && player.SeekPillText == Lang.L("50 %", "50%"), "lecteur : 5 va à la moitié du titre", $"{player.Position:0.0} sur {player.Duration:0.0}, « {player.SeekPillText} »");
                     Key(window, Avalonia.Input.Key.Space, presses: 4);
                     await Task.Delay(500);
                     var paused = engine.Flag("pause");
@@ -1961,6 +1983,8 @@ public static partial class SelfCheck
                     var card = player.NextCardForCheck(new MediaItem { Id = "next-card-check", Type = "Episode", Name = "Happy Progress Day!", IndexNumber = 4, RunTimeTicks = TimeSpan.FromMinutes(40).Ticks });
                     await Task.Delay(300);
                     ScreenColour(Path.Combine(output, "08h-next-card.png"));
+                    var room = player.NextCardRoom;
+                    Check(room >= 10, "lecteur : les boutons de la carte de l’épisode suivant tiennent dedans", $"à {room:0} px du bord");
                     var cancelled = player.CancelNextForCheck();
                     Check(card.Shown && (card.Count.StartsWith("Épisode suivant dans", StringComparison.Ordinal) || card.Count.StartsWith("Next episode in", StringComparison.Ordinal)) && card.Title.Contains("Happy Progress Day!", StringComparison.Ordinal) && !cancelled.Card && cancelled.Pill,
                         "lecteur : carte de l’épisode suivant pendant le compte à rebours, la pastille seule après « Annuler »", $"carte {card}, après {cancelled}");
@@ -2211,7 +2235,8 @@ public static partial class SelfCheck
                     var rows = menu?.GetVisualDescendants().OfType<Button>().Count(x => x.Tag is string) ?? 0;
                     ScreenColour(Path.Combine(output, "08c-player-episodes.png"));
                     Check(rows >= 2 && (menu is null || Unnamed(menu).Count == 0), "lecteur : menu « Épisodes »", $"{rows} épisodes");
-                    player.EpisodesButton.Flyout.Hide();
+                    player.EpisodesButton.Flyout.Hide(); await Task.Delay(300);
+                    await PlayerMenusAsync(window, player, output, Check);
                     Key(window, Avalonia.Input.Key.P);
                     Check(await Until(() => window.Player?.Item?.Id == episodes[0].Id, 30), "lecteur : épisode précédent (P)", window.Player?.Item?.Name ?? window.NoticeText ?? "lecteur fermé");
                 }

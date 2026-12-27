@@ -5,31 +5,31 @@ namespace Mira.Core.Family;
 /// <summary>What Mira says of « Le foyer », the same words in every app.</summary>
 public static class HomeText
 {
-    public static string NoExtension => L("Ce Jellyfin n’a pas de foyer : son extension Mira doit être à jour.", "This Jellyfin has no home: its Mira plugin needs updating.");
+    public static string NoExtension => L("Ce Jellyfin n’a pas de foyer : son extension Mira doit être à jour.", "This Jellyfin has no home: its Mira extension needs updating.");
     public static string WhoIsWatching => L("Qui regarde ?", "Who’s watching?");
     public static string HomeOf(string name) => L($"Foyer {name}", $"{name}’s home");
     public static string Join(string name) => L($"Rejoindre le foyer {name}", $"Join {name}’s home");
     public static string Password => L("Mot de passe du foyer", "Home password");
-    public static string FromLink(string name) => L($"Ouvert depuis le lien de {name}", $"Opened from {name}’s link");
+    public static string FromLink(string name) => L($"Ouvert depuis le lien {Elision.De(name)}", $"Opened from {name}’s link");
     public static string FromLinkNote => L("Mira sait où est ce foyer, chez lui comme ailleurs. Rien d’autre à installer ni à taper.", "Mira knows where this home is, there and away from it. Nothing else to install or type.");
     public static string FoundHere => L("Trouvé sur ce réseau.", "Found on this network.");
     public static string Next => L("Ensuite : choisis ton profil. Cet appareil reste dans le foyer tant qu’on ne l’en retire pas.", "Next: pick your profile. This device stays in the home until it’s removed.");
     public static string OwnAccount => L("J’ai mon propre compte", "I have my own account");
     public static string Leave => L("Quitter ce foyer", "Leave this home");
     public static string LeaveAsked => L("Quitter ce foyer ?", "Leave this home?");
-    public static string PinOf(string name) => L($"Code de {name}", $"{name}’s PIN");
-    public static string PinNote => L("Vérifié par l’extension Mira de Jellyfin, pas par cet appareil. 5 erreurs bloquent le profil 5 minutes, une heure pour un administrateur.", "Checked by Jellyfin’s Mira plugin, not by this device. 5 wrong tries lock the profile for 5 minutes, an hour for an administrator.");
+    public static string PinOf(string name) => L($"Code {Elision.De(name)}", $"{name}’s PIN");
+    public static string PinNote => L("Vérifié par l’extension Mira de Jellyfin, pas par cet appareil. 5 erreurs bloquent le profil 5 minutes, une heure pour un administrateur.", "Checked by Jellyfin’s Mira extension, not by this device. 5 wrong tries lock the profile for 5 minutes, an hour for an administrator.");
     public static string PinLeft(int left) => left <= 0 ? L("Ce n’est pas le bon code.", "That’s not the right PIN.")
         : L($"Ce n’est pas le bon code. Encore {Lang.Count(left, "essai", "essais", "try", "tries")}.", $"That’s not the right PIN. {Lang.Count(left, "essai", "essais", "try", "tries")} left.");
     public static string PinWait(int seconds) => L($"Trop d’essais : réessaie dans {Math.Max(1, (seconds + 59) / 60)} min.", $"Too many tries: try again in {Math.Max(1, (seconds + 59) / 60)} min.");
     public static string PinDigits => L("Un code fait 4 chiffres.", "A PIN is 4 digits.");
-    public static string AdminPinFirst(string name) => L($"Choisis le code à 4 chiffres de {name} : un administrateur n’entre dans le foyer qu’avec un code.", $"Choose {name}’s 4-digit PIN: an administrator joins the home only with one.");
+    public static string AdminPinFirst(string name) => L($"Choisis le code à 4 chiffres {Elision.De(name)} : un administrateur n’entre dans le foyer qu’avec un code.", $"Choose {name}’s 4-digit PIN: an administrator joins the home only with one.");
     public static string InHome => L("Dans le foyer", "In the home");
     public static string CanDownload => L("Peut télécharger", "Can download");
     public static string AdminNeedsPin => L("Administrateur : dans le foyer seulement avec un code, pour que son mot de passe seul n’ouvre jamais ton serveur.", "Administrator: in the home only with a PIN, so the home password alone never opens your server.");
     public static string NoProfiles => L("Aucun profil dans ce foyer pour l’instant : demande à son administrateur d’en cocher un dans Réglages → Famille & amis → Famille.", "No profiles in this home yet: ask its administrator to turn one on in Settings → Family & friends → Family.");
     public static string Unreachable(string name) => L($"Le foyer {name} ne répond pas pour l’instant. Réessaie dans un moment.", $"{name}’s home isn’t answering right now. Try again in a moment.");
-    public static string NotThisServer(string name) => L($"Ce n’est pas le Jellyfin de {name} : le lien ne correspond plus. Demande-lui un nouveau lien.", $"This isn’t {name}’s Jellyfin: the link no longer matches. Ask for a new link.");
+    public static string NotThisServer(string name) => L($"Ce n’est pas le Jellyfin {Elision.De(name)} : le lien ne correspond plus. Demande-lui un nouveau lien.", $"This isn’t {name}’s Jellyfin: the link no longer matches. Ask for a new link.");
     public static string LinkExpired(string name) => L($"Ce lien a expiré (48 h). Demande un nouveau lien du foyer à {name}.", $"This link has expired (48 h). Ask {name} for a new home link.");
     /// <summary>A link of another home (<see cref="HomeLink.Blocked"/>), as a friend's invite says it (<see cref="FriendText.InHomeAlready"/>).</summary>
     public static string InHomeAlready => L("Cet appareil est déjà dans un foyer rejoint par un lien. Quitte ce foyer d’abord, puis rouvre le lien.", "This device is already in a home joined by a link. Leave that home first, then open the link again.");

@@ -18,7 +18,7 @@ public sealed partial class MainWindow
     private void AddGroupPeople(ContextMenu menu, Together.Group group)
     {
         menu.MinWidth = 330;
-        menu.Items.Add(Ui.MenuPlate(() => new TextBlock { Text = group.GroupName, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Ui.Ink, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(12, 10, 12, 6) }, group.GroupName));
+        menu.Items.Add(Ui.MenuPlate(() => new TextBlock { Text = group.Label, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Ui.Ink, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(12, 10, 12, 6) }, group.Label));
         var lines = Group.Lines;
         foreach (var line in lines) menu.Items.Add(Ui.MenuPlate(() => PersonLine(line), GroupVersions.Spoken(line)));
         if (!GroupVersions.Behind(lines)) return;

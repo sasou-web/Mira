@@ -47,8 +47,11 @@ public partial class MainWindow
         var torlink = await RemoteDownloadsAsync(ct);
         var qbittorrent = await QBittorrentDownloadsAsync(ct);
         var theirs = qbittorrent.Select(x => x.Id).ToHashSet();
-        return [.. torlink.Where(x => !theirs.Contains(x.Id)), .. qbittorrent];
+        var (state, own) = (_torlinkState, torlink.Where(x => !theirs.Contains(x.Id)).ToList());
+        return [.. await Task.Run(() => _torlinkEpisodes.Add(state, own), ct), .. qbittorrent];
     }
+    /// <summary>The episodes of the seasons in TorLink: « Which episode? » offers those, not a guess.</summary>
+    private readonly ListedEpisodes _torlinkEpisodes = new();
 
     // ───────── the library's cards
 

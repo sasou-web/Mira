@@ -13,6 +13,8 @@ protocol GroupPlayer: AnyObject {
     /// The group put another title on (the next episode, a title chosen on another device).
     func groupSwitch(to itemId: String, startTicks: Int64)
     func groupCommand(_ plan: SyncPlan)
+    /// Out of the group for another one: nothing it planned happens anymore.
+    func groupChanges()
     func groupLeft()
 }
 
@@ -141,7 +143,7 @@ final class Together {
     func openGroup(_ url: URL) async {
         guard let app else { return }
         guard let link = SyncRules.groupLink(url) else {
-            notice = String(localized: "Mira can’t open this link.")
+            app.say(String(localized: "Mira can’t open this link."))
             return
         }
         guard app.party.guest == nil, let client = app.client, let session = app.session else {
@@ -176,7 +178,7 @@ final class Together {
                 notice = String(localized: "This group no longer exists: ask the person who invited you for a new link.")
                 return
             }
-            if attempt == 0 { notice = String(localized: "Waiting for \(host) to open their group…") }
+            if attempt == 0 { notice = Elision.mend(String(localized: "Waiting for \(host) to open their group…"), host) }
             try? await Task.sleep(for: .seconds(4))
         }
         if asked == partyAsked, let host = link.host { notice = String(localized: "\(host) hasn’t opened their group yet: open the link again once they have.") }
@@ -192,7 +194,7 @@ final class Together {
     /// account here: this iPhone joins it as its guest, in Mira itself (Party).
     func openParty(_ url: URL) async {
         guard let link = SyncRules.partyLink(url) else {
-            notice = String(localized: "Mira can’t open this link.")
+            app?.say(String(localized: "Mira can’t open this link."))
             return
         }
         let code = link.code
@@ -234,7 +236,7 @@ final class Together {
                 do { try await join(found.groupId) } catch { notice = Messages.text(error) }
                 return
             }
-            if attempt == 0 { notice = String(localized: "Waiting for \(host) to open their group…") }
+            if attempt == 0 { notice = Elision.mend(String(localized: "Waiting for \(host) to open their group…"), host) }
             try? await Task.sleep(for: .seconds(4))
         }
         if asked == partyAsked { notice = String(localized: "\(host) hasn’t opened their group yet: open the link again once they have.") }
@@ -352,6 +354,18 @@ final class Together {
         let asked = appsAsked
         guard let read = await client.groupApps(), asked == appsAsked, SyncRules.sameGroup(group?.groupId, current.groupId) else { return }
         apps = read
+    }
+
+    /// Out of a group for another: its title and its people go, the socket stays for the one coming.
+    private func left() {
+        guard group != nil else { return }
+        Diagnostics.journal("out of the group, for another")
+        player?.groupChanges()
+        group = nil
+        queue = nil
+        apps = []
+        away = false
+        rejoined = false
     }
 
     /// Out of the group here: the socket closes.
@@ -516,7 +530,9 @@ final class Together {
             }
             Task { await readApps() }
         case "GroupLeft":
-            gone()
+            // Joining another group from this one: Jellyfin takes this iPhone out of the first, then says it is in the second,
+            // through the same socket. Closed here, it never heard the second (C5-6).
+            if entering { left() } else { gone() }
         case "NotInGroup", "GroupDoesNotExist":
             if group != nil { recover() } else { gone() }
         case "StateUpdate":

@@ -47,7 +47,7 @@ public partial class MainWindow
         }
 
         // Real presses, as a mouse gives them, with the window on the screen: they move the pointer, so only on a CI runner.
-        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") { await RealMenuPresses(window, checks, require, Keep); await MenusInWindow(window, output, checks, require, Keep); }
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") { await RealMenuPresses(window, checks, require, Keep); await ControllerMenus(checks, require, Keep); await MenusInWindow(window, output, checks, require, Keep); }
         else checks.Add("INFO the menus with real presses: not tried here (they move the pointer: only on a CI runner)");
 
         // The icon alone: white where it is, the picture around it barely touched by its shadows (the disc it had before
@@ -155,6 +155,52 @@ public partial class MainWindow
             (Left, Top) = placed; UpdateLayout(); await Task.Delay(300);
             ShowPlayerControls(); _lastPlayerInteraction = DateTimeOffset.UtcNow.AddSeconds(30);
         }
+    }
+    /// <summary>
+    /// The player's menus with a controller's buttons alone (<see cref="Couch.For"/>, then <see cref="Do"/>, as ReadPad does):
+    /// ☰ opens audio and subtitles, the cross goes everywhere in it, A chooses, RB and LB go from menu to menu, B leaves the
+    /// menu and not the film, and the bar is let go.
+    /// </summary>
+    private async Task ControllerMenus(List<string> checks, Action<bool, string> require, Func<Task> keep)
+    {
+        FrameworkElement? Focused() => System.Windows.Input.Keyboard.FocusedElement as FrameworkElement;
+        bool In(FrameworkElement menu) => Focused() is { } control && control.IsDescendantOf(menu);
+        string At() => Focused() is { } control ? $"{control.GetType().Name} « {System.Windows.Automation.AutomationProperties.GetName(control)} »" : "nothing";
+        async Task Push(Pad button) { if (Couch.For(button, playing: _playing && !_miniPlayer, menu: PlayerOptionsPopup.IsOpen) is { } action) Do(action); await Task.Delay(300); }
+        var mpv = _mpv!; var paused = mpv.Flag("pause"); var kept = _settings.CouchMode;
+        // The setting alone: the window stays where the other checks want it.
+        _settings.CouchMode = true;
+        try
+        {
+            await keep(); PlayerSurface.Focus(); await Task.Delay(100);
+            await Push(Pad.Menu);
+            require(PlayerOptionsPopup.IsOpen && TracksMenu.IsVisible && In(TracksMenu), $"controller: ☰ opens audio and subtitles, the focus on what plays (open {PlayerOptionsPopup.IsOpen}; on {At()})");
+            for (var i = 0; i < 40 && In(AudioTrackList); i++) await Push(Pad.Down);
+            require(In(TracksMenu) && !In(AudioTrackList), $"controller: the cross leaves the audio tracks for what is under them (on {At()})");
+            for (var i = 0; i < 40 && !In(SubtitleTrackList); i++) await Push(i == 0 ? Pad.Right : Pad.Up);
+            require(In(SubtitleTrackList), $"controller: the cross reaches the subtitles beside (on {At()})");
+            if (SubtitleTrackList.Children.OfType<RadioButton>().ToList() is { Count: > 1 } choices)
+            {
+                var before = choices.FirstOrDefault(x => x.IsChecked == true);
+                await Push(choices.IndexOf((Focused() as RadioButton)!) > 0 ? Pad.Up : Pad.Down);
+                var chosen = Focused() as RadioButton; var on = At(); string? closed = null;
+                void Closed(object? sender, EventArgs e) => closed ??= new System.Diagnostics.StackTrace(1).ToString();
+                PlayerOptionsPopup.Closed += Closed;
+                try { await Push(Pad.A); } finally { PlayerOptionsPopup.Closed -= Closed; }
+                require(chosen is not null && PlayerOptionsPopup.IsOpen && In(SubtitleTrackList) && chosen.IsChecked == true, $"controller: A chooses the subtitles it is on, the menu still open (A on {on}, chosen {chosen?.IsChecked}; open {PlayerOptionsPopup.IsOpen}; on {At()}{(closed is null ? "" : "; closed by " + closed)})");
+                if (before is not null && !ReferenceEquals(before, chosen)) { before.Focus(); await Push(Pad.A); }
+            }
+            else checks.Add("INFO controller: no subtitles in this file, nothing chosen");
+            for (var i = 0; i < 2 && !MoreMenu.IsVisible; i++) await Push(Pad.RightShoulder);
+            require(PlayerOptionsPopup.IsOpen && MoreMenu.IsVisible && In(MoreMenu) && Equals(PlayerMoreButton.Tag, "open") && PlayerTracksButton.Tag is null, $"controller: RB goes on to ⋮'s menu, its button lit (on {At()})");
+            for (var i = 0; i < 2 && !TracksMenu.IsVisible; i++) await Push(Pad.LeftShoulder);
+            require(PlayerOptionsPopup.IsOpen && In(TracksMenu), $"controller: LB comes back to audio and subtitles (on {At()})");
+            await Push(Pad.B); mpv.Poll();
+            require(!PlayerOptionsPopup.IsOpen && _playing && ReferenceEquals(Focused(), PlayerSurface) && mpv.Flag("pause") == paused, $"controller: B closes the menu, not the film, and lets go of the bar (on {At()})");
+            await Push(Pad.Menu); var open = PlayerOptionsPopup.IsOpen; await Push(Pad.Menu); mpv.Poll();
+            require(open && !PlayerOptionsPopup.IsOpen && ReferenceEquals(Focused(), PlayerSurface) && mpv.Flag("pause") == paused, $"controller: ☰ again closes the menu, the film left as it was (on {At()})");
+        }
+        finally { _settings.CouchMode = kept; PlayerOptionsPopup.IsOpen = false; }
     }
     /// <summary>
     /// The window in the top left corner of the screen, smaller than it: what opens at its right and bottom edges has room on

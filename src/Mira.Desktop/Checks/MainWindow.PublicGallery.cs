@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Mira.Core;
 using Mira.Core.TorLink;
@@ -39,14 +40,52 @@ public partial class MainWindow
             await CaptureAsync(output, "02-library-filters");
             UpdateLayout();
             if (Math.Abs(LibraryRows.TranslatePoint(new Point(), LibraryScroll).Y - gridAt) > 0.5) throw new InvalidOperationException("« Filtrer » pushed the grid down instead of opening over it");
-            if (GenreFilter.SelectedIndex > 0 && GenreChipsScroll.Visibility != Visibility.Visible && ActiveFilters.Children.Count != 1) throw new InvalidOperationException("The genre chosen has no chip beside « Trier par »");
+            if (GenreFilter.SelectedIndex > 0 && GenreChipsScroll.Visibility != Visibility.Visible && ActiveFilters.Children.OfType<Button>().Count(x => x.IsVisible) != 1) throw new InvalidOperationException("The genre chosen has no chip beside « Trier par »");
             if (CatalogFilters.Visibility != Visibility.Visible || GenreFilter.SelectedIndex > 0 != FiltersText.Text.Contains('1')) throw new InvalidOperationException("« Filtrer » does not show or count its filters: " + FiltersText.Text);
             _filtersOpen = false;
+            // Three filters: every chip whole, its ✕ with it, never under the page's buttons, down to Mira's smallest window.
+            _filterBusy = true; foreach (var box in new[] { YearFilter, WatchedFilter }) box.SelectedIndex = Math.Min(1, box.Items.Count - 1); _filterBusy = false; RenderDemo();
+            // The same on a person's page, the chip of the name beside them (Dell, 2026-12-27: at 960 it hid the others).
+            foreach (var (width, height, person) in new[] { (1440, 960, false), (1180, 800, false), (960, 600, false), (960, 600, true) })
+            {
+                PersonFilterText.Text = "Maximilienne de La Rochefoucauld-Montmorency"; PersonFilter.Visibility = person ? Visibility.Visible : Visibility.Collapsed;
+                Width = width; Height = height; await CaptureAsync(output, person ? "02-library-filters-person" : width == 960 ? "02-library-filters-minimum" : "02-library-filters-" + width); UpdateLayout();
+                var chips = ActiveFilters.Children.OfType<Button>().Where(x => x.IsVisible).ToList(); var edge = RandomButton.TranslatePoint(new Point(), CatalogTools).X;
+                if (chips.Count < (person ? 3 : 2)) throw new InvalidOperationException($"{chips.Count} chips for three filters{(person ? " and a person" : "")}.");
+                foreach (var chip in chips)
+                    if (chip.TranslatePoint(new Point(chip.ActualWidth, chip.ActualHeight), CatalogTools) is var end && (end.X > edge + 0.5 || end.Y > CatalogTools.ActualHeight + 0.5)
+                        || Descendants<FrameworkElement>(chip).Append(chip).Any(x => LayoutInformation.GetLayoutClip(x) is not null))
+                        throw new InvalidOperationException($"The chip « {Accessible.ContentText(chip.Content)} » is cut off in a window {width} wide.");
+                if (RefreshButton.TranslatePoint(new Point(RefreshButton.ActualWidth, 0), CatalogTools).X > CatalogTools.ActualWidth + 0.5) throw new InvalidOperationException($"« Actualiser » is cut off in a window {width} wide.");
+                if (new[] { RandomButton, FavoritesFilter, RefreshButton }.Any(x => Math.Abs(x.ActualHeight - FiltersToggle.ActualHeight) > 0.5)) throw new InvalidOperationException($"The page's buttons are not as tall as « Filtrer » in a window {width} wide.");
+            }
+            // The name taken off, the others take its place at once.
+            var rows = CatalogTools.ActualHeight; ShowPersonFilter(); UpdateLayout();
+            if (PersonFilter.IsVisible || CatalogTools.ActualHeight >= rows - 0.5) throw new InvalidOperationException($"The person's chip taken off, the row keeps its {CatalogTools.ActualHeight:0} px of {rows:0}.");
+            Width = 1440; Height = 960;
             await Page("Movie", "03-films");
             await Page("Series", "04-series");
             await Page("library", "05-favorites", favorites: true);
             await ShowDetailsAsync(_demoItems!.First(x => x.Type == "Movie"));
             await CaptureAsync(output, "06-film-details");
+            // No picture of its name: a long one goes on two lines, whole (Dell, 2026-12-27: one line, cut).
+            var named = DetailTitle.Text; DetailTitle.Text = "Cedar Harbor Signal Station by Night"; await CaptureAsync(output, "06-film-long-name"); UpdateLayout();
+            if (DetailTitle.IsVisible && DetailTitle.ActualHeight < 2 * DetailTitle.LineHeight - 1) throw new InvalidOperationException($"A film's long name holds on {DetailTitle.ActualHeight:0} px, lines of {DetailTitle.LineHeight:0}.");
+            // Longer still, in a window that is not wide: smaller, never without its end (48 letters at 1280 × 800: Dell, 2026-12-27).
+            await AtAnySizeAsync(async () =>
+            {
+                foreach (var (width, height) in new[] { (1440, 960), (1280, 800), (1024, 768), (960, 600) })
+                {
+                    Width = width; Height = height;
+                    foreach (var title in new[] { "Cedar Harbor and the Last Signal Station by Night", "A Quiet Winter Among the Lighthouse Keepers of Cedar Harbor and the Northern Coast" })
+                    {
+                        DetailTitle.Text = title; PlaceFilmFront(); await CaptureAsync(output, $"06-film-name-{title.Length}-{width}"); UpdateLayout();
+                        var whole = Copy(DetailTitle, title); whole.Measure(new Size(Math.Min(DetailTitle.MaxWidth, DetailHeroText.ActualWidth), double.PositiveInfinity));
+                        if (DetailTitle.IsVisible && whole.DesiredSize.Height > DetailTitle.ActualHeight + 1) throw new InvalidOperationException($"A film's name of {title.Length} letters at {width} × {height}: {whole.DesiredSize.Height:0} px at {DetailTitle.FontSize:0} px a letter, {DetailTitle.ActualHeight:0} shown.");
+                    }
+                }
+            });
+            DetailTitle.Text = named; PlaceFilmFront(); Width = 1440; Height = 960; UpdateLayout();
             // Every button a title's page can have, at Mira's smallest window: one line that never cuts a button off;
             // Lecture and « Regarder ensemble » keep their words, the others are round icons named for the Narrator and in their tooltip (or their word when on).
             // (A runner's screen is too small for a wide window: Windows keeps a window within it.)
@@ -265,14 +304,25 @@ public partial class MainWindow
                     var whole = new TextBlock { Text = words.Text, FontSize = 14, FontWeight = words.FontWeight, FontFamily = words.FontFamily }; whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                     if (words.ActualWidth < whole.DesiredSize.Width - 1) throw new InvalidOperationException($"The search at {size.Name} ({page:0} px of page): « {words.Text} » is cut at {words.ActualWidth:0} of {whole.DesiredSize.Width:0} px.");
                 }
+                // In the queue beside them, a name gives way before its episode, and what each line does is said whole (Dell, 2026-12-27).
+                foreach (var words in Descendants<TextBlock>(ServerQueueCompact).Where(x => x.IsVisible && (x.FontSize == 12 && x.TextWrapping == TextWrapping.NoWrap || x.Text.StartsWith(" · ", StringComparison.Ordinal))))
+                {
+                    var whole = new TextBlock { Text = words.Text, FontSize = words.FontSize, FontWeight = words.FontWeight, FontFamily = words.FontFamily }; whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    if (words.ActualWidth < whole.DesiredSize.Width - 1) throw new InvalidOperationException($"The queue beside a search at {size.Name} ({page:0} px of page): « {words.Text} » is cut at {words.ActualWidth:0} of {whole.DesiredSize.Width:0} px.");
+                }
                 if (Descendants<Button>(ServerQueueCompact).FirstOrDefault(x => x.IsVisible && x.Content is FrameworkElement inside && inside.ActualWidth > x.ActualWidth) is { } cut)
                     throw new InvalidOperationException($"The search at {size.Name}: the button « {System.Windows.Automation.AutomationProperties.GetName(cut)} » of the queue is cut.");
                 // The title gives way, never the count (« 15 » read « 1 » on the Dell in French, 2026-12-24).
-                var (title, count) = (ServerPlacedFoldTitle.Text, ServerPlacedFoldCount.Text); ServerPlacedFoldTitle.Text = "Rangés dans ta bibliothèque"; ServerPlacedFoldCount.Text = "15"; UpdateLayout();
+                var (title, count) = (ServerPlacedFoldTitle.Text, ServerPlacedFoldCount.Text); ServerPlacedFoldCount.Text = "115"; UpdateLayout();
+                var meant = new TextBlock { Text = title, FontSize = 14, FontWeight = ServerPlacedFoldTitle.FontWeight, FontFamily = ServerPlacedFoldTitle.FontFamily }; meant.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                if (ServerPlacedFold.IsVisible && ServerPlacedFoldTitle.ActualWidth < meant.DesiredSize.Width - .6) throw new InvalidOperationException($"The search at {size.Name}: « {title} » is cut at {ServerPlacedFoldTitle.ActualWidth:0.#} of {meant.DesiredSize.Width:0.#} px.");
+                ServerPlacedFoldTitle.Text = "Rangés dans ta bibliothèque, sur le PC serveur"; ServerPlacedFoldCount.Text = "15"; UpdateLayout();
                 var number = new TextBlock { Text = "15", FontSize = 14, FontWeight = ServerPlacedFoldCount.FontWeight, FontFamily = ServerPlacedFoldCount.FontFamily }; number.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 if (ServerPlacedFold.IsVisible && (ServerPlacedFoldCount.ActualWidth < number.DesiredSize.Width - .6 || ServerPlacedFoldCount.TransformToAncestor(ServerPlacedFold).Transform(new Point(ServerPlacedFoldCount.ActualWidth, 0)).X > ServerPlacedChevron.TransformToAncestor(ServerPlacedFold).Transform(new Point()).X))
                     throw new InvalidOperationException($"The search at {size.Name}: the count of « {ServerPlacedFoldTitle.Text} » is cut at {ServerPlacedFoldCount.ActualWidth:0.#} of {number.DesiredSize.Width:0.#} px.");
                 ServerPlacedFoldTitle.Text = title; ServerPlacedFoldCount.Text = count; UpdateLayout();
+                // A whole season says at least its number, and why a download stopped reads to its end (Dell, 2026-12-27).
+                ShowServerDownloadsSample(seasons: true); AssertQueueWhole(ServerQueueCompact, $"beside a search at {size.Name}"); ShowServerDownloadsSample();
                 drawn.Add($"20b-downloads-search-{size.Name}: page {page:0} px, results {ServerResultsScroll.ActualHeight:0} × {ServerResultsScroll.ActualWidth:0} px, queue {ServerQueueScroll.ActualWidth:0} px wide");
             }
             _playsForCheck = false; ServerQueryBox.Clear();
@@ -366,6 +416,7 @@ public partial class MainWindow
             {
                 ShowServerDownloadsSample(queue: false); await Rest("20-downloads-rest", size, queue: false, searches: true);
                 ShowServerDownloadsSample(); await Rest("20-downloads-server", size, queue: true, searches: true);
+                ShowServerDownloadsSample(seasons: true); AssertQueueWhole(ServerQueue, $"at {size.Item3}");
             }
             // The arrows never stop on a series' « ⋮ »: → the next series, ↓ and ↑ leave the row, from « ⋮ » too (Dell, 2026-12-24).
             ShowServerDownloadsSample(queue: false); await at(sizes[1], "20-downloads-keys", null, null);
@@ -414,7 +465,20 @@ public partial class MainWindow
 
     /// <param name="queue">Something coming, or the page at rest.</param>
     /// <param name="closed">Mira closed on the server PC.</param>
-    private void ShowServerDownloadsSample(bool queue = true, bool closed = false)
+    /// <summary>Of each row, what tells it apart (« S03 ») and why it stopped, read to their end.</summary>
+    private void AssertQueueWhole(Panel rows, string when)
+    {
+        UpdateLayout();
+        var names = Descendants<NameRow>(rows).Where(x => x.IsVisible).ToList();
+        if (names.Count < 2) throw new InvalidOperationException($"The queue {when}: {names.Count} rows with an episode or a season.");
+        if (names.FirstOrDefault(x => x.PartCut) is { } lost) throw new InvalidOperationException($"The queue {when}: the season of « {lost.ToolTip} » is cut.");
+        foreach (var said in Descendants<TextBlock>(rows).Where(x => x.IsVisible && x.TextWrapping == TextWrapping.Wrap && x.Text.Length > 0))
+        {
+            var whole = Copy(said, said.Text); whole.Measure(new Size(said.ActualWidth, double.PositiveInfinity));
+            if (whole.DesiredSize.Height > said.ActualHeight + 1) throw new InvalidOperationException($"The queue {when}: « {said.Text} » is cut, {said.ActualHeight:0} of {whole.DesiredSize.Height:0} px.");
+        }
+    }
+    private void ShowServerDownloadsSample(bool queue = true, bool closed = false, bool seasons = false)
     {
         const long GiB = 1L << 30, MiB = 1L << 20, TiB = 1L << 40;
         var now = DateTimeOffset.UtcNow;
@@ -442,6 +506,15 @@ public partial class MainWindow
              new(Hash('h'), "Brume · S02E08", L("disponible dans Jellyfin", "available in Jellyfin"), null, true),
              new(Hash('i'), "Le Col", L("disponible dans Jellyfin", "available in Jellyfin"), null, true),
              .. "jklmnop".Select((x, i) => new RelayPlaced(Hash(x), L($"Film rangé {i + 1}", $"Sorted movie {i + 1}"), L("disponible dans Jellyfin", "available in Jellyfin"), null, true))], follows);
+        if (seasons) status = status with
+        {
+            Downloads =
+            [
+                new(Hash('a'), "The.Cartographer.of.the.Northern.Sea.S03.COMPLETE.1080p.WEB.h264-NOTAG", "downloading", 41, 9 * MiB, 34, 29 * GiB, 12 * GiB, 190),
+                new(Hash('e'), "[NoTag] Cartographer of the Northern Sea - 1071 (1080p) [ABCD1234].mkv", "paused", 63, 0, 0, 2 * GiB, GiB),
+                new(Hash('c'), "The.Cartographer.of.the.Northern.Sea.S04.COMPLETE.1080p.WEB.h264-NOTAG", "failed", 12, 0, 0, 29 * GiB, 3 * GiB, null, "ENOSPC: no space left on device"),
+            ]
+        };
         ShowServerBoardForCheck(queue ? status : status with { Requests = [], Downloads = [] }, now);
     }
 

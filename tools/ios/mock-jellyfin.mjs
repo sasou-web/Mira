@@ -28,6 +28,9 @@
 // As Jellyfin: Home's lists (Resume, NextUp, the latest, the favourites, what was watched) carry a title's files
 // (MediaSources) only when `fields` asks for them, and PlaybackInfo reads the tracks asked only for the file named
 // (MediaSourceId, 12.1); each ask is listed at /Mock/PlaybackInfo.
+// An outage as the player sees it: /Mock/Down?socket=keep cuts everything but the group's socket (a break shorter than
+// what closes it); /Mock/Up?whole=1 comes back with every title's file at Sintel's length, so that one whose 10 s clip
+// had run out goes on from there. /Mock/Gone?id=… : a title removed from Jellyfin since its card was drawn (404).
 // The recette's switches (RecetteTests): /Mock/ShortEpisodes makes Pioneer One's episodes as long as media/clip.mp4,
 // from their start (an episode then ends as it should: the countdown and the next one, not a cut); /Mock/SeasonSync has
 // Mira's extension answer, for each episode, where « Sync the season » found its French subtitles (0.3 s earlier,
@@ -42,7 +45,8 @@
 // answered only then, as the extension does; /Mock/ArrivingLog, what was asked. The film is media/live.mp4, made of the
 // player's film by tools/ios/live.sh; without it, no stream (422).
 // Elephants Dream is in two files, as Jellyfin puts « cd1 » and « cd2 » together: one title (PartCount) and its second
-// file, an item of its own hidden from the library (Videos/{id}/AdditionalParts); both play media/clip.mp4.
+// file, an item of its own hidden from the library (Videos/{id}/AdditionalParts); both play media/clip.mp4 (kept on the
+// iPhone, the second is media/film.mp4 when there is one).
 //   node tools/ios/mock-jellyfin.mjs [port]   (18097 by default, on 127.0.0.1)
 import http from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
@@ -94,7 +98,7 @@ const asks = [];
 // The library grid's asks (start, limit, kinds) that GET /Mock/Grid gives, POST /Mock/Grid empties: read by testScreens
 // coming back from a title page, where Movies asks nothing again.
 const gridLog = [];
-let slow = 0, down = false, revoked = false, administrator = false, extension = false, discoverOn = false, shortEpisodes = false, seasonSync = false;
+let slow = 0, down = false, revoked = false, administrator = false, extension = false, discoverOn = false, shortEpisodes = false, seasonSync = false, whole = false, gone = null;
 // What the app asked of Discover (/Mira/discover…), with the answer given: read by testDiscover when the page is missing.
 const discoverLog = [];
 // « Anime lists »: null, no such route (an older extension); its answers otherwise (animeLists).
@@ -109,7 +113,8 @@ let arriving = null, live = null;
 const arrivingLog = [];
 const downloadsUnderWay = () => [
   { id: 'a1'.repeat(20), name: 'The.Daily.Dweebs.2017.2160p.WEB-DL.HEVC-MIRA.mkv', status: 'downloading', progress: 23, speed: 6_500_000, peers: 14, size: 4_800_000_000, downloaded: 1_104_000_000, eta: 568 },
-  { id: 'b2'.repeat(20), name: 'Caminandes.S01.1080p.WEB-DL.H.264-MIRA', status: 'paused', progress: 41, speed: 0, peers: 0, size: 2_100_000_000, downloaded: 861_000_000 },
+  { id: 'b2'.repeat(20), name: 'Caminandes.S01.1080p.WEB-DL.H.264-MIRA', status: 'paused', progress: 41, speed: 0, peers: 0, size: 2_100_000_000, downloaded: 861_000_000,
+    episodes: [1, 2, 3].map((episode) => ({ season: 1, episode, progress: 0 })) },
 ];
 // POST /Mock/LateSeasons?ms=3000: a series' seasons answered that late (after its page); /Mock/Up back to at once.
 let lateSeasons = 0;
@@ -123,6 +128,9 @@ const marks = [];
 
 const port = Number(process.argv[2] ?? 18097);
 const TOKEN = 'mock-token';
+// Whose session that token is: the last account or profile opened. POST /Mock/Rename?name=Alicia: its administrator
+// renamed it, its session still good (Users/Me says the new name).
+let account = { id: ACCOUNT_ID, name: 'ogsas' };
 // A friend's party on this Jellyfin (Mira's extension): its link's code, and the session of the guest it opens. POST
 // /Mock/PartyAgain: Sam makes a new link (…0002, …0003), and the party of the one before is over, its guest with it (401);
 // /Mock/Up back to the first one.
@@ -159,7 +167,7 @@ const films = [
     'Two strange characters explore a capricious and seemingly infinite machine.'),
   film('a7b6c9d8e1f20a3b4c5d6e7f8a9b0c1d', 'Agent 327: Operation Barbershop', 2017, 4, ['Animation', 'Action'],
     'Agent 327 is investigating a clue that leads him to a shady barbershop in Amsterdam.', { UserData: { Played: false, IsFavorite: true, PlaybackPositionTicks: 0 } }),
-  film('b8c7d0e9f2a31b4c5d6e7f8a9b0c1d2e', 'Sprite Fright', 2021, 10, ['Animation', 'Horror', 'Comedy'],
+  film('b8c7d0e9f2a31b4c5d6e7f8a9b0c1d2e', 'Sprite Fright', 2021, 10, ['Animation', 'Horror', 'Comédie'],
     'When a group of rowdy teenagers trek into an isolated forest, they discover peaceful mushroom creatures that turn out to be an unexpected force of nature.'),
 ];
 // Cast and crew, as Items/{id} gives them (a person's page: Items?personIds=, Items/{person}, Persons?searchTerm=).
@@ -318,9 +326,14 @@ function png(id, width, height) {
 // « Watch together »: one group at a time, Jellyfin's messages through its WebSocket (written here by hand: frames of
 // text, masked from the app), the requests listed at /Mock/SyncPlay. /Mock/GroupFriends: Alex, Sam (an older Mira) and
 // Léa (Jellyfin Web) come into it, ?newer=1 with Alex's Mira newer than the app's. Ready while the group waits plays it 1 s later.
+// /Mock/OtherGroup: Alex's group beside it, under a number of its own; joined from the first, Jellyfin says GroupLeft then
+// GroupJoined through the same socket. One whose stream stopped (Buffering) and is back (Ready) is answered as Jellyfin's
+// WaitingGroupState does, tried on 12.1 and 10.9.11: `place`, where the others are since `since`.
 const sockets = new Set();
 const syncLog = [];
-let group = null, queue = null, friendsNewer = false;
+let group = null, queue = null, friendsNewer = false, other = null, place = 0, since = 0, caughtUp = true;
+const OTHER_GROUP = '0a1b2c3d4e5f60718293a4b5c6d7e8f9';
+const SAMS_GROUP = "Sam's group";
 const jellyfinDate = (ms) => new Date(ms).toISOString().replace('Z', '0000Z');
 function frame(text) {
   const data = Buffer.from(text);
@@ -332,6 +345,9 @@ const groupUpdate = (type, data) => broadcast({ MessageType: 'SyncPlayGroupUpdat
 function command(name, ticks, delay = 0) {
   broadcast({ MessageType: 'SyncPlayCommand', Data: { GroupId: group.GroupId, PlaylistItemId: queue?.PlaylistItemId ?? '', When: jellyfinDate(Date.now() + delay), PositionTicks: ticks, Command: name, EmittedAt: jellyfinDate(Date.now()) } });
 }
+function play(ticks, delay) { place = ticks; since = Date.now() + delay; caughtUp = true; command('Unpause', ticks, delay); state('Playing'); }
+/** The group's title, as Jellyfin gives it to all, or to someone who comes in. */
+const playQueue = (ticks) => groupUpdate('PlayQueue', { Reason: 'NewPlaylist', LastUpdate: jellyfinDate(Date.now()), Playlist: [queue], PlayingItemIndex: 0, StartPositionTicks: ticks, IsPlaying: false, ShuffleMode: 'Sorted', RepeatMode: 'RepeatNone' });
 function state(name) { group.State = name; groupUpdate('StateUpdate', { State: name, Reason: 'Mock' }); }
 function syncPlay(what, body, logged = what) {
   syncLog.push({ what: logged, body });
@@ -342,23 +358,48 @@ function syncPlay(what, body, logged = what) {
       groupUpdate('GroupJoined', group); state('Idle');
       return;
     case 'Join':
+      if (other && `${body.GroupId}`.replaceAll('-', '').toLowerCase() === other.GroupId) {
+        if (group) groupUpdate('GroupLeft', group.GroupId);
+        group = other; other = queue = null;
+        group.Participants.push('ogsas');
+        groupUpdate('GroupJoined', group);
+        return;
+      }
       if (!group) { broadcast({ MessageType: 'SyncPlayGroupUpdate', Data: { Type: 'GroupDoesNotExist', Data: '' } }); return; }
       groupUpdate('GroupJoined', group);
+      if (queue && group.GroupName === SAMS_GROUP) { playQueue(0); state('Waiting'); }
       return;
-    case 'Leave': groupUpdate('GroupLeft', group?.GroupId); group = null; queue = null; return;
+    case 'Leave':
+      groupUpdate('GroupLeft', group?.GroupId);
+      // Sam stays in their own group, whoever leaves it.
+      if (group?.GroupName === SAMS_GROUP) { group.Participants = ['Sam']; return; }
+      group = null; queue = null;
+      return;
     case 'SetNewQueue': {
       if (!group) return;
       queue = { ItemId: body.PlayingQueue[0], PlaylistItemId: randomUUID().replaceAll('-', '') };
-      groupUpdate('PlayQueue', { Reason: 'NewPlaylist', LastUpdate: jellyfinDate(Date.now()), Playlist: [queue], PlayingItemIndex: 0, StartPositionTicks: body.StartPositionTicks ?? 0, IsPlaying: false, ShuffleMode: 'Sorted', RepeatMode: 'RepeatNone' });
+      caughtUp = true;
+      playQueue(body.StartPositionTicks ?? 0);
       state('Waiting');
       return;
     }
-    case 'Ready':
-      if (group?.State === 'Waiting') { command('Unpause', body.PositionTicks ?? 0, 1000); state('Playing'); }
+    case 'Buffering':
+      if (group?.State === 'Playing') { place += Math.max(0, Date.now() - since) * 10_000; caughtUp = false; state('Waiting'); }
       return;
+    case 'Ready': {
+      if (group?.State !== 'Waiting') return;
+      if (caughtUp) { play(body.PositionTicks ?? 0, 1000); return; }
+      const late = (place - (body.PositionTicks ?? 0)) / 10_000;
+      // Paused and not where the group is: sent there, its next Ready waited for. Said to be playing: taken at its word, the
+      // others alone are told to go on.
+      if (!body.IsPlaying && Math.abs(late) > 500) command('Seek', place);
+      else if (body.IsPlaying && late > 100) { since = Date.now(); caughtUp = true; state('Playing'); }
+      else play(place, 1000);
+      return;
+    }
     case 'Pause': if (group) { command('Pause', body.PositionTicks ?? 0); state('Paused'); } return;
-    case 'Unpause': if (group) { command('Unpause', 0, 500); state('Playing'); } return;
-    case 'Seek': if (group) { command('Seek', body.PositionTicks ?? 0); state('Waiting'); } return;
+    case 'Unpause': if (group) play(0, 500); return;
+    case 'Seek': if (group) { caughtUp = true; command('Seek', body.PositionTicks ?? 0); state('Waiting'); } return;
     default: return;
   }
 }
@@ -517,10 +558,18 @@ const server = http.createServer(async (req, res) => {
     down = path === '/Mock/Down';
     revoked = path === '/Mock/Revoke';
     if (revoked) for (const socket of sockets) socket.destroy();
-    if (down) for (const socket of sockets) socket.destroy();
+    if (down && q.get('socket') !== 'keep') for (const socket of sockets) socket.destroy();
+    whole = path === '/Mock/Up' && q.get('whole') === '1';
     if (path === '/Mock/Up') {
+      gone = other = null;
+      if (group?.GroupName === SAMS_GROUP) group = queue = null;
       administrator = extension = homeOn = homeGone = discoverOn = seasonSync = false; homeTries = 5; arriving = live = null; arrivingLog.length = 0; lists = null; listsLog.length = 0; moved = false;
-      if (shortEpisodes) { shortEpisodes = false; for (const [n, x] of episodes.entries()) Object.assign(x, episodesAsMade[n]); } homeDevices.clear(); pageSize = pageFails = lateSeasons = subtitleMisses = 0; partyMade = 1;
+      if (shortEpisodes) {
+        shortEpisodes = false;
+        for (const x of episodes.splice(episodesAsMade.length)) for (const all of [everything, known]) all.splice(all.indexOf(x), 1);
+        for (const [n, x] of episodes.entries()) Object.assign(x, episodesAsMade[n]);
+      }
+      homeDevices.clear(); pageSize = pageFails = lateSeasons = subtitleMisses = 0; partyMade = 1;
       boxSets.splice(0, boxSets.length, ...firstBoxSets());
     }
     return send(res, 204, undefined);
@@ -534,7 +583,17 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && path === '/Mock/LateSeasons') { lateSeasons = Math.min(30_000, Math.max(0, Number(q.get('ms') ?? 3000))); return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/ShortEpisodes') {
     shortEpisodes = true;
+    // ?more=2: that many episodes after the third, for a run long enough for « Are you still watching? ».
+    for (let left = Number(q.get('more') ?? 0); left > 0; left--) {
+      const number = episodes.length + 1, more = episode(number, `Episode ${number}`, { Id: `f${number}`.padEnd(32, '0') });
+      for (const all of [episodes, everything, known]) all.push(more);
+    }
     for (const x of episodes) { x.RunTimeTicks = Math.round(mp4Seconds(clip) * tick); x.UserData = { ...x.UserData, Played: false, PlaybackPositionTicks: 0 }; x.MediaSources = [mediaSource(x)]; }
+    return send(res, 204, undefined);
+  }
+  if (req.method === 'POST' && path === '/Mock/Gone') { gone = q.get('id'); return send(res, 204, undefined); }
+  if (req.method === 'POST' && path === '/Mock/OtherGroup') {
+    other = { GroupId: OTHER_GROUP, GroupName: "Alex's group", State: 'Idle', Participants: ['Alex'], LastUpdatedAt: jellyfinDate(Date.now()) };
     return send(res, 204, undefined);
   }
   if (req.method === 'POST' && path === '/Mock/SeasonSync') { seasonSync = true; return send(res, 204, undefined); }
@@ -546,6 +605,7 @@ const server = http.createServer(async (req, res) => {
   if (path === '/Mock/ListsLog') return send(res, 200, listsLog);
   if (req.method === 'POST' && path === '/Mock/Arriving') { arriving = downloadsUnderWay(); live = null; arrivingLog.length = 0; discoverOn = extension = true; return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Arrived') { if (live) live.seconds = Number(q.get('seconds') ?? 1e6); return send(res, 204, undefined); }
+  if (req.method === 'POST' && path === '/Mock/Rename') { account = { ...account, name: q.get('name') ?? 'Alicia' }; return send(res, 204, undefined); }
   if (path === '/Mock/ArrivingLog') return send(res, 200, arrivingLog);
   if (req.method === 'POST' && path === '/Mock/HomeOff') { homeOn = false; homeGone = true; homeDevices.clear(); return send(res, 204, undefined); }
   if (req.method === 'POST' && path === '/Mock/Home') { homeOn = true; homeGone = false; homeTries = 5; return send(res, 204, undefined); }
@@ -645,6 +705,7 @@ const server = http.createServer(async (req, res) => {
       }
       device.profile = profile.id;
       revoked = false;
+      account = { id: profile.id, name: profile.name };
       return send(res, 200, { accessToken: TOKEN, userId: profile.id, userName: profile.name, serverId: SERVER_ID, deviceId: device.deviceId });
     }
     if (url.pathname === '/Mira/home/leave' && req.method === 'POST') {
@@ -670,10 +731,10 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { token: guestToken(), userId: GUEST_ID, userName: guestName, serverId: SERVER_ID, host: 'Sam' });
   }
   if (path === '/Mock/PartyAgain' && req.method === 'POST') { partyMade++; group = queue = null; return send(res, 204, undefined); }
-  // The host, Sam, opens their group (the test says when).
+  // The host, Sam, opens their group (the test says when); ?item=…, with that title on.
   if (path === '/Mock/PartyGroup' && req.method === 'POST') {
-    group = { GroupId: randomUUID().replaceAll('-', ''), GroupName: "Sam's group", State: 'Idle', Participants: ['Sam'], LastUpdatedAt: jellyfinDate(Date.now()) };
-    queue = null;
+    group = { GroupId: randomUUID().replaceAll('-', ''), GroupName: SAMS_GROUP, State: 'Idle', Participants: ['Sam'], LastUpdatedAt: jellyfinDate(Date.now()) };
+    queue = q.get('item') ? { ItemId: q.get('item'), PlaylistItemId: randomUUID().replaceAll('-', '') } : null;
     return send(res, 204, undefined);
   }
   if (path === '/System/Info/Public') return send(res, 200, { LocalAddress: `http://127.0.0.1:${homeOn ? port + 1 : port}`, ServerName: 'Maison', Version: '12.1.0', ProductName: 'Jellyfin Server', Id: SERVER_ID, StartupWizardCompleted: true });
@@ -690,8 +751,8 @@ const server = http.createServer(async (req, res) => {
   // The stream needs no header: AVPlayer reads it by its address, the session in it (ApiKey).
   const video = /^\/Videos\/([0-9a-f]+)\/stream\.mp4$/.exec(path);
   if (video) {
-    if (q.get('ApiKey') !== TOKEN) return send(res, 401, undefined);
-    const data = filmData && video[1] === films[0].Id ? filmData : clip;
+    if (q.get('ApiKey') !== (guest ? guestToken() : TOKEN)) return send(res, 401, undefined);
+    const data = filmData && (whole || video[1] === films[0].Id) ? filmData : clip;
     const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
     if (!range) {
       res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': data.length, 'Accept-Ranges': 'bytes' });
@@ -710,7 +771,7 @@ const server = http.createServer(async (req, res) => {
   }
   const tile = /^\/Videos\/([0-9a-f]+)\/Trickplay\/(\d+)\/(\d+)\.jpg$/.exec(path);
   if (tile) {
-    if (!(req.headers.authorization ?? '').includes(`Token="${TOKEN}"`)) return send(res, 401, undefined);
+    if (!(req.headers.authorization ?? '').includes(`Token="${guest ? guestToken() : TOKEN}"`)) return send(res, 401, undefined);
     const file = new URL(`${tile[2]}/${tile[3]}.jpg`, trickplayUrl);
     if (!trickplay || tile[1] !== films[0].Id || !existsSync(file)) return send(res, 404, undefined);
     res.writeHead(200, { 'Content-Type': 'image/jpeg' });
@@ -728,14 +789,15 @@ const server = http.createServer(async (req, res) => {
     const body = JSON.parse(raw || '{}');
     if (body.Pw !== 'mira') return send(res, 401, undefined);
     revoked = false;
-    return send(res, 200, { User: { Id: 'f0e1d2c3b4a5968778695a4b3c2d1e0f', Name: body.Username, ServerId: SERVER_ID }, AccessToken: TOKEN, ServerId: SERVER_ID });
+    account = { id: ACCOUNT_ID, name: body.Username };
+    return send(res, 200, { User: { Id: ACCOUNT_ID, Name: body.Username, ServerId: SERVER_ID }, AccessToken: TOKEN, ServerId: SERVER_ID });
   }
   if ((revoked && !guest) || !(req.headers.authorization ?? '').includes(`Token="${guest ? guestToken() : TOKEN}"`)) return send(res, 401, undefined);
   if (slow) await new Promise((resolve) => setTimeout(resolve, slow));
   if (path === '/Sessions/Logout') { if (guest) syncLog.push({ what: 'GuestLogout', body: {} }); return send(res, 204, undefined); }
   if (path === '/Sessions/Capabilities') return send(res, 204, undefined);
   if (path === '/GetUtcTime') { const now = jellyfinDate(Date.now()); return send(res, 200, { RequestReceptionTime: now, ResponseTransmissionTime: now }); }
-  if (path === '/SyncPlay/List') return send(res, 200, group ? [group] : []);
+  if (path === '/SyncPlay/List') return send(res, 200, [group, other].filter(Boolean));
   // Each one's app and version, to the members of the group (Mira's extension, GET Mira/group).
   if (path === '/Mira/group') {
     const own = /Version="([^"]*)"/.exec(req.headers.authorization ?? '')?.[1] ?? '';
@@ -763,7 +825,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname.startsWith('/Mira/home/') && ['PUT', 'DELETE', 'POST'].includes(req.method)) return send(res, administrator ? 204 : 403, undefined);
   // The account's policy: allowed to manage collections, not an administrator (but after /Mock/Admin).
-  if (path === '/Users/Me') return send(res, 200, { Id: 'f0e1d2c3b4a5968778695a4b3c2d1e0f', Name: 'ogsas', Policy: { IsAdministrator: administrator, EnableCollectionManagement: true } });
+  if (path === '/Users/Me') return send(res, 200, { Id: account.id, Name: account.name, Policy: { IsAdministrator: administrator, EnableCollectionManagement: true } });
   if (path === '/Items' && q.get('locationTypes') === 'Virtual') return send(res, 200, list(virtualEpisodes));
   if (path === '/Items' && q.get('includeItemTypes') === 'BoxSet') {
     // Search (searchTerm) finds them by name, as Jellyfin; Home's row and the sheet list them all.
@@ -830,14 +892,16 @@ const server = http.createServer(async (req, res) => {
   const download = /^\/Items\/([0-9a-f]+)\/Download$/.exec(path);
   if (download) {
     if (!known.some((x) => x.Id === download[1] && x.MediaSources)) return send(res, 404, undefined);
+    // The second file lasts longer than the clip: on a slow Mac its 10 s were over before the test had looked at them.
+    const file = download[1] === secondPart.Id ? filmData ?? clip : clip;
     const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
     if (!range) {
-      res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': clip.length, 'Accept-Ranges': 'bytes' });
-      return res.end(clip);
+      res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': file.length, 'Accept-Ranges': 'bytes' });
+      return res.end(file);
     }
-    const start = Number(range[1]), end = Math.min(clip.length - 1, range[2] ? Number(range[2]) : clip.length - 1);
-    res.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${clip.length}`, 'Accept-Ranges': 'bytes' });
-    return res.end(clip.subarray(start, end + 1));
+    const start = Number(range[1]), end = Math.min(file.length - 1, range[2] ? Number(range[2]) : file.length - 1);
+    res.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${file.length}`, 'Accept-Ranges': 'bytes' });
+    return res.end(file.subarray(start, end + 1));
   }
   if (path === `/videos/${converted.Id}/master.m3u8`) {
     res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
@@ -911,7 +975,7 @@ const server = http.createServer(async (req, res) => {
     const studios = [{ Name: 'Blender Studio', Id: STUDIO, Type: 'Studio' }];
     return send(res, 200, list(studios.filter((x) => term && x.Name.toLowerCase().includes(term))));
   }
-  if (one) { const item = [...known, ...persons].find((x) => x.Id === one[1]); return item ? send(res, 200, item) : send(res, 404, undefined); }
+  if (one) { const item = one[1] === gone ? null : [...known, ...persons].find((x) => x.Id === one[1]); return item ? send(res, 200, item) : send(res, 404, undefined); }
   if (path === '/UserViews') {
     return send(res, 200, list([
       { Id: MOVIES, Name: 'Movies', Type: 'CollectionFolder', CollectionType: 'movies' },
@@ -954,7 +1018,7 @@ const server = http.createServer(async (req, res) => {
       && (!term || x.Name.toLowerCase().includes(term))
       && (!q.get('personIds') || (x.People ?? []).some((p) => p.Id === q.get('personIds')))
       && (!q.get('studioIds') || (x.Studios ?? []).some((p) => p.Id === q.get('studioIds')))
-      && (!q.get('genres') || (x.Genres ?? []).includes(q.get('genres')))
+      && (!q.get('genres') || q.get('genres').split('|').some((name) => (x.Genres ?? []).includes(name)))
       && (!q.get('years') || String(x.ProductionYear) === q.get('years'))
       && (q.get('isPlayed') !== 'false' || !x.UserData?.Played)
       && (q.get('isPlayed') !== 'true' || x.UserData?.Played)

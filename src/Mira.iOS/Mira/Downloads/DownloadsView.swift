@@ -140,7 +140,7 @@ struct DownloadsView: View {
                 ForEach(placedOpen ? placed : Array(placed.prefix(Self.placedShown))) { title in
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: title.title).foregroundStyle(Palette.ink)
+                            Text(verbatim: RemoteLines.placedTitle(title.title)).foregroundStyle(Palette.ink)
                             Text(verbatim: RemoteLines.placedLine(title.status)).font(MiraFont.footnote).foregroundStyle(Palette.muted)
                         }
                     } icon: {
@@ -522,7 +522,7 @@ struct DownloadsView: View {
         case let .magnet(link, name):
             details = name ?? RemoteLines.infoHash(link) ?? link
         }
-        if let name = agent?.name {
+        if let name = agent?.name, !name.isEmpty {
             return String(localized: "\(details). TorLink downloads it on \(name), then Mira adds it to your library. You can cancel it here until it’s done.")
         }
         return String(localized: "\(details). TorLink downloads it on the server PC, then Mira adds it to your library. You can cancel it here until it’s done.")

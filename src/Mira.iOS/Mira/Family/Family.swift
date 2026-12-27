@@ -177,9 +177,11 @@ final class Family {
     /// a new link of this home, was opened: that link's card instead, its key to use.
     private func reach(_ home: HomeMembership, key: String?, hallOnFailure: Bool = false, opened: HomeLink? = nil) async -> Bool {
         guard home.throughTailnet || key != nil else { return true }
+        // What was under way goes on being said after it (« Opening Sam's profile… »), its buttons still off.
+        let before = busy
         if node.relay == nil { busy = HomeText.reaching(home.name) }
-        let code = await node.start(key: key)
-        busy = nil
+        let code = await node.start(key: key, for: home.server)
+        busy = before
         guard let code else { return true }
         if let opened, opened.bringsBack(code), stage == .hall {
             askPassword(opened, name: home.name)
@@ -217,7 +219,7 @@ final class Family {
     func open(_ profile: HomeProfile, pin: String?) async {
         guard busy == nil, let home = membership, let app else { return }
         if case .pin = stage { said = nil }
-        busy = String(localized: "Opening \(profile.name)’s profile…")
+        busy = Elision.mend(String(localized: "Opening \(profile.name)’s profile…"), profile.name)
         defer { busy = nil }
         guard await reach(home, key: nil), let api = api(home) else { return }
         do {
@@ -293,7 +295,7 @@ final class Family {
     /// A home link opened in Mira (mira://home#…, from its page): the home's card, its password asked.
     func openLink(_ text: String) {
         guard let link = HomeLink.read(text) else {
-            if shown { said = HomeText.linkBroken } else if app?.session != nil { app?.together.notice = HomeText.linkBroken } else { app?.notice = HomeText.linkBroken }
+            if shown { said = HomeText.linkBroken } else { app?.say(HomeText.linkBroken) }
             return
         }
         // Already in this home: its hall, and this link's card once it says this iPhone is no longer in it.
@@ -352,12 +354,8 @@ final class Family {
         // The profile's session ended with the home, on the server.
         if let session = app.session, session.deviceId?.hasPrefix(Self.devicePrefix) == true { app.refused(session.token, atOnce: true) }
         let text = HomeText.turnedOffSignIn(home.name)
-        if app.session == nil {
-            app.notice = text
-            app.followServer()
-        } else {
-            app.together.notice = text
-        }
+        app.say(text)
+        if app.session == nil { app.followServer() }
     }
 
     /// Out of the home (removed, its password changed): the password again, where it was.
@@ -446,7 +444,7 @@ final class Family {
             app.signOut()
             app.notice = text
         } else {
-            app.together.notice = text
+            app.say(text)
             app.followServer()
         }
     }

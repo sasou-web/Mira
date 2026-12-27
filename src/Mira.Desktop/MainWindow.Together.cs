@@ -156,7 +156,7 @@ public partial class MainWindow
     {
         var said = Together.MemberText(name, joined);
         if (joined && _group is { } group && (WindowState == WindowState.Minimized || !IsActive))
-            Toasts.Show(group.GroupName, said + ".", null, () => Dispatcher.BeginInvoke(RestoreFromWindows), "together", TimeSpan.FromHours(1));
+            Toasts.Show(group.Label, said + ".", null, () => Dispatcher.BeginInvoke(RestoreFromWindows), "together", TimeSpan.FromHours(1));
         if (!_playing) { SetNotice(said + "."); return; }
         _groupMember = said; _groupMemberUntil = DateTimeOffset.UtcNow.AddSeconds(4);
         UpdateGroupPill();
@@ -514,7 +514,7 @@ public partial class MainWindow
             catch (Exception ex) when (IsExpected(ex)) { if (!lifetime.IsCancellationRequested) SetError(Friendly(ex)); return; }
             if (!ReferenceEquals(client, _client) || DetailOverlay.Visibility != Visibility.Visible || !IsActive) return;
             foreach (var g in groups)
-                menu.Items.Add(MenuAction(L($"Rejoindre « {g.GroupName} » · {Together.People(Math.Max(1, g.Participants.Count))}", $"Join “{g.GroupName}” · {Together.People(Math.Max(1, g.Participants.Count))}"), "users", () => EnterGroupAsync(c => c.SyncJoinAsync(g.GroupId), invite: false)));
+                menu.Items.Add(MenuAction(L($"Rejoindre « {g.Label} » · {Together.People(Math.Max(1, g.Participants.Count))}", $"Join “{g.Label}” · {Together.People(Math.Max(1, g.Participants.Count))}"), "users", () => EnterGroupAsync(c => c.SyncJoinAsync(g.GroupId), invite: false)));
             if (groups.Count > 0) menu.Items.Add(new Separator());
             menu.Items.Add(MenuAction(L("Créer un groupe et inviter…", "Create a group and invite…"), "plus", () => EnterGroupAsync(c => c.SyncNewAsync(Together.GroupName(c.Connection.UserName)), invite: true, made: true)));
         }
@@ -537,7 +537,7 @@ public partial class MainWindow
             await Task.WhenAny(joined.Task, Task.Delay(TimeSpan.FromSeconds(6)));
             if (_group is null && ReferenceEquals(client, _client)) SetNotice(L("Jellyfin n’a pas répondu. Réessaie dans un instant.", "Jellyfin didn’t answer. Try again in a moment."));
             else if (_group is { } group && invite) ShowInvite();
-            else if (_group is { } joinedGroup && !InParty && !quiet) SetNotice(L($"Tu es dans « {joinedGroup.GroupName} » : Regarder lance le titre pour tout le groupe, au même moment chez chacun.", $"You’re in “{joinedGroup.GroupName}”: Watch starts the title for the whole group, at the same moment for everyone."));
+            else if (_group is { } joinedGroup && !InParty && !quiet) SetNotice(L($"Tu es dans « {joinedGroup.Label} » : Regarder lance le titre pour tout le groupe, au même moment chez chacun.", $"You’re in “{joinedGroup.Label}”: Watch starts the title for the whole group, at the same moment for everyone."));
         }
         catch (UnauthorizedAccessException) { SetNotice(NoSyncPlay); }
         catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); }
@@ -566,7 +566,7 @@ public partial class MainWindow
         // A friend's party guest invites nobody: the party's link is its host's.
         if (InParty || _group is not { } group || _client is not { } client) return;
         var server = ReachableServer(client);
-        InviteLead.Text = L($"Ton ami rejoint « {group.GroupName} » depuis Mira, avec son compte de ce Jellyfin.", $"Your friend joins “{group.GroupName}” from Mira, with their account on this Jellyfin.");
+        InviteLead.Text = L($"Ton ami rejoint « {group.Label} » depuis Mira, avec son compte de ce Jellyfin.", $"Your friend joins “{group.Label}” from Mira, with their account on this Jellyfin.");
         InviteLink.Text = Together.AppLink(server, group.GroupId, Together.GroupHost(group.GroupName));
         InviteSteps.Children.Clear();
         var steps = Together.InviteSteps(server);
@@ -847,10 +847,11 @@ public partial class MainWindow
         if (_group is not { } group)
         {
             TogetherStatus.Text = L("Avec un ami, chacun chez soi", "With a friend, each at home");
-            TogetherStatus.ToolTip = null;
+            TogetherStatus.ToolTip = null; TogetherCount.Text = "";
             return;
         }
-        TogetherStatus.Text = Together.GroupText(group);
+        // How many beside the heading, as the units of the lists above: after the name, between two buttons, it was cut.
+        TogetherStatus.Text = group.Label; TogetherCount.Text = Together.People(Math.Max(1, group.Participants.Count));
         TogetherStatus.ToolTip = group.Participants.Count > 0 ? string.Join(", ", group.Participants) : null;
     }
     private async void TogetherLeave_Click(object sender, RoutedEventArgs e) { await LeaveGroupAsync(); ShowGroupSection(); }

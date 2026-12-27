@@ -168,8 +168,7 @@ public partial class MainWindow
             // Its journal held by another program: nothing is known of what was placed, so nothing is (B4-10).
             if (!await Task.Run(torlink.Importer.Readable, ct)) return;
             // Settled ones are never looked at again; a download waiting for its files, or tried again later, is, with its files.
-            var settled = torlink.Importer.Entries.Where(x => !TorLinkImporter.NeedsFiles(x)).Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var history = await QBittorrentHistory.ReadAsync(torrents, client.FilesAsync, settled, ct);
+            var history = await QBittorrentHistory.ReadAsync(torrents, client.FilesAsync, torlink.Importer.Settled(), ct);
             // A better version of a title, watched while it came: it finished here and not in TorLink, and takes its place all the same.
             await ReplaceDueAsync(history, ImportMode.Share);
             var fresh = history.ReadHistory()!.Select(x => x.Id).Where(x => torlink.Importer.Find(x) is null).ToList();

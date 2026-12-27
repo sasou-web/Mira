@@ -266,7 +266,7 @@ public partial class App : Application
         if (forced is null && args.Any(x => x is "--visual-check" or "--player-check" or "--windows-check" or "--torlink-check" or "--server-check" or "--together-check" or "--together-member" or "--tailnet-check" or "--smooth-check" or "--start-check" or "--qa-window" or "--perf-probe")) forced = Lang.French;
         // Windows' own language, for the tracks' order of a device that never chose: read before Mira's takes its place.
         TrackLanguages.UseDevice(CultureInfo.CurrentUICulture);
-        Lang.Use(Lang.Resolve(forced ?? ChosenLanguage(AppFiles.ProfileDirectory), installed ? InstalledLanguage() : null, CultureInfo.CurrentUICulture));
+        Lang.Use(Lang.Resolve(forced ?? ChosenLanguage(AppFiles.ProfileDirectory), installed ? InstalledLanguage() : null, CultureInfo.CurrentUICulture), unbroken: true);
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = Lang.Culture;
         // Dates, numbers and hyphenation that WPF formats itself (bindings, StringFormat).
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(Lang.Culture.IetfLanguageTag)));

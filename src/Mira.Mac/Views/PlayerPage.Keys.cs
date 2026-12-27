@@ -44,6 +44,8 @@ public sealed partial class PlayerPage
         var again = !_held.Add(e.Key);
         // « Lecture impossible »: Échap is « Retour »; Return and Space press the button that has the focus.
         if (FailureShown) { if (e.Key == Key.Escape && !again) { _ = LeaveFailureAsync(); e.Handled = true; } return; }
+        // A menu of the bar has the keys to itself, as on Windows (PlayerPage.Couch.cs); « ? », ⌘F and ⌘[ stay the player's.
+        if (OpenMenu is { } menu && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift && e.KeySymbol != "?") { ReadMenuKey(menu, e, again); return; }
         if (e.Source is TextBox) return;
         var modifiers = e.KeyModifiers;
         // The keyboard help (PlayerPage.KeysHelp): « ? » opens and closes it, Échap closes it; the other keys go on working.
@@ -108,7 +110,7 @@ public sealed partial class PlayerPage
         var target = LiveClamp(Math.Min(_session.Duration * tenth / 10, Math.Max(0, _session.Duration - .5)));
         _seekSettle?.Stop();
         if (!_mpv.TryCommand("seek", target.ToString(CultureInfo.InvariantCulture), "absolute+exact")) return;
-        Hold(target); ShowSeekPill($"{tenth * 10} %"); ShowControls(); SeekedForGroup();
+        Hold(target); ShowSeekPill(L($"{tenth * 10} %", $"{tenth * 10}%")); ShowControls(); SeekedForGroup();
     }
 
     /// <summary>

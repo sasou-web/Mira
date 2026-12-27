@@ -108,6 +108,21 @@ struct ShelfTests {
         }
     }
 
+    @Test("Le menu d’une collection ouverte avant Films : regroupée selon son choix lu, sinon une saga l’est d’elle-même")
+    @MainActor
+    func groupedBeforeMovies() {
+        let client = JellyfinClient(server: URL(string: "http://127.0.0.1:9")!, device: DeviceIdentity(id: "d1", name: "iPhone", version: "1.0.0"), token: "t0k", userId: "u1")
+        var box = Item(id: "saga", name: "Saga", type: "BoxSet")
+        let grouping = ShelfGrouping()
+        #expect(!grouping.isGrouped(client, box))
+        #expect(grouping.isGrouped(client, box, chosen: .init(grouped: true, order: nil)))
+        box.providerIds = ["Tmdb": "10"]
+        #expect(grouping.isGrouped(client, box))
+        #expect(grouping.isGrouped(client, box, chosen: .init(grouped: nil, order: ["a", "b"])))
+        let kept = grouping.isGrouped(client, box, chosen: .init(grouped: false, order: nil))
+        #expect(!kept)
+    }
+
     @Test("Compte de la grille : les titres et les collections, une collection seule sans « 0 films » (comme Windows et Mac)")
     func gridCount() {
         #expect(CollectionShelf.gridCount(25, 1, movies: true, french: false) == "25 movies  ·  1 collection")

@@ -72,6 +72,20 @@ public static partial class SelfCheck
             await Task.Run(window.Profile.ClearConnection);
             await window.ActivateAsync(before, mock); await Until(() => window.Current is HomePage { Latest.Count: > 0 }, 20);
         }
+        // —— The account renamed by Jellyfin's administrator since it signed in here ——
+        // Kept with the session: « Watch together » finds this account by its name among the group's.
+        try
+        {
+            mock.Renamed = "Zoé"; await Task.Run(() => window.Profile.SaveConnection(before));
+            await window.ActivateAsync(before, mock);
+            var renamed = await Until(() => window.Session?.Connection.UserName == "Zoé" && window.Profile.LoadConnection() is { UserName: "Zoé" } saved && saved.Token == before.Token, 10);
+            check(renamed && window.AccountLetterForCheck == "Z", "compte renommé sur Jellyfin : son nouveau nom, gardé avec la session", $"{window.Session?.Connection.UserName}, gardé {window.Profile.LoadConnection()?.UserName}, lettre {window.AccountLetterForCheck}");
+        }
+        finally
+        {
+            mock.Renamed = null; await Task.Run(window.Profile.ClearConnection);
+            await window.ActivateAsync(before, mock); await Until(() => window.Current is HomePage { Latest.Count: > 0 }, 20);
+        }
         // —— The Tailscale app connected on this Mac, never signed in to Mira's own ——
         // Without a home on its Jellyfin, whose own Tailscale would decide.
         var extension = mock.NoExtension; mock.NoExtension = true; await window.ReadAwayAsync(again: true);

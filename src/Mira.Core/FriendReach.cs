@@ -114,16 +114,16 @@ public static class FriendReach
         "Your home address: it only works on your own Wi-Fi or cable. Away from your home it leads nowhere.");
     public static string HomeUnknown => L("Mira ne connaît pas l’adresse de ta maison d’ici : donne celle que la page de Jellyfin montre sur le PC qui le fait tourner.",
         "Mira doesn’t know your home address from here: give the one Jellyfin’s page shows on the PC it runs on.");
-    public static string Share(string name) => L($"Partage ce PC avec {name} sur Tailscale", $"Share this PC with {name} on Tailscale");
-    public static string ShareLine(string name) => L($"La maison de {name} n’est pas sur ton réseau : Tailscale relie les deux, en privé. Mira ouvre la page des machines : à côté de ce PC, « … » → Share…, puis envoie à {name} le lien obtenu. Il l’accepte avec un compte Tailscale gratuit.",
+    public static string Share(string name) => L($"Partage le PC de Jellyfin avec {name} sur Tailscale", $"Share Jellyfin’s PC with {name} on Tailscale");
+    public static string ShareLine(string name) => L($"La maison {Elision.De(name)} n’est pas sur ton réseau : Tailscale relie les deux, en privé. Mira ouvre la page des machines : à côté de ce PC, « … » → Share…, puis envoie à {name} le lien obtenu. Il l’accepte avec un compte Tailscale gratuit.",
         $"{Capital(name)}’s home isn’t on your network: Tailscale links the two, privately. Mira opens the machines page: next to this PC, “…” → Share…, then send {name} the link it gives. They accept with a free Tailscale account.");
-    public static string ShareElsewhere(string name) => L($"La maison de {name} n’est pas sur ton réseau : Tailscale relie les deux, en privé. Sur la page des machines, à côté du PC de Jellyfin, « … » → Share…, puis envoie à {name} le lien obtenu.",
+    public static string ShareElsewhere(string name) => L($"La maison {Elision.De(name)} n’est pas sur ton réseau : Tailscale relie les deux, en privé. Sur la page des machines, à côté du PC de Jellyfin, « … » → Share…, puis envoie à {name} le lien obtenu.",
         $"{Capital(name)}’s home isn’t on your network: Tailscale links the two, privately. On the machines page, next to Jellyfin’s PC, “…” → Share…, then send {name} the link it gives.");
     public static string NotOnTailnet => L("Le PC de Jellyfin n’est pas encore sur Tailscale : installe Tailscale dessus et connecte-le, puis partage-le d’ici.",
         "Jellyfin’s PC isn’t on Tailscale yet: install Tailscale on it and sign in, then share it from here.");
     public static string OpenTailscale => L("Ouvrir Tailscale", "Open Tailscale");
     public static string NotShared => L("Partagé avec personne pour l’instant · Mira vérifie tout seul", "Not shared with anyone yet · Mira checks by itself");
-    public static string SharedWith(IReadOnlyList<string> names) => L($"Ce PC est partagé avec {Friends.Joined(names)}", $"This PC is shared with {Friends.Joined(names)}");
+    public static string SharedWith(IReadOnlyList<string> names) => L($"Le PC de Jellyfin est partagé avec {Friends.Joined(names)}", $"Jellyfin’s PC is shared with {Friends.Joined(names)}");
     public static string SendAway(string name) => L($"Envoie l’adresse à {name}", $"Send {name} the address");
     public static string AwayLine(string name) => L($"Celle qui marche de partout. Dans Mira, {name} se connecte à Tailscale (intégré), puis la tape.",
         $"The one that works from anywhere. In Mira, {name} connects to Tailscale (built in), then types it.");

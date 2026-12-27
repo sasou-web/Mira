@@ -80,11 +80,11 @@ public static partial class SelfCheck
             string cancelText = Lang.L("Annuler", "Cancel");
             var started = await Until(() => Focused() is Button { Content: string text } && text == cancelText, 5);
             await Until(() => Named(WatchNow.JustDownload) is not null, 10); var cancel = Named(cancelText);
-            mock.Live = State(30); await Until(() => Shows("30 %"), 5); var kept = Focused() == cancel && Named(cancelText) == cancel;
+            mock.Live = State(30); await Until(() => Shows(Lang.L("30 %", "30%")), 5); var kept = Focused() == cancel && Named(cancelText) == cancel;
             check(started && cancel is not null && kept, "« Watch now » : le focus reste sur « Annuler » quand le texte change", $"au départ {started}, ensuite {On()}");
             Press(window, Avalonia.Input.Key.Tab); await Task.Delay(100); var download = Named(WatchNow.JustDownload);
             if (Focused() != download) download?.Focus(NavigationMethod.Tab);
-            mock.Live = State(60); await Until(() => Shows("60 %"), 5);
+            mock.Live = State(60); await Until(() => Shows(Lang.L("60 %", "60%")), 5);
             check(download is not null && Focused() == download, "« Watch now » : et sur « Juste télécharger »", On());
             CaptureWindow(window, output, "26-watch-now-focused");
             mock.Live = null; var back = Lang.L("Retour", "Back");

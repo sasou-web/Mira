@@ -37,7 +37,17 @@ internal static class BoardTests
             Assert(queue[2] is { Followed: true, Episode: "S01E04" } && queue[2].PosterId == follow.SeriesId, "Le téléchargement de l’épisode pris par une série suivie (même nom) : « Suivie ».");
             Assert(queue[3] is { Followed: false, PosterId: null, Year: 2023 } && queue[3].Quality.Length > 0, "Un film sans titre de Jellyfin : aucune image, sa qualité lue : " + queue[3].Quality);
             Assert(RemoteBoard.Summary(queue) == "1 en cours · 9,0 Mo/s · 1 en pause · 2 en attente · 1 en échec", "Résumé : " + RemoteBoard.Summary(queue));
+            Assert(RemoteBoard.Summary(queue, rate: false) == "1 en cours · 1 en pause · 2 en attente · 1 en échec", "Beside a search: no speed, " + RemoteBoard.Summary(queue, rate: false));
             Assert(RemoteBoard.Summary([]) == "", "Rien en cours : rien à résumer.");
+            var season = ReleaseRanking.Parse("The.Bear.S03.COMPLETE.1080p.WEB.h264-ETHEL"); string label;
+            Lang.Use("en"); try { label = ReleaseRanking.EpisodeLabel(season); } finally { Lang.Use("fr"); }
+            Assert(label == "Season 3, complete", "A whole season says its number first, a narrow row cuts the end: " + label);
+            string Short(string name) { var line = RemoteBoard.Queue(status with { Requests = [], Follows = [], Downloads = [queue[2].Download! with { Name = name }] })[0]; return $"{line.Episode} → {line.EpisodeShort}"; }
+            // Two episodes of an anime numbered since its beginning read « Épisod… » both (Dell, 2026-12-27).
+            foreach (var (name, said) in new[] { ("[SubsPlease] One Piece - 1071 (1080p) [ABCD1234].mkv", "Épisode 1071 → E1071"), ("The.Bear.S01E01-E02.1080p.WEB.h264-ETHEL", "S01E01-E02 → S01E01-02"), ("The.Bear.COMPLETE.SERIES.1080p.WEB.h264-ETHEL", "Toutes les saisons → Tout") })
+                Assert(Short(name) == said, $"In a line too narrow, {name}: {Short(name)}");
+            var pack = Short("The.Bear.S03.COMPLETE.1080p.WEB.h264-ETHEL"); var one = Short("The.Bear.S03E02.1080p.WEB.h264-ETHEL");
+            Assert(pack == "Saison 3 complète → S03" && one == "S03E02 → S03E02", $"A line too narrow for « Season 3, complete » says « S03 », an episode stays as it is: {pack} ; {one}");
             return Task.CompletedTask;
         });
         await Test("Téléchargements « Régie » : colonnes d’un téléchargement, ligne de ce qui attend", () =>
@@ -54,6 +64,10 @@ internal static class BoardTests
             var part = whole with { Checked = 30, Eta = 3900 };
             Assert(RemoteBoard.Percent(whole) == "100 %" && RemoteBoard.Percent(part) == "30 %" && RemoteLines.Share(part) == 30 && RemoteBoard.Columns(part) is { Rate: "Vérification…", Left: "reste 1 h 05", Peers: "" },
                 "Vérifiés à 30 % : la part, la barre et le temps restant le disent, pas un « 100 % » qui ne bouge plus : " + RemoteBoard.Columns(part));
+            // Under a minute, « reste moins d’une minute » held neither in its column nor beside a search (Dell, 2026-12-27).
+            var ending = queue[2].Download! with { Eta = 20 };
+            Assert(RemoteBoard.Columns(ending).Left == "reste 1 min" && RemoteLines.Brief(ending).EndsWith(" · reste 1 min", StringComparison.Ordinal) && RemoteLines.Download(ending, column: true).Contains(" · reste 1 min · ") && RemoteLines.Download(ending).Contains(" · reste moins d’une minute · "),
+                "Moins d’une minute : court dans une colonne, en toutes lettres dans la phrase : " + RemoteBoard.Columns(ending).Left + " | " + RemoteLines.Brief(ending) + " | " + RemoteLines.Download(ending));
             Assert(RemoteLines.Brief(part) == "vérification à 30 % · reste 1 h 05" && RemoteLines.Share(part with { Checked = 100 }) == 99, "Colonne étroite ; jamais 100 % avant la fin : " + RemoteLines.Brief(part));
             Assert(RemoteLines.Share(part with { Speed = 5 }) == 100 && RemoteLines.Share(part with { Progress = 41 }) == 41 && RemoteLines.Share(part with { Status = "paused" }) == 100, "Un morceau redemandé, un téléchargement en cours ou en pause : ce qui est arrivé.");
             Assert(RemoteBoard.Summary([queue[2] with { Download = part }]) == "1 en vérification" && RemoteBoard.Summary([queue[2], queue[3] with { Download = part }]) == "1 en cours · 9,0 Mo/s · 1 en vérification",
@@ -167,6 +181,16 @@ internal static class BoardTests
             var series = new MediaItem { Id = "s", Name = "Brume", Type = "Series", ImageTags = new() { ["Primary"] = "p" } };
             Assert(Artwork.Wide(series) == Artwork.None, "Sans image large : rien.");
             Assert(Artwork.Wide(series with { ImageTags = new() { ["Primary"] = "p", ["Thumb"] = "t" } }).Type == "Thumb" && Artwork.Wide(series with { BackdropImageTags = ["b"] }).Type == "Backdrop", "Sa vignette, son fond.");
+            return Task.CompletedTask;
+        });
+        await Test("Téléchargements : dans une ligne trop courte, le nom cède avant l’épisode ou la saison", () =>
+        {
+            Assert(NameFit.Widths(200, 104, 60) == (104, 60), "Tout tient : chacun à sa largeur.");
+            Assert(NameFit.Widths(136, 104, 60) == (76, 60), "Colonne étroite : « S01E04 » entier, le nom coupé : " + NameFit.Widths(136, 104, 60));
+            Assert(NameFit.Widths(100, 104, 130) == (40, 60), "« Saison 3, complète » trop long : le nom garde deux cinquièmes, la fin de la saison est coupée : " + NameFit.Widths(100, 104, 130));
+            Assert(NameFit.Widths(100, 104, 80, shortest: true) == (25, 75), "« S01E01-02 », déjà au plus court : le nom ne garde qu’un quart : " + NameFit.Widths(100, 104, 80, shortest: true));
+            Assert(NameFit.Widths(100, 24, 130) == (24, 76), "Un nom court n’est jamais coupé : " + NameFit.Widths(100, 24, 130));
+            Assert(NameFit.Widths(double.PositiveInfinity, 104, 60) == (104, 60), "Sans limite : chacun à sa largeur.");
             return Task.CompletedTask;
         });
         await Test("Téléchargements « Régie » : place libre des disques des bibliothèques, chaque disque une fois", () =>

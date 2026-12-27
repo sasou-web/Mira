@@ -36,11 +36,19 @@ internal static class SeriesFrontTests
             Assert(Size("The Last Mage", 140) == 68 && Size("The Last Mage", 72) == 68, "One line at its largest, in the smallest window too");
             Assert(Size("The Apothecary Diaries, season by season", 140) == 68 && Size("The Apothecary Diaries, season by season", 72) == 44, "Two lines where they fit, else smaller on one: " + Size("The Apothecary Diaries, season by season", 72));
             Assert(SeriesFront.NameSize(140, size => Name("The Last Mage", size), 48) == 48, "Never larger than asked");
+            // A film's column at 1280 px is narrow: 80 letters hold on two lines at 32 (Dell, 2026-12-27).
+            Assert(SeriesFront.NameSize(145, size => (size > 33 ? 3 : 2, 2 * SeriesFront.NameLine(size)), 68, SeriesFront.FilmLeast) == 32, "A film's name goes smaller than a series'");
             Assert(Size(new string('x', 400), 140) == 34, "Too long: the least size, cut");
             const string text = "A maid of the palace solves, by herself, what nobody dares to ask. Then the court notices.";
             Assert(SeriesFront.Cut(text, x => x.Length <= 27) == "A maid of the palace solves", "Without the comma it would end on: " + SeriesFront.Cut(text, x => x.Length <= 27));
             Assert(SeriesFront.Cut(text, x => x.Length <= 30) == "A maid of the palace solves" && SeriesFront.Cut(text, x => x.Length <= 31) == "A maid of the palace solves, by", "Between two words");
             Assert(SeriesFront.Cut(text, _ => false) == "A" && SeriesFront.Cut("Word", _ => false) == "Word", "Something is always left");
+            // Japanese and Chinese put no space between words: cut between two characters, never the whole text (2026-12-24).
+            const string japanese = "魔王を倒した勇者一行のその後を描く物語。　千年以上生きる魔法使いは、仲間との短い旅を思い返しながら、人の心を知るための旅に出る。";
+            Assert(SeriesFront.Cut(japanese, x => x.Length <= 30) == japanese[..30] && SeriesFront.Cut(japanese, x => x.Length <= 20) == "魔王を倒した勇者一行のその後を描く物語" && SeriesFront.Cut(japanese, x => x.Length <= 36) == japanese[..36],
+                "Japanese: " + SeriesFront.Cut(japanese, x => x.Length <= 30) + " / " + SeriesFront.Cut(japanese, x => x.Length <= 20) + " / " + SeriesFront.Cut(japanese, x => x.Length <= 36));
+            Assert(SeriesFront.Cut("e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301", x => x.Length <= 5) == "e\u0301e\u0301" && SeriesFront.Cut("𠮷野家𠮷野家", x => x.Length <= 5) == "𠮷野家", "Never inside a character");
+            Assert(SeriesFront.Cut("Frieren 葬送のフリーレン follows a mage", x => x.Length <= 14) == "Frieren 葬送のフリー", "Both kinds: " + SeriesFront.Cut("Frieren 葬送のフリーレン follows a mage", x => x.Length <= 14));
             return Task.CompletedTask;
         });
         await test("Fiche d’une série : ses infos sans ses fichiers, « tes fichiers », la bulle de Lecture", () =>

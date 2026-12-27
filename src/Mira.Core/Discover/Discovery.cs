@@ -160,6 +160,11 @@ public static class Discovery
         10759 => L("Action & Aventure", "Action & Adventure"),
         10765 => L("Science-Fiction & Fantastique", "Sci-Fi & Fantasy"),
         10768 => L("Guerre & Politique", "War & Politics"),
+        10762 => L("Enfants", "Kids"),
+        10763 => L("Actualités", "News"),
+        10764 => L("Téléréalité", "Reality"),
+        10766 => L("Feuilleton", "Soap"),
+        10767 => L("Talk-show", "Talk"),
         _ => fallback,
     };
 
@@ -304,7 +309,7 @@ public static class Discovery
         rows.SelectMany(x => x.Titles).FirstOrDefault(x => x.Backdrop is not null && !x.Coming(today));
 
     // ——— Texts ———
-    public static string PersonRow(string name) => L($"Plus de {name}", $"More from {name}");
+    public static string PersonRow(string name) => L($"Plus {Elision.De(name)}", $"More from {name}");
     public static string PersonWhy(int owned, bool director) => director
         ? L($"Tu as {owned} de ses films", $"You have {owned} of their films")
         : L($"Dans {owned} de tes films", $"In {owned} of your films");

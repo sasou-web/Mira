@@ -399,7 +399,7 @@ final class MiraUITests: MiraUITestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let play = app.buttons["player.play"]
         XCTAssertTrue(reveal(play, app), "The copy opened no player")
-        XCTAssertTrue(waitForLabel(play, "Pause", timeout: 15), "The copy does not play without Jellyfin: \(play.label)")
+        XCTAssertTrue(plays(app), "The copy does not play without Jellyfin")
         Thread.sleep(forTimeInterval: 1.5)
         capture("64-kept-player")
         closePlayer(app)
@@ -411,7 +411,7 @@ final class MiraUITests: MiraUITestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let second = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Part 2 of 2'")).firstMatch
         XCTAssertTrue(second.waitForExistence(timeout: 45), "The film's second file did not play after its first without Jellyfin")
-        XCTAssertTrue(reveal(play, app) && waitForLabel(play, "Pause", timeout: 15), "The second file kept does not play: \(play.label)")
+        XCTAssertTrue(plays(app), "The second file kept does not play")
         capture("64b-kept-parts")
         closePlayer(app)
 
@@ -485,6 +485,7 @@ final class MiraUITests: MiraUITestCase {
         XCTAssertTrue(waitForLabel(pause, "Pause", timeout: 10), "« Resume » changed nothing: \(log())")
         play.tap()
         XCTAssertTrue(app.buttons["arriving.episode.3"].waitForExistence(timeout: 5), "A season asks for no episode")
+        XCTAssertFalse(app.buttons["arriving.episode.4"].exists, "Its files say three episodes: more are offered")
         settle()
         capture("73-arriving-episodes")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
@@ -1441,6 +1442,19 @@ final class MiraUITests: MiraUITestCase {
                       "The studio's page does not list Tears of Steel")
         settle()
         capture("61d-search-studio")
+
+        // Its next page fails: said under the titles with Try again, as Movies (the page stopped there before 2026-12-26).
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(studio.waitForExistence(timeout: 10), "Back from the studio, its button is gone")
+        mock("/Mock/Pages?size=2")
+        studio.tap()
+        let retry = app.buttons["studio.more.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 15), "A studio's next page that failed says nothing")
+        settle()
+        capture("61e-studio-next-failed")
+        retry.tap()
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 10), "Try again did not ask the studio's next page again")
+        XCTAssertTrue(waitFor({ titles.buttons.matching(NSPredicate(format: "label MATCHES '.*, [0-9]{4}'")).count > 2 }, timeout: 10), "Try again added no titles")
     }
 
     /// The README's and the site's captures of the app (gallery.yml, never ios.yml: skipped without MIRA_GALLERY_SERVER):

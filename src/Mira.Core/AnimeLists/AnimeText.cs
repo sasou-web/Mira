@@ -145,7 +145,7 @@ public static class AnimeText
     public static string FirstTicked(AnimeSent sent) => sent.Sites.Count > 1
         ? (sent.From >= sent.To ? L($"Épisode {sent.To} coché sur les deux listes", $"Episode {sent.To} ticked on both lists") : L($"Épisodes {sent.From} à {sent.To} cochés sur les deux listes", $"Episodes {sent.From} to {sent.To} ticked on both lists"))
         : (sent.From >= sent.To ? L($"Épisode {sent.To} coché sur {AnimeSites.Name(sent.Sites[0])}", $"Episode {sent.To} ticked on {AnimeSites.Name(sent.Sites[0])}") : L($"Épisodes {sent.From} à {sent.To} cochés sur {AnimeSites.Name(sent.Sites[0])}", $"Episodes {sent.From} to {sent.To} ticked on {AnimeSites.Name(sent.Sites[0])}"));
-    public static string NotTicked(AnimeUnsure season) => season.Season is { } n ? L($"Pas coché : quel anime est la saison {n} de {season.Name} ?", $"Not ticked: which anime is Season {n} of {season.Name}?") : L($"Pas coché : quel anime est {season.Name} ?", $"Not ticked: which anime is {season.Name}?");
+    public static string NotTicked(AnimeUnsure season) => season.Season is { } n ? L($"Pas coché : quel anime est la saison {n} {Elision.De(season.Name)} ?", $"Not ticked: which anime is Season {n} of {season.Name}?") : L($"Pas coché : quel anime est {season.Name} ?", $"Not ticked: which anime is {season.Name}?");
 
     // ——— A title's page ———
     public static string LineHeading => L("MA LISTE", "MY LIST");

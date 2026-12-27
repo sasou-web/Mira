@@ -23,7 +23,17 @@ public static class PlayerTime
     {
         if (!(duration > 0) || !double.IsFinite(duration) || !double.IsFinite(position)) return null;
         var left = Math.Max(0, duration - Math.Max(0, position)) / (speed > 0 && double.IsFinite(speed) ? speed : 1);
-        return L("Fin à ", "Ends at ") + MediaQuality.Clock(now.AddSeconds(left));
+        return L("Fin à ", "Ends at ") + MediaQuality.Clock(Later(now, TimeSpan.FromSeconds(left)));
+    }
+    /// <summary>
+    /// What the clocks read <paramref name="left"/> after <paramref name="now"/>, a local time: the two nights a year they
+    /// change, an hour more or an hour less than the two added up (« Ends at 3:00 AM » for a film that ended at 4).
+    /// </summary>
+    /// <param name="zone">Another zone than this computer's, for the tests.</param>
+    public static DateTime Later(DateTime now, TimeSpan left, TimeZoneInfo? zone = null)
+    {
+        if (zone is null) return now.Kind == DateTimeKind.Utc ? now + left : (now.ToUniversalTime() + left).ToLocalTime();
+        return TimeZoneInfo.ConvertTimeFromUtc(TimeZoneInfo.ConvertTimeToUtc(now, zone) + left, zone);
     }
     /// <summary>The line above the time: the chapter, then the end (« Part A · Ends at 10:41 PM »), either alone.</summary>
     public static string Line(string? chapter, string? ends) =>

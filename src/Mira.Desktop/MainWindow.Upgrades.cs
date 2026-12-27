@@ -82,12 +82,17 @@ public partial class MainWindow
             var probe = _ffprobe;
             foreach (var replacement in due)
             {
-                var result = await Task.Run(() => importer.ReplaceAsync(replacement.Id, source, mode, (x, token) => CheckReplacementAsync(client, x, token),
-                    (file, token) => probe is null ? Task.FromResult<TimeSpan?>(null) : FfProbe.LengthAsync(probe, file, token),
-                    // The Shell on the window's thread: where Windows cannot keep the file, it asks there first.
-                    file => Dispatcher.Invoke(() => RecycleBin.Send(file, owner, quiet: true)), ct), ct);
-                if (result is { State: ReplacementState.Swapped, NewPath: { } placed })
-                    await client.ReportMediaChangedAsync([placed], SamePlace(result) ? [] : [result.OldPath], ct);
+                // One that cannot be checked now never keeps the next ones waiting.
+                try
+                {
+                    var result = await Task.Run(() => importer.ReplaceAsync(replacement.Id, source, mode, (x, token) => CheckReplacementAsync(client, x, token),
+                        (file, token) => probe is null ? Task.FromResult<TimeSpan?>(null) : FfProbe.LengthAsync(probe, file, token),
+                        // The Shell on the window's thread: where Windows cannot keep the file, it asks there first.
+                        file => Dispatcher.Invoke(() => RecycleBin.Send(file, owner, quiet: true)), ct), ct);
+                    if (result is { State: ReplacementState.Swapped, NewPath: { } placed })
+                        await client.ReportMediaChangedAsync([placed], SamePlace(result) ? [] : [result.OldPath], ct);
+                }
+                catch (Exception ex) when (ExpectedErrors.Are(ex) && !ct.IsCancellationRequested) { }
             }
         }
         catch (Exception ex) when (ExpectedErrors.Are(ex)) { }
@@ -140,7 +145,9 @@ public partial class MainWindow
             {
                 if (SamePlace(replacement))
                 {
-                    await client.RefreshMetadataAsync(replacement.ItemId, ct);
+                    // Gone from Jellyfin since: nothing to read again.
+                    try { await client.RefreshMetadataAsync(replacement.ItemId, ct); }
+                    catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound) { }
                     importer.UpdateReplacement(replacement with { State = ReplacementState.Done, NewItemId = replacement.ItemId });
                     continue;
                 }

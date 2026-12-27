@@ -96,7 +96,8 @@ public partial class MainWindow
             if (!every) continue;
             await AuditCardMenuAsync(run, "menu d'une affiche " + library.Name);
         }
-        // The filters, open, and each of their lists.
+        // The filters, open, and each of their lists. The demo has no library of its own: Home has no filters.
+        if (_demo) await GoToPageAsync("library");
         FiltersToggle_Click(this, new()); await AuditShotAsync(run, "filtres");
         foreach (var box in FilterBoxes.Where(x => x.IsVisible && x.Items.Count > 0).Take(every ? 8 : 2))
         {

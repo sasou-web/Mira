@@ -45,6 +45,87 @@ public static partial class SelfCheck
         }
         finally { mock.StreamOverHttp = false; mock.StreamSubtitles = []; await window.StopPlaybackAsync(); }
         await SubtitlesGoneConvertedAsync(window, mock, movie, streams, check);
+        await SubtitlesKeptAsync(window, mock, movie, streams, check);
+        await SubtitlesOtherQualityAsync(window, mock, movie, streams, check);
+    }
+
+    /// <summary>
+    /// A title Jellyfin converts, back on its own file: the subtitle file on screen is the same one, by its path, never
+    /// another of its language (seen on Windows, 2026-12-27); a file of this Mac too.
+    /// </summary>
+    private static async Task SubtitlesOtherQualityAsync(MainWindow window, MockJellyfin mock, MediaItem movie, StreamServer streams, Action<bool, string, string> check)
+    {
+        const string what = "sous-titres, de la conversion au fichier d’origine : ";
+        string[] files = ["/media/Film.fr.srt", "/media/Film.fr.mine.srt", "/media/Film.en.srt"];
+        var mine = Path.Combine(Path.GetTempPath(), $"Film-{Guid.NewGuid():N}.fr.srt"); await File.WriteAllTextAsync(mine, "1\n00:00:00,000 --> 00:10:00,000\nMine\n");
+        var keep = window.Settings.KeepLoadedSubtitles; window.Settings.KeepLoadedSubtitles = false;
+        mock.StreamSubtitles = [(files[0], "fre"), (files[1], "fre"), (files[2], "eng")]; mock.SubtitlesBeside.Clear(); mock.SubtitlesBeside.AddRange(files);
+        streams.SubtitleDelay = _ => TimeSpan.FromMilliseconds(100); mock.StreamOverHttp = true;
+        try
+        {
+            foreach (var own in new[] { false, true })
+            {
+                mock.StreamConverted = true;
+                await window.PlayAsync(movie, fromStart: true);
+                var player = window.Player;
+                string OnScreen() => player?.Engine?.Get("current-tracks/sub/external-filename") ?? "";
+                Task<bool> Ready() => Until(() => player is { IsFileLoaded: true, ReopeningForCheck: false, TracksDueForCheck: false }, 30);
+                await Ready(); await Task.Delay(500);
+                if (own) await player!.LoadSubtitleAsync(mine); else await player!.ChooseConvertedForCheck(1);
+                var chosen = await Until(() => own ? OnScreen() == mine : player.ConvertedFileForCheck == files[1] && OnScreen().Contains("/Subtitles/1/", StringComparison.Ordinal), 10);
+                mock.StreamConverted = false;
+                player.SleepForCheck(); await Task.Delay(200); player.WakeForCheck(); await Task.Delay(300);
+                var back = await Ready(); await Task.Delay(500);
+                check(chosen && back && (own ? OnScreen() == mine : player.SubtitleFileForCheck == files[1]), what + (own ? "le fichier de ce Mac reste" : "le même fichier, pas l’autre de sa langue"), $"choisi {chosen}, rouvert {back}, à l’écran {OnScreen()}");
+                await window.StopPlaybackAsync(); await Task.Delay(300);
+            }
+        }
+        finally { mock.StreamOverHttp = mock.StreamConverted = false; mock.StreamSubtitles = []; mock.SubtitlesBeside.Clear(); window.Settings.KeepLoadedSubtitles = keep; await window.StopPlaybackAsync(); File.Delete(mine); }
+    }
+
+    /// <summary>
+    /// A subtitle file loaded and kept on Jellyfin as a film plays: Jellyfin lists it first, and every other track changes
+    /// number. Each stays itself in the menu, for its timing and for « Sync automatically » (A2-2, A2-3); and the file loaded
+    /// stays on screen once the subtitles on their way arrive.
+    /// </summary>
+    private static async Task SubtitlesKeptAsync(MainWindow window, MockJellyfin mock, MediaItem movie, StreamServer streams, Action<bool, string, string> check)
+    {
+        const string what = "sous-titre gardé sur Jellyfin pendant la lecture : ";
+        string[] files = ["/media/Film.en.srt", "/media/Film.es.srt", "/media/Film.de.srt"];
+        var mine = Path.Combine(Path.GetTempPath(), $"Film-{Guid.NewGuid():N}.fr.srt"); await File.WriteAllTextAsync(mine, "1\n00:00:00,000 --> 00:10:00,000\nMine\n");
+        var keep = window.Settings.KeepLoadedSubtitles; window.Settings.KeepLoadedSubtitles = true;
+        // The Spanish one three seconds early, under the number Jellyfin gave it before.
+        mock.Instead = (path, _) => path == "Mira/subtitles/sync/kept" ? MockJellyfin.Answer(new Dictionary<string, object[]> { [movie.Id] = [new { stream = 1, shift = -3.0, ratio = 1.0 }] }) : null;
+        mock.StreamOverHttp = true;
+        try
+        {
+            foreach (var converted in new[] { true, false })
+            {
+                mock.StreamSubtitles = [(files[0], "eng"), (files[1], "spa"), (files[2], "ger")]; mock.SubtitlesBeside.Clear(); mock.SubtitlesBeside.AddRange(files); mock.StreamConverted = converted;
+                var asked = false; streams.SubtitleDelay = i => { asked |= i == 0; return TimeSpan.FromMilliseconds(converted && i == 0 ? 2500 : 100); };
+                await window.PlayAsync(movie, fromStart: true);
+                var player = window.Player; var way = converted ? "conversion, " : "fichier tel quel, ";
+                string OnScreen() => player?.Engine?.Get("current-tracks/sub/external-filename") ?? "";
+                double Delay() => player?.Engine?.Number("sub-delay") ?? double.NaN;
+                await Until(() => player is { IsFileLoaded: true, ReopeningForCheck: false, TracksDueForCheck: false }, 30); await Until(() => converted ? asked : player!.SubtitleRowsForCheck.Count(files.Contains) == 3, 10);
+                if (!converted) await Task.Delay(500);
+                await player!.LoadSubtitleAsync(mine);
+                var listed = await Until(() => player.SubtitleRowsForCheck.Contains(MockJellyfin.KeptSubtitle), 15); await Task.Delay(converted ? 2500 : 500);
+                check(OnScreen() == mine, what + way + "le fichier chargé reste à l’écran", OnScreen());
+                var rows = player.SubtitleRowsForCheck;
+                check(listed && rows.Order().SequenceEqual(new[] { MockJellyfin.KeptSubtitle }.Concat(files).Order()), what + way + "une ligne par fichier", string.Join(", ", rows));
+                player.ChooseSubtitleRowForCheck(files[1]);
+                var spanish = await Until(() => player.ShownRowForCheck == files[1] && OnScreen().Contains("/Subtitles/", StringComparison.Ordinal), 8); var number = player.SyncIndexForCheck;
+                check(spanish && number == 2, what + way + "l’espagnol, sous son nouveau numéro", $"{player.ShownRowForCheck ?? "aucun"}, numéro {number}");
+                check(await Until(() => Math.Abs(Delay() + 3) < .01, 3), what + way + "l’espagnol garde son calage", $"{Delay():0.0}");
+                player.ToggleSubtitlesForCheck(); var hidden = await Until(() => player.ShownRowForCheck is null, 5); player.ToggleSubtitlesForCheck();
+                check(await Until(() => player.ShownRowForCheck == files[1], 5) && hidden, what + way + "C rallume l’espagnol", player.ShownRowForCheck ?? "aucun");
+                await window.StopPlaybackAsync(); await Task.Delay(300);
+                // The same film again: sent again.
+                PlayerPage.ForgetSentForCheck();
+            }
+        }
+        finally { mock.Instead = null; mock.StreamOverHttp = mock.StreamConverted = false; mock.StreamSubtitles = []; mock.SubtitlesBeside.Clear(); window.Settings.KeepLoadedSubtitles = keep; await window.StopPlaybackAsync(); File.Delete(mine); }
     }
 
     /// <summary>

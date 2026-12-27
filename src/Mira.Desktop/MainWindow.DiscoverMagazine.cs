@@ -229,7 +229,7 @@ public partial class MainWindow
         var root = new Grid { Height = DiscoverLead };
         root.Children.Add(new Squircle { CornerRadius = radius, Background = Palette.Get("Raised") });
         root.Children.Add(new Squircle { CornerRadius = radius, ClipContent = true, Child = picture });
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 640, Margin = new Thickness(32, 0, 32, 32) };
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(32, 0, 32, 32) };
         var kicker = new StackPanel { Orientation = Orientation.Horizontal };
         kicker.Children.Add(new Icon { Kind = "compass", Width = 15, Height = 15, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
         kicker.Children.Add(DiscoverTile.Kicker(Magazine.PickKicker + "  ·  " + pick.Why));
@@ -239,6 +239,9 @@ public partial class MainWindow
         words.Children.Add(facts);
         if (title.Overview is { Length: > 0 } overview)
             words.Children.Add(new TextBlock { Text = overview, FontSize = 16, LineHeight = 24, Foreground = Palette.Get("TextBody"), TextWrapping = TextWrapping.Wrap, MaxHeight = 48, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 12, 0, 0), MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left });
+        // The words in a column easy to read; the buttons have the whole picture (in French, « Plus d’infos » alone went on a
+        // second line, even at 1440: Dell, 2026-12-27).
+        foreach (var line in words.Children.OfType<FrameworkElement>()) { line.MaxWidth = Math.Min(line.MaxWidth, 640); line.HorizontalAlignment = HorizontalAlignment.Left; }
         // On a narrow window the buttons go on a second line instead of « More info » cut at the picture's edge (recette W-a,
         // the Dell, 2026-12-19: cut at 1,000 units wide and less).
         var actions = new WrapPanel { Margin = new Thickness(0, 24, 0, -8) };

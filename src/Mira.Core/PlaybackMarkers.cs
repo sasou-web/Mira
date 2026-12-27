@@ -39,14 +39,21 @@ public static class PlaybackMarkers
     private static readonly Regex Recap = new(@"\b(recap|recapitulatif|previously|precedemment|resume de l.episode precedent)\b", Options);
     private static readonly Regex Preview = new(@"\b(preview|next episode|prochain episode|apercu|bande annonce|yokoku)\b", Options);
     // An opening by its name. « Intro » alone is weaker: many releases call the cold open « Intro » and the theme « OP ».
-    private static readonly Regex Opening = new(@"\b(opening|ouverture|theme song|op\s?\d{0,2}|generique (de )?(debut|d.ouverture))\b", Options);
-    private static readonly Regex IntroWord = new(@"\b(intro|introduction)\b", Options);
+    private static readonly Regex Opening = new(@"\b(theme song|op\d{1,2}|opening (credits?|titles?|theme|song|sequence)|(theme|chanson|sequence|credits?|generique) d.ouverture|generique (de )?debut)\b", Options);
+    private static readonly Regex IntroWord = new(@"\bintro\b", Options);
+    // Words a story's own chapters carry too (« Ed Gets a Job », « Opening Night », « A Happy Ending »): they name a passage
+    // only where a part of the title says nothing else, but for a number or a small word (« ED 2 », « The Ending Theme »,
+    // « Opening - Unravel »), or when « OP » and « ED » stand in capitals before the song's name (« OP Unravel »).
+    private const string Before = @"^(?:(?:the|l|le|main|first|second|new|creditless|clean|\d{1,2}(?:st|nd|rd|th)?)[\s.]+)*", After = @"(?:\s?#?\d{1,2})?(?:\s+(?:credits?|theme|song|titles?|sequence|animation|music|movie|video|version|logos?|part|tv|vf|vo|v?\d{1,2}))*$";
+    private static readonly Regex OpeningAlone = new(Before + "(?:opening|ouverture|op)" + After, Options), EndingAlone = new(Before + "(?:ending|ed)" + After, Options), IntroductionAlone = new(Before + "introduction" + After, Options);
+    private static readonly Regex Capitals = new(@"^\s*(?<word>OP|ED)\s(?!(?:[^\p{Ll}]*\p{Lu})[^\p{Ll}]*$)", RegexOptions.CultureInvariant);
+    private static readonly Regex Parts = new(@"[:|/()\[\]""“”«»「」『』【】・~–—]|\s-\s", RegexOptions.CultureInvariant);
     // The cold open, before the opening: part of the story, never skipped (« Avant-générique », « Pre-OP », « Prologue »).
     private static readonly Regex ColdOpen = new(@"\b(cold open|prologue|avant generique|(pre|before|avant)\s*(l.|le\s+|the\s+)?(opening|op|intro|generique))\b", Options);
     // After the credits, or in the middle of them: a scene of its own (« Post-Credits Scene », « Post-ED », « After the Credits »,
     // « Scène post-générique »), never a passage: the next episode would start before it. « Post-OP » is the story too.
     private static readonly Regex AfterCredits = new(@"\b(stinger|(post|after|mid|apres)\s*(l.|le\s+|the\s+)?(end\s+)?(credits?|ending|outro|ed\s?\d{0,2}|opening|op\s?\d{0,2}|intro|generique))\b", Options);
-    private static readonly Regex Outro = new(@"\b(ending|outro|credits|end credits|ed\s?\d{0,2}|generique (de )?fin)\b", Options);
+    private static readonly Regex Outro = new(@"\b(ending (theme|song|sequence)|outro|credits|end credits|ed\d{1,2}|generique (de )?fin)\b", Options);
     private static readonly Regex Generic = new(@"\bgenerique\b", Options);
 
     public static double Seconds(long ticks) => ticks / (double)TimeSpan.TicksPerSecond;
@@ -92,19 +99,23 @@ public static class PlaybackMarkers
         if (Recap.IsMatch(text)) return SkipKind.Recap;
         if (Preview.IsMatch(text)) return SkipKind.Preview;
         if (ColdOpen.IsMatch(text) || AfterCredits.IsMatch(text)) return null;
-        if (Opening.IsMatch(text) || IntroWord.IsMatch(text)) return SkipKind.Intro;
-        if (Outro.IsMatch(text)) return SkipKind.Outro;
+        if (NamesOpening(title, text) || IntroWord.IsMatch(text) || Alone(IntroductionAlone, title)) return SkipKind.Intro;
+        if (Outro.IsMatch(text) || Alone(EndingAlone, title) || InCapitals("ED", title)) return SkipKind.Outro;
         // A bare "Générique" is the opening near the start and the credits near the end.
         if (Generic.IsMatch(text)) return duration > 0 && start > duration / 2 ? SkipKind.Outro : SkipKind.Intro;
         return null;
     }
+    private static bool NamesOpening(string title, string text) => Opening.IsMatch(text) || Alone(OpeningAlone, title) || InCapitals("OP", title);
+    /// <summary>A part of the title (« Chapter 1: Opening », « Opening - Unravel ») that is <paramref name="word"/> and nothing of a story.</summary>
+    private static bool Alone(Regex word, string title) => Parts.Split(title).Any(part => word.IsMatch(Plain(part).Trim(' ', '.', ',', '!', '?', '…')));
+    private static bool InCapitals(string word, string title) => Parts.Split(title).Any(part => Capitals.Match(part) is { Success: true } found && found.Groups["word"].Value == word);
     private static bool IsColdOpen(string? title) => !string.IsNullOrWhiteSpace(title) && ColdOpen.IsMatch(Plain(title));
     /// <summary>« Intro » or « Introduction » without a word that names the opening itself.</summary>
     private static bool IsBareIntro(string? title)
     {
         if (string.IsNullOrWhiteSpace(title)) return false;
         var text = Plain(title);
-        return IntroWord.IsMatch(text) && !Opening.IsMatch(text) && !Generic.IsMatch(text);
+        return (IntroWord.IsMatch(text) || Alone(IntroductionAlone, title)) && !NamesOpening(title, text) && !Generic.IsMatch(text);
     }
     /// <summary>Server segments are authoritative; chapter guesses only fill kinds and times the server left empty.</summary>
     public static List<SkipSegment> Merge(IReadOnlyList<SkipSegment> server, IReadOnlyList<SkipSegment> chapters) => server

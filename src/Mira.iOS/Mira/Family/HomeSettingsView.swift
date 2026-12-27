@@ -89,8 +89,9 @@ struct HomeSettingsView: View {
         } message: {
             Text("No more home links. Devices already away from home keep their access until you remove them.")
         }
-        .sheet(isPresented: Binding(get: { guide != nil }, set: { if !$0 { guide = nil } })) {
-            HomeGuideView(step: guide ?? 1) { Task { await load() } }
+        // Closed by a button or pulled down, the guide may have changed the home: read again.
+        .sheet(isPresented: Binding(get: { guide != nil }, set: { if !$0 { guide = nil } }), onDismiss: { Task { await load() } }) {
+            HomeGuideView(step: guide ?? 1)
                 .environment(app)
         }
         .alert(pinFor.map { HomeText.pinOf($0.name) } ?? "", isPresented: Binding(get: { pinFor != nil }, set: { if !$0 { pinFor = nil } })) {

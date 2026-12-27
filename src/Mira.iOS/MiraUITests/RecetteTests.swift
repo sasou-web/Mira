@@ -20,12 +20,16 @@ final class RecetteTests: MiraUITestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 10), "Continue watching has no card to resume Sintel")
         clearSavePassword(app, over: card)
         for _ in 0..<3 where !card.isHittable { card.swipeLeft() }
+        // Other tests may have played Sintel before this one: only this start counts.
+        let before = reports("/Start", item: Self.sintel), touched = Date()
         card.tap()
         XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForReport("/Start", item: Self.sintel, timeout: 30), "Jellyfin never heard that Sintel started")
+        XCTAssertTrue(waitForReport("/Start", item: Self.sintel, timeout: 30, after: before), "Jellyfin never heard that Sintel started")
         pause(app)
+        // It played until the pause, which a busy simulator takes seconds to do: never further than the time that went by.
+        let played = Date().timeIntervalSince(touched)
         let at = try XCTUnwrap(seconds(app), "The timeline says no time")
-        XCTAssertEqual(at, left, accuracy: 3, "Resumed at \(at) s, left at \(left) s")
+        XCTAssertTrue(at >= left - 3 && at <= left + played, "Resumed at \(at) s after \(played) s at most, left at \(left) s")
         let told = startedAt(Self.sintel)
         XCTAssertEqual(told ?? -100, left, accuracy: 3, "Jellyfin heard that it started at \(told.map { "\($0) s" } ?? "no time"), left at \(left) s")
         capture("I2-resume")
@@ -364,6 +368,9 @@ final class RecetteTests: MiraUITestCase {
                 found.append("Fiche: \(id) hors de l'écran (\(element.frame), écran de \(screen.width))")
             }
         }
+        // « … » grew on its own past the size its neighbours stop at: twice as large as Watched.
+        let more = app.buttons["title.more"].frame, watched = app.buttons["title.watched"].frame
+        if abs(more.height - watched.height) > 1 { found.append("Fiche: « … » de \(more.size), Vu de \(watched.size)") }
         capture("I14-fiche")
         XCTAssertTrue(found.isEmpty, "Texte coupé en très grand texte (\(found.count)) : \(found.joined(separator: " | "))")
     }
@@ -530,11 +537,11 @@ final class RecetteTests: MiraUITestCase {
         return ticks / 10_000_000
     }
 
-    /// Where the player told Jellyfin this title started (its first /Start report), in seconds.
+    /// Where the player told Jellyfin this title started (its last /Start report), in seconds.
     private func startedAt(_ item: String) -> Double? {
         guard let data = fetch(URLRequest(url: URL(string: "http://\(Self.server)/Mock/Reports")!)),
               let all = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-              let start = all.first(where: { $0["kind"] as? String == "/Start" && $0["item"] as? String == item }),
+              let start = all.last(where: { $0["kind"] as? String == "/Start" && $0["item"] as? String == item }),
               let ticks = start["position"] as? Double else { return nil }
         return ticks / 10_000_000
     }

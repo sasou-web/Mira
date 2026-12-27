@@ -18,13 +18,8 @@ struct HomeGuideView: View {
     @State private var said: String?
     @State private var copied = false
     @State private var showLines = false
-    /// Called when the guide is done or closed: Settings → Family reads the home again.
-    var done: () -> Void
 
-    init(step: Int, done: @escaping () -> Void) {
-        _step = State(initialValue: step)
-        self.done = done
-    }
+    init(step: Int) { _step = State(initialValue: step) }
 
     var body: some View {
         NavigationStack {
@@ -71,7 +66,7 @@ struct HomeGuideView: View {
             .navigationTitle(Text(verbatim: HomeGuide.header(step)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { finish() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
             .disabled(working)
             .task(id: step) { if step == 4 { await read() } }
@@ -233,7 +228,7 @@ struct HomeGuideView: View {
 
     private func back() {
         said = nil
-        if step == 1 { finish(); return }
+        if step == 1 { dismiss(); return }
         go(step == 4 ? 2 : step - 1)
     }
 
@@ -241,11 +236,6 @@ struct HomeGuideView: View {
         if next != 3 { refused = nil; needsId = false }
         said = nil
         step = next
-    }
-
-    private func finish() {
-        done()
-        dismiss()
     }
 
     private func act(_ remedy: HomeGuide.Remedy) {
@@ -282,12 +272,12 @@ struct HomeGuideView: View {
                 said = Messages.text(error)
             }
         case 4:
-            guard let fix = state?.fix, !fix.isEmpty else { finish(); return }
+            guard let fix = state?.fix, !fix.isEmpty else { dismiss(); return }
             working = true
             defer { working = false }
             do {
                 try await client.homeFixPolicy()
-                finish()
+                dismiss()
             } catch let error as HomeAdminRefused {
                 said = HomeGuide.trouble(error.policy, missing: error.missing).map { $0.title + ". " + $0.text } ?? error.message
             } catch {

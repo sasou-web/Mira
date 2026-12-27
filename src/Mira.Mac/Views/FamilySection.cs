@@ -220,7 +220,7 @@ public sealed partial class FamilySection
         void Show(HomeLinkMade made)
         {
             result.Children.Clear();
-            var box = new TextBox { Text = made.Link, IsReadOnly = true, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxHeight = 96 };
+            var box = new TextBox { Text = made.Link, IsReadOnly = true, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxLines = 4 };
             Avalonia.Automation.AutomationProperties.SetName(box, L("Lien du foyer", "Home link"));
             var text = Ui.Column(0, box, Note(L($"Finit le {Date(made.Expires.ToLocalTime())} à {Time(made.Expires.ToLocalTime())}, ou dès qu’un appareil l’a utilisé.", $"Ends on {Date(made.Expires.ToLocalTime())} at {Time(made.Expires.ToLocalTime())}, or as soon as a device has used it."), top: 10));
             text.VerticalAlignment = VerticalAlignment.Center;

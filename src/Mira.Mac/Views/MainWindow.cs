@@ -711,12 +711,18 @@ public sealed partial class MainWindow : Window
         await Task.Run(Profile.ClearConnection);
         // Then Jellyfin, a few seconds at most: an unreachable server never holds the sign-out.
         var closed = session is not null && await session.SignOutAsync();
+        // A friend's server, told: this Mac leaves their network too, or the next friend's key would be ignored (Tailscale
+        // takes none while a state is logged in). By itself: an invite opened meanwhile waits for its end.
+        if (session is not null && _friendWaiting is null && session.Connection.DeviceId.StartsWith(FriendDevicePrefix, StringComparison.Ordinal)) _ = FamilyNode.LeaveAsync();
         var roots = OfflineRoots;
         ForgetOfflineState(); ForgetAnimeLists(); ForgetExtensionNotices();
         var erased = erase && session is not null ? await AccountData.EraseAsync(Profile.DirectoryPath, session.Connection) : (bool?)null;
         // The titles kept on this Mac go with the rest of the account's data.
         if (erased is not null && session is not null)
+        {
             erased = await Task.Run(() => { Profile.ForgetAccount(session.Connection); return OfflineCopies.Erase(roots, session.Connection); }) && erased.Value;
+            if (NewEpisodes.ForgetMark(Settings, NewEpisodes.Account(session.Connection))) Profile.SaveSettings(Settings);
+        }
         var message = session is null ? null : AccountData.SignedOut(L("ce Mac", "this Mac"), closed, erased);
         if (profile && _home is not null) { await SignedOutOfProfileAsync(message!); return; }
         // What is left to do on Jellyfin stays on the sign-in page; a toast would leave after a few seconds.

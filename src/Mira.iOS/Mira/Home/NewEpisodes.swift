@@ -166,21 +166,24 @@ extension JellyfinClient {
 @MainActor @Observable
 final class NewEpisodesWatch {
     private(set) var pick: NewEpisodes.Pick?
-    @ObservationIgnored private var looking = false
+    /// The account whose look is under way: another one opened meanwhile has its own.
+    @ObservationIgnored private var looking: String?
     @ObservationIgnored private var lastLook = Date.distantPast
 
     private static func key(_ account: String) -> String { "mira.home.\(account).episodes" }
     /// The episodes the last look listed (`NewEpisodes.known`), beside the mark.
     private static func knownKey(_ account: String) -> String { "mira.home.\(account).episodes.known" }
 
-    func look(_ client: JellyfinClient, account: String, comingBack: Bool = false) async {
-        if looking || comingBack && Date().timeIntervalSince(lastLook) < 15 * 60 { return }
-        looking = true
-        defer { looking = false }
+    /// `current`: the account whose pages are on screen when Jellyfin has answered; for another one (a profile switched
+    /// meanwhile, « Who's watching? » shown), nothing is said nor marked as said.
+    func look(_ client: JellyfinClient, account: String, comingBack: Bool = false, current: @MainActor () -> String?) async {
+        if looking == account || comingBack && Date().timeIntervalSince(lastLook) < 15 * 60 { return }
+        looking = account
+        defer { if looking == account { looking = nil } }
         let defaults = UserDefaults.standard
         // Read down to the mark: what came since, however much.
         let since = defaults.object(forKey: Self.key(account)) as? Double
-        guard let found = try? await client.recentEpisodes(since: since), client.userId == account else { return }
+        guard let found = try? await client.recentEpisodes(since: since), current() == account else { return }
         lastLook = Date()
         let seen = defaults.object(forKey: Self.key(account)) as? Double
         if let seen {
@@ -226,9 +229,11 @@ struct NewEpisodesBanner: View {
                         }
                     }
                     Spacer(minLength: 0)
-                    Button("See") {
+                    Button {
                         if pick.notices.count == 1 && pick.more == nil { opened = first } else { list = pick }
                         app.newEpisodes.dismiss()
+                    } label: {
+                        Text("See").foregroundStyle(Palette.onAccent)
                     }
                     .buttonStyle(.glassProminent)
                     .tint(Palette.accent)

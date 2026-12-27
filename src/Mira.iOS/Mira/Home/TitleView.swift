@@ -26,6 +26,8 @@ struct TitleView: View {
     @State private var again = false
     /// The room the title takes on the server (StorageSize), once Jellyfin answered.
     @State private var size: Int64?
+    /// A series' seasons, counted once read (ItemText.seasons).
+    @State private var seasons: Int?
     @State private var audioIndex: Int?
     @State private var subtitleIndex: Int?
     /// « Watch together » opened from « … ».
@@ -53,8 +55,6 @@ struct TitleView: View {
     /// « My list » on an anime's page: what the lists are asked about (a film, or the season shown), and what they say.
     @State private var animeAsk: AnimeAsk?
     @State private var anime: AnimeFound?
-    /// The round buttons beside Play, growing with the text.
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 48
 
     init(route: TitleRoute) {
         self.route = route
@@ -70,16 +70,16 @@ struct TitleView: View {
                     header
                     actions
                     if let failure, !loaded {
-                        EmptyState(symbol: "wifi.exclamationmark", title: Text("Jellyfin isn’t answering"), text: Text(Messages.text(failure))) {
-                            Button {
-                                Task {
-                                    await Way.shared.retry()
-                                    await load()
-                                }
-                            } label: { Text("Try again").font(MiraFont.headline).padding(.horizontal, 8) }
-                                .buttonStyle(.glass)
+                        Group {
+                            if Hiccup.isGone(failure) {
+                                // Deleted since the card was drawn: asking again finds nothing.
+                                EmptyState(symbol: "film.stack", title: Text("This title is no longer on Jellyfin"), text: Text("It was removed from your library."))
+                            } else {
+                                PageFailure(error: failure) { await load() }
+                            }
                         }
                         .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("title.failure")
                     }
                     if let playable { TrackLine(playable: playable, loaded: loaded, audioIndex: $audioIndex, subtitleIndex: $subtitleIndex) }
@@ -95,7 +95,7 @@ struct TitleView: View {
                             .lineSpacing(2)
                     }
                     if item.isSeries {
-                        EpisodeList(series: item, next: next, ready: loaded, round: round, episodesShown: { episodesShown = true }, seasonShown: { animeAsk = $0 }).padding(.top, 6)
+                        EpisodeList(series: item, next: next, ready: loaded, round: round, episodesShown: { episodesShown = true }, seasonsRead: { seasons = ItemText.seasons($0) }, seasonShown: { animeAsk = $0 }).padding(.top, 6)
                     }
                     let credits = Credits.of(item)
                     if !credits.isEmpty { CreditsRow(credits: credits) }
@@ -205,7 +205,7 @@ struct TitleView: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("title.name")
             }
-            let meta = ItemText.facts(item, size: size)
+            let meta = ItemText.facts(item, size: size, seasons: seasons)
             if !meta.isEmpty {
                 Text(meta).font(MiraFont.subheadline).foregroundStyle(Palette.muted)
             }
@@ -216,7 +216,7 @@ struct TitleView: View {
             if progress > 0 || held != nil {
                 let shown = progress > 0 ? HeldProgress(value: progress, left: ItemText.remaining(item)) : held
                 HStack(spacing: 12) {
-                    ProgressLine(value: shown?.value ?? 0).frame(maxWidth: 160)
+                    ProgressLine(value: shown?.value ?? 0, track: Palette.progressTrackPage).frame(maxWidth: 160)
                     if let left = shown?.left {
                         Text(left).font(MiraFont.footnote).foregroundStyle(Palette.muted)
                     }
@@ -318,7 +318,7 @@ struct TitleView: View {
                 .accessibilityIdentifier("title.collection")
             }
         } label: {
-            Image(systemName: "ellipsis").font(.body.weight(.bold)).foregroundStyle(Palette.ink).frame(width: side, height: side).contentShape(.circle)
+            BoxedSymbol(name: "ellipsis", side: 48, square: true).font(.body.weight(.bold)).foregroundStyle(Palette.ink).contentShape(.circle)
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)

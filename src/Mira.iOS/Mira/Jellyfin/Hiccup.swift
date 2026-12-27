@@ -20,6 +20,9 @@ enum Hiccup {
         }
     }
 
+    /// Jellyfin answers that there is no such title: deleted since, or no longer in a library this account sees.
+    static func isGone(_ error: Error) -> Bool { error as? JellyfinError == .http(404) }
+
     /// How long to wait after so many readings failed in a row: 3 s, 10 s, then every 30 s.
     static func wait(after misses: Int) -> TimeInterval {
         switch misses {

@@ -69,7 +69,7 @@ public partial class MainWindow
     /// <summary>Over the results when they have the whole page: what is coming since, in a few words.</summary>
     private void ShowServerSearchQueue()
     {
-        var summary = _serverSideShown ? "" : ServerSideSummary.Text;
+        var summary = _serverSideShown ? "" : ServerQueueSummary.Text;
         ServerSearchQueueText.Text = summary; ServerSearchQueue.Visibility = summary.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetName(ServerSearchQueue, L($"Voir la file : {summary}", $"Show the queue: {summary}"));
     }
@@ -109,14 +109,14 @@ public partial class MainWindow
         }
         _serverNarrow = narrow; _serverSide = side;
         LayServerSide();
-        // The summary beside the title, cut short; under it in the thinner column.
-        DockPanel.SetDock(ServerSideTitle, narrow ? Dock.Top : Dock.Left);
-        ServerSideSummary.Margin = new Thickness(narrow ? 0 : 12, narrow ? 1 : 0, 0, narrow ? 0 : 2);
+        // The summary beside the title; under it in the thinner column, or as soon as both do not hold on one line.
+        ServerSideHead.Orientation = narrow ? Orientation.Vertical : Orientation.Horizontal;
         foreach (var (fold, line) in new[] { (ServerFollowsFold, ServerFollowsFoldLine), (ServerPlacedFold, ServerPlacedFoldLine) })
         {
             fold.Height = narrow ? 44 : 52; fold.Padding = new Thickness(narrow ? 14 : 18, 0, narrow ? 12 : 16, 0); fold.Margin = new Thickness(0, narrow ? 8 : 10, 0, 0);
             line.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         }
+        NameServerPlacedFold(); ServerFollowsFoldCount.Margin = ServerPlacedFoldCount.Margin = new Thickness(10, 0, narrow ? 0 : 12, 0);
         // The queue's columns change: its rows are made again.
         foreach (var key in _serverRows.Keys.Where(x => x.StartsWith("w:", StringComparison.Ordinal)).ToList()) _serverRows.Remove(key);
         if (_serverStatus is { } status) RenderServerStatus(status, DateTimeOffset.UtcNow);
@@ -219,8 +219,10 @@ public partial class MainWindow
         var queue = RemoteBoard.Queue(status);
         var follows = RemoteBoard.Follows(status, now);
         var placed = PlacedOf(status);
-        var summary = RemoteBoard.Summary(queue);
-        ServerQueueSummary.Text = ServerSideSummary.Text = summary;
+        ServerQueueSummary.Text = RemoteBoard.Summary(queue);
+        // Beside a search, the speed is on each row: with it, the count of what waits was cut.
+        // On two lines, it breaks after a « · »: « 1 failed » whole, never the dot first.
+        ServerSideSummary.Text = RemoteBoard.Summary(queue, rate: false).Replace(' ', '\u00a0').Replace("·\u00a0", "· ");
         ShowServerSearchQueue();
         // The rows of the page shown are kept up to date; those of the other are made when it shows.
         if (_serverSearchShown)
@@ -338,14 +340,18 @@ public partial class MainWindow
     };
 
     /// <summary>« Suzume (2022) », « Blue Eye Samurai · S01E04 ».</summary>
-    private static SlidingText LineName(BoardLine line, double size)
+    private static FrameworkElement LineName(BoardLine line, double size)
     {
-        var name = new TextBlock { FontSize = size, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = line.Full ?? line.Title };
+        TextBlock Text() => new() { FontSize = size, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var name = Text();
         name.Inlines.Add(new Run(line.Title));
         if (line.Year is { } year) name.Inlines.Add(new Run($" ({year})") { Foreground = Palette.Get("Muted"), FontWeight = FontWeights.SemiBold });
-        if (line.Episode.Length > 0) { name.Inlines.Add(new Run(" · ") { Foreground = Palette.Get("Faint") }); name.Inlines.Add(new Run(line.Episode)); }
-        // Cut short, it slides to show its end under the pointer.
-        return SlidingText.Wrap(name);
+        // Cut short, it slides to show its end under the pointer; its episode stays, a queue of one series said the same on every row.
+        var sliding = SlidingText.Wrap(name);
+        if (line.Episode.Length == 0) { sliding.ToolTip = line.Full ?? line.Title; return sliding; }
+        var episode = Text(); var said = new Run(line.Episode);
+        episode.Inlines.Add(new Run(" · ") { Foreground = Palette.Get("Faint") }); episode.Inlines.Add(said);
+        return new NameRow(sliding, episode, said, line.EpisodeShort) { ToolTip = line.Full ?? line.Title };
     }
 
     /// <summary>A picture Jellyfin has (a poster), else a plain tile with the kind's icon.</summary>
@@ -451,10 +457,11 @@ public partial class MainWindow
     {
         var grid = new Grid();
         void Column(GridLength width) => grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-        Column(new GridLength(36)); Column(new GridLength(1, GridUnitType.Star)); grid.ColumnDefinitions[1].MaxWidth = 290 + 18;
+        // The name before the bar: with as much room for each, « Play » in the row cut a series' name before its season.
+        Column(new GridLength(36)); Column(new GridLength(1.7, GridUnitType.Star)); grid.ColumnDefinitions[1].MaxWidth = 290 + 18;
         var narrow = _serverNarrow;
         // Bar, share, size, speed, time left, peers; when narrow, the time left under the speed, the size and the peers left out.
-        foreach (var width in narrow ? new double[] { -1, 64, 0, 140, 0, 0 } : [-1, 64, 168, 140, 102, 86]) Column(width < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width));
+        foreach (var width in narrow ? new double[] { -1, 70, 0, 140, 0, 0 } : [-1, 70, 164, 140, 116, 86]) Column(width < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width));
         // Its buttons; « Play » before them when the server PC plays downloads while they come (every row as wide, the columns aligned).
         Column(new GridLength(CanPlayDownloads ? 182 : 90));
         grid.Children.Add(Thumb(line.PosterId, line.Episodic, 36, 54));
@@ -469,7 +476,8 @@ public partial class MainWindow
             var done = line.Download?.Status is "completed" or "seeding";
             var row = new DockPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             row.Children.Add(new Icon { Kind = failed ? "warning" : done ? "check" : "clock", Width = 16, Height = 16, Foreground = Palette.Get(failed ? "Warning" : done ? "Success" : "Faint"), Margin = new Thickness(0, 0, 9, 0) });
-            var said = new TextBlock { FontSize = 13, Foreground = Palette.Get(failed ? "WarningText" : "TextSecondary"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
+            // A failure is a sentence: on two lines where one is too short, or « no space left on the server PC's disk » lost its end.
+            var said = new TextBlock { FontSize = 13, Foreground = Palette.Get(failed ? "WarningText" : "TextSecondary"), TextWrapping = TextWrapping.Wrap, MaxHeight = 40, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
             row.Children.Add(said);
             Grid.SetColumn(row, 2); Grid.SetColumnSpan(row, 6); grid.Children.Add(row);
             texts = [said];
@@ -517,7 +525,7 @@ public partial class MainWindow
         var download = line.Download;
         // Beside a search in a small window: the state without the size and the peers.
         var thin = _serverSide < 428;
-        var said = RemoteBoard.Waiting(line, now) ?? (download is not null && status?.Controls.FirstOrDefault(x => x.Target == download.Id) is { } pending ? RemoteLines.ActionLine(pending.Action) : null) ?? (thin ? RemoteLines.Brief(download!) : RemoteLines.Download(download!));
+        var said = RemoteBoard.Waiting(line, now) ?? (download is not null && status?.Controls.FirstOrDefault(x => x.Target == download.Id) is { } pending ? RemoteLines.ActionLine(pending.Action) : null) ?? (thin ? RemoteLines.Brief(download!) : RemoteLines.Download(download!, column: true));
         var bar = download is not null && download.Status is "downloading" or "queued" or "paused" or "stopped" or ArrivingShows.Away;
         var shape = $"{LineShape(line, status)}|{bar}|{PosterShape(line.PosterId)}|{thin}|{CanPlayDownloads}";
         return new("c:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, [said], bar ? RemoteLines.Share(download!) : null, () => MakeCompactLine(line, bar, status, thin));
@@ -525,12 +533,14 @@ public partial class MainWindow
 
     private ServerRow MakeCompactLine(BoardLine line, bool withBar, RelayStatus? status, bool thin)
     {
-        var grid = new Grid();
+        var grid = new Grid { RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } } };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(thin ? 30 : 36) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(thin ? Thumb(line.PosterId, line.Episodic, 30, 45) : Thumb(line.PosterId, line.Episodic, 36, 54));
-        var text = new StackPanel { Margin = new Thickness(thin ? 11 : 13, 0, thin ? 2 : 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        var thumb = thin ? Thumb(line.PosterId, line.Episodic, 30, 45) : Thumb(line.PosterId, line.Episodic, 36, 54);
+        Grid.SetRowSpan(thumb, 2); grid.Children.Add(thumb);
+        var left = thin ? 11 : 13;
+        var text = new StackPanel { Margin = new Thickness(left, 0, thin ? 2 : 6, 0), VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(LineName(line, thin ? 13 : 14));
         ScaleTransform? bar = null;
         if (withBar)
@@ -543,12 +553,16 @@ public partial class MainWindow
             });
         }
         var failed = line.Download?.Status == "failed" || line.Request?.State == "failed" || line.Pick?.State == "failed";
-        var said = new TextBlock { FontSize = 12, Foreground = Palette.Get(failed ? "WarningText" : "Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, withBar ? 0 : 3, 0, 0), Tag = "keep" };
-        text.Children.Add(said);
+        var said = new TextBlock { FontSize = 12, Foreground = Palette.Get(failed ? "WarningText" : "Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Tag = "keep" };
+        // Under a bar, its state runs under the buttons too: beside them, « 62 % · 11,4 Mo/s · reste 5 min » was cut at 264 px.
+        // Without one (waiting, done, failed), it is a sentence: three lines at most.
+        if (withBar) { said.Margin = new Thickness(left, 0, 6, 0); Grid.SetRow(said, 1); Grid.SetColumn(said, 1); Grid.SetColumnSpan(said, 2); grid.Children.Add(said); }
+        else { said.Margin = new Thickness(0, 3, 0, 0); said.TextWrapping = TextWrapping.Wrap; said.MaxHeight = 54; text.Children.Add(said); }
         Grid.SetColumn(text, 1); grid.Children.Add(text);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         foreach (var button in LineActions(line, status, thin)) { if (thin) button.Width = 28; actions.Children.Add(button); }
         Grid.SetColumn(actions, 2); grid.Children.Add(actions);
+        if (!withBar) { Grid.SetRowSpan(text, 2); Grid.SetRowSpan(actions, 2); }
         var (frame, rule) = RowFrame(grid, 0, thin ? new Thickness(9, 9, 2, 9) : new Thickness(12, 11, 8, 11));
         return new("", frame, [said], bar, rule);
     }

@@ -113,8 +113,8 @@ public static class SeasonSubtitleSync
     public static string Where(string series, int season) => series + " · " + (season == 0 ? L("épisodes spéciaux", "Specials") : L($"saison {season}", $"Season {season}"));
     /// <summary>The rail's circle, its bubble and its name: « Syncing Invincible · Season 2 · 5 of 8 ».</summary>
     public static string Running(SeasonSyncRun run) => run.Running && run.Of > 0
-        ? L($"Synchro de {Where(run.Series.Name, run.Season)} · {run.Place} sur {run.Of}", $"Syncing {Where(run.Series.Name, run.Season)} · {run.Place} of {run.Of}")
-        : L($"Synchro de {Where(run.Series.Name, run.Season)}", $"Syncing {Where(run.Series.Name, run.Season)}");
+        ? L($"Synchro {Elision.De(Where(run.Series.Name, run.Season))} · {run.Place} sur {run.Of}", $"Syncing {Where(run.Series.Name, run.Season)} · {run.Place} of {run.Of}")
+        : L($"Synchro {Elision.De(Where(run.Series.Name, run.Season))}", $"Syncing {Where(run.Series.Name, run.Season)}");
     /// <summary>A season asked while another syncs: it waits its turn.</summary>
     public static string Waiting(SeasonSyncRun first) => L($"En attente : {Where(first.Series.Name, first.Season)} passe avant.", $"Waiting: {Where(first.Series.Name, first.Season)} goes first.");
     /// <summary>The notice once a run is over and its window closed: « Invincible · Season 2: 5 episodes synced, 2 already right. »</summary>

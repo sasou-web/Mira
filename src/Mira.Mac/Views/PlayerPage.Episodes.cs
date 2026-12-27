@@ -31,7 +31,7 @@ public sealed partial class PlayerPage
         flyout.Opening += (_, _) => { flyout.Content = EpisodesMenu(opening: true); AboveBar(flyout, _episodesButton); };
         flyout.Opened += (_, _) => Dispatcher.UIThread.Post(() => CurrentEpisodeRow()?.BringIntoView(), DispatcherPriority.Loaded);
         _episodesButton.Flyout = flyout;
-        MarkWhileOpen(_episodesButton);
+        MarkWhileOpen(_episodesButton); ReadMenuKeys(_episodesButton);
         _previous.IsEnabled = _episodesButton.IsEnabled = false;
     }
     /// <summary>Only an episode has them, as « Suivant ».</summary>
@@ -59,7 +59,7 @@ public sealed partial class PlayerPage
     private void ToggleEpisodes()
     {
         if (_mini || !_episodesButton.IsVisible || !_episodesButton.IsEnabled || _episodesButton.Flyout is not Flyout flyout) return;
-        if (flyout.IsOpen) flyout.Hide(); else { ShowControls(); flyout.ShowAt(_episodesButton); }
+        if (flyout.IsOpen) flyout.Hide(); else { ShowControls(); flyout.ShowAt(_episodesButton); FocusChoice(_episodesButton); }
     }
     /// <summary>Opens on the page of the episode playing; the arrows go from season to season (100 episodes at most).</summary>
     private Control EpisodesMenu(bool opening = false)
@@ -76,7 +76,7 @@ public sealed partial class PlayerPage
             var step = Ui.IconButton(icon, tip, () =>
             {
                 _episodePage = Math.Clamp(_episodePage + delta, 0, Math.Max(0, _episodePages.Count - 1));
-                if (_episodesButton.Flyout is Flyout { IsOpen: true } open) open.Content = EpisodesMenu();
+                Rebuild(_episodesButton, () => EpisodesMenu());
             }, "player", 17);
             step.IsEnabled = delta < 0 ? _episodePage > 0 : _episodePage < _episodePages.Count - 1;
             step.IsVisible = _episodePages.Count > 1;

@@ -43,7 +43,8 @@ public sealed class DiscoverTile : Button
         Words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(24, 0, 24, 20) };
         if (kicker.Length > 0) Words.Children.Add(Kicker(kicker));
         Words.Children.Add(new TextBlock { Text = name, FontSize = nameSize, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("Text"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 0) });
-        if (line is { Length: > 0 }) Words.Children.Add(new TextBlock { Text = line, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextSecondary"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) });
+        // On two lines where one is too short (« No. 1 this week among titles you don’t have » at 960 × 600: Dell, 2026-12-27).
+        if (line is { Length: > 0 }) Words.Children.Add(new TextBlock { Text = line, FontSize = 13, LineHeight = 18, MaxHeight = 36, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextSecondary"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) });
         root.Children.Add(Words);
         _ring = new Squircle { CornerRadius = radius, BorderThickness = new Thickness(2), BorderBrush = Palette.Get("Text"), Opacity = 0, IsHitTestVisible = false };
         root.Children.Add(_ring);

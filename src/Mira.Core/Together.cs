@@ -11,7 +11,11 @@ namespace Mira.Core;
 public static class Together
 {
     /// <summary>A group as Jellyfin describes it; Participants names each account once, whatever its devices.</summary>
-    public sealed record Group(string GroupId, string GroupName, List<string> Participants, string State);
+    public sealed record Group(string GroupId, string GroupName, List<string> Participants, string State)
+    {
+        /// <summary>Its name as it is shown: in this Mira's language, whichever Mira made it (« Groupe d’Alex », "Alex’s group"); one that Mira does not give, as it is.</summary>
+        public string Label => GroupHost(GroupName) is { } host ? L("Groupe " + Elision.De(host), host + "’s group") : GroupName;
+    }
     /// <summary>An answer of GetUtcTime: sent and received here, received and sent there, in milliseconds since 1970.</summary>
     public sealed record ClockSample(long Sent, long Received, long ServerIn, long ServerOut);
     /// <summary>What a command asks: Action play (in Wait ms), pause, seek or stop, at Position seconds.</summary>
@@ -124,8 +128,11 @@ public static class Together
         data.ValueKind == JsonValueKind.Object && Text(data, "GroupId") is { } id
             ? new(id, Text(data, "GroupName") ?? L("Groupe", "Group"), data.TryGetProperty("Participants", out var p) && p.ValueKind == JsonValueKind.Array ? p.EnumerateArray().Select(x => x.GetString()).OfType<string>().ToList() : [], Text(data, "State") ?? "")
             : null;
-    /// <summary>« Groupe de mira », "mira's group".</summary>
-    public static string GroupName(string user) => L("Groupe de " + user, user + "'s group");
+    /// <summary>
+    /// « Groupe de mira », "mira’s group": the name Jellyfin keeps, which every published Mira reads (<see cref="GroupHost"/>),
+    /// « de » before a vowel too; shown as <see cref="Group.Label"/>.
+    /// </summary>
+    public static string GroupName(string user) => L("Groupe de " + user, user + "’s group");
     /// <summary>
     /// Who made a group of Mira, from its name in either language (« Groupe de mira », "mira's group" → mira): devices
     /// of both languages share one Jellyfin. Null for a name Mira does not give.
@@ -168,7 +175,7 @@ public static class Together
     /// <summary>« 1 personne », « 2 personnes ».</summary>
     public static string People(int count) => count <= 1 ? L("1 personne", "1 person") : L($"{count} personnes", $"{count} people");
     /// <summary>« Groupe de mira · 2 personnes ».</summary>
-    public static string GroupText(Group group) => $"{group.GroupName} · {People(Math.Max(1, group.Participants.Count))}";
+    public static string GroupText(Group group) => $"{group.Label} · {People(Math.Max(1, group.Participants.Count))}";
     /// <summary>The count beside the group's button of the rail: « 2 », « 99+ » (Jellyfin names each account once).</summary>
     public static string CountText(Group group)
     {
@@ -183,7 +190,7 @@ public static class Together
     {
         var who = group.Participants.Count > 0 ? NamesText(group.Participants) : People(1);
         var status = GroupStatus(group, me);
-        return L("En groupe · ", "In a group · ") + group.GroupName + " · " + who + (status.Alert ? " · " + status.Text : "");
+        return L("En groupe · ", "In a group · ") + group.Label + " · " + who + (status.Alert ? " · " + status.Text : "");
     }
     /// <summary>
     /// The group Home offers to join (<see cref="GroupChips.Home"/>): the first Jellyfin has open, none while this device
@@ -349,10 +356,10 @@ public static class Together
     /// <summary>The guest's name in a party, as it joins: what they typed, trimmed and at most 30 characters (the extension's limit).</summary>
     public static string PartyName(string? typed) => new string((typed ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim() is var name && name.Length > 30 ? name[..30].TrimEnd() : name;
     // A friend's party joined as its guest (Mira for Windows and Mac; the iPhone says the same in its catalogue).
-    public static string PartyAsk(string? host) => host is { Length: > 0 } ? L($"Rejoins la party de {host}", $"Join {host}’s party") : L("Rejoins la party", "Join the party");
+    public static string PartyAsk(string? host) => host is { Length: > 0 } ? L($"Rejoins la party {Elision.De(host)}", $"Join {host}’s party") : L("Rejoins la party", "Join the party");
     public static string PartyAskLead => L("Ton prénom, pour que le groupe sache qui est là. Pas de compte à créer.", "Your first name, so the group knows who’s here. No account to create.");
-    public static string PartyIn(string host) => L($"Tu es dans la party de {host}", $"You’re in {host}’s party");
-    public static string PartyInLead(string host) => L($"Garde Mira ouvert : le titre démarre ici dès que {host} le lance, au même moment chez chacun.", $"Keep Mira open: the title starts here as soon as {host} starts it, at the same moment for everyone.");
+    public static string PartyIn(string host) => L($"Tu es dans la party {Elision.De(host)}", $"You’re in {host}’s party");
+    public static string PartyInLead(string host) => L($"Garde Mira ouvert : le titre démarre ici dès {Elision.Que(host)} le lance, au même moment chez chacun.", $"Keep Mira open: the title starts here as soon as {host} starts it, at the same moment for everyone.");
     public static string PartyOver => L("La soirée est finie pour ce lien", "This link’s party is over");
     public static string PartyEnded => L("Ce lien ne marche plus : demande-en un nouveau à la personne qui t’a invité.", "This link no longer works: ask whoever invited you for a new one.");
     /// <summary>Who is in the group, as the party's page lists them: « Sasha, Léa ».</summary>
@@ -390,9 +397,9 @@ public static class Together
     {
         if (FindGroup(groups, invite.GroupId, invite.Host) is { } group)
         {
-            if (currentGroup is not null && SameGroup(currentGroup, group.GroupId)) return new(InviteKind.Already, L($"Tu es déjà dans « {group.GroupName} ».", $"You’re already in “{group.GroupName}”."), group);
+            if (currentGroup is not null && SameGroup(currentGroup, group.GroupId)) return new(InviteKind.Already, L($"Tu es déjà dans « {group.Label} ».", $"You’re already in “{group.Label}”."), group);
             var people = People(Math.Max(1, group.Participants.Count)) + (group.Participants.Count > 0 ? L(" : ", ": ") + string.Join(", ", group.Participants) : "");
-            return new(InviteKind.Join, L($"On t’invite à regarder ensemble dans « {group.GroupName} » ({people}).", $"You’re invited to watch together in “{group.GroupName}” ({people})."), group);
+            return new(InviteKind.Join, L($"On t’invite à regarder ensemble dans « {group.Label} » ({people}).", $"You’re invited to watch together in “{group.Label}” ({people})."), group);
         }
         var host = Uri.TryCreate(invite.Server, UriKind.Absolute, out var a) ? a.Host : invite.Server;
         if (!Uri.TryCreate(server, UriKind.Absolute, out var b) || !b.Host.Equals(host, StringComparison.OrdinalIgnoreCase))

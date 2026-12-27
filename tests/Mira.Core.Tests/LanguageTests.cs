@@ -50,6 +50,14 @@ internal static class LanguageTests
             Assert(Lang.Day(evening) == "3 November" && Lang.Time(evening) == "22:14", $"British date: {Lang.Day(evening)} {Lang.Time(evening)}");
             return Task.CompletedTask;
         });
+        await Test("Langue : un pourcentage a son espace en français seulement (volume, touches 1 à 9 du lecteur)", () =>
+        {
+            Lang.Use("fr", France);
+            Assert(VolumeBoost.Text(60) == "60 %" && PlayerKeyboard.Action("D4", PlayerKeyboard.Layout.PcAzerty) == "40 %", $"In French: {VolumeBoost.Text(60)}, {PlayerKeyboard.Action("D4", PlayerKeyboard.Layout.PcAzerty)}");
+            Lang.Use("en", Us);
+            Assert(VolumeBoost.Text(60) == "60%" && PlayerKeyboard.Action("D4", PlayerKeyboard.Layout.PcQwerty) == "40%", $"In English: {VolumeBoost.Text(60)}, {PlayerKeyboard.Action("D4", PlayerKeyboard.Layout.PcQwerty)}");
+            return Task.CompletedTask;
+        });
         await Test("Langue : pluriels de chaque langue (0 au singulier en français, au pluriel en anglais)", () =>
         {
             string Episodes(long n) => Lang.Count(n, "épisode", "épisodes", "episode", "episodes");
@@ -138,7 +146,7 @@ internal static class LanguageTests
         await Test("Langue : un groupe de Regarder ensemble se retrouve d’une langue à l’autre (« Groupe de Marc », “Marc’s group”)", () =>
         {
             Lang.Use("en", Us);
-            Assert(Together.GroupName("Marc") == "Marc's group", "English name: " + Together.GroupName("Marc"));
+            Assert(Together.GroupName("Marc") == "Marc’s group", "English name: " + Together.GroupName("Marc"));
             Lang.Use("fr", France);
             Assert(Together.GroupName("Marc") == "Groupe de Marc", "French name: " + Together.GroupName("Marc"));
             Assert(Together.GroupHost("Groupe de Marc") == "Marc" && Together.GroupHost("Marc's group") == "Marc" && Together.GroupHost("Marc’s group") == "Marc"
@@ -146,6 +154,14 @@ internal static class LanguageTests
             // A friend's Mira in French opens the link of a host whose Mira is in English, after the group was made again.
             Together.Group english = new("new-id", "Marc's group", ["Marc"], "Idle"), other = new("x", "Groupe de Léa", ["Léa", "Sam"], "Idle");
             Assert(Together.FindGroup([other, english], "old-id", "Marc") == english, "Found by its host across languages");
+            // Shown in the language of the one who reads it, whatever Mira made it; the name kept by Jellyfin does not change
+            // (Dell, 2026-12-27: « Groupe de agent », and a French name in an English Mira).
+            Together.Group alexs = new("a", "Groupe de Alex", ["Alex"], "Idle");
+            string Says(string name) => new Together.Group("g", name, [], "Idle").Label;
+            Assert(Says("Groupe de Alex") == "Groupe d’Alex" && Says("Marc's group") == "Groupe de Marc" && Says("Soirée") == "Soirée" && Says("Groupe de ") == "Groupe de ", "Read in French: " + Says("Groupe de Alex") + " | " + Says("Marc's group"));
+            Assert(Together.GroupText(alexs) == "Groupe d’Alex · 1 personne" && Together.IndicatorText(alexs, "Sam").StartsWith("En groupe · Groupe d’Alex · ", StringComparison.Ordinal), Together.GroupText(alexs) + " | " + Together.IndicatorText(alexs, "Sam"));
+            Lang.Use("en", Us);
+            Assert(Says("Groupe de Alex") == "Alex’s group" && Says("Marc's group") == "Marc’s group" && Says("Movie night") == "Movie night" && Together.GroupText(alexs) == "Alex’s group · 1 person", "Read in English: " + Says("Groupe de Alex"));
             return Task.CompletedTask;
         });
         await Test("Langue : l’installateur demande l’anglais ou le français, a chaque texte dans les deux et garde le choix pour Mira", () =>
@@ -241,6 +257,13 @@ internal static class LanguageTests
             Assert(TrackLanguages.Leading("eng", "eng,en,fre,fra,fr") == "eng,en,fre,fra,fr" && TrackLanguages.Leading("pt-BR", "eng,en") == "por,pt,eng,en", "Already first: the same order; a region: its language");
             Assert(TrackLanguages.Leading("tgl", "eng,en") == "tgl,eng,en", "A language Settings does not list: its code first");
             Assert(TrackLanguages.Leading(null, "jpn,ja,eng,en") == "jpn,ja,eng,en" && TrackLanguages.Leading("und", "eng, en") == "eng, en" && TrackLanguages.Leading(" ", "eng,en") == "eng,en", "No language kept, or undetermined: the settings' order as it is");
+            return Task.CompletedTask;
+        });
+        await Test("Français : « d’Alex », « de Sam », « qu’Emma », « que Yann »", () =>
+        {
+            string[] vowels = ["Alex", "alex", "Emma", "Uma Thurman", "Élise", "Îles", "Œdipe", "Æon Flux", "Yves", "Yvonne", " Alex"], others = ["Sam", "Yann", "Yoko", "Hugo", "Zoé", "9-1-1", "Y", "", "東京"];
+            Assert(vowels.FirstOrDefault(x => Elision.De(x) != "d’" + x || Elision.De(x, start: true) != "D’" + x || Elision.Que(x) != "qu’" + x) is null, "A vowel: " + string.Join(" | ", vowels.Select(x => Elision.De(x))));
+            Assert(others.FirstOrDefault(x => Elision.De(x) != "de " + x || Elision.De(x, start: true) != "De " + x || Elision.Que(x) != "que " + x) is null, "Not a vowel: " + string.Join(" | ", others.Select(x => Elision.De(x))));
             return Task.CompletedTask;
         });
         await Test("Langue : Mira dit la sienne à Jellyfin, pour que le relais de TorLink réponde dans celle-ci", async () =>

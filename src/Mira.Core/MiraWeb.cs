@@ -40,23 +40,25 @@ public static class MiraWeb
     /// <summary>
     /// The version Jellyfin serves (Active), and a newer one its update task installed beside it, waiting for a restart
     /// (Restart; the one it replaces turns Superseded): Jellyfin 12.1's plugin list, checked with two versions of Mira's.
-    /// Null where there is none: a disabled plugin is served by no one.
+    /// Null where there is none: a disabled plugin is served by no one. <paramref name="Alone"/>: the one waiting replaces
+    /// none, so it was just installed, or its state just changed (see <see cref="JellyfinClient.WebAppAwaitingRestartAsync"/>).
     /// </summary>
-    public sealed record Versions(Version? Serving, Version? Waiting);
+    public sealed record Versions(Version? Serving, Version? Waiting, bool Alone = false);
     public static Versions Installed(JsonArray plugins)
     {
-        Version? serving = null, waiting = null;
+        Version? serving = null, waiting = null; var listed = 0;
         foreach (var plugin in plugins.OfType<JsonObject>())
         {
             if (plugin["Id"] is not JsonValue id || !id.TryGetValue<string>(out var text) || !Guid.TryParse(text, out var guid) || guid != PluginId) continue;
-            if (plugin["Version"] is not JsonValue listed || !listed.TryGetValue<string>(out var number) || !Version.TryParse(number, out var found)) continue;
+            if (plugin["Version"] is not JsonValue written || !written.TryGetValue<string>(out var number) || !Version.TryParse(number, out var found)) continue;
+            listed++;
             // Jellyfin writes four numbers (0.7.5.0), Mira three.
             var three = new Version(found.Major, found.Minor, Math.Max(found.Build, 0));
             var status = plugin["Status"] is JsonValue value && value.TryGetValue<string>(out var state) ? state : null;
             if (status == "Active" && (serving is null || three > serving)) serving = three;
             if (status == "Restart" && (waiting is null || three > waiting)) waiting = three;
         }
-        return new(serving, waiting);
+        return new(serving, waiting, Alone: waiting is not null && listed == 1);
     }
     /// <summary>
     /// Jellyfin holds a newer Mira's extension than it serves, or one where it serves none: installed by Mira, by another

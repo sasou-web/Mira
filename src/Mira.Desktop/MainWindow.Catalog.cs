@@ -112,11 +112,16 @@ public partial class MainWindow
     {
         PersonFilter.Visibility = _catalog.Person is null && _catalog.Studio is null && _catalog.Saga is null && !_catalog.AllCollections ? Visibility.Collapsed : Visibility.Visible;
         PersonFilterText.Text = _catalog.Person is { } person ? Catalog.PersonText(person.Name, person.Directed) : _catalog.Studio is { } studio ? studio.Name : _catalog.Saga is { } saga ? saga.Name : _catalog.AllCollections ? L("Collections", "Collections") : "";
+        // Said by its name, as the other chips are: a studio's was « Remove the person filter » for a screen reader.
+        System.Windows.Automation.AutomationProperties.SetName(PersonFilter, L($"Retirer le filtre {PersonFilterText.Text}", $"Remove the {PersonFilterText.Text} filter"));
         // « Random » draws a title, never a collection: not on the page of every collection.
         RandomButton.Visibility = _catalog.AllCollections ? Visibility.Collapsed : Visibility.Visible;
+        // A row with no room left says it takes none before and after: the chips would keep the place they had until the window changes.
+        CatalogTools.InvalidateMeasure();
     }
     private void InitializeFilters()
     {
+        Motion.SetRadius(PersonFilter, Palette.Popover);
         PopulateFilters(new CatalogFilters());
         LibraryFilter.Items.Add(new ComboBoxItem { Content = L("Toutes les bibliothèques", "All libraries"), Tag = "" }); LibraryFilter.SelectedIndex = 0;
     }
@@ -159,10 +164,14 @@ public partial class MainWindow
                 // A genre come or gone while Mira was open: the chips of Films and Séries read again too, at their next drawing.
                 if (changes > 0) _pageGenresAsked.Clear();
             }
+            // Asked once for every page that offers both kinds (ShowFilterChoicesAsync), even when nothing changed.
+            else _filterChoices["Movie,Series"] = Task.FromResult(filters);
             _choicesKept = choices; ShowFileFilters();
             if (_store is { } kept) _ = Task.Run(() => TryCache(() => kept.SaveChoices(choices)));
             // Changed again while they came: the next refresh asks once more.
             _choicesLoaded = changes == _libraryChanges;
+            // Films or Séries opened meanwhile keep their own genres and years, not both kinds'.
+            _ = ShowFilterChoicesAsync();
             // The libraries TorLink places into, now that Jellyfin says them.
             _ = RefreshTorLinkLibrariesAsync();
         }
@@ -258,6 +267,9 @@ public partial class MainWindow
     {
         var types = ChoiceTypes;
         if (types == _choicesShown || _demo || _client is not { } client) return;
+        // Both kinds': LoadLibraryChoicesAsync asks for them at the refresh Jellyfin answers. Home asked too as an account
+        // opened, once with the connection before it, already cancelled: three times the same two requests (2026-12-27).
+        if (types == "Movie,Series" && !_choicesLoaded && !InParty && !_filterChoices.ContainsKey(types)) return;
         if (!_filterChoices.TryGetValue(types, out var task)) _filterChoices[types] = task = client.FiltersAsync(types, _connectionLifetime.Token);
         CatalogFilters filters;
         try { filters = await task; }
@@ -381,20 +393,21 @@ public partial class MainWindow
     }
     /// <summary>
     /// Each filter that narrows the list, as a chip beside « Trier par »: seen with the filters folded, removed by its ✕.
-    /// Genre has its own chips on Films and Séries.
+    /// Genre has its own chips on Films and Séries. The chip of a person's page (<see cref="ShowPersonFilter"/>) stays first.
     /// </summary>
     private void RenderActiveFilters()
     {
         var genreChips = GenreChipsScroll.Visibility == Visibility.Visible;
         var chosen = FilterBoxes.Where(x => x.SelectedIndex > 0 && x.SelectedItem is ComboBoxItem && !(x == GenreFilter && genreChips)).ToList();
-        if (ActiveFilters.Children.OfType<Button>().Select(x => x.Tag).SequenceEqual(chosen.Select(x => (object)x.SelectedItem)) && ActiveFilters.Children.Count == chosen.Count) return;
-        ActiveFilters.Children.Clear();
+        if (ActiveFilters.Children.OfType<Button>().Where(x => x != PersonFilter).Select(x => x.Tag).SequenceEqual(chosen.Select(x => (object)x.SelectedItem))) return;
+        ActiveFilters.Children.RemoveRange(1, ActiveFilters.Children.Count - 1);
         foreach (var box in chosen)
         {
             var label = (box.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "";
-            var content = new StackPanel { Orientation = Orientation.Horizontal };
-            content.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
-            content.Children.Add(new Views.Icon { Kind = "close", Width = 11, Height = 11, Margin = new Thickness(9, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Get("Muted") });
+            // The ✕ first in its room, whatever the length of the name (a library's).
+            var content = new DockPanel(); var remove = new Views.Icon { Kind = "close", Width = 11, Height = 11, Margin = new Thickness(9, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Get("Muted") };
+            DockPanel.SetDock(remove, Dock.Right); content.Children.Add(remove);
+            content.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
             var chip = new Button { Content = content, Tag = box.SelectedItem, Style = (Style)FindResource("Quiet"), Padding = new Thickness(14, 6, 11, 6), Margin = new Thickness(0, 2, 8, 2), FontSize = 13 };
             Motion.SetRadius(chip, Palette.Popover);
             System.Windows.Automation.AutomationProperties.SetName(chip, L($"Retirer le filtre {label}", $"Remove the {label} filter"));
@@ -638,7 +651,7 @@ public partial class MainWindow
         StudioButtons.Children.Clear();
         foreach (var studio in studios)
         {
-            var button = new Button { Content = ActionLabel("film", studio.Name), Tag = studio.Id, Margin = new Thickness(0, 0, 10, 10), ToolTip = L($"Les titres de {studio.Name} dans ta bibliothèque", $"Titles from {studio.Name} in your library") };
+            var button = new Button { Content = ActionLabel("film", studio.Name), Tag = studio.Id, Margin = new Thickness(0, 0, 10, 10), ToolTip = L($"Les titres {Elision.De(studio.Name)} dans ta bibliothèque", $"Titles from {studio.Name} in your library") };
             button.Click += async (_, _) => await ShowStudioAsync(studio.Id, studio.Name, SearchBox.Text.Trim());
             StudioButtons.Children.Add(button);
         }

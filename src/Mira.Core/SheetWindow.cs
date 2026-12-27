@@ -31,7 +31,9 @@ public static class SheetWindow
     /// </summary>
     public static bool Matches(string name, string details, string query)
     {
-        var words = Fold(query).Split([' ', '\t', '\u00a0', '’', '\''], StringSplitOptions.RemoveEmptyEntries);
+        // What is around a word is not one: « qui regarde ? », as Mira writes it, found nothing (Dell, 2026-12-27).
+        var words = Fold(query).Split([' ', '\t', '\u00a0', '’', '\''], StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => x.Trim('?', '!', ':', ';', ',', '.', '…', '«', '»', '“', '”', '"', '(', ')')).Where(x => x.Length > 0).ToArray();
         if (words.Length == 0) return true;
         var named = Fold(name); var told = Fold(details);
         bool Found(string word) => Starts(named, word, int.MaxValue) || told.Length > 0 && Starts(told, word, Slack(word));

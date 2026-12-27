@@ -135,6 +135,15 @@ struct CalendarTests {
             #expect(text == row[2] as? String)
         }
         #expect(EpisodeShelf.show(1, open: false, french: true) == "Voir" && EpisodeShelf.show(25, open: false, french: true) == "Voir les 25")
+        // A season out at once: « du 27 mai 2022 » alone read as cut short (C6-13).
+        func out(_ numbers: ClosedRange<Int>, _ day: String) throws -> [Item] {
+            try numbers.map { try JSON.decoder.decode(Item.self, from: Data(#"{"Id":"o\#($0)","Type":"Episode","ParentIndexNumber":4,"IndexNumber":\#($0),"LocationType":"Virtual","PremiereDate":"\#(day)T00:00:00.0000000Z"}"#.utf8)) }
+        }
+        let atOnce = try out(1...8, "2022-05-27"), coming = try out(2...3, "2037-01-15")
+        #expect(EpisodeShelf.seasonText(atOnce, today: today, french: true).hasPrefix("8 épisodes, sortis le 27 mai 2022. "))
+        #expect(EpisodeShelf.missingText(atOnce, today: today, french: true).hasSuffix(" · sortis le 27 mai 2022"))
+        #expect(EpisodeShelf.laterText(coming, today: today, french: true) == "É2–3 · à venir · le 15 janv. 2037")
+        #expect(EpisodeShelf.aired(atOnce, today: today, french: false) == "aired May 27, 2022" && EpisodeShelf.when(coming, today: today, french: false) == "Jan 15, 2037")
         let unnamed = try find("S4E1")
         #expect(EpisodeShelf.name(unnamed, french: true) == "Épisode 1")
     }

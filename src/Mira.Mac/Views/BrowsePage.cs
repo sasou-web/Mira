@@ -49,6 +49,8 @@ public sealed partial class BrowsePage : Page
     private readonly StackPanel _episodesSection = new() { Spacing = 16, IsVisible = false, Margin = new Thickness(0, 30, 0, 0) },
         _sagasSection = new() { Spacing = 16, IsVisible = false, Margin = new Thickness(0, 30, 0, 0) };
     private List<MediaItem> _foundEpisodes = [], _foundSagas = [];
+    /// <summary>What the cards of the episodes and of the sagas found show (<see cref="Cards.Key"/>), as they were drawn.</summary>
+    private string _episodesDrawn = "", _sagasDrawn = "";
     private readonly ScrollViewer _scroll;
     private readonly TextBlock _count = new() { FontSize = 12, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
     /// <summary>The search, as on Windows: 760 wide at most, its magnifier at the left, × to clear it at the right.</summary>
@@ -70,7 +72,7 @@ public sealed partial class BrowsePage : Page
     private bool _randomBusy;
     private readonly Panel _filters;
     /// <summary>The filters that narrow the list, as chips beside « Trier par » (removed by their ✕), as on Windows.</summary>
-    private readonly StackPanel _active = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly WrapPanel _active = new() { ItemSpacing = 8, LineSpacing = 8, Margin = new Thickness(14, 0, 0, 0) };
     private readonly TextBlock _filtersCount = new() { FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
     private readonly Control _libraryField;
     private readonly TextBlock _gridTitle = Ui.SectionTitle("");
@@ -172,10 +174,12 @@ public sealed partial class BrowsePage : Page
         FillChoices(serverVersion: null);
         // Opened on a genre (a title page's): chosen before anything is asked, so the grid's first request already has it
         // (the genres come with the other choices, together with the grid, and keep it).
+        // Until they come, and when Jellyfin never sends them: « All », as the filters beside, not an empty box.
+        _genre.Items.Add(L("Tous", "All")); _genre.SelectedIndex = 0; _year.Items.Add(L("Toutes", "All")); _year.SelectedIndex = 0;
         if (genre is not null)
         {
             var opened = GenreGroups.Of(genre, shell.Session?.Genres ?? []); _genreNames[opened.Label] = opened.Value;
-            _genre.Items.Add(L("Tous", "All")); _genre.Items.Add(opened.Label); _genre.SelectedIndex = 1;
+            _genre.Items.Add(opened.Label); _genre.SelectedIndex = 1;
         }
         foreach (var (box, name) in new[] { (_library, L("Bibliothèque", "Library")), (_genre, L("Genre", "Genre")), (_year, L("Année", "Year")), (_state, L("Progression", "Progress")), (_sort, L("Trier par", "Sort by")),
             (_quality, L("Image", "Picture")), (_rating, L("Note", "Rating")), (_audio, L("Langue audio", "Audio language")), (_subtitles, L("Sous-titres", "Subtitles")) })
@@ -184,13 +188,10 @@ public sealed partial class BrowsePage : Page
             box.SelectionChanged += (_, _) => { if (!_filling) { ShowTools(); _ = ReloadAsync(); } };
         }
         _sort.SelectionChanged += (_, _) => { if (!_filling) KeepSort(); };
-        // Columns added left to right, so that Tab goes as the eye does: Filter, Sort by, the filters on, Random, Favorites,
-        // Refresh (a dock panel docked from the right reversed it, as on Windows: Dell, 2026-12-11).
-        var tools = new Grid { Margin = new Thickness(0, 0, 0, 18), ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto") };
-        _favorites.Margin = _random.Margin = new Thickness(0, 0, 12, 0);
-        var left = Ui.Row(0, _filtersToggle, new TextBlock { Text = L("Trier par", "Sort by"), Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 10, 0) }, _sort, _active);
-        Grid.SetColumn(_random, 1); Grid.SetColumn(_favorites, 2); Grid.SetColumn(refresh, 3);
-        tools.Children.Add(left); tools.Children.Add(_random); tools.Children.Add(_favorites); tools.Children.Add(refresh);
+        // Tab goes as the eye does: Filter, Sort by, the filters on, Random, Favorites, Refresh (Dell, 2026-12-11).
+        var tools = new CatalogBar([_filtersToggle, new TextBlock { Text = L("Trier par", "Sort by"), Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 10, 0) }, _sort],
+            _active, [_random, _favorites, refresh]);
+        tools.Margin = new Thickness(0, 0, 0, 18);
         Control Labelled(string label, ComboBox box)
         {
             box.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -281,7 +282,6 @@ public sealed partial class BrowsePage : Page
             line.HorizontalAlignment = HorizontalAlignment.Left; line.Margin = new Thickness(0, -12, 0, 22);
             page.Children.Add(line);
         }
-        page.Children.Add(_empty);
         _peopleSection.Children.Add(Ui.SectionTitle(L("Personnes", "People")));
         _peopleSection.Children.Add(_people);
         page.Children.Add(_peopleSection);
@@ -290,6 +290,8 @@ public sealed partial class BrowsePage : Page
         page.Children.Add(_studiosSection);
         if (kind != BrowseKind.Search) page.Children.Add(gridHeader);
         page.Children.Add(_grid);
+        // Under the grid's heading, as on Windows: over it, « All titles » stood alone below « Jellyfin didn't send this list ».
+        page.Children.Add(_empty);
         // Under the grid, as Windows' MoreError (Ui.MoreFailed, shared with Home's « Recently added »).
         _moreError = Ui.MoreFailed(RetryMore);
         page.Children.Add(_moreError);
@@ -299,7 +301,7 @@ public sealed partial class BrowsePage : Page
         _sagasSection.Children.Add(_sagas);
         page.Children.Add(_episodesSection); page.Children.Add(_sagasSection);
         // The top of the page, which stays still as the page comes from the rail: the rest are its rows (CrossingRows).
-        _top = page.Children.IndexOf(_empty);
+        _top = page.Children.IndexOf(_peopleSection);
         _scroll = new ScrollViewer { Content = page };
         _scroll.ScrollChanged += (_, _) => CheckMore();
         Content = _scroll;
@@ -899,15 +901,19 @@ public sealed partial class BrowsePage : Page
         _episodesSection.IsVisible = episodes.Count > 0; _sagasSection.IsVisible = sagas.Count > 0;
         if (Shell.Session is not { } session) return;
         // By what each card shows (Cards.Key), not its title alone: an episode watched from here, or a collection given
-        // another picture, kept the card of the first search.
-        if (!episodes.Select(Cards.Key).SequenceEqual(_foundEpisodes.Select(Cards.Key)))
+        // another picture, kept the card of the first search. As it was when drawn: a title marked from its card changes here.
+        var (keys, sagaKeys) = (string.Join('\n', episodes.Select(Cards.Key)), string.Join('\n', sagas.Select(Cards.Key)));
+        (_foundEpisodes, _foundSagas) = (episodes, sagas);
+        if (keys == _episodesDrawn) Cards.Give(_episodes, episodes);
+        else
         {
-            _foundEpisodes = episodes; _episodes.Children.Clear();
+            _episodesDrawn = keys; _episodes.Children.Clear();
             foreach (var episode in episodes) _episodes.Children.Add(Cards.Wide(episode, session.Images, OpenFound, menu: Shell.Menu));
         }
-        if (!sagas.Select(Cards.Key).SequenceEqual(_foundSagas.Select(Cards.Key)))
+        if (sagaKeys == _sagasDrawn) Cards.Give(_sagas, sagas);
+        else
         {
-            _foundSagas = sagas; _sagas.Children.Clear();
+            _sagasDrawn = sagaKeys; _sagas.Children.Clear();
             foreach (var saga in sagas) { var card = Cards.Poster(saga, session.Images, OpenFound, Shell.Menu); card.Width = 168; _sagas.Children.Add(card); }
         }
     }

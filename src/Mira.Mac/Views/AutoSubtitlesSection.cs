@@ -28,6 +28,8 @@ public sealed class AutoSubtitlesSection
     private bool _busy;
 
     public SettingFold Section { get; }
+    /// <summary>For the self-check: what came of the last change.</summary>
+    internal TextBlock Said => _status;
 
     public AutoSubtitlesSection(MainWindow shell)
     {
@@ -61,11 +63,21 @@ public sealed class AutoSubtitlesSection
         {
             _state = state with { Settings = await client.SetAutoSubtitlesAsync(changes) };
             Render();
-            _status.Text = said ?? "";
+            Say(said ?? "");
         }
         // Refused: the switch goes back to what Jellyfin keeps, with why.
-        catch (Exception ex) when (Errors.Expected(ex)) { Render(); _status.Text = Errors.Friendly(ex); }
+        catch (Exception ex) when (Errors.Expected(ex)) { Render(); Say(Errors.Friendly(ex)); }
         finally { _busy = false; }
+    }
+
+    /// <summary>
+    /// What came of a change, under the rows, brought into view, as on Windows: in a small window the switch went back with
+    /// its reason below the window's edge. Once laid out: the text just written has no place yet.
+    /// </summary>
+    private void Say(string said)
+    {
+        _status.Text = said;
+        if (said.Length > 0) Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (_status.IsEffectivelyVisible) _status.BringIntoView(); }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     private ToggleSwitch Switch(bool on, Func<bool, JsonObject> change) => SettingSwitch(on, now => _ = ChangeAsync(change(now)));
@@ -231,10 +243,10 @@ public sealed class AutoSubtitlesSection
             var (added, waiting) = await client.QueueAutoSubtitlesAsync();
             _state = state with { Waiting = waiting };
             Render();
-            _status.Text = added > 0
+            Say(added > 0
                 ? Lang.Count(added, "recherche ajoutée.", "recherches ajoutées.", "search added.", "searches added.")
-                : L("Rien à ajouter : tout est déjà en attente ou fait.", "Nothing to add: everything is already waiting or done.");
+                : L("Rien à ajouter : tout est déjà en attente ou fait.", "Nothing to add: everything is already waiting or done."));
         }
-        catch (Exception ex) when (Errors.Expected(ex)) { _status.Text = Errors.Friendly(ex); button.IsEnabled = true; }
+        catch (Exception ex) when (Errors.Expected(ex)) { Say(Errors.Friendly(ex)); button.IsEnabled = true; }
     }
 }

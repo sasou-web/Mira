@@ -302,7 +302,7 @@ public partial class MainWindow : Window
         await DisconnectServicesAsync();
         _demo = true; LoginOverlay.Visibility = Visibility.Collapsed; DemoBadge.Visibility = Visibility.Visible;
         AccountLine.Title = L("Mode démonstration", "Demo mode"); SyncLabel.Text = L("○  Données fictives · rien n’est envoyé", "○  Made-up data · nothing is sent");
-        AvatarLetter.Text = "M"; SetPhoto(null);
+        AvatarLetter.Text = PhotoLetter.Text = "M"; SetPhoto(null);
         LibrariesPanel.Children.Clear(); _librariesShown = null; AddLibraryButton(L("Films & séries", "Movies & shows"), null);
         _catalog.View = "home"; _catalog.ParentId = null; SearchBox.Text = "";
         PopulateFilters(new CatalogFilters { Genres = DemoLibrary.Items().SelectMany(x => x.Genres).Distinct().ToArray(), Years = DemoLibrary.Items().Select(x => x.ProductionYear ?? 0).Where(x => x > 0).Distinct().ToArray() });
@@ -957,10 +957,13 @@ public partial class MainWindow : Window
             // After the last progress reports, which still need the session; a few seconds at most, answered or not.
             var closed = false;
             if (connection is not null) using (var client = new JellyfinClient(connection, ServerHandler)) closed = await client.LogoutAsync();
+            // A friend's server, told: this PC leaves their network too, or the next friend's key would be ignored (Tailscale
+            // takes none while a state is logged in). By itself: an invite opened meanwhile waits for its end.
+            if (connection is not null && _friendWaiting is null && connection.DeviceId.StartsWith(FriendDevicePrefix, StringComparison.Ordinal)) _ = FamilyNode.LeaveAsync();
             PasswordBox.Clear(); _catalog.Items = []; _catalog.Resume = []; _catalog.NextUp = []; ForgetHero(pictures: true); _catalog.TotalCount = 0;
             var erased = erase && connection is not null ? await AccountData.EraseAsync(_profile.DirectoryPath, connection) : (bool?)null;
             // Its titles kept on this PC too, wherever they were put.
-            if (erased is not null && connection is not null) { var roots = OfflineRoots; erased &= await Task.Run(() => OfflineCopies.Erase(roots, connection)); _profile.ForgetAccount(connection); }
+            if (erased is not null && connection is not null) { var roots = OfflineRoots; erased &= await Task.Run(() => OfflineCopies.Erase(roots, connection)); _profile.ForgetAccount(connection); if (NewEpisodes.ForgetMark(_settings, NewEpisodes.Account(connection))) TrySaveSettings(); }
             RenderLibrary(); _ = RefreshTorLinkLibrariesAsync();
             _loginPicture = null; ComposeLoginBackdrop();
             LogoutButton.Visibility = BackToLibrary.Visibility = Visibility.Collapsed; SignInHeading();

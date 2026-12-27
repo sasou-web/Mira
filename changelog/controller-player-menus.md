@@ -1,0 +1,2 @@
+- **The player’s menus with a controller (Windows, Mac)**: in couch mode, the Menu button (☰) opens audio and subtitles, LB and RB go on to the episodes, the quality and the sleep timer, A chooses and B closes. A controller could not reach any of them before. Its arrows now also work in “Which episode?”.
+- **Arrow keys in the player’s menus (Mac)**: with audio and subtitles, the episodes or the ⋮ menu open, the arrows go from choice to choice. They did nothing.

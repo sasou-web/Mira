@@ -38,6 +38,7 @@ public static partial class SelfCheck
             await CardInFrontAsync(window, mock, check);
             await SettingsFinishAsync(window, output, check, capture);
             await GenreNamesAsync(window, mock, output, check, capture);
+            await KeptCardsAsync(window, mock, check);
             await SeasonSyncLeftAsync(window, mock, check);
             await ScreenGivenBackAsync(window, mock, check);
             await SettingsRefusedAsync(window, mock, output, check, capture);
@@ -49,6 +50,42 @@ public static partial class SelfCheck
 
     private static string Written(TextBlock text) => string.Concat(text.TextLayout.TextLines.SelectMany(x => x.TextRuns).Select(x => x.Text.ToString()));
     private static HttpResponseMessage Status(HttpStatusCode code) => new(code);
+
+    /// <summary>
+    /// A card a refresh keeps as it is knows its title as the page does now: marked watched on its page, then not, its menu
+    /// offered « Mark as unwatched » (seen on Windows, 2026-12-27). An episode found by a search and marked from its card is
+    /// drawn again.
+    /// </summary>
+    private static async Task KeptCardsAsync(MainWindow window, MockJellyfin mock, Action<bool, string, string> check)
+    {
+        Button? Card(string id) => window.Current!.GetLogicalDescendants().OfType<Button>().FirstOrDefault(x => Cards.FaceOf(x)?.Item.Id == id);
+        async Task KeptAsync(string where, string id)
+        {
+            await Until(() => Card(id) is not null, 10); await Task.Delay(300);
+            if (Card(id) is not { } card) { check(false, where, "aucune carte"); return; }
+            // As its page left the title the card was made with; Jellyfin says « not watched ».
+            Cards.FaceOf(card)!.Item.UserData.Played = true;
+            await window.RefreshPagesAsync(fromServer: true); await Task.Delay(700);
+            check(ReferenceEquals(Card(id), card) && !Cards.FaceOf(card)!.Item.UserData.Played, where, $"même carte {ReferenceEquals(Card(id), card)}, vu {Cards.FaceOf(card)?.Item.UserData.Played}");
+        }
+        window.Go("Movie"); await KeptAsync("films : le menu d’une affiche gardée dit ce qu’elle montre", "movie-3");
+        window.Go("home"); await KeptAsync("accueil : le menu d’une affiche gardée dit ce qu’elle montre", "movie-2");
+        var seen = false;
+        mock.Instead = (_, query) => query["includeItemTypes"] != "Episode" || query["searchTerm"] is null ? null : MockJellyfin.Answer(new
+        {
+            Items = new[] { new { Id = "series-1-e2", Name = "Épisode 2", Type = "Episode", SeriesId = "series-1", SeriesName = "Petite série", ParentIndexNumber = 1, IndexNumber = 2, UserData = new { PlaybackPositionTicks = 0L, Played = seen, IsFavorite = false } } },
+            TotalRecordCount = 1
+        });
+        window.Go("search"); await Until(() => window.Current is BrowsePage, 5);
+        var page = (BrowsePage)window.Current!; page.Search("Épisode");
+        await Until(() => page.FoundEpisodes.Count > 0 && Card(page.FoundEpisodes[0].Id) is not null, 10); await Task.Delay(300);
+        var (found, before) = (page.FoundEpisodes.FirstOrDefault(), page.FoundEpisodes.Count > 0 ? Card(page.FoundEpisodes[0].Id) : null);
+        seen = true;
+        if (before is not null) await window.SetPlayedAsync(Cards.FaceOf(before)!.Item, true);
+        await Until(() => found is null || !ReferenceEquals(Card(found.Id), before), 5);
+        check(found is not null && Card(found.Id) is { } after && !ReferenceEquals(after, before), "recherche : un épisode marqué vu depuis sa carte est redessiné", $"{page.FoundEpisodes.Count} épisodes, même carte {found is not null && ReferenceEquals(Card(found.Id), before)}");
+        mock.Instead = null; page.Search(""); await Task.Delay(300); window.Go("home"); await window.RefreshPagesAsync(fromServer: true); await Task.Delay(300);
+    }
 
     /// <summary>A text cut at its last line says so; one that fits is left whole.</summary>
     private static void TextsEnd(MainWindow window, Action<bool, string, string> check)
@@ -132,6 +169,10 @@ public static partial class SelfCheck
         capture(window, output, "29-finish-genre-silent");
         check(page.Items.Count == 0 && page.GetVisualDescendants().OfType<Button>().Any(x => x.IsEffectivelyVisible && (x.Content as string == Lang.L("Réessayer", "Try again") || AutomationProperties.GetName(x) == Lang.L("Réessayer", "Try again"))),
             what + "un genre jamais lu, la page le dit au lieu de garder les films d’avant", $"{page.Items.Count} titres : {Texts()}");
+        // « All titles », then what is wrong with the list, as on Windows: the heading stood alone under it.
+        var heading = page.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(x => x.IsEffectivelyVisible && x.Text == Lang.L("Tous les titres", "All titles"));
+        var under = heading?.TranslatePoint(new Point(0, heading.Bounds.Height), page.Empty)?.Y ?? double.NaN;
+        check(page.Empty.IsEffectivelyVisible && under <= 0, what + "le message sous le titre de la grille", $"le bas du titre à {under:0} px du haut du message");
         mock.Instead = null; genre.SelectedIndex = 0;
         check(await Until(() => page.Items.Count > 2, 8), what + "la liste revient avec lui", $"{page.Items.Count} titres");
 
@@ -395,7 +436,7 @@ public static partial class SelfCheck
             if (page.GetVisualDescendants().OfType<Panel>().FirstOrDefault(x => AutomationProperties.GetName(x) == name) is not { } line) continue;
             lines++;
             var said = line.GetVisualDescendants().OfType<TextBlock>().First(x => x.Text == text);
-            var end = said.TranslatePoint(new Point(said.TextLayout.WidthIncludingTrailingWhitespace, said.TextLayout.Height), line)!.Value;
+            var end = said.TranslatePoint(new Point(said.TextLayout.Width, said.TextLayout.Height), line)!.Value;
             if (end.X > line.Bounds.Width + 1 || end.Y > line.Bounds.Height + 1) over.Add($"« {text} » {end.X:0} × {end.Y:0} dans {line.Bounds.Width:0} × {line.Bounds.Height:0}");
         }
         check(lines > 20 && over.Count == 0, "raccourcis dans une petite fenêtre : chaque texte dans sa colonne", $"{lines} lignes ; {string.Join(" / ", over.Take(4))}");
@@ -479,7 +520,9 @@ public static partial class SelfCheck
             "Mira/subtitles/settings" => Status(HttpStatusCode.InternalServerError),
             _ => null,
         };
+        var size = (window.Width, window.Height); window.Width = 960; window.Height = 600;
         window.Go("settings"); await Until(() => window.Current is SettingsPage, 5); var page = (SettingsPage)window.Current!; page.Show("care"); await Task.Delay(1200);
+        page.Subtitles.Section.IsExpanded = true; await Task.Delay(300);
         string Texts() => string.Join(" | ", page.GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible && x.Text is { Length: > 0 }).Select(x => x.Text));
 
         var searches = page.GetLogicalDescendants().OfType<ToggleSwitch>().FirstOrDefault(x => AutomationProperties.GetName(x)?.Contains(Lang.L("Chercher tout seul", "Search automatically")) == true);
@@ -487,6 +530,11 @@ public static partial class SelfCheck
         await Task.Delay(700);
         var now = page.GetLogicalDescendants().OfType<ToggleSwitch>().FirstOrDefault(x => AutomationProperties.GetName(x)?.Contains(Lang.L("Chercher tout seul", "Search automatically")) == true);
         check(searches is not null && now?.IsChecked == false, "sous-titres automatiques : refusé par Jellyfin, l’interrupteur revient", $"trouvé {searches is not null}, allumé {now?.IsChecked}");
+        // In a small window, its reason was under the window's edge: the switch went back without a word.
+        var reason = page.Subtitles.Said; var shown = reason.TranslatePoint(new Point(0, reason.Bounds.Height), page.PageScroll)?.Y ?? -1;
+        capture(window, output, "29-finish-subtitles-refused");
+        check(reason is { IsEffectivelyVisible: true, Text.Length: > 0 } && shown > 0 && shown <= page.PageScroll.Bounds.Height, "sous-titres automatiques : refusé dans une petite fenêtre, la raison se voit", $"« {reason.Text} » à {shown:0} sur {page.PageScroll.Bounds.Height:0}");
+        (window.Width, window.Height) = size; await Task.Delay(300);
 
         page.Show("security"); var read = await Until(() => window.Security is not null, 10); await Task.Delay(400);
         gone.Add("Users"); await window.ReadSecurityAsync(again: true); await Task.Delay(400);

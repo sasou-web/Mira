@@ -26,11 +26,40 @@ public static partial class SelfCheck
         await TileKeyboardAsync(window, mock, check);
         await SettingsKeptAsync(window, mock, check);
         await FileFiltersAsync(window, check);
+        await NarrowHeadsAsync(window, output, check, capture);
+        await MarksHeldAsync(window, check);
         // « On this Mac »: a series' episodes under the same poster, each with its number and its name.
         var copy = Cards.Poster(new MediaItem { Id = "copy", Type = "Episode", SeriesName = "Dark", Name = "Part three", ParentIndexNumber = 2, IndexNumber = 3 }, null, _ => { });
         var said = AutomationProperties.GetName(copy) ?? "";
         check(said.Contains("Part three") && copy.GetLogicalDescendants().OfType<TextBlock>().Any(x => x.Text?.EndsWith("3 · Part three") == true), "cartes : un épisode montre son numéro et son nom", said);
         await LoginReachedAsync(window, mock, output, check, capture);
+    }
+
+    /// <summary>
+    /// In French, « ? », « : » or « » » never start a line alone, nor does « « » end one: every line of Settings in the
+    /// smallest window, and any text of <see cref="Lang.L"/>. Nothing to see in English.
+    /// </summary>
+    private static async Task MarksHeldAsync(MainWindow window, Action<bool, string, string> check)
+    {
+        var size = (window.Width, window.Height); var alone = new List<string>(); var read = 0;
+        window.Width = 960; window.Height = 600; window.OpenSheet(); await Until(() => window.Current is SettingsPage, 5);
+        if (window.Current is SettingsPage page)
+            foreach (var tab in SettingsList.Pages.Select(x => x.Tag))
+            {
+                page.Show(tab); await Task.Delay(300);
+                foreach (var text in page.GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible && x.TextLayout.TextLines.Count > 1))
+                {
+                    var whole = text.Inlines is { Count: > 0 } runs ? runs.Text ?? "" : text.Text ?? ""; read++;
+                    foreach (var line in text.TextLayout.TextLines)
+                    {
+                        var said = whole.Substring(Math.Min(whole.Length, line.FirstTextSourceIndex), Math.Clamp(whole.Length - line.FirstTextSourceIndex, 0, line.Length)).Trim(' ');
+                        if (said.Length > 0 && (said[0] is '?' or '!' or ':' or ';' or '»' or '%' || said[^1] == '«')) alone.Add($"{tab} : « {said[..Math.Min(40, said.Length)]} »");
+                    }
+                }
+            }
+        window.Back(); await Until(() => window.Current is not SettingsPage, 5); (window.Width, window.Height) = size; await Task.Delay(300);
+        var held = Lang.L("« Oui ? »", "");
+        check(read > 0 && alone.Count == 0 && !held.Contains(' '), "textes : en français, une ponctuation ne passe jamais seule à la ligne", $"{read} textes lus ; {string.Join(" ; ", alone)} ; « {held} »");
     }
 
     /// <summary>Jellyfin before 12 (the stand-in is a 10.10) does not see the files of a series' episodes: « Picture » and « Subtitles » filter the films' page alone.</summary>
@@ -46,6 +75,88 @@ public static partial class SelfCheck
         check(films == string.Join(", ", Lang.L("Image", "Picture"), Lang.L("Note", "Rating"), Lang.L("Sous-titres", "Subtitles")) && series == Lang.L("Note", "Rating"),
             "filtres : avant Jellyfin 12, l’image et les sous-titres se filtrent sur les films, pas sur les séries", $"Films : {films} ; Séries : {series}");
         window.Go("home"); await Until(() => window.Current is HomePage, 5);
+    }
+
+    /// <summary>
+    /// The head of a page in the smallest window: the filters chosen on Films, each whole with the ✕ that removes it, beside
+    /// or under its buttons, and what Discover is picked from, never cut short (tour of the pages, 2026-12-27).
+    /// </summary>
+    private static async Task NarrowHeadsAsync(MainWindow window, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        var size = (window.Width, window.Height);
+        window.Go("Movie"); await Until(() => window.Current is BrowsePage { Items.Count: > 0 }, 10); await Task.Delay(600);
+        var page = (BrowsePage)window.Current!;
+        ComboBox Box(string name) => page.GetLogicalDescendants().OfType<ComboBox>().First(x => AutomationProperties.GetName(x) == name);
+        List<Button> Named(params string[] names) => [.. page.GetVisualDescendants().OfType<Button>().Where(x => x.IsEffectivelyVisible && names.Contains(AutomationProperties.GetName(x)))];
+        List<Button> Chips() => [.. page.GetVisualDescendants().OfType<Button>().Where(x => x.IsEffectivelyVisible && AutomationProperties.GetName(x) is { } name
+            && (name.StartsWith("Retirer le filtre ", StringComparison.Ordinal) || name.StartsWith("Remove the ", StringComparison.Ordinal)))];
+        List<Button> Beside() => Named(RandomTitle.Label, Lang.L("Favoris", "Favorites"), Lang.L("Actualiser la bibliothèque", "Refresh the library"));
+        Rect Place(Control control) => new(control.TranslatePoint(default, window) ?? default, control.Bounds.Size);
+        bool Words() => Beside().All(x => x.GetVisualDescendants().OfType<TextBlock>().Any(y => y.IsEffectivelyVisible));
+        // The end of a chip is where its ✕ is, or its last letter: both must be what the pointer finds there.
+        string Wrong() => string.Join(" ; ", Chips().Select(chip => (Chip: chip, At: Place(chip)))
+            .Where(x => Beside().Any(y => Place(y).Intersects(x.At)) || x.At.Right > window.Bounds.Width || new[] { x.At.X + 10, x.At.Right - 10 }.Any(at => (window.InputHitTest(new Point(at, x.At.Center.Y)) as Visual)?.FindAncestorOfType<Button>(includeSelf: true) != x.Chip))
+            .Select(x => $"{AutomationProperties.GetName(x.Chip)} {x.At}"));
+        try
+        {
+            window.Width = 1440; window.Height = 900; await Task.Delay(400);
+            Box(Lang.L("Progression", "Progress")).SelectedIndex = 1; await Task.Delay(500);
+            check(Chips().Count == 1 && Wrong().Length == 0 && Beside().Count == 3 && Words(), "films : dans une grande fenêtre, un filtre choisi à côté des boutons, avec leurs mots", $"{Chips().Count} filtre(s), {Beside().Count} boutons, mots {Words()} {Wrong()}");
+            window.Width = 960; window.Height = 600; await Task.Delay(500);
+            // Settled for good: a bar that asks to be laid out again each time it is would never be.
+            var settled = Chips().FirstOrDefault()?.FindAncestorOfType<CatalogBar>()?.IsMeasureValid == true;
+            check(Chips().Count == 1 && Wrong().Length == 0 && settled, "films : dans une petite fenêtre, un filtre choisi reste entier", $"{Wrong()} posée {settled}");
+            Box(Lang.L("Note", "Rating")).SelectedIndex = 1; Box(Lang.L("Sous-titres", "Subtitles")).SelectedIndex = 1; await Task.Delay(700);
+            capture(window, output, "31-pages-narrow-filters");
+            check(Chips().Count == 3 && Wrong().Length == 0 && Beside().Count == 3, "films : dans une petite fenêtre, trois filtres choisis restent entiers", $"{Chips().Count} filtre(s), {Beside().Count} boutons ; {Wrong()}");
+            foreach (var name in new[] { Lang.L("Progression", "Progress"), Lang.L("Note", "Rating"), Lang.L("Sous-titres", "Subtitles") }) Box(name).SelectedIndex = 0;
+            window.Go("discover"); await Until(() => window.Current is DiscoverPage { BlocksShown.Count: > 0 }, 15); await Task.Delay(500);
+            var week = Mira.Core.Discover.Magazine.WeekOf(DateOnly.FromDateTime(DateTime.Now)); var cut = new List<string>();
+            foreach (var width in new[] { 1180, 960 })
+            {
+                window.Width = width; await Task.Delay(400); capture(window, output, $"31-pages-discover-{width}");
+                var line = window.Current!.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(x => x.IsEffectivelyVisible && x.Text?.StartsWith(week, StringComparison.Ordinal) == true);
+                if (line is null || line.TextLayout.TextLines.Any(x => x.HasCollapsed)) cut.Add($"{width} : {line?.Text ?? "absente"}");
+            }
+            check(cut.Count == 0, "découvrir : la phrase sous le titre entière dans une petite fenêtre", string.Join(" ; ", cut));
+            // What is said of the week's number one, whole in the smallest window; the pick's four buttons side by side in a wide one.
+            var side = window.Current!.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(x => x.IsEffectivelyVisible && x.Text == Mira.Core.Discover.Magazine.TrendingSide);
+            check(side is not null && !side.TextLayout.TextLines.Any(x => x.HasCollapsed), "découvrir : ce qui est dit sous un titre se lit en entier dans une petite fenêtre", side is null ? "absent" : $"{side.Bounds.Width:0} px, {side.TextLayout.TextLines.Count} ligne(s)");
+            window.Width = 1440; window.Height = 900; await Task.Delay(500); capture(window, output, "31-pages-discover-1440");
+            var more = window.Current!.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => x.IsEffectivelyVisible && x.GetVisualDescendants().OfType<TextBlock>().Any(y => y.Text == Lang.L("Plus d’infos", "More info")));
+            // All four, « Watch now » too, which a server that does not hand over what comes hides.
+            var beside = more?.FindAncestorOfType<WrapPanel>()?.Children.ToList() ?? []; var hidden = beside.Where(x => !x.IsVisible).ToList();
+            foreach (var button in hidden) button.IsVisible = true;
+            await Task.Delay(300);
+            var tops = beside.Select(x => Math.Round(x.Bounds.Y)).ToList(); foreach (var button in hidden) button.IsVisible = false;
+            check(tops is { Count: 4 } && tops.Distinct().Count() == 1, "découvrir : les boutons de la une côte à côte dans une grande fenêtre", $"{tops.Count} boutons, à {string.Join(", ", tops)}");
+        }
+        finally { (window.Width, window.Height) = size; await Task.Delay(300); }
+        await LongNameAsync(window, output, check, capture);
+        window.Go("home"); await Until(() => window.Current is HomePage, 5);
+    }
+
+    /// <summary>
+    /// A film without a logo whose name is long (48 letters): on two lines at most, whole, in every window, and what is over it
+    /// on the page. At its full size it took three and four lines (the Dell's second trial on Windows, 2026-12-27).
+    /// </summary>
+    private static async Task LongNameAsync(MainWindow window, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        var size = (window.Width, window.Height); var wrong = new List<string>(); var seen = new List<string>();
+        try
+        {
+            window.Open(await window.Session!.Client.ItemAsync("long-film")); await Until(() => window.Current is DetailPage { TitleShownForCheck.Opacity: 1 }, 10);
+            foreach (var (width, height) in new[] { (1440, 900), (1280, 800), (1024, 768), (960, 600) })
+            {
+                window.Width = width; window.Height = height; await Task.Delay(700); capture(window, output, $"31-pages-long-name-{width}");
+                var page = (DetailPage)window.Current!; var name = page.TitleShownForCheck; var lines = name.TextLayout.TextLines;
+                var over = page.TitleKickerForCheck?.TranslatePoint(default, page)?.Y ?? 0;
+                seen.Add($"{width} : {name.FontSize:0} px, {lines.Count} ligne(s), au-dessus à {over:0}");
+                if (lines.Count > 2 || lines.Any(x => x.HasCollapsed) || lines.Sum(x => x.Length) < name.Text!.Length || over < 0) wrong.Add(seen[^1]);
+            }
+            check(wrong.Count == 0, "fiche : le long nom d’un film sans logo tient sur deux lignes, entier, dans chaque fenêtre", string.Join(" ; ", seen));
+        }
+        finally { (window.Width, window.Height) = size; await Task.Delay(300); }
     }
 
     /// <summary>A saga's card in Films, then its titles: deleted, renamed, one taken out and put back.</summary>

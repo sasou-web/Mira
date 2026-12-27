@@ -124,6 +124,12 @@ internal static class CouchTests
             Assert(Couch.For(Pad.X, true) == Couch.Action.Subtitles && Couch.For(Pad.X, false) is null && Couch.For(Pad.Menu, false) is null, "X and ☰");
             Assert(Couch.For(Pad.LeftShoulder, false) == Couch.Action.PreviousPage && Couch.For(Pad.RightShoulder, true) == Couch.Action.JumpForward, "Shoulders");
             Assert(Couch.For(Pad.Left, true) == Couch.Action.Left && Couch.For(Pad.None, false) is null, "Directions");
+            // ☰ opens the player's menus; in one, A chooses, the shoulders go from menu to menu, the film is left alone.
+            Assert(Couch.For(Pad.Menu, true, menu: false) == Couch.Action.Menus && Couch.For(Pad.Menu, true, menu: true) == Couch.Action.Menus && Couch.For(Pad.Menu, true) == Couch.Action.PlayPause, "☰ in the player");
+            Assert(Couch.For(Pad.A, true, menu: true) == Couch.Action.Select && Couch.For(Pad.B, true, menu: true) == Couch.Action.Back && Couch.For(Pad.Up, true, menu: true) == Couch.Action.Up, "A menu open: A, B and the cross");
+            Assert(Couch.For(Pad.LeftShoulder, true, menu: true) == Couch.Action.PreviousPage && Couch.For(Pad.RightShoulder, true, menu: true) == Couch.Action.NextPage, "A menu open: the shoulders");
+            Assert(Couch.For(Pad.X, true, menu: true) is null && Couch.For(Pad.Y, true, menu: true) is null && Couch.For(Pad.A, true, menu: false) == Couch.Action.PlayPause, "A menu open: neither the subtitles nor the opening");
+            Assert(Couch.For(Pad.Menu, false, menu: false) is null, "☰ in the library: nothing");
             // Windows' XInput: A and the cross's left, the stick past its dead zone; within it, still.
             Assert(Couch.FromXInput(0x1004, 0, 0) == new PadState(Pad.A | Pad.Left), "XInput buttons");
             Assert(Couch.FromXInput(0x0030, 32767, -32768) is { Buttons: Pad.Menu | Pad.View, StickX: 1, StickY: -1 } && Couch.FromXInput(0, 7000, -7000) is { StickX: 0, StickY: 0 }, "XInput stick");

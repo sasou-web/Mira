@@ -776,6 +776,10 @@ internal static class LibraryTests
             Assert(PlayerTime.Position(13 * 60 + 42, 40 * 60 + 12, false) == "13:42" && PlayerTime.Position(13 * 60 + 42, 40 * 60 + 12, true) == "\u221226:30"
                 && PlayerTime.Position(10, 0, true) == "0:10", "Time: " + PlayerTime.Position(13 * 60 + 42, 40 * 60 + 12, true));
             var evening = new DateTime(2026, 11, 14, 22, 14, 48);
+            // The nights the clocks change in Paris: 1:30 and an hour and a half later is 4:00 in March, 2:00 in October.
+            var paris = TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris"); var length = TimeSpan.FromMinutes(90);
+            Assert(PlayerTime.Later(new DateTime(2026, 3, 29, 1, 30, 0), length, paris).TimeOfDay == TimeSpan.FromHours(4) && PlayerTime.Later(new DateTime(2026, 10, 25, 1, 30, 0), length, paris).TimeOfDay == TimeSpan.FromHours(2)
+                && PlayerTime.Later(new DateTime(2026, 12, 31, 23, 30, 0), length, paris) == new DateTime(2027, 1, 1, 1, 0, 0) && PlayerTime.Later(new DateTime(2026, 12, 26, 1, 30, 0), length).TimeOfDay == TimeSpan.FromHours(3), "The night the clocks change");
             Assert(PlayerTime.EndsAt(13 * 60 + 42, 40 * 60 + 12, 1, evening) == "Fin à 22 h 41" && PlayerTime.EndsAt(0, 3600, 2, evening) == "Fin à 22 h 44"
                 && PlayerTime.EndsAt(0, 0, 1, evening) is null && PlayerTime.EndsAt(0, double.NaN, 1, evening) is null, "Ends: " + PlayerTime.EndsAt(13 * 60 + 42, 40 * 60 + 12, 1, evening));
             Assert(PlayerTime.Line("Partie A", "Fin à 22 h 41") == "Partie A · Fin à 22 h 41" && PlayerTime.Line(null, "Fin à 22 h 41") == "Fin à 22 h 41" && PlayerTime.Line("", null) == "", "Line");
@@ -1904,6 +1908,39 @@ internal static class LibraryTests
             Assert(NewEpisodes.Floor(DateTimeOffset.MinValue) == DateTimeOffset.MinValue && NewEpisodes.Known(before, DateTimeOffset.MinValue).Count == 3, "MinValue");
             return Task.CompletedTask;
         });
+        await Test("Nouveaux épisodes : chaque compte garde sa marque, un profil retrouvé entend parler de ce qui est arrivé entre-temps", () =>
+        {
+            var monday = DateTimeOffset.Parse("2026-12-21T20:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+            var series = new Dictionary<string, MediaItem> { ["suivie"] = new() { Id = "suivie", Type = "Series", Name = "Courte Fin", UserData = new() { IsFavorite = true } } };
+            var episodes = new List<MediaItem>();
+            void Arrives(int number, DateTimeOffset date) => episodes.Insert(0, new() { Id = "e" + number, Type = "Episode", SeriesId = "suivie", SeriesName = "Courte Fin", Name = "Suite", ParentIndexNumber = 1, IndexNumber = number, DateCreated = date });
+            var settings = new PlayerSettings(); const string server = "http://192.168.1.42:8096/";
+            string alex = NewEpisodes.Account(new(server, "alex", "Alex", "secret", "device")), sam = NewEpisodes.Account(new(server, "sam", "Sam", "secret", "device"));
+            string Look(string account)
+            {
+                var (notices, more, moved) = NewEpisodes.Look(settings, account, episodes, series, whole: true);
+                // As Mira opened again: the settings read back from their file.
+                if (moved) settings = JsonSerializer.Deserialize<PlayerSettings>(JsonSerializer.Serialize(settings, Json.Options), Json.Options)!;
+                return string.Join(" | ", notices.Select(x => x.Text).Append(more).OfType<string>());
+            }
+            Arrives(1, monday);
+            Assert(Look(alex) == "" && NewEpisodes.MarkOf(settings, alex)?.Until == monday && NewEpisodes.MarkOf(settings, sam) is null, "A first look only sets the mark");
+            // Sam's profile, first opened: a mark of its own. An episode arrives while it is open.
+            Assert(Look(sam) == "", "Sam's first look"); Arrives(2, monday.AddDays(1));
+            Assert(Look(sam) == "Nouvel épisode : S1 É2 · Suite", "Told to Sam");
+            Assert(Look(alex) == "Nouvel épisode : S1 É2 · Suite", "Back on Alex's profile: told as well");
+            Assert(Look(alex) == "" && Look(sam) == "", "Never twice");
+            // Settings of Mira before 1.0: one mark, for the account it names; the others start as they did.
+            var known = NewEpisodes.Known(episodes, monday.AddDays(1));
+            settings = new() { EpisodesSeenFor = alex, EpisodesSeenUntil = monday.AddDays(1), EpisodesKnown = known }; Arrives(3, monday.AddDays(2));
+            Assert(Look(sam) == "" && NewEpisodes.MarkOf(settings, alex) is { Known.Count: 2 }, "Sam's first look leaves the old mark");
+            Assert(Look(alex) == "Nouvel épisode : S1 É3 · Suite" && settings is { EpisodesSeenFor: "", EpisodesSeenUntil: null, EpisodesKnown: null, EpisodeMarks.Count: 2 }, "The old mark taken over");
+            // Sam's data erased from this computer; the notices switched on again.
+            Assert(NewEpisodes.ForgetMark(settings, sam) && !NewEpisodes.ForgetMark(settings, sam) && NewEpisodes.MarkOf(settings, alex) is not null, "Sam's alone");
+            NewEpisodes.ForgetMarks(settings); Arrives(4, monday.AddDays(3));
+            Assert(Look(alex) == "", "What came while they were off is not news");
+            return Task.CompletedTask;
+        });
         await Test("Épisodes manquants et prochaines sorties : comme Mira web (tests/fixtures/calendar.json)", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
@@ -1973,6 +2010,14 @@ internal static class LibraryTests
                 };
                 Assert(text == row[2].GetString(), $"{text} ≠ {row[2].GetString()}");
             }
+            // A season out at once: « du 27 mai 2022 » alone read as cut short.
+            MediaItem Out(int n, int year, int month, int day) => new() { Type = "Episode", ParentIndexNumber = 4, IndexNumber = n, LocationType = "Virtual", PremiereDate = new DateTimeOffset(year, month, day, 0, 0, 0, TimeSpan.Zero) };
+            MediaItem[] atOnce = [.. Enumerable.Range(1, 8).Select(n => Out(n, 2022, 5, 27))], coming = [Out(2, 2037, 1, 15), Out(3, 2037, 1, 15)];
+            Assert(EpisodeShelf.SeasonText(atOnce, today).StartsWith("8 épisodes, sortis le 27 mai 2022. ", StringComparison.Ordinal) && EpisodeShelf.MissingText(atOnce, today).EndsWith(" · sortis le 27 mai 2022", StringComparison.Ordinal)
+                && EpisodeShelf.LaterText(coming, today) == "É2–3 · à venir · le 15 janv. 2037", EpisodeShelf.SeasonText(atOnce, today) + " / " + EpisodeShelf.LaterText(coming, today));
+            var spoken = Lang.Code; Lang.Use(Lang.English);
+            try { Assert(EpisodeShelf.Aired(atOnce, today) == "aired May 27, 2022" && EpisodeShelf.When(coming, today) == "Jan 15, 2037", EpisodeShelf.Aired(atOnce, today)); }
+            finally { Lang.Use(spoken); }
             // An episode missing between two slices of a long season (E101 between « 1–100 » and « 102–201 ») shows at the
             // end of the first, once.
             MediaItem Held(int n) => new() { Id = $"h{n}", Type = "Episode", ParentIndexNumber = 1, IndexNumber = n };

@@ -32,6 +32,10 @@ on:
         description: "A UI test to film on the simulator (testOpeningFilm): the film is committed to this branch, to fetch, then drop; never on main"
         required: false
         type: string
+      only:
+        description: "One UI test to play alone while it is written (MiraUITests/BreaksTests/testArrivingPaused): the recette's job with it, no other"
+        required: false
+        type: string
       quick:
         description: "Quick fix release (tools/release.ps1 -Quick): no simulator, tests or captures, which main and pull requests already ran; the French check and the .ipa stay"
         required: false
@@ -50,11 +54,13 @@ env:
   HOMEBREW_NO_ANALYTICS: "1"
 jobs:
   build:
+    if: ${{ !inputs.only }}
     # Apple Silicon, Xcode 26 (iOS 26 SDK, Swift 6.2 or later).
     runs-on: macos-26
     # Every step ended in 59 min on 2026-12-20 (the simulator took 9 of them to boot) and the job was cancelled while
-    # completing: room for a slow runner.
-    timeout-minutes: 75
+    # completing; at 75, on 2026-12-27, a Mac a third slower than the others passed every test and was cancelled while
+    # packaging: room for a slow runner.
+    timeout-minutes: 100
     steps:
       # A release's draft and commit, checked before anything uses them; they reach scripts through env only.
       - name: Release inputs
@@ -199,7 +205,7 @@ jobs:
           status=0
           TEST_RUNNER_MIRA_TS_CONTROL=http://127.0.0.1:18090 \
           xcodebuild test -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -destination "id=$UDID" -resultBundlePath .artifacts/tests.xcresult \
-            -retry-tests-on-failure -test-iterations 2 -skip-testing:MiraUITests/RecetteTests \
+            -retry-tests-on-failure -test-iterations 2 -skip-testing:MiraUITests/RecetteTests -skip-testing:MiraUITests/BreaksTests \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$VERSION" > .artifacts/tests.log 2>&1 || status=$?
           grep -E "error:|Test Case .* (passed|failed|skipped)|✔|✘|Executed|\*\* TEST|MIRA-OPENING" .artifacts/tests.log | tail -120 || true
           [ $status -eq 0 ] || tail -60 .artifacts/tests.log
@@ -386,10 +392,12 @@ jobs:
   recette:
     # The iPhone steps of the short recette that the simulator plays instead of a person (MiraUITests/RecetteTests,
     # tools/recette): beside the build's tests, on a simulator of its own, so that neither waits for the other. Its
-    # report says, step by step, what passed and what is left for a real iPhone (tools/recette/steps.json).
+    # report says, step by step, what passed and what is left for a real iPhone (tools/recette/steps.json). BreaksTests
+    # (breaks, groups, a party left) with it, which the build has no time left for.
     if: ${{ !inputs.quick && inputs.release == '' && !github.event.pull_request.draft }}
     runs-on: macos-26
-    timeout-minutes: 60
+    # 39 min on an ordinary Mac: the same room as above.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -426,30 +434,35 @@ jobs:
         with:
           path: tools/ios/media/film.mp4
           key: sintel-trailer-720p-v1
-      # Sintel's trailer (52 s), as the build's job: a film long enough to skip in, leave and come back to.
+      # Sintel's trailer (52 s), as the build's job: a film long enough to skip in, leave and come back to. Cut too as Mira's
+      # extension hands a film still downloading (tools/ios/live.sh), which BreaksTests plays: without it, none opens.
       - name: Film for the player
         run: |
-          film=tools/ios/media/film.mp4
-          [ -s "$film" ] && exit 0
-          curl -fsSL --retry 3 --max-time 180 -o "$film" https://download.blender.org/durian/trailer/sintel_trailer-720p.mp4 && exit 0
-          rm -f "$film"
           echo 'imageio-ffmpeg==0.6.0 --hash=sha256:b1ae3173414b5fc5f538a726c4e48ea97edc0d2cdc11f103afee655c463fa742' > "$RUNNER_TEMP/ffmpeg.txt"
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check --quiet --no-deps --only-binary ':all:' --require-hashes \
             --target "$RUNNER_TEMP/ffmpeg" -r "$RUNNER_TEMP/ffmpeg.txt"
           ffmpeg=$(ls "$RUNNER_TEMP"/ffmpeg/imageio_ffmpeg/binaries/ffmpeg-macos-*); chmod +x "$ffmpeg"
-          "$ffmpeg" -loglevel error -f lavfi -i testsrc2=size=1280x544:rate=24 -f lavfi -i sine=frequency=440:sample_rate=48000 \
-            -t 52 -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart "$film"
+          film=tools/ios/media/film.mp4
+          if [ ! -s "$film" ] && ! curl -fsSL --retry 3 --max-time 180 -o "$film" https://download.blender.org/durian/trailer/sintel_trailer-720p.mp4; then
+            rm -f "$film"
+            "$ffmpeg" -loglevel error -f lavfi -i testsrc2=size=1280x544:rate=24 -f lavfi -i sine=frequency=440:sample_rate=48000 \
+              -t 52 -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart "$film"
+          fi
+          FFMPEG="$ffmpeg" sh tools/ios/live.sh "$film" tools/ios/media/live.mp4
       - name: The recette on the simulator
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
+          ONLY: ${{ inputs.only }}
         run: |
           mkdir -p .artifacts
           node tools/ios/mock-jellyfin.mjs > .artifacts/mock-jellyfin.log 2>&1 &
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:18097/System/Info/Public > /dev/null && break; sleep 0.5; done
           status=0
+          set -- -only-testing:MiraUITests/RecetteTests -only-testing:MiraUITests/BreaksTests
+          [ -z "$ONLY" ] || set -- "-only-testing:$ONLY"
           xcodebuild test -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -destination "id=$UDID" -resultBundlePath .artifacts/recette.xcresult \
-            -retry-tests-on-failure -test-iterations 2 -only-testing:MiraUITests/RecetteTests > .artifacts/recette.log 2>&1 || status=$?
+            -retry-tests-on-failure -test-iterations 2 "$@" > .artifacts/recette.log 2>&1 || status=$?
           grep -E "error:|Test Case .* (passed|failed|skipped)|\*\* TEST|MIRA-RECETTE" .artifacts/recette.log | tail -120 || true
           # The steps of the tests that failed, each with its time: the end of the log is only the last test's.
           [ $status -eq 0 ] || { awk '/^Test Case .* started/ { n = 0 } { step[n++] = $0 } /^Test Case .* failed/ { for (i = (n > 250 ? n - 250 : 0); i < n; i++) print step[i]; n = 0 }' .artifacts/recette.log
@@ -467,7 +480,7 @@ jobs:
           for test in json.load(open(os.path.join(root, "manifest.json"))):
               for attachment in test.get("attachments", []):
                   name = attachment.get("suggestedHumanReadableName", "").split("_")[0]
-                  if re.fullmatch(r"I[0-9]{1,2}-[a-z0-9-]+", name) and attachment["exportedFileName"].endswith(".png"):
+                  if re.fullmatch(r"[IB][0-9]{1,2}-[a-z0-9-]+", name) and attachment["exportedFileName"].endswith(".png"):
                       shutil.copy(os.path.join(root, attachment["exportedFileName"]), os.path.join(".artifacts/screens", name + ".png"))
           EOF
           ls .artifacts/screens
@@ -491,7 +504,7 @@ jobs:
   recette-report:
     # The recette's report, step by step (tools/recette/report.mjs): the build's UI tests and the recette's, read from
     # their logs. In the run's summary.
-    if: ${{ always() && !inputs.quick && inputs.release == '' && !github.event.pull_request.draft }}
+    if: ${{ always() && !inputs.quick && !inputs.only && inputs.release == '' && !github.event.pull_request.draft }}
     needs: [build, recette]
     runs-on: ubuntu-latest
     timeout-minutes: 10

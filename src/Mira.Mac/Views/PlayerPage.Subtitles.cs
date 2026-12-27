@@ -129,11 +129,15 @@ public sealed partial class PlayerPage
     private async Task<bool> PlayKeptSubtitleAsync(JellyfinClient client, string itemId, string sourceId, MediaStream subtitle, int generation)
     {
         if (_mpv is not { } mpv) return false;
+        await ReadTracksAgainAsync(client, itemId, sourceId, generation);
+        if (generation != _generation || _mpv is null) return false;
         mpv.SetAuthorization(client.AuthorizationHeader);
         // A request to Jellyfin: the window does not wait for it (MpvClient.CommandAsync).
-        if (!await mpv.CommandAsync("sub-add", client.SubtitleUri(itemId, sourceId, subtitle).AbsoluteUri, "select", subtitle.AddedTitle, subtitle.Language ?? "")) return false;
+        var address = client.SubtitleUri(itemId, sourceId, subtitle).AbsoluteUri;
+        if (!await mpv.CommandAsync("sub-add", address, "select", subtitle.AddedTitle, subtitle.Language ?? "")) return false;
         if (generation != _generation || _mpv is null) return false;
-        _besideSubtitles.Added(mpv.Get("sid"), subtitle.Path);
+        var track = ConvertedTracks.IdOf(mpv.Get("track-list"), address) ?? mpv.Get("sid");
+        _textChosen = null; _besideSubtitles.Added(track, subtitle.Path); ShownFromServer(subtitle.Path, track);
         RememberTracks();
         return true;
     }

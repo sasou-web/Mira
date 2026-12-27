@@ -209,6 +209,8 @@ internal static class AccessibilityTests
             Assert(SheetWindow.Matches("Taille et style des sous-titres", "style taille") && !SheetWindow.Matches("Taille des sous-titres", "taille couleur"), "Every word, in any order");
             Assert(SheetWindow.Matches("Reprendre là où tu t’étais arrêté", "t'étais") && SheetWindow.Matches("Œuvres", "oeuvre"), "Apostrophes and ligatures");
             Assert(SheetWindow.Matches("Lecture", "  ") && !SheetWindow.Matches("Lecture", "audio"), "Empty and missed searches");
+            // A name typed as it is read, its punctuation too: « qui regarde ? » found nothing (Dell, 2026-12-27).
+            Assert(SheetWindow.Matches("Qui regarde\u00a0?", "qui regarde ?") && SheetWindow.Matches("Who’s watching", "who's watching?") && SheetWindow.Matches("Son 5.1", "5.1") && !SheetWindow.Matches("Lecture", "audio !"), "Punctuation is not a word");
             Assert(SheetWindow.Matches("Minimize to the notification area", "mini") && !SheetWindow.Matches("Administrators only", "mini") && SheetWindow.Matches("Built-in Tailscale", "scale") is false,
                 "A word found at the start of a word, never inside one");
             // Explanations only find whole words, give or take an ending (Dell, 2026-11-15: « mini » found two « …even minimized »).

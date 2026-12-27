@@ -8,7 +8,14 @@ namespace Mira.Jellyfin.LivePlay;
 /// <param name="Encoder">« h264_qsv », « h264_nvenc », « h264_amf », « h264_videotoolbox », or « libx264 ».</param>
 /// <param name="ToneMap">The filter that brings HDR down to SDR: « tonemapx » (Jellyfin's, quick), else « zscale »; null: neither.</param>
 /// <param name="Steady">The picture has a hole longer than a segment (<see cref="LiveStream"/> met it): converted at a fixed rate, which fills it.</param>
-public sealed record LiveTools(string Encoder = "libx264", string? ToneMap = null, bool Steady = false);
+public sealed record LiveTools(string Encoder = "libx264", string? ToneMap = null, bool Steady = false)
+{
+    /// <summary>
+    /// The processor in place of a graphics card's encoder that gave nothing; null when there is no other way. Never once the
+    /// first part of the video is given: it says how the picture is coded, another encoder's segments show broken after it.
+    /// </summary>
+    public LiveTools? Instead(bool copied, bool given) => copied || given || Encoder == "libx264" ? null : this with { Encoder = "libx264" };
+}
 
 /// <summary>The command lines of Jellyfin's ffprobe and ffmpeg for a video still arriving, as lists of arguments (never through a shell).</summary>
 public static class LiveCommand

@@ -63,7 +63,7 @@ struct HomeView: View {
                         .foregroundStyle(Palette.ink)
                         .padding(.horizontal, 16)
                         .padding(.top, top + 12)
-                    EmptyState(symbol: "wifi.exclamationmark", title: Text("Jellyfin isn’t answering"), text: Text(Messages.text(error))) {
+                    EmptyState(symbol: Messages.symbol(error), title: Text(verbatim: Messages.title(error)), text: Text(Messages.text(error))) {
                         VStack(spacing: 12) {
                             Button {
                                 Task { await retry() }
@@ -467,10 +467,9 @@ struct PosterCard: View {
                 .frame(width: width, height: width * 3 / 2)
                 .overlay(alignment: .topTrailing) {
                     if item.userData?.played == true {
-                        Image(systemName: "checkmark")
+                        BoxedSymbol(name: "checkmark", side: 24, square: true)
                             .font(.caption.weight(.bold))
                             .foregroundStyle(Palette.onAccent)
-                            .frame(width: 24, height: 24)
                             .background(Palette.accent, in: .circle)
                             .padding(7)
                             .accessibilityHidden(true)
@@ -512,9 +511,11 @@ struct PosterCard: View {
 /// How far a title was watched: a thin light bar on a dark track.
 struct ProgressLine: View {
     let value: Double
+    /// Over a picture; on the page itself, the lighter one.
+    var track = Palette.progressTrack
     var body: some View {
         Capsule()
-            .fill(Palette.progressTrack)
+            .fill(track)
             .frame(height: 4)
             .overlay(alignment: .leading) {
                 GeometryReader { geometry in
@@ -762,7 +763,7 @@ struct BannerView: View {
                             if entry.play == nil {
                                 Label("More info", systemImage: "info.circle").font(MiraFont.headline).padding(.horizontal, 6)
                             } else {
-                                Image(systemName: "info").font(.headline).frame(width: 22, height: 22)
+                                BoxedSymbol(name: "info", side: 22, square: true).font(.headline)
                                     .accessibilityLabel(Text("More info about \(item.name ?? "")"))
                             }
                         }
@@ -800,10 +801,9 @@ struct BannerView: View {
                 if !done { favorites[item.id] = nil }
             }
         } label: {
-            Image(systemName: on ? "heart.fill" : "heart")
+            BoxedSymbol(name: on ? "heart.fill" : "heart", side: 22, square: true)
                 .font(.headline)
                 .contentTransition(.symbolEffect(.replace))
-                .frame(width: 22, height: 22)
         }
         .buttonStyle(.glass)
         .accessibilityLabel(Text(on ? "Remove from favorites" : "Add to favorites"))
@@ -887,6 +887,8 @@ struct LogoImage: View {
     let url: URL
     let name: String
     @State private var image: UIImage?
+    @State private var missed = MissedPicture()
+    @Environment(AppModel.self) private var app: AppModel?
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
@@ -899,9 +901,15 @@ struct LogoImage: View {
                 Text(verbatim: name).font(MiraFont.extraBold(34, .largeTitle)).foregroundStyle(Palette.ink).lineLimit(2)
             }
         }
-        .task(id: url) {
+        .onChange(of: app?.way) { _, way in
+            if way != nil, missed.url != nil { missed.again() }
+        }
+        .task(id: missed.asked(url)) {
             if let cached = ImagePipeline.memory.image(url) { self.image = cached; return }
-            self.image = await ImagePipeline.shared.image(url, pixels: Self.width * displayScale)
+            let loaded = await ImagePipeline.shared.image(url, pixels: Self.width * displayScale)
+            guard !Task.isCancelled else { return }
+            if loaded == nil { missed.url = url }
+            self.image = loaded
         }
     }
 }

@@ -2,12 +2,12 @@ import Foundation
 
 /// What Mira says of « Le foyer », the same words as Mira for Windows and Mac (HomeText of Core).
 enum HomeText {
-    static var noExtension: String { String(localized: "This Jellyfin has no home: its Mira plugin needs updating.") }
+    static var noExtension: String { String(localized: "This Jellyfin has no home: its Mira extension needs updating.") }
     static var whoIsWatching: String { String(localized: "Who’s watching?") }
     static func homeOf(_ name: String) -> String { String(localized: "\(name)’s home") }
     static func join(_ name: String) -> String { String(localized: "Join \(name)’s home") }
     static var password: String { String(localized: "Home password") }
-    static func fromLink(_ name: String) -> String { String(localized: "Opened from \(name)’s link") }
+    static func fromLink(_ name: String) -> String { Elision.mend(String(localized: "Opened from \(name)’s link"), name) }
     static var fromLinkNote: String { String(localized: "Mira knows where this home is, there and away from it. Nothing else to install or type.") }
     static var foundHere: String { String(localized: "Found at this address.") }
     static var next: String { String(localized: "Next: pick your profile. This iPhone stays in the home until it’s removed.") }
@@ -15,15 +15,15 @@ enum HomeText {
     /// « Who's watching? » at every start of this iPhone, not the last profile (HomeStart): off at first.
     static var askEveryOpening: String { String(localized: "Ask every time Mira opens") }
     static var leave: String { String(localized: "Leave this home") }
-    static func pinOf(_ name: String) -> String { String(localized: "\(name)’s PIN") }
-    static var pinNote: String { String(localized: "Checked by Jellyfin’s Mira plugin, not by this iPhone. 5 wrong tries lock the profile for 5 minutes, an hour for an administrator.") }
+    static func pinOf(_ name: String) -> String { Elision.mend(String(localized: "\(name)’s PIN"), name) }
+    static var pinNote: String { String(localized: "Checked by Jellyfin’s Mira extension, not by this iPhone. 5 wrong tries lock the profile for 5 minutes, an hour for an administrator.") }
     static func pinLeft(_ left: Int) -> String {
         left <= 0 ? String(localized: "That’s not the right PIN.") : String(localized: "That’s not the right PIN. \(left) tries left.")
     }
     static func pinWait(_ seconds: Int) -> String { String(localized: "Too many tries: try again in \(max(1, (seconds + 59) / 60)) min.") }
     static var noProfiles: String { String(localized: "No profiles in this home yet: ask its administrator to turn one on in Settings → Family.") }
     static func unreachable(_ name: String) -> String { String(localized: "\(name)’s home isn’t answering right now. Try again in a moment.") }
-    static func notThisServer(_ name: String) -> String { String(localized: "This isn’t \(name)’s Jellyfin: the link no longer matches. Ask for a new link.") }
+    static func notThisServer(_ name: String) -> String { Elision.mend(String(localized: "This isn’t \(name)’s Jellyfin: the link no longer matches. Ask for a new link."), name) }
     static func linkExpired(_ name: String) -> String { String(localized: "This link has expired (48 h). Ask \(name) for a new home link.") }
     static func linkUsed(_ name: String) -> String { String(localized: "This link was already used or taken back. Ask \(name) for a new home link.") }
     static var inHomeAlready: String { String(localized: "This device is already in a home joined by a link. Leave that home first, then open the link again.") }
@@ -43,7 +43,7 @@ enum HomeText {
     /// What a device of the administrator's list has open, or that it still has the new password to type.
     static func has(_ device: HomeDeviceInfo) -> String {
         if device.waiting == true { return String(localized: "Waiting for the new password") }
-        return device.profileName.map { String(localized: "\($0)’s profile") } ?? String(localized: "No profile open")
+        return device.profileName.map { Elision.mend(String(localized: "\($0)’s profile"), $0) } ?? String(localized: "No profile open")
     }
     static var thisDevice: String { String(localized: "On this iPhone") }
     static var offline: String { String(localized: "No Internet connection right now.") }

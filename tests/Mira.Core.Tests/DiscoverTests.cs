@@ -225,6 +225,12 @@ internal static class DiscoverTests
             {
                 Assert(Discovery.TopGenre(drama) is ("Drama", 18) && Discovery.GenreRow(Discovery.TopGenre(drama)!.Value.Name) == "Popular in Drama", "Jellyfin’s « Drame » in Mira in English: " + Discovery.TopGenre(drama));
                 Assert(Magazine.TopShowGenre([new MediaItem { Type = "Series", Genres = ["Science-Fiction"] }]) is ("Sci-Fi & Fantasy", 10765), "Series’ genre by its TMDB number");
+                // Series' own genres, by TMDB's names in either language: counted, and brought to one number before the count.
+                MediaItem Shows(params string[] genres) => new() { Type = "Series", Genres = [.. genres] };
+                (string, int)? Top(int many, string[] most, int few, params string[] others) => Magazine.TopShowGenre([.. Enumerable.Repeat(Shows(most), many), .. Enumerable.Repeat(Shows(others), few)]);
+                Assert(Top(8, ["Sci-Fi & Fantasy", "Action & Adventure"], 3, "Comedy") is ("Action & Adventure", 10759) && Top(8, ["Sci-Fi & Fantasy"], 3, "Comedy") is ("Sci-Fi & Fantasy", 10765)
+                    && Top(8, ["Science-Fiction & Fantastique"], 2, "Drame") is ("Sci-Fi & Fantasy", 10765) && Top(3, ["Kids"], 1, "Comedy") is ("Kids", 10762) && Top(8, ["Sci-Fi & Fantasy", "Drama"], 1, "Drama") is ("Drama", 18), "A genre only series have: " + Top(8, ["Sci-Fi & Fantasy", "Action & Adventure"], 3, "Comedy"));
+                Assert(Magazine.TopShowGenre([Shows("Science Fiction", "Fantasy"), Shows("Sci-Fi"), Shows("Comedy"), Shows("Comedy")]) is ("Comedy", 35), "Counted once per series");
                 Assert(MediaItem.FormatDuration(TimeSpan.FromMinutes(120)) == "2 hr" && MediaItem.FormatDuration(TimeSpan.FromMinutes(125)) == "2 hr 5 min" && MediaItem.FormatDuration(TimeSpan.FromMinutes(59)) == "59 min",
                     MediaItem.FormatDuration(TimeSpan.FromMinutes(120)));
             }
@@ -262,7 +268,7 @@ internal static class DiscoverTests
             var calls = new List<string>();
             var failTmdb = false; var old = false; var slow = false;
             string Films(int from, int count, string extra = "") => string.Join(",", Enumerable.Range(from, count).Select(i =>
-                $$"""{"id":{{i}},"title":"Film {{i}}","poster_path":"/p{{i}}.jpg","backdrop_path":"/b{{i}}.jpg","overview":"About {{i}}","release_date":"2019-03-0{{i % 9 + 1}}","vote_count":{{300 + i}},"vote_average":7.1,"popularity":{{1000 - i}}{{extra}}}"""));
+                $$"""{"id":{{i}},"title":"Film {{i}}","poster_path":"/p{{i}}.jpg","backdrop_path":"/b{{i}}.jpg","overview":"About {{i}}","release_date":"2019-03-0{{i % 9 + 1}}","vote_count":{{300 + i}},"vote_average":7.1,"popularity":{{(1000 - i).ToString(System.Globalization.CultureInfo.InvariantCulture)}}{{extra}}}"""));
             string Shows(int from, int count, string language = "en") => string.Join(",", Enumerable.Range(from, count).Select(i =>
                 $$"""{"id":{{i}},"name":"Show {{i}}","poster_path":"/s{{i}}.jpg","backdrop_path":"/sb{{i}}.jpg","first_air_date":"2021-05-01","vote_count":500,"vote_average":8,"original_language":"{{language}}","genre_ids":[16]}"""));
             const string movie = ",\"media_type\":\"movie\"";

@@ -31,10 +31,9 @@ struct FriendView: View {
                     if friend.stage == .invited {
                         // Said before anything: what the friend sees of this iPhone.
                         HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: "eye")
+                            BoxedSymbol(name: "eye", side: 22)
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(Palette.muted)
-                                .frame(width: 22)
                                 .accessibilityHidden(true)
                             Text(verbatim: FriendText.visible)
                                 .font(MiraFont.footnote)

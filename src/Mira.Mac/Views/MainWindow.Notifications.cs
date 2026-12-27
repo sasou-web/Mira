@@ -46,28 +46,16 @@ public sealed partial class MainWindow
         if (_closing || Session is not { } session || InParty || _episodesLooking || !Settings.EpisodeNotices) return;
         _episodesLooking = true;
         var client = session.Client;
-        var account = client.Connection.Account + " " + client.Connection.UserId;
+        var account = NewEpisodes.Account(client.Connection);
         try
         {
             // Read down to the mark: what came since, however much.
-            var since = Settings.EpisodesSeenFor == account ? Settings.EpisodesSeenUntil : null;
-            var (episodes, series, whole) = await client.RecentEpisodesAsync(since, session.Lifetime);
+            var (episodes, series, whole) = await client.RecentEpisodesAsync(NewEpisodes.MarkOf(Settings, account)?.Until, session.Lifetime);
             if (!ReferenceEquals(session, Session) || _closing || InParty || !Settings.EpisodeNotices) return;
-            var seen = Settings.EpisodesSeenFor == account ? Settings.EpisodesSeenUntil : null;
-            if (Settings.EpisodesSeenFor == account && seen is { } mark)
-            {
-                var (notices, more) = NewEpisodes.Pick(episodes, series, mark, Settings.EpisodesKnown);
-                foreach (var notice in notices) await NotifyAsync(session, notice);
-                if (more is not null) MacNotifications.Show(L("Nouveaux épisodes", "New episodes"), more, null, BringForward);
-            }
-            // A library without an episode to watch yet: the next one is news.
-            var newest = NewEpisodes.Newest(episodes, seen) ?? DateTimeOffset.MinValue;
-            // And what was there: an episode dated before the mark, but not among them, came since.
-            var known = whole ? NewEpisodes.Known(episodes, newest) : null;
-            if (Settings.EpisodesSeenFor != account || newest != seen || !NewEpisodes.Same(known, Settings.EpisodesKnown))
-            {
-                Settings.EpisodesSeenFor = account; Settings.EpisodesSeenUntil = newest; Settings.EpisodesKnown = known; Profile.SaveSettings(Settings);
-            }
+            var (notices, more, moved) = NewEpisodes.Look(Settings, account, episodes, series, whole);
+            if (moved) Profile.SaveSettings(Settings);
+            foreach (var notice in notices) await NotifyAsync(session, notice);
+            if (more is not null) MacNotifications.Show(L("Nouveaux épisodes", "New episodes"), more, null, BringForward);
             ForgetOldNoticeImages();
         }
         // A server that does not answer now is asked again at the next change or on the clock.
@@ -123,7 +111,7 @@ public sealed partial class MainWindow
     private void GroupMember(string said, bool joined)
     {
         if (joined && Group.Group is { } group && (WindowState == WindowState.Minimized || !IsActive))
-            MacNotifications.Show(group.GroupName, said + ".", null, BringForward, "together", TimeSpan.FromHours(1));
+            MacNotifications.Show(group.Label, said + ".", null, BringForward, "together", TimeSpan.FromHours(1));
         if (Player is { } player) player.ShowMember(said); else Notice(said + ".");
     }
 }

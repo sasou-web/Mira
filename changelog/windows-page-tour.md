@@ -1,0 +1,2 @@
+- **Filters always whole (Windows)**: in a small window, the ✕ that removes a filter could hide under “Random”. The buttons beside it now give up their words first, then the filters go on a second line, the person you picked from a cast among them. Discover's introduction is no longer cut short either.
+- **Words put right (Windows, Mac)**: in English, the volume and the player's keys read “60%” instead of “60 %”, and a movie pasted with a single subtitle file is “The film and its subtitle file”.

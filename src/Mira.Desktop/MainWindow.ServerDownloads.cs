@@ -136,9 +136,12 @@ public partial class MainWindow
             : L("Le lien d’un site que tu connais : le PC serveur le télécharge, puis Mira le range dans ta bibliothèque.", "A link from a site you know: the server PC downloads it, then Mira sorts it into your library.");
         // The link opens its window first: what it holds, what goes, then Download.
         ServerMagnetSend.Content = L("Voir le contenu", "See what’s inside");
-        ServerPlacedTitle.Text = ServerPlacedFoldTitle.Text = here ? L("Vers Jellyfin", "To Jellyfin") : L("Rangés dans ta bibliothèque", "Sorted into your library");
-        DescribeQBittorrent();
+        ServerPlacedTitle.Text = here ? L("Vers Jellyfin", "To Jellyfin") : L("Rangés dans ta bibliothèque", "Sorted into your library");
+        NameServerPlacedFold(); DescribeQBittorrent();
     }
+    /// <summary>The same words on the fold beside a search, fewer in its thin column, where « Rangés dans ta bibliothèque » was cut (Dell, 2026-12-27).</summary>
+    private void NameServerPlacedFold() =>
+        ServerPlacedFoldTitle.Text = _serverNarrow && !_serverLocal ? L("Dans ta bibliothèque", "In your library") : ServerPlacedTitle.Text;
 
     /// <summary>What comes first among the results: read again as the page ticks, the track languages may have changed in Settings over it.</summary>
     private void DescribeServerResults()
@@ -571,7 +574,7 @@ public partial class MainWindow
             var content = new StackPanel { Orientation = Orientation.Horizontal };
             content.Children.Add(new TextBlock { Text = "+" + group.Others.Count.ToString(Lang.Culture), FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             content.Children.Add(chevron);
-            string Closed() => L($"{more} de {group.Title}", $"{more} of {group.Title}");
+            string Closed() => L($"{more} {Elision.De(group.Title)}", $"{more} of {group.Title}");
             toggle = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(7, 5, 7, 5), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Content = content, Foreground = Palette.Get("TextBody"), ToolTip = more };
             AutomationProperties.SetName(toggle, Closed());
             var shown = others;

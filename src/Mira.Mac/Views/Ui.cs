@@ -420,6 +420,7 @@ public sealed class CardGrid : Panel
         void Want(int index)
         {
             if (!existing.Remove(KeyOf(index), out var card)) card = Cards.Keyed(make(items[index]), _kind, items[index]);
+            else if (Cards.FaceOf(card) is { } face) face.Item = items[index];
             card.SetValue(IndexProperty, index); wanted.Add(card);
         }
         if (kept >= 0 && kept < range.First) Want(kept);
@@ -494,7 +495,14 @@ public sealed class CardGrid : Panel
 }
 
 /// <summary>What a card drawn by <see cref="Cards.Poster"/> or <see cref="Cards.Wide"/> shows, and of which title.</summary>
-public sealed record CardFace(Button Card, Squircle Art, Image Image, MediaItem Item);
+public sealed record CardFace(Button Card, Squircle Art, Image Image, MediaItem Item)
+{
+    /// <summary>
+    /// Its title as the page knows it now: a card kept (the same <see cref="Cards.Key"/>) is given the page's own, the old
+    /// one having changed since for some (marked watched on its page, then not), and its menu offered the opposite.
+    /// </summary>
+    public MediaItem Item { get; set; } = Item;
+}
 
 /// <summary>Posters and wide cards, with their progress and watched marks.</summary>
 public static class Cards
@@ -554,10 +562,10 @@ public static class Cards
             return button;
         }
         Hover(button, ring, [placeholder, image]);
-        Remember(new(button, art, image, item));
+        var card = Remember(new(button, art, image, item));
         if (images is not null && item.Type is "Movie" or "Series" && item.Coming is not { Series: null }) WarmOnRest(button, () => Task.WhenAll(images.WarmPageAsync(item), images.WarmDetails?.Invoke(item) ?? Task.CompletedTask));
-        button.Click += (_, _) => open(item);
-        Menu(button, item, menu);
+        button.Click += (_, _) => open(card.Item);
+        Menu(button, card, menu);
         Avalonia.Automation.AutomationProperties.SetName(button, string.Join(", ", new[] { number, item.DisplayTitle, line ?? (item.Shelf is { } said ? CollectionShelf.CardLine(said.Count) : Caption(item)), upNext ? L("à suivre", "up next") : null, number is null ? item.EpisodesToWatchText : null }.Where(x => !string.IsNullOrEmpty(x))));
         if (item.Coming is { } its) Avalonia.Automation.AutomationProperties.SetName(button, L($"Ouvrir {item.DisplayTitle}, {its.Line}, {its.Pill}", $"Open {item.DisplayTitle}, {its.Line}, {its.Pill}"));
         if (images is not null) Ui.LoadWhenVisible(button, image, () => images.PosterAsync(item, pixels));
@@ -588,7 +596,7 @@ public static class Cards
     private static Control ArrivingFace(MediaItem item, Mira.Core.TorLink.RelayDownload? coming)
     {
         var face = new Grid { Margin = new Thickness(12), IsHitTestVisible = false };
-        if (coming is not null) face.Children.Add(new TextBlock { Text = Mira.Core.TorLink.ReleaseRanking.QualityLine(Mira.Core.TorLink.ReleaseRanking.Parse(coming.Name)), FontSize = 11, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 64, 0) });
+        if (coming is not null) face.Children.Add(new ClampedText { WholeParts = true, Text = Mira.Core.TorLink.ReleaseRanking.QualityLine(Mira.Core.TorLink.ReleaseRanking.Parse(coming.Name)), FontSize = 11, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 64, 0) });
         var bottom = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = coming is null ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 48, 8) };
         bottom.Children.Add(new ClampedText { Text = item.DisplayTitle, FontSize = 18, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap, LineHeight = 22, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis });
         if (item.ProductionYear is { } year) bottom.Children.Add(new TextBlock { Text = year.ToString(Lang.Culture), FontSize = 12, Foreground = Ui.TextSecondary, Margin = new Thickness(0, 4, 0, 0) });
@@ -641,9 +649,9 @@ public static class Cards
         body.Children.Add(art); body.Children.Add(caption);
         var button = new Button { Content = body, Classes = { "card" } };
         Hover(button, ring, [placeholder, image]);
-        Remember(new(button, art, image, item));
-        button.Click += (_, _) => open(item);
-        Menu(button, item, menu);
+        var card = Remember(new(button, art, image, item));
+        button.Click += (_, _) => open(card.Item);
+        Menu(button, card, menu);
         Avalonia.Automation.AutomationProperties.SetName(button, $"{item.DisplayTitle}, {line}");
         if (images is not null) Ui.LoadWhenVisible(button, image, () => images.LandscapeAsync(item, (int)(width * 2)));
         return button;
@@ -658,12 +666,12 @@ public static class Cards
     /// The card's right-click menu, made as it opens: what it offers (rights read after the card was drawn, a copy on this
     /// Mac, the collection shown) is as it is then, even on a card kept from an earlier refresh (<see cref="Update"/>).
     /// </summary>
-    private static void Menu(Button button, MediaItem item, Func<MediaItem, ContextMenu?>? make)
+    private static void Menu(Button button, CardFace card, Func<MediaItem, ContextMenu?>? make)
     {
-        if (make is not null) Ui.MenuOn(button, () => make(item));
+        if (make is not null) Ui.MenuOn(button, () => make(card.Item));
     }
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, CardFace> Faces = new();
-    private static void Remember(CardFace face) => Faces.Add(face.Card, face);
+    private static CardFace Remember(CardFace face) { Faces.Add(face.Card, face); return face; }
     /// <summary>The picture of a card drawn by <see cref="Poster"/> or <see cref="Wide"/>.</summary>
     public static CardFace? FaceOf(Control card) => Faces.TryGetValue(card, out var face) ? face : null;
     /// <summary>What a card shows of <paramref name="item"/>: the same key, the same card (title, line, marks, picture).</summary>
@@ -683,7 +691,13 @@ public static class Cards
         foreach (var card in panel.Children) if (card.Tag is string key) known.TryAdd(key, card);
         var wanted = new List<Control>(items.Count);
         foreach (var item in items) wanted.Add(known.Remove(kind + "|" + Key(item), out var card) ? card : Keyed(make(item), kind, item));
-        Ui.Place(panel, wanted);
+        Ui.Place(panel, wanted); Give(panel, items);
+    }
+    /// <summary>The cards in <paramref name="kept"/>, a row or a grid left as it is, each given its title as the page knows it now (<see cref="CardFace.Item"/>).</summary>
+    public static void Give(Control kept, IReadOnlyList<MediaItem> items)
+    {
+        foreach (var card in kept.GetLogicalDescendants().OfType<Button>())
+            if (FaceOf(card) is { } face && items.FirstOrDefault(x => x.Id == face.Item.Id) is { } item) face.Item = item;
     }
     /// <summary><paramref name="card"/> marked with what it shows, for <see cref="Update"/> to find it again.</summary>
     public static Control Keyed(Control card, string kind, MediaItem item) { card.Tag = kind + "|" + Key(item); return card; }

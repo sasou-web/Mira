@@ -32,6 +32,14 @@ enum Releases {
         var fansub = false
         /// An episode between two, a recap or a special: « Show - 07.5 » (7; `episode` is nil).
         var half: Int?
+        /// The first and the last season of a pack of several (« S01-S05 »; `season` is nil).
+        var seasons: Seasons?
+    }
+
+    struct Seasons: Equatable, Hashable, Sendable {
+        var first: Int
+        /// Nil when nothing says how many (« Complete Series »).
+        var last: Int?
     }
 
     /// A result of a search, as the relay gives it (without its magnet link).
@@ -328,7 +336,7 @@ enum Releases {
         let plainLength = plain.utf16.count
 
         // Season and episode.
-        var season: Int?, episode: Int?, lastEpisode: Int?, half: Int?, absolute = false, pack = false, cut = plainLength
+        var season: Int?, episode: Int?, lastEpisode: Int?, half: Int?, seasons: Seasons?, absolute = false, pack = false, cut = plainLength
         func mark(_ index: Int) { if index >= 0, index < cut { cut = index } }
         // « S01E01-E02 », « S01E01E02E03 » (the last one counts), « S01E01-02 »; never « S01E05-720p ».
         var found = Regex.first(#"(?<![a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,4})(?:(?:-?e(\d{1,4}))+|-(\d{1,4})(?![0-9a-z]))?(?![0-9])"#, in: plain)
@@ -358,6 +366,8 @@ enum Releases {
             let single = Regex.first(seasonMarker, in: plain)
             if let range {
                 pack = true; mark(range.start)
+                let numbers = Regex.all(#"\d+"#, in: range.text(0) ?? "").compactMap { $0.int(0) }
+                if numbers.count == 2, numbers[0] < numbers[1] { seasons = Seasons(first: numbers[0], last: numbers[1]) }
             } else if let single {
                 season = seasonOf(single); pack = true; mark(single.start)
             }
@@ -443,7 +453,7 @@ enum Releases {
             title: title, year: year, alternate: alternate, season: season, episode: episode, lastEpisode: lastEpisode,
             absolute: absolute, pack: pack, resolution: resolution, source: source, codec: codec, tenBit: has(lower, "10-?bits?|hi10p?|main10"),
             hdr: vision ? (hdr.map { "DV \($0)" } ?? "DV") : hdr, languages: languages, group: group,
-            repack: has(lower, "repack|proper|rerip"), fansub: fansub, half: half)
+            repack: has(lower, "repack|proper|rerip"), fansub: fansub, half: half, seasons: seasons)
     }
 
     // MARK: Words
@@ -458,7 +468,7 @@ enum Releases {
 
     private static func two(_ n: Int) -> String { n < 10 ? "0\(n)" : "\(n)" }
 
-    /// « S06E05 », « S01E01-E03 », « Episode 5 », « S03E12.5 », « Complete season 2 », « All seasons », « Episodes 1–12 »; empty
+    /// « S06E05 », « S01E01-E03 », « Episode 5 », « S03E12.5 », « Season 2, complete », « All seasons », « Episodes 1–12 »; empty
     /// for a film.
     static func episodeLabel(_ release: Release) -> String {
         if let half = release.half {
@@ -470,7 +480,7 @@ enum Releases {
                 if let season = release.season { return String(localized: "Season \(season), episodes \(first)–\(last)") }
                 return String(localized: "Episodes \(first)–\(last)")
             }
-            if let season = release.season { return String(localized: "Complete season \(season)") }
+            if let season = release.season { return String(localized: "Season \(season), complete") }
             return String(localized: "All seasons")
         }
         guard let episode = release.episode else { return "" }

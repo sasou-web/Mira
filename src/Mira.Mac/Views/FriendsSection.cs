@@ -373,7 +373,7 @@ public sealed class FriendsSection
     private StackPanel CodeField(Guide guide)
     {
         var box = new TextBox { Text = guide.Code, Width = 120, MaxLength = 7, FontSize = 16, Padding = new Thickness(14, 9), Watermark = "000 000" };
-        Avalonia.Automation.AutomationProperties.SetName(box, L($"Code de l’appareil de {guide.Name}", $"Code of {guide.Name}’s device"));
+        Avalonia.Automation.AutomationProperties.SetName(box, L($"Code de l’appareil {Elision.De(guide.Name)}", $"Code of {guide.Name}’s device"));
         box.TextChanged += (_, _) => guide.Code = box.Text ?? "";
         Button? allow = null;
         allow = Ui.Action(L("Autoriser", "Allow"), null, "primary", () => _ = ApproveAsync(guide, box, allow!));
@@ -390,7 +390,7 @@ public sealed class FriendsSection
             var approval = await session.Client.ApproveCodeAsync(code, guide.FriendId, session.Lifetime);
             _status.Text = approval switch
             {
-                CodeApproval.Approved => L($"Appareil autorisé : il se connecte au compte de {guide.Name}.", $"Device allowed: it’s signing in to {guide.Name}’s account."),
+                CodeApproval.Approved => L($"Appareil autorisé : il se connecte au compte {Elision.De(guide.Name)}.", $"Device allowed: it’s signing in to {guide.Name}’s account."),
                 CodeApproval.Unknown => L("Code inconnu ou expiré. Vérifie-le, ou demandes-en un nouveau sur l’appareil.", "Unknown or expired code. Check it, or ask for a new one on the device."),
                 _ => L("Quick Connect est désactivé sur ce serveur : active-le dans le tableau de bord de Jellyfin (Général).", "Quick Connect is turned off on this server: turn it on in Jellyfin’s dashboard (General)."),
             };

@@ -54,7 +54,7 @@ public static partial class RemoteLines
     {
         HttpStatusCode.Forbidden => L("Ton compte ne peut pas télécharger sur le PC serveur : demande à un administrateur de cocher « Can download » pour toi dans Réglages → Famille & amis → Famille.", "Your account can’t download on the server PC: ask an administrator to turn on Can download for you in Settings → Family & friends → Family."),
         HttpStatusCode.NotFound => L("L’extension Mira de ton serveur ne connaît pas encore cet écran : mets à jour Mira sur le PC serveur, puis redémarre Jellyfin.",
-            "Your server’s Mira plugin doesn’t know this screen yet: update Mira on the server PC, then restart Jellyfin."),
+            "Your server’s Mira extension doesn’t know this screen yet: update Mira on the server PC, then restart Jellyfin."),
         _ => null
     };
 
@@ -185,20 +185,21 @@ public static partial class RemoteLines
 
     /// <summary>
     /// A download in TorLink: « 42 % · 1,2 Go sur 2,9 Go · 2,4 Mo/s · reste 12 min · 12 pairs », « En pause · 42 % »,
-    /// « Arrêté · 42 % », « vérification à 30 % · 53 Go · reste 1 h 05 ».
+    /// « Arrêté · 42 % », « vérification à 30 % · 53 Go · reste 1 h 05 ». In a <paramref name="column"/>, the queue beside a
+    /// search, a last minute is « reste 1 min » (<see cref="ShortLeft"/>).
     /// </summary>
-    public static string Download(RelayDownload download)
+    public static string Download(RelayDownload download, bool column = false)
     {
-        var progress = RemoteBoard.Percent(download);
+        var progress = RemoteBoard.Percent(download); var left = column ? ShortLeft(download) : Left(download);
         var peers = Math.Max(0, download.Peers);
         switch (download.Status)
         {
             case "downloading":
                 var rate = Speed(download.Speed);
                 if (Checking(download)) return download.Checked is null ? Join(progress, Amount(download), L("vérification des morceaux avant le rangement…", "checking the pieces before adding it to your library…"))
-                    : Join(Checked(download), Amount(download), Left(download));
+                    : Join(Checked(download), Amount(download), left);
                 if (rate.Length == 0) return Join(progress, Amount(download), peers switch { 0 => L("recherche de pairs…", "looking for peers…"), 1 => L("1 pair, en attente de données", "1 peer, waiting for data"), _ => L($"{peers} pairs, en attente de données", $"{peers} peers, waiting for data") });
-                return Join(progress, Amount(download), rate, Left(download), peers switch { 0 => "", 1 => L("1 pair", "1 peer"), _ => L($"{peers} pairs", $"{peers} peers") });
+                return Join(progress, Amount(download), rate, left, peers switch { 0 => "", 1 => L("1 pair", "1 peer"), _ => L($"{peers} pairs", $"{peers} peers") });
             // Mira closed on the server PC: how far it was, not the speed nor the time left of then.
             case ArrivingShows.Away: return Join(progress, Amount(download));
             case "queued": return Join(L("En file d’attente · ", "Queued · ") + progress, Amount(download));
@@ -221,9 +222,9 @@ public static partial class RemoteLines
         {
             case "downloading":
                 var rate = Speed(download.Speed);
-                if (Checking(download)) return download.Checked is null ? Join(progress, L("vérification…", "checking…")) : Join(Checked(download), Left(download));
+                if (Checking(download)) return download.Checked is null ? Join(progress, L("vérification…", "checking…")) : Join(Checked(download), ShortLeft(download));
                 if (rate.Length == 0) return Join(progress, Math.Max(0, download.Peers) == 0 ? L("recherche de pairs…", "looking for peers…") : L("en attente de données", "waiting for data"));
-                return Join(progress, rate, Left(download));
+                return Join(progress, rate, ShortLeft(download));
             case "queued": return L("En file d’attente · ", "Queued · ") + progress;
             case "paused": return L("En pause · ", "Paused · ") + progress;
             case "stopped": return L("Arrêté · ", "Stopped · ") + progress;
@@ -234,6 +235,9 @@ public static partial class RemoteLines
 
     /// <summary>« reste 12 min », « 12 min left »; empty when nobody can tell.</summary>
     public static string Left(RelayDownload download) => TimeLeft(download) is { } left ? L($"reste {Remaining(left)}", $"{Remaining(left)} left") : "";
+
+    /// <summary>The same in a column: under a minute too, « reste 1 min », as what is left of a title says it; in words it was cut.</summary>
+    internal static string ShortLeft(RelayDownload download) => TimeLeft(download) is { } left ? L($"reste {Remaining(Math.Max(60, left))}", $"{Remaining(Math.Max(60, left))} left") : "";
 
     /// <summary>« vérification à 30 % », « 30% checked »: how far the check of a download that came whole is.</summary>
     private static string Checked(RelayDownload download) => L($"vérification à {Share(download)} %", $"{Share(download)}% checked");

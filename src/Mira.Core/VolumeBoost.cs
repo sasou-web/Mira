@@ -34,6 +34,6 @@ public static class VolumeBoost
     /// <summary>What Jellyfin is told: its scale stops at 100.</summary>
     public static int Reported(double level) => (int)Math.Round(Math.Min(100, Clamp(level)));
 
-    /// <summary>The level as shown beside the slider, « 135 % ».</summary>
-    public static string Text(double level) => $"{Math.Round(Clamp(level)).ToString(CultureInfo.InvariantCulture)} %";
+    /// <summary>The level as shown beside the slider, « 135 % », "135%".</summary>
+    public static string Text(double level) => Lang.Percent((int)Math.Round(Clamp(level)));
 }

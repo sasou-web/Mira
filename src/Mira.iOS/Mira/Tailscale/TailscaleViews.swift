@@ -253,7 +253,7 @@ struct TailscaleSheet: View {
                                 dismiss()
                             } label: {
                                 HStack(spacing: 14) {
-                                    Image(systemName: "server.rack").font(.body).foregroundStyle(Palette.ink).frame(width: 26).accessibilityHidden(true)
+                                    BoxedSymbol(name: "server.rack").font(.body).foregroundStyle(Palette.ink).accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(verbatim: server.info.name).font(MiraFont.body).foregroundStyle(Palette.ink)
                                         Text(verbatim: "\(server.device) · \(server.info.address.host(percentEncoded: false) ?? "")").font(MiraFont.footnote).foregroundStyle(Palette.muted)
@@ -324,7 +324,7 @@ struct SettingsRow: View {
     var body: some View {
         HStack(spacing: 14) {
             if let symbol {
-                Image(systemName: symbol).font(.body).foregroundStyle(Palette.ink).frame(width: 26).accessibilityHidden(true)
+                BoxedSymbol(name: symbol).font(.body).foregroundStyle(Palette.ink).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 3) {
                 title.font(MiraFont.body).foregroundStyle(Palette.ink)

@@ -194,7 +194,7 @@ private struct TracksMenu: View {
                     }
                 }
             }
-            if model.subtitleIndex >= 0 && captions.styles.count > 1 {
+            if model.subtitlesAreText && captions.styles.count > 1 {
                 CaptionStyleMenu(list: captions)
             }
             // Half a second at a time, as on Windows and Mac; the menu stays open between taps.
@@ -283,7 +283,7 @@ private struct MoreMenu: View {
             // The chapters, when the file names them (maquette 3 D, I1, 2026-12-03): the one playing checked, a tap goes there.
             if model.hasNamedChapters {
                 Menu {
-                    let current = model.chapterIndex(at: model.time)
+                    let current = model.chapterNow
                     ForEach(Array(model.chapters.enumerated()), id: \.offset) { index, chapter in
                         Button {
                             model.actions?.seek(to: chapter.start)
@@ -295,7 +295,7 @@ private struct MoreMenu: View {
                     }
                 } label: {
                     Text("Chapters")
-                    if let chapter = model.chapter(at: model.time) { Text(verbatim: chapter) }
+                    if model.chapters.indices.contains(model.chapterNow), let chapter = model.chapters[model.chapterNow].name { Text(verbatim: chapter) }
                     Image(systemName: "list.bullet")
                 }
             }
@@ -860,7 +860,7 @@ private struct StillWatchingCard: View {
                 Button { model.actions?.close() } label: { Text("Stop").font(MiraFont.callout) }
                     .buttonStyle(.glass)
                     .accessibilityIdentifier("player.stillWatching.stop")
-                Button { model.actions?.keepWatching() } label: { Text("Keep watching").font(MiraFont.callout) }
+                Button { model.actions?.keepWatching() } label: { Text("Keep watching").font(MiraFont.callout).foregroundStyle(Palette.onAccent) }
                     .buttonStyle(.glassProminent)
                     .accessibilityIdentifier("player.stillWatching.continue")
             }

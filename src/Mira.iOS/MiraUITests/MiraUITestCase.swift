@@ -60,6 +60,17 @@ class MiraUITestCase: XCTestCase {
         return element.waitForExistence(timeout: 2)
     }
 
+    /// The player plays: its button says « Pause ». Asked again with the controls back when they went away in between, as
+    /// they do on a slow Mac (`play.label` then ends the test on « No matches found », not on what was expected).
+    @MainActor
+    func plays(_ app: XCUIApplication, timeout: TimeInterval = 20) -> Bool {
+        let play = app.buttons["player.play"], end = Date().addingTimeInterval(timeout)
+        repeat {
+            if reveal(play, app), waitForLabel(play, "Pause", timeout: 2) { return true }
+        } while Date() < end
+        return false
+    }
+
     /// Where the player's timeline is, in seconds (its value, « 1:23 »).
     @MainActor
     func seconds(_ app: XCUIApplication) -> Double? {

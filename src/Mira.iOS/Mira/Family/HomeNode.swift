@@ -17,8 +17,10 @@ final class HomeNode {
     private(set) var relay: URL?
     private(set) var state = "off"
     private var watching: Task<Void, Never>?
-    /// The stop begun as Mira left the screen, until it ends.
+    /// The stop begun as Mira left the screen, or as a session ended, until it ends.
     private var stopping: Task<Void, Never>?
+    /// The last leave, done or on its way: a start asked for meanwhile waits for its end.
+    private var leaving: Task<Void, Never>?
 
     /// The library's functions of this node; the tests put their own (no node, no network).
     struct Library: Sendable {
@@ -39,7 +41,19 @@ final class HomeNode {
     /// Starts the node for the home's Jellyfin, logged in by `key` when its state has no login yet (a home link's; nil
     /// once joined): nil once it is on the tailnet, otherwise why not (the library's codes: « needs-login » for a key
     /// spent, taken back or expired, or this iPhone removed from the tailnet).
-    func start(key: String?) async -> String? {
+    ///
+    /// `server`: the Jellyfin it is for. Tailscale ignores a key while the saved state is logged in: with another server's
+    /// (a friend's session that ended, an invite never answered, a state from before 1.0, which didn't say whose it is),
+    /// the node leaves that tailnet first. « Your friend's server didn't answer » for good before, whatever the invite.
+    func start(key: String?, for server: URL? = nil) async -> String? {
+        // Come after the start, a stop still on its way left the node off and the page waiting 45 s for nothing (C4-3).
+        await stopping?.value
+        await leaving?.value
+        if let host = server.flatMap(WayPlan.bareHost) {
+            let kept = Self.server
+            if key != nil, kept != host, kept != nil || Self.hasState { await leave() }
+            if key != nil || kept == nil { Self.note(host) }
+        }
         let code = await start(key: key, within: joinWait)
         // An iPhone taken off the tailnet, its new link's key refused too (used, taken back): Tailscale says nothing of it,
         // the node keeps « starting » for good. Its saved state, without that key, says whether it is signed out (the link
@@ -100,6 +114,9 @@ final class HomeNode {
         }
     }
 
+    /// The Jellyfin it carried ended this iPhone's session: it stops by itself, a start asked for meanwhile waits for it.
+    func stops() { stopping = Task { await stop() } }
+
     /// The node and its relay stop; its state stays for the next start.
     func stop() async {
         watching?.cancel()
@@ -108,12 +125,24 @@ final class HomeNode {
         push()
     }
 
-    /// This iPhone left the home: the node signs out of the tailnet when it can, stops, and its state leaves the iPhone.
-    func leave() async {
-        if state != "off" { await library.logout() }
-        route(nil)
-        await stop()
-        Self.forget()
+    /// This iPhone left the home, or signed out of a friend's server: the node signs out of the tailnet when it can, stops,
+    /// and its state leaves the iPhone.
+    func leave() async { await leaves().value }
+
+    /// The same, begun at once and left to end by itself: `told` first (Jellyfin hearing of the sign-out through this node).
+    @discardableResult
+    func leaves(after told: Task<Void, Never>? = nil) -> Task<Void, Never> {
+        let before = leaving
+        let task = Task {
+            await before?.value
+            await told?.value
+            if state != "off" { await library.logout() }
+            route(nil)
+            await stop()
+            Self.forget()
+        }
+        leaving = task
+        return task
     }
 
     private func apply(_ status: TailnetStatus) {
@@ -163,6 +192,16 @@ final class HomeNode {
         #endif
         return config
     }
+
+    /// The server the node's saved state is for, written beside it; nil when unknown.
+    private static var serverFile: URL { folder.appending(path: "server.txt") }
+    private static var server: String? { try? String(contentsOf: serverFile, encoding: .utf8) }
+    private static func note(_ host: String) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? Data(host.utf8).write(to: serverFile, options: .atomic)
+    }
+    /// A state is saved (src/Mira.Tailscale/tailnet/store.go names it).
+    private static var hasState: Bool { FileManager.default.fileExists(atPath: folder.appending(path: "state.bin").path(percentEncoded: false)) }
 
     /// The node's state gone from this iPhone (left the home, or the UI tests' reset).
     nonisolated static func forget() {

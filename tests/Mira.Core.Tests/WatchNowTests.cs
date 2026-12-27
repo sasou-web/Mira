@@ -131,6 +131,7 @@ internal static partial class WatchNowTests
                 Assert(DownloadPlays.Of(third with { Episodes = [new(null, 4, 0), new(null, 2, 10)] })!.Episodes.SequenceEqual([2, 4]), "Files without a season are of the pack's own");
                 Assert(DownloadPlays.Of(third with { Episodes = [new(3, 1, 0), new(3, 2, 0), new(0, 1, 0)] })!.Episodes.SequenceEqual([1, 2]), "A special isn't an episode of the season");
                 Assert(DownloadPlays.Of(third with { Episodes = [new(1, 1, 0)] })!.Episodes.Count == DownloadPlays.Guessed, "Files of another season say nothing of this one");
+                Assert(DownloadPlays.Of(third with { Episodes = null, Holds = [new(3, 2), new(null, 1), new(0, 1)] })!.Episodes.SequenceEqual([1, 2]), "TorLink: its file list says how many too");
             }
             finally { Lang.Use("fr"); }
             return Task.CompletedTask;

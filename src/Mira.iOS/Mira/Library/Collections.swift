@@ -175,12 +175,16 @@ struct CollectionSheet: View {
     /// The collections holding the title; nil while unknown (Jellyfin 10.9 and 10.10 cannot say).
     @State private var holding: Set<String>?
     @State private var loaded = false
+    /// The collections could not be read: said in their place with « Try again », never « No collections yet » (C4-7).
+    @State private var failure: Error?
     @State private var name = ""
     @State private var status = ""
     @State private var failed = false
     @State private var busy = false
     /// The collection the title was put in last: « View collection » opens it.
     @State private var filled: Item?
+    /// A collection changed here: its card in Movies or Shows, Home's row and its page are read again once this closes.
+    @State private var changed = false
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -191,6 +195,19 @@ struct CollectionSheet: View {
                         HStack(spacing: 10) {
                             ProgressView()
                             Text("Jellyfin is looking for your collections…").font(MiraFont.footnote).foregroundStyle(Palette.muted)
+                        }
+                    } else if let failure, collections.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(verbatim: Messages.text(failure)).font(MiraFont.footnote).foregroundStyle(Palette.muted).accessibilityIdentifier("collection.failure")
+                            Button("Try again") {
+                                Task {
+                                    loaded = false
+                                    await Way.shared.retry()
+                                    await load()
+                                }
+                            }
+                            .buttonStyle(.glass)
+                            .accessibilityIdentifier("collection.retry")
                         }
                     } else if collections.isEmpty {
                         Text("No collections yet: name the first one.").font(MiraFont.footnote).foregroundStyle(Palette.muted)
@@ -209,7 +226,7 @@ struct CollectionSheet: View {
                             .onSubmit { Task { await create() } }
                             .accessibilityLabel(Text("Collection name"))
                             .accessibilityIdentifier("collection.name")
-                        Button("Create") { Task { await create() } }
+                        Button { Task { await create() } } label: { Text("Create").foregroundStyle(Palette.onAccent) }
                             .buttonStyle(.glassProminent)
                             .disabled(busy || TitleCollections.clean(name).isEmpty)
                             .accessibilityIdentifier("collection.create")
@@ -248,6 +265,7 @@ struct CollectionSheet: View {
         }
         .presentationDetents([.medium, .large])
         .task { await load() }
+        .onDisappear { if changed { app.playbackChanged() } }
     }
 
     /// A collection: its name and count, ticked when it holds the title; a touch puts the title in or takes it out.
@@ -282,13 +300,17 @@ struct CollectionSheet: View {
             collections = try await all
             holding = try await held
             loaded = true
+            failure = nil
             // Jellyfin 10.9 and 10.10 cannot say which collections hold a title: a touch adds it, again harmlessly.
             if holding == nil, !collections.isEmpty { say(String(localized: "Your Jellyfin doesn’t say which collections it’s already in.")) }
         } catch JellyfinError.unauthorized {
             dismiss()
+        } catch is CancellationError {
         } catch {
             loaded = true
-            say(Messages.text(error), failed: true)
+            failure = error
+            // Said where the list would be; under the name when the list itself was read.
+            if !collections.isEmpty { say(Messages.text(error), failed: true) }
         }
     }
 
@@ -298,6 +320,8 @@ struct CollectionSheet: View {
         defer { busy = false }
         do {
             try await client.setInCollection(collection.id, ids: [item.id], inside: !inside)
+            ShelfGrouping.shared.forget()
+            changed = true
             var held = holding ?? []
             if inside { held.remove(collection.id) } else { held.insert(collection.id) }
             holding = held
@@ -324,6 +348,8 @@ struct CollectionSheet: View {
         defer { busy = false }
         do {
             let id = try await client.createCollection(clean, ids: [item.id])
+            ShelfGrouping.shared.forget()
+            changed = true
             var made = Item(id: id, name: clean, type: "BoxSet")
             made.childCount = 1
             collections.append(made)

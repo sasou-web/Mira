@@ -27,6 +27,7 @@ public static partial class SystemLanguage
     /// Sets Mira's language from the one chosen in its settings and the Mac's, before any window shows. What is written and
     /// compared without naming a culture follows Mira's too, as on Windows: on a Mac set to Arabic, Persian, Swedish or
     /// Turkish, an English Mira dated its report by another calendar and took « Intégrale avec chansons » for signs only.
+    /// In French, « ? », « : » and « » » stay with their word at the end of a line (<see cref="Lang.Unbroken"/>).
     /// </summary>
     /// <param name="region">Another region than this Mac's, for the self-check.</param>
     public static void Apply(string? chosen, CultureInfo? region = null)
@@ -34,7 +35,7 @@ public static partial class SystemLanguage
         var preferred = Preferred();
         // The Mac's own language, for the tracks' order of a device that never chose (TrackLanguages).
         TrackLanguages.UseDevice(preferred);
-        Lang.Use(Lang.Resolve(chosen, null, preferred), region ?? Region);
+        Lang.Use(Lang.Resolve(chosen, null, preferred), region ?? Region, unbroken: true);
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = Lang.Culture;
     }
 

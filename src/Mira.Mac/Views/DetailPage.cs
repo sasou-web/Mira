@@ -136,7 +136,7 @@ public sealed partial class DetailPage : Page
         FollowSummaryCard();
         _aside.SizeChanged += (_, e) => { if (e.HeightChanged) MeasureShade(); };
         FollowFilmClock(); FollowAnimeLists();
-        _top.SizeChanged += (_, e) => { if (e.HeightChanged) SizeHero(); if (e.WidthChanged) _measureOverview?.Invoke(); };
+        _top.SizeChanged += (_, e) => { if (e.HeightChanged) SizeHero(); if (e.WidthChanged) _measureOverview?.Invoke(); if (e.HeightChanged && Film && !_column) MeasureShade(); };
         _seasons.SelectionChanged += (_, _) => { if (!_filling) { RenderEpisodes(); ShowOffline(); } };
         _episodes.SizeChanged += (_, e) =>
         {
@@ -166,6 +166,7 @@ public sealed partial class DetailPage : Page
     private void SizeHero()
     {
         if (Series) { LaySeries(); return; }
+        SizePlainName();
         var view = _viewport > 0 ? _viewport : 760;
         // A film's picture stops 68 short of the window, for the next section's title to show (« La une », 2026-12-10).
         var wanted = Film ? Math.Max(470, view - FilmFront.PeekHeight) : Math.Max(470, view);
@@ -490,7 +491,7 @@ public sealed partial class DetailPage : Page
             return image;
         }
         // Its own line height: a tighter one (Windows' 70) cuts the letters that go below the line (« g », « p »).
-        _title = new TextBlock { Text = _item.DisplayTitle, FontSize = Film && _short ? 53 : 68, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, -10, 0, -12), Opacity = _logoPending ? 0 : 1 };
+        _title = new TextBlock { Text = _item.DisplayTitle, FontSize = PlainNameMost, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, -10, 0, -12), Opacity = _logoPending ? 0 : 1 };
         _title.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(Motion.Normal) }];
         Avalonia.Automation.AutomationProperties.SetHeadingLevel(_title, 1);
         return _title;
@@ -996,7 +997,7 @@ public sealed partial class DetailPage : Page
             if (!ReferenceEquals(session, Shell.Session) || Shell.Current != this || !Shell.IsActive) return;
             // Nothing to join: still the menu, with its one line, as on Windows: a click never makes a group the others see by itself.
             foreach (var g in groups)
-                Add(L($"Rejoindre « {g.GroupName} »", $"Join “{g.GroupName}”") + $" · {Together.People(Math.Max(1, g.Participants.Count))}", "users", () => _ = watch.EnterAsync((client, ct) => client.SyncJoinAsync(g.GroupId, ct)));
+                Add(L($"Rejoindre « {g.Label} »", $"Join “{g.Label}”") + $" · {Together.People(Math.Max(1, g.Participants.Count))}", "users", () => _ = watch.EnterAsync((client, ct) => client.SyncJoinAsync(g.GroupId, ct)));
             if (groups.Count > 0) menu.Items.Add(new Separator());
             Add(L("Créer un groupe et inviter…", "Create a group and invite…"), "plus", () => _ = CreateGroupAsync());
         }
@@ -1050,7 +1051,7 @@ public sealed partial class DetailPage : Page
             () => Shell.OpenGenre(genre, _item.Type))))));
         if (_item.DirectorPeople.Length > 0) left.Children.Add(Fact(L("RÉALISATION", "DIRECTED BY"), People(_item.DirectorPeople, director: true)));
         var studios = _item.Studios.Where(x => x.Name.Trim().Length > 0).Take(3).ToList();
-        if (studios.Count > 0) right.Children.Add(Fact("STUDIO", Links(studios.Select(studio => (studio.Name, L($"Les titres de {studio.Name} dans ta bibliothèque", $"Titles from {studio.Name} in your library"),
+        if (studios.Count > 0) right.Children.Add(Fact("STUDIO", Links(studios.Select(studio => (studio.Name, L($"Les titres {Elision.De(studio.Name)} dans ta bibliothèque", $"Titles from {studio.Name} in your library"),
             studio.Id is { Length: > 0 } ? () => Shell.OpenStudio(studio) : (Action?)null)))));
         // A series' seasons, picture and size, which stood among its facts on the first screen.
         if (Series) { (_copyText.Parent as Panel)?.Children.Remove(_copyText); right.Children.Add(_copyRow = Fact(SeriesFront.CopyLabel, _copyText)); ShowSeriesCopy(); }

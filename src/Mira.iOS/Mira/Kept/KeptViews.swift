@@ -248,6 +248,7 @@ struct KeptRow: View {
             }
             Spacer(minLength: 0)
             KeepGlyph(state: state).font(.body.weight(.semibold)).foregroundStyle(Palette.muted).frame(width: 26, height: 26)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityHidden(true)
         }
         .padding(.vertical, 4)

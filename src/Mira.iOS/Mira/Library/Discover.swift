@@ -170,12 +170,12 @@ enum Discovery {
 
     /// The genre of most of the library's films, as TMDB numbers it, named in Mira's language (`genreName`: never
     /// Jellyfin's « Drame » in Mira in English); nil when none is known.
-    static func topGenre(_ films: [Item]) -> (name: String, id: Int)? {
+    static func topGenre(_ films: [Item], id number: (String) -> Int? = { genreId($0) }) -> (name: String, id: Int)? {
         var count: [Int: (name: String, count: Int)] = [:]
         for film in films {
-            var seen = Set<String>()
-            for genre in film.genres ?? [] where seen.insert(genre.lowercased()).inserted {
-                guard let id = genreId(genre) else { continue }
+            var seen = Set<Int>()
+            for genre in film.genres ?? [] {
+                guard let id = number(genre), seen.insert(id).inserted else { continue }
                 count[id] = (count[id]?.name ?? genre, (count[id]?.count ?? 0) + 1)
             }
         }
@@ -190,6 +190,7 @@ enum Discovery {
             36: ("Histoire", "History"), 27: ("Horreur", "Horror"), 10402: ("Musique", "Music"), 9648: ("Mystère", "Mystery"), 10749: ("Romance", "Romance"),
             878: ("Science-Fiction", "Science Fiction"), 10770: ("Téléfilm", "TV Movie"), 53: ("Thriller", "Thriller"), 10752: ("Guerre", "War"), 37: ("Western", "Western"),
             10759: ("Action & Aventure", "Action & Adventure"), 10765: ("Science-Fiction & Fantastique", "Sci-Fi & Fantasy"), 10768: ("Guerre & Politique", "War & Politics"),
+            10762: ("Enfants", "Kids"), 10763: ("Actualités", "News"), 10764: ("Téléréalité", "Reality"), 10766: ("Feuilleton", "Soap"), 10767: ("Talk-show", "Talk"),
         ]
         guard let name = names[id] else { return fallback }
         return words(name.0, name.1)
@@ -347,7 +348,7 @@ enum Discovery {
 
     // MARK: Texts (Core's, word for word)
 
-    static func personRow(_ name: String) -> String { words("Plus de \(name)", "More from \(name)") }
+    static func personRow(_ name: String) -> String { words("Plus \(Elision.de(name))", "More from \(name)") }
     static func personWhy(_ owned: Int, director: Bool) -> String {
         director ? words("Tu as \(owned) de ses films", "You have \(owned) of their films") : words("Dans \(owned) de tes films", "In \(owned) of your films")
     }
@@ -381,17 +382,11 @@ enum Discovery {
         title.coming(today) ? coming(title) : title.year.map(String.init) ?? ""
     }
 
-    /// A length as Core's `FormatDuration`: « 1 h 05 », « 2 hr », « 2 hr 5 min » (never « 2 hr 0 min »), « 45 min ».
-    static func duration(_ minutes: Int) -> String {
-        guard minutes >= 60 else { return "\(minutes) min" }
-        return words("\(minutes / 60) h \(String(format: "%02d", minutes % 60))", minutes % 60 == 0 ? "\(minutes / 60) hr" : "\(minutes / 60) hr \(minutes % 60) min")
-    }
-
     /// The line under a film's name: its year (or when it comes out), its length, two genres, its rating, TMDB's score.
     static func facts(_ title: DiscoverTitle, _ detail: DiscoverDetail?, today: String) -> String {
         var parts = [line(title, today: today)]
         if let seasons = detail?.seasons, seasons > 0 { parts.append(seasons == 1 ? words("1 saison", "1 season") : words("\(seasons) saisons", "\(seasons) seasons")) }
-        else if let minutes = detail?.runtime, minutes > 0 { parts.append(duration(minutes)) }
+        else if let minutes = detail?.runtime, minutes > 0 { parts.append(ItemText.duration(minutes: minutes)) }
         if let names = detail?.genreNames, !names.isEmpty { parts.append(names.prefix(2).joined(separator: ", ")) }
         if let rating = detail?.certification, !rating.isEmpty { parts.append(rating) }
         if title.votes >= minVotes, title.rating > 0 { parts.append("★ " + RemoteLines.decimal(title.rating, 1)) }

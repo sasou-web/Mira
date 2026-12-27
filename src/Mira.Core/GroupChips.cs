@@ -90,7 +90,7 @@ public static class GroupChips
         var names = Together.NamesText(others);
         return new(others.Count == 0 ? [Initial(group.GroupName)] : [.. others.Take(Shown).Select(Initial)],
             others.Count == 0 ? group.GroupName : L($"Regarder avec {names}", $"Watch with {names}"),
-            L("Rejoindre", "Join"), L($"Rejoindre « {group.GroupName} »", $"Join “{group.GroupName}”"));
+            L("Rejoindre", "Join"), L($"Rejoindre « {group.Label} »", $"Join “{group.Label}”"));
     }
 
     private static Chip Person(string name, string text, bool ring) => new(Kind.Person, text, Initial(name), ring);

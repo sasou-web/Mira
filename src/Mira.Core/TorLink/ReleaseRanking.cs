@@ -491,12 +491,23 @@ public static partial class ReleaseRanking
         {
             if (release.Episode is { } from && release.LastEpisode is { } to)
                 return L($"{(release.Season is { } s ? $"Saison {s}, é" : "É")}pisodes {from} à {to}", $"{(release.Season is { } t ? $"Season {t}, e" : "E")}pisodes {from} to {to}");
-            return release.Season is { } season ? L($"Saison {season} complète", $"Complete season {season}") : L("Toutes les saisons", "All seasons");
+            // The number first in English too: what a narrow row cuts is « complete ».
+            return release.Season is { } season ? L($"Saison {season} complète", $"Season {season}, complete") : L("Toutes les saisons", "All seasons");
         }
         if (release.Half is { } half) return release.Absolute ? L($"Épisode {half},5", $"Episode {half}.5") : $"S{Two(release.Season)}E{Two(half)}.5";
         if (release.Episode is not { } episode) return "";
         if (release.Absolute) return release.LastEpisode is { } last ? L($"Épisodes {episode} à {last}", $"Episodes {episode} to {last}") : L($"Épisode {episode}", $"Episode {episode}");
         return $"S{Two(release.Season)}E{Two(episode)}{(release.LastEpisode > episode ? $"-E{Two(release.LastEpisode)}" : "")}";
+    }
+
+    /// <summary>The same where its words don't hold (a row of the thin queue): « S03 », « E1071 », « S01E01-02 », « E1-12 », « Tout ».</summary>
+    public static string EpisodeShort(ReleaseInfo release)
+    {
+        static string Two(int? n) => (n ?? 0).ToString("00", CultureInfo.InvariantCulture);
+        if (release.Half is { } half && !release.Pack) return release.Absolute ? L($"E{half},5", $"E{half}.5") : EpisodeLabel(release);
+        if (release.Episode is not { } first) return !release.Pack ? "" : release.Season is { } whole ? $"S{Two(whole)}" : L("Tout", "All");
+        var last = release.LastEpisode > first ? release.LastEpisode : null;
+        return release.Absolute || release.Season is not { } season ? $"E{first}{(last is { } to ? $"-{to}" : "")}" : $"S{Two(season)}E{Two(first)}{(last is null ? "" : $"-{Two(last)}")}";
     }
 
     /// <summary>Whether no one shares a release, as its site says (SubsPlease never says): never put forward as the best pick.</summary>

@@ -167,6 +167,8 @@ public sealed class BuiltInTailscale
         if (_closed || _shell.IsClosing || _tailnet is not { } tailnet) return;
         var news = tailnet.Update(DateTimeOffset.UtcNow);
         if (news.SignedIn) SignedIn();
+        // Signed in, an administrator still to approve it: the node starts with Mira already, to be on the tailnet once approved.
+        if (news.Waiting) { _shell.Settings.Tailnet = true; if (!Keep()) Show(NotKept); }
         if (news.Lost is { } lost) _shell.Notice(TailnetText.Problem(lost)!, TailnetText.SignIn, () => _ = SignInAsync(), sticky: true);
         if (news.Expiry is { } expiry) _shell.Notice(expiry, sticky: true);
         // Joined (started, back from no network): what waited for it goes now.

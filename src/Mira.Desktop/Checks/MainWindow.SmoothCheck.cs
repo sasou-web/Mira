@@ -92,11 +92,16 @@ public partial class MainWindow
             await ActivateConnectionAsync(new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, _profile.DeviceId));
             await Until("Accueil loaded", () => !_catalog.Loading && PosterCards.Children.Count > 0 && ResumeCards.Children.Count > 0, 40);
             await ArtworkAsync(); await Shot("accueil");
+            lines.Add($"Ouverture du compte : {standIn.Asked.Values.Sum()} demandes hors images ; plusieurs fois la même : "
+                + (standIn.Asked.Where(x => x.Value > 1).OrderByDescending(x => x.Value).Select(x => $"{x.Key} ×{x.Value}").ToList() is { Count: > 0 } twice ? string.Join(" | ", twice) : "aucune"));
+            if (standIn.Asked.FirstOrDefault(x => x.Value > 1 && x.Key.Contains("/Items/Filters2", StringComparison.Ordinal)) is { Key: { } again } many)
+                throw new InvalidOperationException($"The genres and years are asked once as an account opens (LoadLibraryChoicesAsync): {again} ×{many.Value}.");
             // Frames that wait for WPF's own timer again (another .NET): nothing else says it, it only shows on a fast screen.
             if (Environment.GetEnvironmentVariable("MIRA_FRAME_PACE") != "off" && FramePace.Current is not { Running: true }) throw new InvalidOperationException("WPF's wait for a vsync not found (Services/FramePace.cs).");
             if (_args.Contains("--smooth-navigation")) { await MeasureNavigationAsync(Measure, text => note += text); return; }
 
             await Measure("Accueil : au repos", () => Task.Delay(1500));
+            await MeasureBannerMenuAsync(Measure, text => note += text);
             await Measure("Accueil : molette vers le bas", () => Wheel(LibraryScroll, 10, 75, down: true), LibraryScroll);
             await Measure("Accueil : molette vers le haut", () => Wheel(LibraryScroll, 10, 75, down: false), LibraryScroll);
             await Measure("Films : ouverture (1re fois)", async () => { await GoToPageAsync("Movie"); await Task.Delay(1200); });

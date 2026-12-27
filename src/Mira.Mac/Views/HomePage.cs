@@ -259,9 +259,10 @@ public sealed partial class HomePage : Page
         Continue = resume; Latest = latest; _loading.IsVisible = false;
         var rows = new List<Control>(); var drawn = new Dictionary<string, Control>(); _continueRow = null;
         Control Poster(MediaItem x) => Sized(Cards.Poster(x, session.Images, Shell.Open, Shell.Menu));
-        void Add(string key, Func<Control> make)
+        void Add(string key, Func<Control> make, IReadOnlyList<MediaItem>? items = null)
         {
             if (!_drawn.TryGetValue(key, out var control) || !drawn.TryAdd(key, control)) drawn[key] = control = make();
+            else if (items is not null) Cards.Give(control, items);
             rows.Add(control);
         }
         foreach (var row in HomeLayout.Rows(Shell.Settings.HomeRows, libraries).Where(x => x.Shown))
@@ -280,7 +281,7 @@ public sealed partial class HomePage : Page
             // « See all » where the row does not show everything (HomeLayout.SeeAll), as on Windows.
             var all = HomeLayout.SeeAll(row.Key, received.Count, RowShown) ? SeeAll(row) : null;
             Add(row.Key + "|" + row.Title + "|" + (all is null ? "" : "all") + "|" + string.Join('\n', items.Select(Cards.Key)),
-                () => MakeRow(new CardRow(row.Title, row.Key == HomeLayout.Continue ? items.Select(x => (Control)Cards.Wide(x, session.Images, Resume, WideCard, x => Shell.Menu(x, resume: true))) : items.Select(Poster), all: all, allTip: L("Tout voir", "See all")), row.Key == HomeLayout.Continue));
+                () => MakeRow(new CardRow(row.Title, row.Key == HomeLayout.Continue ? items.Select(x => (Control)Cards.Wide(x, session.Images, Resume, WideCard, x => Shell.Menu(x, resume: true))) : items.Select(Poster), all: all, allTip: L("Tout voir", "See all")), row.Key == HomeLayout.Continue), items);
             if (row.Key == HomeLayout.Continue) _continueRow = rows[^1] as CardRow;
         }
         // « Ajoutés récemment » made once per account, its titles given again at each refresh: only the cards that changed

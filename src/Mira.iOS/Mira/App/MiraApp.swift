@@ -173,10 +173,9 @@ struct MainView: View {
             await app.lists.read()
         }
         // Signed in or opened: what changed on the other devices comes, what changed here goes.
-        .task(id: app.session?.userId) {
-            app.syncChoices()
-            await app.lookForNewEpisodes()
-        }
+        .task(id: app.session?.userId) { app.syncChoices() }
+        // Once this account's pages are on screen: « Who's watching? » answered, too.
+        .task(id: app.newsAccount) { await app.lookForNewEpisodes() }
         .alert("Can’t play this title", isPresented: Binding(get: { app.playerMessage != nil }, set: { if !$0 { app.playerMessage = nil } })) {
             if let retry = app.retry {
                 Button("Try again") {
@@ -235,6 +234,16 @@ private struct MainSheets: ViewModifier {
 
 /// What to tell someone when Jellyfin cannot be reached or refuses, in Mira's words (as ServerAddress.cs).
 enum Messages {
+    /// What a page that could not be read says first, above `text`: Jellyfin silent, or an answer that is not the page.
+    static func title(_ error: Error) -> String {
+        answered(error) ? String(localized: "This page couldn’t be loaded") : String(localized: "Jellyfin isn’t answering")
+    }
+
+    static func symbol(_ error: Error) -> String { answered(error) ? "exclamationmark.triangle" : "wifi.exclamationmark" }
+
+    /// Jellyfin (or something at its address) answered, with an error.
+    private static func answered(_ error: Error) -> Bool { error is JellyfinError && !Hiccup.isSilence(error) }
+
     static func text(_ error: Error) -> String {
         switch error {
         case let problem as ServerAddress.Problem:

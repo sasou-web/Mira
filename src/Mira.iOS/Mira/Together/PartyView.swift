@@ -99,15 +99,15 @@ struct PartyView: View {
 
     private var heading: String {
         if party.stage == .ended { return String(localized: "This link’s party is over") }
-        if inGroup { return String(localized: "You’re in \(named)’s party") }
+        if inGroup { return Elision.mend(String(localized: "You’re in \(named)’s party"), named) }
         if party.guest != nil { return String(localized: "\(named) hasn’t started movie night yet") }
-        if let host = party.host, !host.isEmpty { return String(localized: "Join \(host)’s party") }
+        if let host = party.host, !host.isEmpty { return Elision.mend(String(localized: "Join \(host)’s party"), host) }
         return String(localized: "Join a party")
     }
 
     private var lead: String {
         if party.stage == .ended { return String(localized: "This link no longer works: ask whoever invited you for a new one.") }
-        if inGroup { return String(localized: "Keep Mira open: the title starts here as soon as \(named) starts it, at the same moment for everyone.") }
+        if inGroup { return Elision.mend(String(localized: "Keep Mira open: the title starts here as soon as \(named) starts it, at the same moment for everyone."), named) }
         if party.guest != nil { return String(localized: "Keep Mira open: you’ll join the group as soon as it opens.") }
         return String(localized: "Your first name, so the group knows who’s here. No account to create.")
     }

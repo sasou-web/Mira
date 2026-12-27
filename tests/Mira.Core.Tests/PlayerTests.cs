@@ -67,6 +67,10 @@ internal static class PlayerTests
                 Assert(PlayerKeyboard.Combos(layout).Count == 3 && PlayerKeyboard.Combos(layout)[0].Keys[0] == (PlayerKeyboard.IsMac(layout) ? "⌘" : "Ctrl"), $"{layout}: combos");
             }
             Assert(PlayerKeyboard.Rows(PlayerKeyboard.Layout.PcAzerty)[2][1].Legend == "A" && PlayerKeyboard.Rows(PlayerKeyboard.Layout.PcQwerty)[2][1].Legend == "Q", "First letter of the top row");
+            // A key is called the same here and in Help, in the language of the app (Dell, 2026-12-27: « Esc » here, « Échap » there).
+            string Called(PlayerKeyboard.Layout layout) => string.Join(" ", PlayerKeyboard.Place(layout).Where(k => k.Key.Name is "Escape" or "PageUp" or "PageDown").Select(k => k.Key.Legend));
+            var french = Called(PlayerKeyboard.Layout.PcAzerty); Lang.Use(Lang.English); var english = Called(PlayerKeyboard.Layout.PcAzerty); Lang.Use(Lang.French);
+            Assert(french == "Échap Pg préc. Pg suiv." && english == "Esc PgUp PgDn" && Called(PlayerKeyboard.Layout.MacAzerty) == "esc", $"Names of the keys: {french} | {english} | {Called(PlayerKeyboard.Layout.MacAzerty)}");
             Assert(PlayerKeyboard.Action("F11", PlayerKeyboard.Layout.PcAzerty) is not null && PlayerKeyboard.Action("F11", PlayerKeyboard.Layout.MacAzerty) is null, "F11 is Windows'");
             Assert(PlayerKeyboard.Action("Q", PlayerKeyboard.Layout.PcAzerty) is null && PlayerKeyboard.Action(null, PlayerKeyboard.Layout.PcAzerty) is null, "Keys the player never reads stay dark");
             return Task.CompletedTask;
@@ -168,6 +172,7 @@ internal static class PlayerTests
             Assert(Said(Open("a", "Groupe de mira", "Mira")) == "M Ton groupe [Revenir]" && GroupChips.Home(Open("a", "Groupe de mira", "mira"), "mira").Name == "Revenir dans ton groupe", "alone in it: its own");
             Assert(Said(Open("a", "mira's group")) == "M Ton groupe [Revenir]" && Said(Open("a", "Sam's group")) == "S Regarder avec Sam [Rejoindre]", "no one named: the group's name says who");
             Assert(Said(Open("a", "Soirée film")) == "S Soirée film [Rejoindre]" && Said(Open("a", "Groupe de mira", "mira"), null) == "M Regarder avec mira [Rejoindre]", "a name Mira does not give, no account known");
+            Assert(GroupChips.Home(Open("a", "Sam's group", "Sam"), "mira").Name == "Rejoindre « Groupe de Sam »" && GroupChips.Home(Open("a", "Soirée film", "Sam"), "mira").Name == "Rejoindre « Soirée film »", "to a screen reader, a group another Mira named in its own language is named in this one's");
             Together.Group mine = Open("a", "Groupe de mira", "mira"), sams = Open("b", "Groupe de Sam", "Sam");
             Assert(Together.HomeGroup([mine, sams], null, "mira") == sams && Together.HomeGroup([mine], null, "mira") == mine && Together.HomeGroup([mine, sams], "a", "mira") is null, "someone else's before its own, none while in one");
             return Task.CompletedTask;
@@ -1572,7 +1577,7 @@ internal static class PlayerTests
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
             using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(repository, "tests", "fixtures", "chapters.json")));
             static string? Text(JsonElement value) => value.ValueKind == JsonValueKind.Null ? null : value.GetString();
-            foreach (var row in fixture.RootElement.GetProperty("titles").EnumerateArray())
+            foreach (var row in fixture.RootElement.GetProperty("titles").EnumerateArray().Concat(fixture.RootElement.GetProperty("stories").EnumerateArray()))
             {
                 var kind = PlaybackMarkers.Classify(Text(row[0]))?.ToString();
                 Assert(kind == Text(row[1]), $"« {Text(row[0])} » : {kind ?? "rien"} au lieu de {Text(row[1]) ?? "rien"}");
@@ -1592,6 +1597,9 @@ internal static class PlayerTests
                 Assert(found.SequenceEqual(Segments(episode.GetProperty("passages"))), "Passages : " + string.Join(", ", found));
                 if (server.Count == 0) Assert(PlaybackMarkers.FromChapters(chapters, duration).SequenceEqual(found), "Chapters alone: " + string.Join(", ", found));
             }
+            // An episode whose last chapter is « A Happy Ending », 11 minutes before its end: the next episode started 10 s into it.
+            List<ChapterMark> story = [new(0, "Opening Scene"), new(300, "The Letter"), new(1900, "A Happy Ending")];
+            Assert(PlaybackMarkers.FromChapters(story, 2600).Count == 0 && PlaybackMarkers.Offer([], 1905, 2600, hasNext: true, story) is null, "A story's last chapter taken for the credits");
             return Task.CompletedTask;
         });
         await Test("Passer les intros et les récaps : une fois chacun, jamais les endings ni les aperçus", () =>

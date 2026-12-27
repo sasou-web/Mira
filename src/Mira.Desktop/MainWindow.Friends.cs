@@ -297,7 +297,7 @@ public partial class MainWindow
             var approval = await client.ApproveCodeAsync(code, made.User.Id);
             FriendStatus.Text = approval switch
             {
-                CodeApproval.Approved => L($"Appareil autorisé : il se connecte au compte de {guide.Name}.", $"Device allowed: it’s signing in to {guide.Name}’s account."),
+                CodeApproval.Approved => L($"Appareil autorisé : il se connecte au compte {Elision.De(guide.Name)}.", $"Device allowed: it’s signing in to {guide.Name}’s account."),
                 CodeApproval.Unknown => L("Code inconnu ou expiré. Vérifie-le, ou demandes-en un nouveau sur l’appareil.", "Unknown or expired code. Check it, or ask for a new one on the device."),
                 _ => L("Quick Connect est désactivé sur ce serveur : active-le dans le tableau de bord de Jellyfin (Général).", "Quick Connect is off on this server: turn it on in Jellyfin’s Dashboard (General)."),
             };

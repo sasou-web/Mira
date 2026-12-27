@@ -99,38 +99,13 @@ struct SeeAllView: View {
                 if loading {
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
                 } else if moreFailed {
-                    // As Movies and Shows say it (LibraryView).
-                    VStack(spacing: 10) {
-                        Label("The next titles couldn’t be loaded", systemImage: "wifi.exclamationmark")
-                            .font(MiraFont.callout)
-                            .foregroundStyle(Palette.muted)
-                            .multilineTextAlignment(.center)
-                        Button {
-                            Task {
-                                await Way.shared.retry()
-                                await more(again: true)
-                            }
-                        } label: { Text("Try again").font(MiraFont.headline).padding(.horizontal, 8) }
-                            .buttonStyle(.glass)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 20)
-                    .accessibilityElement(children: .contain)
+                    MoreFailure(id: "seeAll") { await more(again: true) }
                 }
             }
         } else if loading || (total == nil && failure == nil) {
             LoadingGrid(count: layout.count, width: layout.width, rows: 2).padding(.top, 8)
         } else if let failure {
-            EmptyState(symbol: "wifi.exclamationmark", title: Text("Jellyfin isn’t answering"), text: Text(Messages.text(failure))) {
-                Button {
-                    Task {
-                        await Way.shared.retry()
-                        await load()
-                    }
-                } label: { Text("Try again").font(MiraFont.headline).padding(.horizontal, 8) }
-                    .buttonStyle(.glass)
-            }
-            .frame(maxWidth: .infinity)
+            PageFailure(error: failure) { await load() }.frame(maxWidth: .infinity)
         } else {
             EmptyState(symbol: "film.stack", title: Text("No titles here"), text: Text("This row is empty now."))
                 .frame(maxWidth: .infinity)

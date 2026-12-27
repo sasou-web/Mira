@@ -35,10 +35,13 @@ public static class ServerMove
 
     /// <summary>
     /// Whether this account's Jellyfin may have moved: its id and its proof key known, at an IPv4 address of the home
-    /// network (10.x, 172.16–31.x, 192.168.x), never this computer, Tailscale, a name, nor a party's guest account.
+    /// network (10.x, 172.16–31.x, 192.168.x), or gone through Tailscale from one (<see cref="Connection.Home"/>: the box may
+    /// have changed it meanwhile), never this computer, a name, nor a party's guest account.
     /// </summary>
     public static bool Movable(Connection connection) => connection.ServerId is { Length: > 0 } && connection.ServerProof is { Length: > 0 }
-        && ServerProof.PlainId(connection.UserId) is not null && !Together.IsGuest(connection) && HomeAddress(connection.Server) is not null;
+        && ServerProof.PlainId(connection.UserId) is not null && !Together.IsGuest(connection) && HomeAddress(AtHome(connection)) is not null;
+    /// <summary>The address this account knows its server by at home, whichever it goes through for now.</summary>
+    private static string AtHome(Connection connection) => connection.Home ?? connection.Server;
 
     /// <summary>The IPv4 address of the home network in <paramref name="server"/>; null for anything else.</summary>
     public static IPAddress? HomeAddress(string server)
@@ -57,7 +60,7 @@ public static class ServerMove
     /// through Tailscale: the address chosen at home stays at home (full quality, StreamQuality.AtHome).
     /// </summary>
     public static string? Found(Connection connection, IEnumerable<ServerSearch.Found> found) => found
-        .Where(x => x.Where != ServerSearch.Place.Tailnet && SameId(x.Id, connection.ServerId) && Allowed(connection.Server, x.Address))
+        .Where(x => x.Where != ServerSearch.Place.Tailnet && SameId(x.Id, connection.ServerId) && Allowed(AtHome(connection), x.Address))
         .OrderBy(x => x.Where == ServerSearch.Place.ThisComputer ? 0 : 1)
         .Select(x => x.Address).FirstOrDefault();
     private static bool Allowed(string server, string address) =>
@@ -94,7 +97,8 @@ public static class ServerMove
 
     /// <summary>The account at its server's new address; what names its data on this computer stays the address signed in at.</summary>
     public static Connection Moved(Connection connection, string address) =>
-        connection with { Server = JellyfinClient.NormalizeServer(address), Origin = connection.Origin ?? connection.Server };
+        connection.Home is not null ? Back(connection, address)
+            : connection with { Server = JellyfinClient.NormalizeServer(address), Origin = connection.Origin ?? connection.Server };
 
     /// <summary>
     /// Whether Jellyfin may be looked for elsewhere once silent: at another address of the home network
@@ -151,7 +155,7 @@ public static class ServerMove
         // Its own address once more, with the wait Tailscale's devices have: one request too slow (a library scan) is not a
         // Jellyfin gone, and an account at home stays there rather than go through Tailscale.
         var still = connection.Home is null && tailnet is { Count: > 0 } ? AnswersAsync(http, connection.Server, connection, ct, proofNeeded: false, ServerSearch.TailnetWait) : Task.FromResult<string?>(null);
-        var found = await ServerSearch.FindAsync(tailnet ?? [], handler, home, ct, ServerSearch.TailnetWait).ConfigureAwait(false);
+        var found = await ServerSearch.EverywhereAsync(tailnet ?? [], handler, home, ct, ServerSearch.TailnetWait).ConfigureAwait(false);
         // Refused at once rather than silent: this computer may have had no network yet.
         var refused = still.IsCompleted;
         if (await still.ConfigureAwait(false) is not null) return null;
@@ -170,19 +174,31 @@ public static class ServerMove
     }
     /// <summary>
     /// Through Tailscale for now (<see cref="Connection.Home"/>): the account at its home address again when it answers
-    /// (back home, on another network, Mira opened at home); null otherwise. Asked on each change of network.
+    /// (back home, on another network, Mira opened at home), or at the one Jellyfin's discovery gives there when the box
+    /// changed it (a new box, for one: the old address would be waited for without end while Tailscale works); null
+    /// otherwise. Asked on each change of network.
     /// </summary>
-    public static async Task<Connection?> HomeAgainAsync(Connection connection, HttpMessageHandler? handler = null, CancellationToken ct = default)
+    /// <param name="home">Replaces Jellyfin's discovery in the tests.</param>
+    public static async Task<Connection?> HomeAgainAsync(Connection connection, HttpMessageHandler? handler = null,
+        Func<CancellationToken, Task<IReadOnlyList<ServerSearch.Found>>>? home = null, CancellationToken ct = default)
     {
         if (connection.Home is not { } address || connection.ServerId is not { Length: > 0 }) return null;
         using var http = new HttpClient(handler ?? TailnetNetwork.Default.Handler, disposeHandler: false);
         http.Timeout = Timeout.InfiniteTimeSpan;
-        return await AnswersAsync(http, address, connection, ct, proofNeeded: false).ConfigureAwait(false) is { } back ? Back(connection, back) : null;
+        // Both at once: away from home, neither answers, and what follows waits for this.
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var elsewhere = Movable(connection) ? ServerSearch.EverywhereAsync([], handler, home, stop.Token) : Task.FromResult<IReadOnlyList<ServerSearch.Found>>([]);
+        try
+        {
+            if (await AnswersAsync(http, address, connection, ct, proofNeeded: false).ConfigureAwait(false) is { } back) return Back(connection, back);
+            return Found(connection, await elsewhere.ConfigureAwait(false)) is { } moved && await AnswersAsync(http, moved, connection, ct).ConfigureAwait(false) is { } confirmed ? Back(connection, confirmed) : null;
+        }
+        finally { stop.Cancel(); }
     }
     /// <summary>Discovery turned off on the server, or Jellyfin in a container that does not hear it: each address of the network.</summary>
     private static async Task<Connection?> NeighbourAsync(HttpClient http, Connection connection, IReadOnlyList<(IPAddress Address, int Prefix)>? own, CancellationToken ct)
     {
-        var neighbours = (own ?? OwnNetworks()).SelectMany(x => Neighbours(connection.Server, x.Address, x.Prefix)).Distinct().ToList();
+        var neighbours = (own ?? OwnNetworks()).SelectMany(x => Neighbours(AtHome(connection), x.Address, x.Prefix)).Distinct().ToList();
         if (neighbours.Count == 0) return null;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var asked = neighbours.Select(x => AnswersAsync(http, x, connection, stop.Token)).ToList();
@@ -192,7 +208,7 @@ public static class ServerMove
             {
                 var done = await Task.WhenAny(asked).ConfigureAwait(false);
                 asked.Remove(done);
-                if (await done.ConfigureAwait(false) is { } answered && Allowed(connection.Server, answered)) return Moved(connection, answered);
+                if (await done.ConfigureAwait(false) is { } answered && Allowed(AtHome(connection), answered)) return Moved(connection, answered);
             }
         }
         finally { stop.Cancel(); }

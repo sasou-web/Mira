@@ -108,6 +108,21 @@ struct KeptTests {
         #expect(KeptRules.ordered(copies).map(\.id) == ["e1", "e2", "film", "old"])
     }
 
+    @Test("Une saison gardée d’un coup : ses épisodes arrivent dans l’ordre demandé, après Mira fermée puis rouverte aussi")
+    func addedInOrder() throws {
+        let now = Date(timeIntervalSince1970: 1_000_000.9)
+        var copies: [KeptCopy] = []
+        for number in 1...8 {
+            copies.insert(KeptCopy(item: episode("e\(number)", season: 1, number: number), added: KeptRules.added(after: copies, now: now)), at: 0)
+        }
+        // Another asked for before their time has passed: after them.
+        copies.insert(KeptCopy(item: Item(id: "film", type: "Movie"), added: KeptRules.added(after: copies, now: now.addingTimeInterval(2))), at: 0)
+        let read = try KeptStore.decoder.decode([KeptCopy].self, from: KeptStore.encoder.encode(copies.shuffled()))
+        #expect(Set(read.map(\.added)).count == 9)
+        #expect(read.sorted { $0.added < $1.added }.map(\.id) == (1...8).map { "e\($0)" } + ["film"])
+        #expect(KeptRules.added(after: [], now: now) == now)
+    }
+
     @Test("Vu : à 90 % de sa durée")
     func finished() {
         #expect(KeptRules.finished(ticks: 90, total: 100))

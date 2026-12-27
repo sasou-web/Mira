@@ -26,7 +26,7 @@ struct ArrivingCard: View {
                             .background(.black.opacity(0.62), in: .capsule)
                             .padding(7)
                     }
-                    .overlay(alignment: .bottom) { ProgressLine(value: Double(RemoteLines.percent(download.progress)) / 100).padding(8) }
+                    .overlay(alignment: .bottom) { ProgressLine(value: Double(DownloadPlays.share(download)) / 100).padding(8) }
                     .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
                     .overlay { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(.white.opacity(0.06)) }
                 VStack(alignment: .leading, spacing: 2) {
@@ -78,7 +78,7 @@ struct ArrivingSheet: View {
         let arriving = app.arriving
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if let play = DownloadPlays.of(opened), let client = app.client {
+                if let play = DownloadPlays.of(download), let client = app.client {
                     let live = arriving.watching(opened)
                     if choosing, live == nil {
                         episodes(play)
@@ -126,7 +126,7 @@ struct ArrivingSheet: View {
     @ViewBuilder private func overview(_ play: DownloadPlay) -> some View {
         let download = download, paused = DownloadPlays.paused(download)
         let blocked = app.together.group != nil ? LivePlay.leaveGroupFirst() : app.arriving.plays ? nil : LivePlay.pcAway()
-        let percent = min(99, RemoteLines.percent(download.progress))
+        let percent = DownloadPlays.share(download)
         meter(Double(percent) / 100, lead: DownloadPlays.percent(percent), rest: RemoteLines.amountLine(download), trailing: trailing(download))
             .accessibilityIdentifier("arriving.progress")
         if let line = problem ?? blocked {
@@ -156,7 +156,10 @@ struct ArrivingSheet: View {
     private func trailing(_ download: RemoteLines.Download) -> String {
         if let asked = app.arriving.asked[download.id] { return asked }
         if DownloadPlays.paused(download) { return DownloadPlays.pill(download) }
+        // Mira closed on the server PC: the time left of then says nothing any more.
+        if download.status == RemoteLines.away { return "" }
         if let left = RemoteLines.timeLeft(download) { return Discovery.words("reste \(LivePlay.about(left, french: true))", "\(LivePlay.about(left, french: false)) left") }
+        if RemoteLines.checking(download) { return Discovery.words("vérification…", "checking…") }
         return download.status == "queued" ? Discovery.words("en attente", "waiting") : Discovery.words("cherche des sources…", "looking for peers…")
     }
 

@@ -186,10 +186,20 @@ enum Magazine {
 
     // TMDB numbers series' genres apart where they differ from films' (« Action & Adventure », « Sci-Fi & Fantasy »).
     private static let showGenres: [Int: Int] = [28: 10759, 12: 10759, 878: 10765, 14: 10765, 10752: 10768]
-    /// The genre of most of the library's series, as TMDB numbers series' genres; nil when none is known.
-    static func topShowGenre(_ series: [Item]) -> (name: String, id: Int)? {
-        Discovery.topGenre(series).map { genre in showGenres[genre.id].map { (name: Discovery.genreName($0, genre.name), id: $0) } ?? genre }
+    // The genres only series have, by the names TMDB and TheTVDB give them, without case nor accents (GenreGroups.key).
+    private static let showNames: [String: Int] = [
+        "actionadventure": 10759, "actionaventure": 10759, "scififantasy": 10765, "sciencefictionfantasy": 10765, "sciencefictionfantastique": 10765, "sciencefiction": 10765,
+        "warpolitics": 10768, "guerrepolitique": 10768, "kids": 10762, "enfants": 10762, "news": 10763, "actualites": 10763,
+        "reality": 10764, "telerealite": 10764, "soap": 10766, "feuilleton": 10766, "talk": 10767, "talkshow": 10767,
+    ]
+    /// TMDB's number, among series' genres, of one named by Jellyfin (« Sci-Fi & Fantasy », « Science Fiction », « Fantasy »:
+    /// the same one); nil when unknown.
+    static func showGenreId(_ name: String) -> Int? {
+        showNames[GenreGroups.key(name)] ?? Discovery.genreId(name).map { showGenres[$0] ?? $0 }
     }
+    /// The genre of most of the library's series, as TMDB numbers series' genres; nil when none is known. Each genre brought
+    /// to that number first, then counted once per series: eight « Sci-Fi & Fantasy » lost to three comedies.
+    static func topShowGenre(_ series: [Item]) -> (name: String, id: Int)? { Discovery.topGenre(series, id: showGenreId) }
 
     /// Whether the library has anime: a series or a film Jellyfin files under « Anime », or animated series.
     static func hasAnime(_ items: [Item]) -> Bool {
@@ -235,10 +245,10 @@ enum Magazine {
         }
     }
     static var pickKicker: String { words("LE CHOIX DE LA SEMAINE", "THIS WEEK’S PICK") }
-    static func by(_ person: DiscoverPerson) -> String { person.director ? words("De \(person.name)", "By \(person.name)") : words("Avec \(person.name)", "With \(person.name)") }
+    static func by(_ person: DiscoverPerson) -> String { person.director ? words(Elision.de(person.name, start: true), "By \(person.name)") : words("Avec \(person.name)", "With \(person.name)") }
     static func because(_ name: String) -> String { words("Parce que tu as regardé \(name)", "Because you watched \(name)") }
     static func partOf(_ saga: String) -> String { words("Dans la saga \(saga)", "Part of \(saga)") }
-    static func nextIn(_ saga: String) -> String { words("La suite de \(saga)", "Next in \(saga)") }
+    static func nextIn(_ saga: String) -> String { words("La suite \(Elision.de(saga))", "Next in \(saga)") }
     static var inCinemas: String { words("Au cinéma", "In cinemas") }
     static var trendingWhy: String { words("Le plus regardé cette semaine", "Most watched this week") }
     static var sagaKicker: String { words("UNE SAGA À COMPLÉTER", "A SAGA TO COMPLETE") }
