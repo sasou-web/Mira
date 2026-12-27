@@ -27,15 +27,40 @@ function Tap([string]$name, [int]$wait = 10) {
 }
 # A button of the installer, pressable or not.
 function Button([string]$name) { $w = Wizard; if ($w) { foreach ($e in $w.FindAll('Descendants', [System.Windows.Automation.Automation]::ControlViewCondition)) { try { $c = $e.Current; if ($c.ClassName -eq 'TNewButton' -and $c.Name.Replace('&', '') -eq $name) { return $e } } catch { } } } }
-function Question { foreach ($t in Tops) { if ($t.Current.ClassName -in 'TTaskDialogForm', '#32770') { return $t } } }
-Add-Type -Namespace Mira -Name Post -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, int message, IntPtr first, IntPtr second);'
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class Slow {
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, int message, IntPtr first, IntPtr second);
+  [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr CreateJobObject(IntPtr a, string name);
+  [DllImport("kernel32.dll", SetLastError = true)] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+  [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetInformationJobObject(IntPtr job, int kind, uint[] info, int size);
+  static IntPtr job;
+  // The installer given a small share of the processor: its copy lasts as long as on a slow PC.
+  public static bool Down(IntPtr process, uint hundredths) { job = CreateJobObject(IntPtr.Zero, null); return Rate(hundredths) && AssignProcessToJobObject(job, process); }
+  public static bool Rate(uint hundredths) { return SetInformationJobObject(job, 15, new uint[] { 5, hundredths }, 8); }
+}
+'@
+function SlowDown([uint32]$share = 500) { $all = @(Setups | Where-Object { (Wizard) -and $_.Id -eq (Wizard).Current.ProcessId }); foreach ($p in $all) { "slowed: $($p.ProcessName) $([Slow]::Down($p.Handle, $share))" } }
+function Dialogs { $own = @(Setups).Id; foreach ($t in Tops) { $c = $t.Current; if ($c.ClassName -ne 'TWizardForm' -and $c.ProcessId -in $own) { "$($c.ClassName) '$($c.Name)' $($c.BoundingRectangle)" } } }
+function Changed([hashtable]$before) { $n = 0; foreach ($pair in (Files).GetEnumerator()) { $was = $before[$pair.Key]; if (-not $was -or $was.LastWriteTimeUtc -ne $pair.Value.LastWriteTimeUtc) { $n++ } }; $n }
+# The installer in front, or no key at all: Alt+F4 elsewhere would close this Windows' own console.
+function InFront { $w = Wizard; if (-not $w) { return $false }; $h = [IntPtr]$w.Current.NativeWindowHandle; [Desk]::SetForegroundWindow($h) | Out-Null; Start-Sleep -Milliseconds 150; [Desk]::GetForegroundWindow() -eq $h }
 # Every way a person has to stop an update while it copies: its Cancel, Escape, the window's cross, Alt+F4.
-function TryToStop {
-    $cancel = Button 'Cancel'; Check ([bool]$cancel) 'Cancel is on the page'; Check ($cancel -and -not $cancel.Current.IsEnabled) 'Cancel is greyed'
-    $r = $cancel.Current.BoundingRectangle; [Desk]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2), $false, $false)
-    $w = Wizard; if ($w) { $f = $w.Current.BoundingRectangle; [Desk]::Click([int]($f.Right - 22), [int]($f.Top + 14), $false, $false); [Mira.Post]::PostMessage([IntPtr]$w.Current.NativeWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
-    Press '{ESC}'; Press '%{F4}'; $still = [bool](Wizard) -and -not (Button 'Open Mira'); Picture 'stop'
-    "still copying after all that: $still"; Check (-not (Question)) 'nothing asks to stop'
+function TryToStop([hashtable]$before) {
+    $cancel = Button 'Cancel'; Check ([bool]$cancel) 'Cancel is on the page'; Check ($cancel -and -not $cancel.Current.IsEnabled) 'Cancel is greyed'; Picture 'stop'
+    foreach ($way in 'Cancel', 'cross', 'close message', 'Escape', 'Alt+F4') {
+        $w = Wizard; $n = Changed $before; if (-not $w -or (Button 'Open Mira')) { "$way : too late, the copy is over"; continue }; $front = InFront
+        $f = $w.Current.BoundingRectangle; $r = $cancel.Current.BoundingRectangle
+        if ($way -eq 'Cancel') { [Desk]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2), $false, $false) }
+        elseif ($way -eq 'cross') { [Desk]::Click([int]($f.Right - 22), [int]($f.Top + 14), $false, $false) }
+        elseif ($way -eq 'close message') { [Slow]::PostMessage([IntPtr]$w.Current.NativeWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
+        elseif (-not $front) { "$way : not tried, the installer is not in front"; continue }
+        elseif ($way -eq 'Escape') { Press '{ESC}' } else { Press '%{F4}' }
+        Start-Sleep -Milliseconds 700; $asked = @(Dialogs); $after = Changed $before
+        "$way : in front $front, files changed $n then $after, installer there $([bool](Wizard)), other windows of it: $($asked -join '; ')"
+        Check ((Wizard) -and $asked.Count -eq 0) "$way does not stop it"
+    }
+    $script:kept = Changed $before; "slowed no more: $([Slow]::Rate(10000)), $($script:kept) files changed"
 }
 function Mira { @(Get-Process Mira -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -eq $Exe } catch { $false } }) }
 function Shown { [bool](Mira | Where-Object { $_.Refresh(); $_.MainWindowHandle -ne [IntPtr]::Zero }) }
@@ -118,8 +143,8 @@ Check (-not (Mira)) 'Mira stays closed, as asked'; Starts '1.0.0 afterwards'; Ch
 
 '===== 4. 0.9.35 closed, an update by hand: everything tried to stop it while it copies'
 Old; $before = Files
-Start-Process $NewSetup; Check (Until { Wizard } 30) 'the installer opens'; Start-Sleep 1; Tap 'Update'
-$half = Halfway $before 25; "changed before: $changed"; TryToStop
+Start-Process $NewSetup; Check (Until { Wizard } 30) 'the installer opens'; Start-Sleep 1; SlowDown; Tap 'Update'
+$half = Halfway $before 25; "changed before: $changed"; TryToStop $before
 Check $half 'tried while it copied'; Check (Until { Find-On 'Open Mira' '' 'Mira' } 120) 'the update goes to its end'; Picture 'updated'
 Tap 'Open Mira'; Check (Until { Shown } 40) 'Mira opens'; Start-Sleep 5; Check ((Version) -eq '1.0.0.0') "version $(Version)"; Leave
 Mixed $OldHashes $NewHashes; Check ($mix.Damaged -eq 0 -and $mix.Old -eq 0) 'every file is right'; Check (Kept) 'settings kept'; Errors
@@ -127,16 +152,17 @@ Mixed $OldHashes $NewHashes; Check ($mix.Damaged -eq 0 -and $mix.Old -eq 0) 'eve
 '===== 5. The update Mira starts by itself with Restart: the same'
 Old; $before = Files
 Start-Process $NewSetup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/SP-', "/LOG=$env:RUNNER_TEMP\five.log", '/RELAUNCH=1', '/FROM=0.9.35', "/MIRA=$Exe"
-$half = Halfway $before 25; "changed before: $changed"; TryToStop; Check $half 'tried while it copied'
+Check (Until { Wizard } 30) 'the bar is there'; SlowDown
+$half = Halfway $before 25; "changed before: $changed"; TryToStop $before; Check $half 'tried while it copied'
 Check (Until { -not (Wizard) -and -not (Setups) } 90) 'the installer has left by itself'; Check (Until { Shown } 40) 'Mira reopened'; Start-Sleep 6; Picture 'after'
 Check ((Version) -eq '1.0.0.0') "version $(Version)"; Leave; Mixed $OldHashes $NewHashes; Check ($mix.Damaged -eq 0 -and $mix.Old -eq 0) 'every file is right'; Check (Kept) 'settings kept'; Errors
 Get-Content "$env:RUNNER_TEMP\five.log" -Tail 8
 
 '===== 8. A first installation, cancelled while it copies, then done again'
 Remove-All
-Start-Process $NewSetup; Check (Until { Wizard } 30) 'the installer opens'; Start-Sleep 1; Tap 'Install'
+Start-Process $NewSetup; Check (Until { Wizard } 30) 'the installer opens'; Start-Sleep 1; SlowDown; Tap 'Install'
 $half = Until { (Test-Path $App) -and @(Get-ChildItem $App -Recurse -File -ErrorAction SilentlyContinue).Count -ge 25 } 60; Check $half 'copying'
-$cancel = Button 'Cancel'; Check ($cancel -and $cancel.Current.IsEnabled) 'Cancel can be pressed'; Tap 'Cancel' 3; Start-Sleep 1; Picture 'question'; Tap 'Yes' 5
+$cancel = Button 'Cancel'; Check ($cancel -and $cancel.Current.IsEnabled) 'Cancel can be pressed'; Tap 'Cancel' 3; Start-Sleep 1; Picture 'question'; Dialogs; Tap 'Yes' 5; "slowed no more: $([Slow]::Rate(10000))"
 Check (Until { -not (Wizard) -and -not (Setups) } 60) 'the installer has left'; Start-Sleep 2
 $left = @(Get-ChildItem $App -Recurse -Force -File -ErrorAction SilentlyContinue); Check ($left.Count -eq 0 -and -not (Test-Path $Key)) "nothing left: $($left.Count) files, folder there $(Test-Path $App)"
 Start-Process $NewSetup; Check (Until { Wizard } 30) 'the installer opens again'; Start-Sleep 1; Tap 'Install'
