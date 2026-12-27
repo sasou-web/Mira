@@ -78,7 +78,7 @@ public partial class MainWindow
         }
         var close = new Button { Style = (Style)FindResource("PlayerButton"), Width = 40, Height = 40, Background = Palette.Get("Raised"), Opacity = 1, Margin = new Thickness(0, 0, -6, 0), Content = new Icon { Kind = "close", Width = 18, Height = 18 } };
         Motion.SetRadius(close, new CornerRadius(20));
-        System.Windows.Automation.AutomationProperties.SetName(close, PlayerKeyboard.Close); close.ToolTip = PlayerKeyboard.Close + " · Esc";
+        System.Windows.Automation.AutomationProperties.SetName(close, PlayerKeyboard.Close); close.ToolTip = PlayerKeyboard.Close + L(" · Échap", " · Esc");
         close.Click += (_, _) => CloseKeysHelp();
         DockPanel.SetDock(close, Dock.Right);
         var combos = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -88,12 +88,13 @@ public partial class MainWindow
             var combo = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(combos.Children.Count == 0 ? 0 : 30, 0, 0, 0) };
             foreach (var key in keys)
             {
+                var legend = Legend(key, 13, FontWeights.ExtraBold, Palette.Get("Text"), 13); legend.HorizontalAlignment = HorizontalAlignment.Center; legend.VerticalAlignment = VerticalAlignment.Center;
                 if (key == "+") { combo.Children.Add(new TextBlock { Text = "+", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Palette.Get("Faint"), Margin = new Thickness(5, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center }); continue; }
                 combo.Children.Add(new Border
                 {
                     MinWidth = 28, Height = 28, Padding = new Thickness(8, 0, 8, 0), Margin = new Thickness(0, 0, 4, 0), CornerRadius = new CornerRadius(7),
                     Background = Palette.Get("Raised2"), BorderBrush = Palette.Get("LineStrong"), BorderThickness = new Thickness(1),
-                    Child = Legend(key, 13, FontWeights.ExtraBold, Palette.Get("Text"), 13)
+                    Child = legend
                 });
             }
             combo.Children.Add(new TextBlock { Text = text, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });

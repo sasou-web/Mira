@@ -75,7 +75,8 @@ public partial class MainWindow
         DetailMeta.Margin = new Thickness(1, 16, 0, 0);
         // A series' facts keep their line's height whatever font draws the « ★ » (Nunito has none).
         DetailMeta.LineHeight = SeriesPage ? SeriesFront.FactsLine : double.NaN; DetailMeta.LineStackingStrategy = SeriesPage ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight;
-        DetailTitle.LineStackingStrategy = SeriesPage ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight;
+        // A name on two lines: without this, WPF gives a line the font's own height, and the second did not hold (Dell, 2026-12-27).
+        DetailTitle.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
         DetailActions.Margin = film ? new Thickness(0, 24, 0, 0) : plain.Actions;
         if (SeriesPage) { ShapeSeriesFront(plain.Text); return; }
         DetailBody.Margin = new Thickness(DetailBody.Margin.Left, 0, DetailBody.Margin.Right, DetailBody.Margin.Bottom);

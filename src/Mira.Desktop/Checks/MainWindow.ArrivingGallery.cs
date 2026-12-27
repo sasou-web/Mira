@@ -92,6 +92,23 @@ public partial class MainWindow
             _client = client; _demo = false; _connectionLifetime = new(); _adminOf = null; _downloaderOf = null; stand.Series = [series with { Coming = null }];
             Width = 1440; Height = 900; DetailOverlay.Visibility = Visibility.Collapsed;
 
+            // Films: one still coming, its quality in whole words on the smallest poster (cut at 960 × 600: Dell, 2026-12-27).
+            await AtAnySizeAsync(async () =>
+            {
+                Width = 960; Height = 600; UpdateLayout();
+                stand.Downloads = [new RelayDownload("a4", "Harbour.Lights.2024.1080p.WEB-DL.x265-MIRA", "downloading", 42, 19_000_000, 20, 8_000_000_000, 0, 1_860)];
+                _demo = true; ResetFilters(); _catalog.View = "Movie"; RenderDemo(); SmoothScroll.Jump(LibraryScroll); _demo = false; _arrivingClient = null; await ReadArrivingAsync(); await AtRestAsync();
+                var film = PosterCards.Children.OfType<MediaCard>().FirstOrDefault(x => x.Item.Arriving is not null);
+                var quality = film is null ? null : Descendants<WholeParts>(film).FirstOrDefault();
+                Wrong(quality is null, "Films has no card for the film still coming");
+                if (quality is { Child: TextBlock line })
+                {
+                    var whole = new TextBlock { Text = quality.Said, FontSize = line.FontSize, FontFamily = line.FontFamily, FontWeight = line.FontWeight }; whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    Wrong(!quality.Said.StartsWith("1080p", StringComparison.Ordinal) || line.ActualWidth + .5 < whole.DesiredSize.Width, $"its quality « {quality.Said} » is cut: {line.ActualWidth:0.#} px for {whole.DesiredSize.Width:0.#}");
+                }
+                await Draw("film-small");
+            });
+
             // Séries: one card for its two seasons, and one for the series the library doesn't have.
             var unseen = new RelayDownload(New, "Harbour.Lights.S01.1080p.WEB-DL.x265-MIRA", "downloading", 12, 19_000_000, 20, 41_000_000_000, 0, 1_860, null, Files(1, 28, 3, 62));
             stand.Downloads = [Second("downloading", 11), Third(37, 27), unseen];

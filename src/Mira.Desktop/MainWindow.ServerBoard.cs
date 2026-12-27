@@ -109,9 +109,8 @@ public partial class MainWindow
         }
         _serverNarrow = narrow; _serverSide = side;
         LayServerSide();
-        // The summary beside the title, cut short; under it in the thinner column.
-        DockPanel.SetDock(ServerSideTitle, narrow ? Dock.Top : Dock.Left);
-        ServerSideSummary.Margin = new Thickness(narrow ? 0 : 12, narrow ? 1 : 0, 0, narrow ? 0 : 2);
+        // The summary beside the title; under it in the thinner column, or as soon as both do not hold on one line.
+        ServerSideHead.Orientation = narrow ? Orientation.Vertical : Orientation.Horizontal;
         foreach (var (fold, line) in new[] { (ServerFollowsFold, ServerFollowsFoldLine), (ServerPlacedFold, ServerPlacedFoldLine) })
         {
             fold.Height = narrow ? 44 : 52; fold.Padding = new Thickness(narrow ? 14 : 18, 0, narrow ? 12 : 16, 0); fold.Margin = new Thickness(0, narrow ? 8 : 10, 0, 0);
@@ -339,14 +338,18 @@ public partial class MainWindow
     };
 
     /// <summary>« Suzume (2022) », « Blue Eye Samurai · S01E04 ».</summary>
-    private static SlidingText LineName(BoardLine line, double size)
+    private static FrameworkElement LineName(BoardLine line, double size)
     {
-        var name = new TextBlock { FontSize = size, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = line.Full ?? line.Title };
+        TextBlock Text() => new() { FontSize = size, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var name = Text();
         name.Inlines.Add(new Run(line.Title));
         if (line.Year is { } year) name.Inlines.Add(new Run($" ({year})") { Foreground = Palette.Get("Muted"), FontWeight = FontWeights.SemiBold });
-        if (line.Episode.Length > 0) { name.Inlines.Add(new Run(" · ") { Foreground = Palette.Get("Faint") }); name.Inlines.Add(new Run(line.Episode)); }
-        // Cut short, it slides to show its end under the pointer.
-        return SlidingText.Wrap(name);
+        // Cut short, it slides to show its end under the pointer; its episode stays, a queue of one series said the same on every row.
+        var sliding = SlidingText.Wrap(name);
+        if (line.Episode.Length == 0) { sliding.ToolTip = line.Full ?? line.Title; return sliding; }
+        var episode = Text();
+        episode.Inlines.Add(new Run(" · ") { Foreground = Palette.Get("Faint") }); episode.Inlines.Add(new Run(line.Episode));
+        return new NameRow(sliding, episode) { ToolTip = line.Full ?? line.Title };
     }
 
     /// <summary>A picture Jellyfin has (a poster), else a plain tile with the kind's icon.</summary>
@@ -456,7 +459,7 @@ public partial class MainWindow
         Column(new GridLength(36)); Column(new GridLength(1.7, GridUnitType.Star)); grid.ColumnDefinitions[1].MaxWidth = 290 + 18;
         var narrow = _serverNarrow;
         // Bar, share, size, speed, time left, peers; when narrow, the time left under the speed, the size and the peers left out.
-        foreach (var width in narrow ? new double[] { -1, 70, 0, 140, 0, 0 } : [-1, 70, 168, 140, 102, 86]) Column(width < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width));
+        foreach (var width in narrow ? new double[] { -1, 70, 0, 140, 0, 0 } : [-1, 70, 164, 140, 116, 86]) Column(width < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width));
         // Its buttons; « Play » before them when the server PC plays downloads while they come (every row as wide, the columns aligned).
         Column(new GridLength(CanPlayDownloads ? 182 : 90));
         grid.Children.Add(Thumb(line.PosterId, line.Episodic, 36, 54));
@@ -527,12 +530,14 @@ public partial class MainWindow
 
     private ServerRow MakeCompactLine(BoardLine line, bool withBar, RelayStatus? status, bool thin)
     {
-        var grid = new Grid();
+        var grid = new Grid { RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } } };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(thin ? 30 : 36) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(thin ? Thumb(line.PosterId, line.Episodic, 30, 45) : Thumb(line.PosterId, line.Episodic, 36, 54));
-        var text = new StackPanel { Margin = new Thickness(thin ? 11 : 13, 0, thin ? 2 : 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        var thumb = thin ? Thumb(line.PosterId, line.Episodic, 30, 45) : Thumb(line.PosterId, line.Episodic, 36, 54);
+        Grid.SetRowSpan(thumb, 2); grid.Children.Add(thumb);
+        var left = thin ? 11 : 13;
+        var text = new StackPanel { Margin = new Thickness(left, 0, thin ? 2 : 6, 0), VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(LineName(line, thin ? 13 : 14));
         ScaleTransform? bar = null;
         if (withBar)
@@ -545,12 +550,16 @@ public partial class MainWindow
             });
         }
         var failed = line.Download?.Status == "failed" || line.Request?.State == "failed" || line.Pick?.State == "failed";
-        var said = new TextBlock { FontSize = 12, Foreground = Palette.Get(failed ? "WarningText" : "Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, withBar ? 0 : 3, 0, 0), Tag = "keep" };
-        text.Children.Add(said);
+        var said = new TextBlock { FontSize = 12, Foreground = Palette.Get(failed ? "WarningText" : "Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Tag = "keep" };
+        // Under a bar, its state runs under the buttons too: beside them, « 62 % · 11,4 Mo/s · reste 5 min » was cut at 264 px.
+        // Without one (waiting, done, failed), it is a sentence: two lines at most.
+        if (withBar) { said.Margin = new Thickness(left, 0, 6, 0); Grid.SetRow(said, 1); Grid.SetColumn(said, 1); Grid.SetColumnSpan(said, 2); grid.Children.Add(said); }
+        else { said.Margin = new Thickness(0, 3, 0, 0); said.TextWrapping = TextWrapping.Wrap; said.MaxHeight = 36; text.Children.Add(said); }
         Grid.SetColumn(text, 1); grid.Children.Add(text);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         foreach (var button in LineActions(line, status, thin)) { if (thin) button.Width = 28; actions.Children.Add(button); }
         Grid.SetColumn(actions, 2); grid.Children.Add(actions);
+        if (!withBar) { Grid.SetRowSpan(text, 2); Grid.SetRowSpan(actions, 2); }
         var (frame, rule) = RowFrame(grid, 0, thin ? new Thickness(9, 9, 2, 9) : new Thickness(12, 11, 8, 11));
         return new("", frame, [said], bar, rule);
     }

@@ -221,9 +221,9 @@ public static partial class RemoteLines
         {
             case "downloading":
                 var rate = Speed(download.Speed);
-                if (Checking(download)) return download.Checked is null ? Join(progress, L("vérification…", "checking…")) : Join(Checked(download), Left(download));
+                if (Checking(download)) return download.Checked is null ? Join(progress, L("vérification…", "checking…")) : Join(Checked(download), ShortLeft(download));
                 if (rate.Length == 0) return Join(progress, Math.Max(0, download.Peers) == 0 ? L("recherche de pairs…", "looking for peers…") : L("en attente de données", "waiting for data"));
-                return Join(progress, rate, Left(download));
+                return Join(progress, rate, ShortLeft(download));
             case "queued": return L("En file d’attente · ", "Queued · ") + progress;
             case "paused": return L("En pause · ", "Paused · ") + progress;
             case "stopped": return L("Arrêté · ", "Stopped · ") + progress;
@@ -234,6 +234,9 @@ public static partial class RemoteLines
 
     /// <summary>« reste 12 min », « 12 min left »; empty when nobody can tell.</summary>
     public static string Left(RelayDownload download) => TimeLeft(download) is { } left ? L($"reste {Remaining(left)}", $"{Remaining(left)} left") : "";
+
+    /// <summary>The same in a column: under a minute too, « reste 1 min », as what is left of a title says it; in words it was cut.</summary>
+    internal static string ShortLeft(RelayDownload download) => TimeLeft(download) is { } left ? L($"reste {Remaining(Math.Max(60, left))}", $"{Remaining(Math.Max(60, left))} left") : "";
 
     /// <summary>« vérification à 30 % », « 30% checked »: how far the check of a download that came whole is.</summary>
     private static string Checked(RelayDownload download) => L($"vérification à {Share(download)} %", $"{Share(download)}% checked");

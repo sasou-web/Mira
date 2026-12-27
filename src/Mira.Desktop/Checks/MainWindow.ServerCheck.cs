@@ -272,7 +272,7 @@ public partial class MainWindow
             await Until("the title playing here, put on for the group", () => friend.QueuedItem == signs.Id, 20);
             Require(friend.QueuedAt >= alone - 1, $"a group made while a title plays: whoever joins gets that title, where it is ({friend.QueuedAt:0.0} s, it was at {alone:0.0} s)");
             // In sight on every page while in the group: the rail's button, above the Guide.
-            await Until("the group's button in the rail", () => GroupNav.Visibility == Visibility.Visible && System.Windows.Automation.AutomationProperties.GetName(GroupNav).Contains(_group!.GroupName, StringComparison.Ordinal), 20);
+            await Until("the group's button in the rail", () => GroupNav.Visibility == Visibility.Visible && System.Windows.Automation.AutomationProperties.GetName(GroupNav).Contains(_group!.Label, StringComparison.Ordinal), 20);
             Require(GroupNavCountText.Text == Together.CountText(_group!), "in a group: the rail's button says so, with how many accounts are in it");
             await CaptureAsync(output, "server-group-rail");
             await Until("the group's title loads here", () => PlayingForGroup && _loaded && _session.Item?.Id == signs.Id, 60);

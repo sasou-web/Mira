@@ -40,16 +40,18 @@ public partial class MainWindow
             await CaptureAsync(output, "02-library-filters");
             UpdateLayout();
             if (Math.Abs(LibraryRows.TranslatePoint(new Point(), LibraryScroll).Y - gridAt) > 0.5) throw new InvalidOperationException("« Filtrer » pushed the grid down instead of opening over it");
-            if (GenreFilter.SelectedIndex > 0 && GenreChipsScroll.Visibility != Visibility.Visible && ActiveFilters.Children.Count != 1) throw new InvalidOperationException("The genre chosen has no chip beside « Trier par »");
+            if (GenreFilter.SelectedIndex > 0 && GenreChipsScroll.Visibility != Visibility.Visible && ActiveFilters.Children.OfType<Button>().Count(x => x.IsVisible) != 1) throw new InvalidOperationException("The genre chosen has no chip beside « Trier par »");
             if (CatalogFilters.Visibility != Visibility.Visible || GenreFilter.SelectedIndex > 0 != FiltersText.Text.Contains('1')) throw new InvalidOperationException("« Filtrer » does not show or count its filters: " + FiltersText.Text);
             _filtersOpen = false;
             // Three filters: every chip whole, its ✕ with it, never under the page's buttons, down to Mira's smallest window.
             _filterBusy = true; foreach (var box in new[] { YearFilter, WatchedFilter }) box.SelectedIndex = Math.Min(1, box.Items.Count - 1); _filterBusy = false; RenderDemo();
-            foreach (var (width, height) in new[] { (1440, 960), (1180, 800), (960, 600) })
+            // The same on a person's page, the chip of the name beside them (Dell, 2026-12-27: at 960 it hid the others).
+            foreach (var (width, height, person) in new[] { (1440, 960, false), (1180, 800, false), (960, 600, false), (960, 600, true) })
             {
-                Width = width; Height = height; await CaptureAsync(output, width == 960 ? "02-library-filters-minimum" : "02-library-filters-" + width); UpdateLayout();
-                var chips = ActiveFilters.Children.OfType<Button>().ToList(); var edge = RandomButton.TranslatePoint(new Point(), CatalogTools).X;
-                if (chips.Count < 2) throw new InvalidOperationException($"{chips.Count} chips for three filters.");
+                PersonFilterText.Text = "Maximilienne de La Rochefoucauld-Montmorency"; PersonFilter.Visibility = person ? Visibility.Visible : Visibility.Collapsed;
+                Width = width; Height = height; await CaptureAsync(output, person ? "02-library-filters-person" : width == 960 ? "02-library-filters-minimum" : "02-library-filters-" + width); UpdateLayout();
+                var chips = ActiveFilters.Children.OfType<Button>().Where(x => x.IsVisible).ToList(); var edge = RandomButton.TranslatePoint(new Point(), CatalogTools).X;
+                if (chips.Count < (person ? 3 : 2)) throw new InvalidOperationException($"{chips.Count} chips for three filters{(person ? " and a person" : "")}.");
                 foreach (var chip in chips)
                     if (chip.TranslatePoint(new Point(chip.ActualWidth, chip.ActualHeight), CatalogTools) is var end && (end.X > edge + 0.5 || end.Y > CatalogTools.ActualHeight + 0.5)
                         || Descendants<FrameworkElement>(chip).Append(chip).Any(x => LayoutInformation.GetLayoutClip(x) is not null))
@@ -57,12 +59,19 @@ public partial class MainWindow
                 if (RefreshButton.TranslatePoint(new Point(RefreshButton.ActualWidth, 0), CatalogTools).X > CatalogTools.ActualWidth + 0.5) throw new InvalidOperationException($"« Actualiser » is cut off in a window {width} wide.");
                 if (new[] { RandomButton, FavoritesFilter, RefreshButton }.Any(x => Math.Abs(x.ActualHeight - FiltersToggle.ActualHeight) > 0.5)) throw new InvalidOperationException($"The page's buttons are not as tall as « Filtrer » in a window {width} wide.");
             }
+            // The name taken off, the others take its place at once.
+            var rows = CatalogTools.ActualHeight; ShowPersonFilter(); UpdateLayout();
+            if (PersonFilter.IsVisible || CatalogTools.ActualHeight >= rows - 0.5) throw new InvalidOperationException($"The person's chip taken off, the row keeps its {CatalogTools.ActualHeight:0} px of {rows:0}.");
             Width = 1440; Height = 960;
             await Page("Movie", "03-films");
             await Page("Series", "04-series");
             await Page("library", "05-favorites", favorites: true);
             await ShowDetailsAsync(_demoItems!.First(x => x.Type == "Movie"));
             await CaptureAsync(output, "06-film-details");
+            // No picture of its name: a long one goes on two lines, whole (Dell, 2026-12-27: one line, cut).
+            var named = DetailTitle.Text; DetailTitle.Text = "Cedar Harbor Signal Station by Night"; await CaptureAsync(output, "06-film-long-name"); UpdateLayout();
+            if (DetailTitle.IsVisible && DetailTitle.ActualHeight < 2 * DetailTitle.LineHeight - 1) throw new InvalidOperationException($"A film's long name holds on {DetailTitle.ActualHeight:0} px, lines of {DetailTitle.LineHeight:0}.");
+            DetailTitle.Text = named; UpdateLayout();
             // Every button a title's page can have, at Mira's smallest window: one line that never cuts a button off;
             // Lecture and « Regarder ensemble » keep their words, the others are round icons named for the Narrator and in their tooltip (or their word when on).
             // (A runner's screen is too small for a wide window: Windows keeps a window within it.)
@@ -280,6 +289,12 @@ public partial class MainWindow
                 {
                     var whole = new TextBlock { Text = words.Text, FontSize = 14, FontWeight = words.FontWeight, FontFamily = words.FontFamily }; whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                     if (words.ActualWidth < whole.DesiredSize.Width - 1) throw new InvalidOperationException($"The search at {size.Name} ({page:0} px of page): « {words.Text} » is cut at {words.ActualWidth:0} of {whole.DesiredSize.Width:0} px.");
+                }
+                // In the queue beside them, a name gives way before its episode, and what each line does is said whole (Dell, 2026-12-27).
+                foreach (var words in Descendants<TextBlock>(ServerQueueCompact).Where(x => x.IsVisible && (x.FontSize == 12 && x.TextWrapping == TextWrapping.NoWrap || x.Text.StartsWith(" · ", StringComparison.Ordinal))))
+                {
+                    var whole = new TextBlock { Text = words.Text, FontSize = words.FontSize, FontWeight = words.FontWeight, FontFamily = words.FontFamily }; whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    if (words.ActualWidth < whole.DesiredSize.Width - 1) throw new InvalidOperationException($"The queue beside a search at {size.Name} ({page:0} px of page): « {words.Text} » is cut at {words.ActualWidth:0} of {whole.DesiredSize.Width:0} px.");
                 }
                 if (Descendants<Button>(ServerQueueCompact).FirstOrDefault(x => x.IsVisible && x.Content is FrameworkElement inside && inside.ActualWidth > x.ActualWidth) is { } cut)
                     throw new InvalidOperationException($"The search at {size.Name}: the button « {System.Windows.Automation.AutomationProperties.GetName(cut)} » of the queue is cut.");

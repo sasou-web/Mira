@@ -58,6 +58,10 @@ internal static class BoardTests
             var part = whole with { Checked = 30, Eta = 3900 };
             Assert(RemoteBoard.Percent(whole) == "100 %" && RemoteBoard.Percent(part) == "30 %" && RemoteLines.Share(part) == 30 && RemoteBoard.Columns(part) is { Rate: "Vérification…", Left: "reste 1 h 05", Peers: "" },
                 "Vérifiés à 30 % : la part, la barre et le temps restant le disent, pas un « 100 % » qui ne bouge plus : " + RemoteBoard.Columns(part));
+            // Under a minute, « reste moins d’une minute » held neither in its column nor beside a search (Dell, 2026-12-27).
+            var ending = queue[2].Download! with { Eta = 20 };
+            Assert(RemoteBoard.Columns(ending).Left == "reste 1 min" && RemoteLines.Brief(ending).EndsWith(" · reste 1 min", StringComparison.Ordinal) && RemoteLines.Download(ending).Contains("reste moins d’une minute"),
+                "Moins d’une minute : court dans une colonne, en toutes lettres dans la phrase : " + RemoteBoard.Columns(ending).Left + " | " + RemoteLines.Brief(ending) + " | " + RemoteLines.Download(ending));
             Assert(RemoteLines.Brief(part) == "vérification à 30 % · reste 1 h 05" && RemoteLines.Share(part with { Checked = 100 }) == 99, "Colonne étroite ; jamais 100 % avant la fin : " + RemoteLines.Brief(part));
             Assert(RemoteLines.Share(part with { Speed = 5 }) == 100 && RemoteLines.Share(part with { Progress = 41 }) == 41 && RemoteLines.Share(part with { Status = "paused" }) == 100, "Un morceau redemandé, un téléchargement en cours ou en pause : ce qui est arrivé.");
             Assert(RemoteBoard.Summary([queue[2] with { Download = part }]) == "1 en vérification" && RemoteBoard.Summary([queue[2], queue[3] with { Download = part }]) == "1 en cours · 9,0 Mo/s · 1 en vérification",
@@ -171,6 +175,15 @@ internal static class BoardTests
             var series = new MediaItem { Id = "s", Name = "Brume", Type = "Series", ImageTags = new() { ["Primary"] = "p" } };
             Assert(Artwork.Wide(series) == Artwork.None, "Sans image large : rien.");
             Assert(Artwork.Wide(series with { ImageTags = new() { ["Primary"] = "p", ["Thumb"] = "t" } }).Type == "Thumb" && Artwork.Wide(series with { BackdropImageTags = ["b"] }).Type == "Backdrop", "Sa vignette, son fond.");
+            return Task.CompletedTask;
+        });
+        await Test("Téléchargements : dans une ligne trop courte, le nom cède avant l’épisode ou la saison", () =>
+        {
+            Assert(NameFit.Widths(200, 104, 60) == (104, 60), "Tout tient : chacun à sa largeur.");
+            Assert(NameFit.Widths(136, 104, 60) == (76, 60), "Colonne étroite : « S01E04 » entier, le nom coupé : " + NameFit.Widths(136, 104, 60));
+            Assert(NameFit.Widths(100, 104, 130) == (40, 60), "« Saison 3, complète » trop long : le nom garde deux cinquièmes, la fin de la saison est coupée : " + NameFit.Widths(100, 104, 130));
+            Assert(NameFit.Widths(100, 24, 130) == (24, 76), "Un nom court n’est jamais coupé : " + NameFit.Widths(100, 24, 130));
+            Assert(NameFit.Widths(double.PositiveInfinity, 104, 60) == (104, 60), "Sans limite : chacun à sa largeur.");
             return Task.CompletedTask;
         });
         await Test("Téléchargements « Régie » : place libre des disques des bibliothèques, chaque disque une fois", () =>
