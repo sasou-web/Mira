@@ -678,6 +678,10 @@ public static partial class SelfCheck
                 // Asked together: the titles never wait for the genres and years (slower here), as on Windows.
                 Check(await Until(() => window.Current is BrowsePage { Items.Count: > 0, ChoicesPending: true }, 5), "films : la grille sans attendre les genres et les années",
                     window.Current is BrowsePage { } asked ? $"{asked.Items.Count} films, filtres en route {asked.ChoicesPending}" : "");
+                // Nothing known of them yet: « All », not two empty boxes beside the others.
+                var unsaid = window.Current is BrowsePage waiting ? waiting.GetLogicalDescendants().OfType<ComboBox>().Where(x => x.SelectedItem is not (string { Length: > 0 }) && x.ItemCount == 0)
+                    .Select(Avalonia.Automation.AutomationProperties.GetName).Where(x => x == Lang.L("Genre", "Genre") || x == Lang.L("Année", "Year")).ToList() : ["?"];
+                Check(unsaid.Count == 0, "films : « Tous » dans les filtres dont les choix sont encore en route", unsaid.Count == 0 ? "" : "vides : " + string.Join(", ", unsaid));
                 mock.SlowChoices = default;
                 var blurred = await Until(() => window.Current is BrowsePage { Items.Count: > 0, SkeletonCards: 0 } page && Cards.Blurred(page) > 0, 10);
                 await Task.Delay(300); Capture(window, output, "03-films-blur");
@@ -1410,6 +1414,11 @@ public static partial class SelfCheck
                 withHome.Family.SendLinkForCheck();
                 var linked = await Until(() => withHome.Family.LinkShown, 10);
                 await Task.Delay(500); Capture(window, output, "07c3b-settings-home-link");
+                // The link is longer than its box: whole lines of it, never half of one at the bottom.
+                var linkBox = window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(x => x.IsReadOnly && Avalonia.Automation.AutomationProperties.GetName(x) == Lang.L("Lien du foyer", "Home link"));
+                var linkText = linkBox?.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().FirstOrDefault();
+                var linkRows = linkText?.TextLayout.TextLines is { Count: > 0 } rows && linkBox!.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is { } linkView ? linkView.Viewport.Height / rows[0].Height : -1;
+                Check(linkRows > 1 && Math.Abs(linkRows - Math.Round(linkRows)) < .1, "réglages : le lien du foyer montre des lignes entières", $"{linkRows:0.00} lignes");
                 Press(window, Avalonia.Input.Key.Escape); await Task.Delay(300);
                 Check(on && linked && withHome.Family.Said.Contains(Mira.Core.Family.HomeText.AdminNeedsPin),
                     "réglages : foyer (lien et QR code, profils, appareils)", withHome.Family.Said);
@@ -1963,6 +1972,8 @@ public static partial class SelfCheck
                     var card = player.NextCardForCheck(new MediaItem { Id = "next-card-check", Type = "Episode", Name = "Happy Progress Day!", IndexNumber = 4, RunTimeTicks = TimeSpan.FromMinutes(40).Ticks });
                     await Task.Delay(300);
                     ScreenColour(Path.Combine(output, "08h-next-card.png"));
+                    var room = player.NextCardRoom;
+                    Check(room >= 10, "lecteur : les boutons de la carte de l’épisode suivant tiennent dedans", $"à {room:0} px du bord");
                     var cancelled = player.CancelNextForCheck();
                     Check(card.Shown && (card.Count.StartsWith("Épisode suivant dans", StringComparison.Ordinal) || card.Count.StartsWith("Next episode in", StringComparison.Ordinal)) && card.Title.Contains("Happy Progress Day!", StringComparison.Ordinal) && !cancelled.Card && cancelled.Pill,
                         "lecteur : carte de l’épisode suivant pendant le compte à rebours, la pastille seule après « Annuler »", $"carte {card}, après {cancelled}");

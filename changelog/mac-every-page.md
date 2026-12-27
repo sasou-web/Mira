@@ -1,0 +1,2 @@
+- **Every page gone through, in English and in French (Mac)**: the filters say “All” from the start instead of two empty boxes, a download at 100 %, the queue's summary and the season in a download's name are no longer cut, the box of a home link no longer shows half a line, and in French “Cancel” stays inside the next episode's card.
+- **Sharing with the right words (Windows, Mac)**: for a friend who lives elsewhere, Mira says to share Jellyfin's PC, not “this PC”, and once your family can watch away from home, where to make their link.

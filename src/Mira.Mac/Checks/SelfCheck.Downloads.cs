@@ -50,10 +50,14 @@ public static partial class SelfCheck
         check(lines is [{ Bar: > .299 and < .301 } first, { Bar: > .999 } second] && first.Words == Lang.L("30 % | 53 Go | Vérification… | reste 1 h 05 | ", "30% | 53 GB | Checking… | 1 hr 5 min left | ") && second.Words == Lang.L("100 % | 83 Go | Vérification… |  | ", "100% | 83 GB | Checking… |  | "),
             "téléchargements : tout est reçu, la ligne dit où en est la vérification et le temps restant", string.Join(" ; ", lines.Select(x => $"« {x.Words} » barre {x.Bar:0.00}")));
         capture(window, output, "07a-downloads-checking");
+        var needs = new TextBlock { Text = Lang.L("Longue Serie · Saison 3…", "Longue Serie · Season 3…"), FontSize = 16, FontWeight = Avalonia.Media.FontWeight.Bold, FontFamily = window.FontFamily }; needs.Measure(Size.Infinity);
+        var names = downloads.QueueNamesForCheck;
+        check(names.Count == 2 && names.All(x => x >= needs.DesiredSize.Width), "téléchargements : une série que « Lire » accompagne garde sa saison dans son nom", $"« {needs.Text} » demande {needs.DesiredSize.Width:0}, le nom a {string.Join(" et ", names.Select(x => $"{x:0}"))}");
         window.Width = 960; window.Height = 600; await Task.Delay(400);
         var seen = downloads.QueueSeenForCheck;
         check(seen.Count == 2 && seen[0].Contains(Lang.L("30 % | Vérification… | reste 1 h 05", "30% | Checking… | 1 hr 5 min left"), StringComparison.Ordinal), "téléchargements : le temps restant se lit dans une petite fenêtre aussi", string.Join(" ; ", seen));
         capture(window, output, "07a-downloads-checking-small");
+        check(downloads.QueueCutForCheck.Count == 0 && seen[1].Contains(Lang.L("100 %", "100%"), StringComparison.Ordinal), "téléchargements : « 100 % » se lit en entier dans une petite fenêtre", $"coupé : {string.Join(" ; ", downloads.QueueCutForCheck)}");
         window.Width = 1347; window.Height = 851; await Task.Delay(300);
         // « Search name… », a small window under the series; Escape gives the keyboard back.
         await State("rest");
@@ -77,11 +81,13 @@ public static partial class SelfCheck
         mock.DownloadsState = ""; await downloads.RefreshAsync(); await Task.Delay(300);
         var since = downloads.SearchLayout; capture(window, output, "07-downloads-since");
         downloads.QueueBesideForCheck(); await Task.Delay(300);
-        var asked = downloads.SearchLayout;
+        var asked = downloads.SearchLayout; var cutAside = downloads.QueueCutForCheck;
         check(alone is { Beside: false, Queue: "", Search: true } && since is { Beside: false, Queue.Length: > 0 } && Math.Abs(since.Across - alone.Across) < 1 && asked is { Beside: true, Queue: "" } && asked.Across < alone.Across - 200,
             "téléchargements : une recherche sans rien en cours prend toute la page, la file vient à la demande", $"{alone.Across:0} px, puis « {since.Queue} » {since.Across:0} px, puis {asked.Across:0} px et la file");
         window.Width = 960; window.Height = 600; await Task.Delay(300);
         var fold = downloads.PlacedFoldForCheck("15"); capture(window, output, "07-downloads-beside-small");
+        cutAside.AddRange(downloads.QueueCutForCheck);
+        check(cutAside.Count == 0, "téléchargements : à côté d’une recherche, ce que fait la file se lit en entier, dans une grande et une petite fenêtre", $"coupé : {string.Join(" ; ", cutAside)}");
         check(fold.Whole, "téléchargements : à côté d’une recherche dans la plus petite fenêtre, le nombre de titres rangés est entier", $"une ligne de {fold.Wide:0} px");
         downloads.ClearForCheck();
         window.Width = wide; window.Height = high; await State("");
