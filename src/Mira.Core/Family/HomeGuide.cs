@@ -22,7 +22,6 @@ public static class HomeGuide
 
     // —— Réglages → Home, the row ——
 
-    public static string EntryTitle => L("Laisser la famille regarder loin de la maison", "Let the family watch away from home");
     public static string NotSetUp => L("Pas réglé", "Not set up");
     public static string EntryText => L("Aujourd’hui le foyer ne marche que sur ton Wi-Fi. Mira te guide une fois dans Tailscale, environ 3 minutes. Ensuite, un lien du foyer suffit à la famille : ni adresse, ni compte Tailscale.",
         "Today the home works on your Wi-Fi only. Mira walks you through Tailscale once, about 3 minutes. After that, a home link is all the family needs: no address, no Tailscale account.");
@@ -31,10 +30,9 @@ public static class HomeGuide
     public static string ReadyTitle => L("La famille peut regarder loin de la maison", "The family can watch away from home");
     public static string Ready => L("Prêt", "Ready");
     public static string ReadyText => L("Les appareils du foyer n’atteignent que Jellyfin sur ton réseau Tailscale. Vérifié à l’instant.", "Home devices reach only Jellyfin on your Tailscale network. Checked just now.");
-    public static string FirstLinkTitle => L("Faire le premier lien du foyer", "Make the first home link");
-    public static string FirstLinkText => L("Envoie-le à quelqu’un de la famille : il ouvre Mira sur ton foyer, où qu’il soit. Il sert une fois et finit au bout de 48 heures.",
-        "Send it to someone in the family: it opens Mira on your home, wherever they are. Works once, ends after 48 hours.");
-    public static string MakeLink => L("Faire un lien du foyer", "Make a home link");
+    /// <summary>What comes next while no device came by a link: the button is on Family, not here (since the lighter Settings).</summary>
+    public static string FirstLinkText => L("La suite : « Envoyer un lien du foyer », dans Famille. Il ouvre Mira sur ton foyer, où que soit la personne. Un lien sert une fois et finit au bout de 48 heures.",
+        "Next: “Send a home link”, under Family. It opens Mira on your home, wherever the person is. A link works once and ends after 48 hours.");
     public static string Disconnect => L("Déconnecter…", "Disconnect…");
     public static string Undo => L("Annuler", "Undo");
     public static string Undone => L("Les règles d’avant sont revenues.", "Your previous rules are back.");

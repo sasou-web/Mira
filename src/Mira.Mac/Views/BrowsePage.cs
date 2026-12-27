@@ -172,10 +172,12 @@ public sealed partial class BrowsePage : Page
         FillChoices(serverVersion: null);
         // Opened on a genre (a title page's): chosen before anything is asked, so the grid's first request already has it
         // (the genres come with the other choices, together with the grid, and keep it).
+        // Until they come, and when Jellyfin never sends them: « All », as the filters beside, not an empty box.
+        _genre.Items.Add(L("Tous", "All")); _genre.SelectedIndex = 0; _year.Items.Add(L("Toutes", "All")); _year.SelectedIndex = 0;
         if (genre is not null)
         {
             var opened = GenreGroups.Of(genre, shell.Session?.Genres ?? []); _genreNames[opened.Label] = opened.Value;
-            _genre.Items.Add(L("Tous", "All")); _genre.Items.Add(opened.Label); _genre.SelectedIndex = 1;
+            _genre.Items.Add(opened.Label); _genre.SelectedIndex = 1;
         }
         foreach (var (box, name) in new[] { (_library, L("Bibliothèque", "Library")), (_genre, L("Genre", "Genre")), (_year, L("Année", "Year")), (_state, L("Progression", "Progress")), (_sort, L("Trier par", "Sort by")),
             (_quality, L("Image", "Picture")), (_rating, L("Note", "Rating")), (_audio, L("Langue audio", "Audio language")), (_subtitles, L("Sous-titres", "Subtitles")) })
@@ -281,7 +283,6 @@ public sealed partial class BrowsePage : Page
             line.HorizontalAlignment = HorizontalAlignment.Left; line.Margin = new Thickness(0, -12, 0, 22);
             page.Children.Add(line);
         }
-        page.Children.Add(_empty);
         _peopleSection.Children.Add(Ui.SectionTitle(L("Personnes", "People")));
         _peopleSection.Children.Add(_people);
         page.Children.Add(_peopleSection);
@@ -290,6 +291,8 @@ public sealed partial class BrowsePage : Page
         page.Children.Add(_studiosSection);
         if (kind != BrowseKind.Search) page.Children.Add(gridHeader);
         page.Children.Add(_grid);
+        // Under the grid's heading, as on Windows: over it, « All titles » stood alone below « Jellyfin didn't send this list ».
+        page.Children.Add(_empty);
         // Under the grid, as Windows' MoreError (Ui.MoreFailed, shared with Home's « Recently added »).
         _moreError = Ui.MoreFailed(RetryMore);
         page.Children.Add(_moreError);
@@ -299,7 +302,7 @@ public sealed partial class BrowsePage : Page
         _sagasSection.Children.Add(_sagas);
         page.Children.Add(_episodesSection); page.Children.Add(_sagasSection);
         // The top of the page, which stays still as the page comes from the rail: the rest are its rows (CrossingRows).
-        _top = page.Children.IndexOf(_empty);
+        _top = page.Children.IndexOf(_peopleSection);
         _scroll = new ScrollViewer { Content = page };
         _scroll.ScrollChanged += (_, _) => CheckMore();
         Content = _scroll;

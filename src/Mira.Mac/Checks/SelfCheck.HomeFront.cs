@@ -26,6 +26,8 @@ public static partial class SelfCheck
             mock.ResumeTitles = resume; window.Settings.HomeRows = saved; window.Width = width; window.Height = height;
             window.Go("home"); if (!await Until(() => window.Current is HomePage, 5) || window.Current is not HomePage page) return null;
             page.ScrollToHome(); await window.RefreshPagesAsync(); await Until(() => page.Continue.Count(x => x.Resumable) == resume, 8); await Task.Delay(700); page.UpdateLayout();
+            // The rows still rise under a busy machine: measured once at rest.
+            var was = double.NaN; await Until(() => { var now = At(page, page.FrontForCheck.Row?.Cards.Children.FirstOrDefault()).Bottom; var still = now == was; was = now; return still; }, 3);
             return page;
         }
         Rect At(HomePage page, Control? control) => control?.TranslatePoint(default, page) is { } from ? new Rect(from, control.Bounds.Size) : default;

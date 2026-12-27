@@ -59,6 +59,15 @@ public static partial class SelfCheck
         capture("07n-settings-subtitle-look");
         Look("Classic").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await Task.Delay(200);
         check(typed == "Typewriter" && state == SubtitleLook.All[^1].Label + ", " + settings.SubtitleSize && font.SelectedIndex == first && SubtitleLook.Of(settings) == SubtitleLook.All[0], "réglages : un aspect des sous-titres change la police montrée dessous", $"police {typed}, ligne « {state} »");
-        look.IsExpanded = custom.IsExpanded = false;
+
+        // The size dragged from one end to the other: written once it rests, never at each step (a save waits for the disk).
+        var slider = look.GetLogicalDescendants().OfType<Slider>().First(); var size = settings.SubtitleSize; var file = Path.Combine(window.Profile.DirectoryPath, "settings.json");
+        string Saved() => System.Text.RegularExpressions.Regex.Match(File.ReadAllText(file), "\"subtitleSize\"\\s*:\\s*(\\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Groups[1].Value;
+        window.Profile.SaveSettings(settings); var before = Saved(); var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (var step = 24; step <= 64; step += 2) slider.Value = step;
+        var took = clock.ElapsedMilliseconds; var during = Saved(); var rested = await Until(() => Saved() == "64", 3);
+        slider.Value = size; look.IsExpanded = custom.IsExpanded = false; page.Show("general"); await Task.Delay(100);
+        check(during == before && rested && Saved() == $"{size}", "réglages : la taille des sous-titres écrite une fois le curseur posé, ou en quittant la page", $"{before}, pendant {during} ({took} ms), posé {rested}, page quittée {Saved()}");
+        page.Show("playback"); await Task.Delay(200);
     }
 }

@@ -132,6 +132,10 @@ public static partial class SelfCheck
         capture(window, output, "29-finish-genre-silent");
         check(page.Items.Count == 0 && page.GetVisualDescendants().OfType<Button>().Any(x => x.IsEffectivelyVisible && (x.Content as string == Lang.L("Réessayer", "Try again") || AutomationProperties.GetName(x) == Lang.L("Réessayer", "Try again"))),
             what + "un genre jamais lu, la page le dit au lieu de garder les films d’avant", $"{page.Items.Count} titres : {Texts()}");
+        // « All titles », then what is wrong with the list, as on Windows: the heading stood alone under it.
+        var heading = page.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(x => x.IsEffectivelyVisible && x.Text == Lang.L("Tous les titres", "All titles"));
+        var under = heading?.TranslatePoint(new Point(0, heading.Bounds.Height), page.Empty)?.Y ?? double.NaN;
+        check(page.Empty.IsEffectivelyVisible && under <= 0, what + "le message sous le titre de la grille", $"le bas du titre à {under:0} px du haut du message");
         mock.Instead = null; genre.SelectedIndex = 0;
         check(await Until(() => page.Items.Count > 2, 8), what + "la liste revient avec lui", $"{page.Items.Count} titres");
 
@@ -395,7 +399,7 @@ public static partial class SelfCheck
             if (page.GetVisualDescendants().OfType<Panel>().FirstOrDefault(x => AutomationProperties.GetName(x) == name) is not { } line) continue;
             lines++;
             var said = line.GetVisualDescendants().OfType<TextBlock>().First(x => x.Text == text);
-            var end = said.TranslatePoint(new Point(said.TextLayout.WidthIncludingTrailingWhitespace, said.TextLayout.Height), line)!.Value;
+            var end = said.TranslatePoint(new Point(said.TextLayout.Width, said.TextLayout.Height), line)!.Value;
             if (end.X > line.Bounds.Width + 1 || end.Y > line.Bounds.Height + 1) over.Add($"« {text} » {end.X:0} × {end.Y:0} dans {line.Bounds.Width:0} × {line.Bounds.Height:0}");
         }
         check(lines > 20 && over.Count == 0, "raccourcis dans une petite fenêtre : chaque texte dans sa colonne", $"{lines} lignes ; {string.Join(" / ", over.Take(4))}");

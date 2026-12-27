@@ -496,7 +496,11 @@ public sealed partial class SettingsPage : Page
         void Now() => fold.State = Mira.Core.SubtitleLook.State(settings);
         var size = new Slider { Minimum = 24, Maximum = 64, Value = settings.SubtitleSize, TickFrequency = 2, IsSnapToTickEnabled = true, Width = 220, VerticalAlignment = VerticalAlignment.Center };
         var sizeLabel = new TextBlock { Text = $"{settings.SubtitleSize}", FontSize = 14, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center };
-        size.ValueChanged += (_, e) => { settings.SubtitleSize = (int)e.NewValue; sizeLabel.Text = $"{settings.SubtitleSize}"; Save(); Changed(); };
+        // Shown at each step, written once the thumb rests, as on Windows: a save waits for the disk itself, and a drag crosses twenty steps.
+        var rested = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        void Written() { if (!rested.IsEnabled) return; rested.Stop(); Save(); }
+        rested.Tick += (_, _) => Written(); size.DetachedFromVisualTree += (_, _) => Written();
+        size.ValueChanged += (_, e) => { settings.SubtitleSize = (int)e.NewValue; sizeLabel.Text = $"{settings.SubtitleSize}"; rested.Stop(); rested.Start(); Changed(); };
         Avalonia.Automation.AutomationProperties.SetName(size, L("Taille des sous-titres", "Subtitle size"));
         Preview(); Now();
         var height = Combo(L("Hauteur des sous-titres à l’écran", "Subtitle height on screen"), [.. SubtitleStyle.Heights.Select(x => (x.Label, x.Position.ToString(CultureInfo.InvariantCulture)))],

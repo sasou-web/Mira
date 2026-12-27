@@ -128,6 +128,11 @@ public sealed partial class DownloadsPage : Page
     public int ResultGroups => _results.Children.Count;
     /// <summary>For the self-check: the queue beside the results, how wide, the results' width and height, « Search » and « + » shown, what is said over the results of what is coming.</summary>
     public (bool Beside, double Side, double Across, double Results, bool Search, bool Add, string Queue) SearchLayout => (_searchView.IsVisible && _queueScroll is { IsVisible: true, Bounds.Width: > 0 }, _queueScroll.Bounds.Width, _resultsScroll.Bounds.Width, _resultsScroll.Bounds.Height, _search.IsVisible, _add.IsVisible, _searchQueue.IsVisible ? _searchQueueText.Text ?? "" : "");
+    /// <summary>For the self-check: the words of the queue cut short on the screen, among its summary and its shares.</summary>
+    internal List<string> QueueCutForCheck => [.. (_queueScroll.IsEffectivelyVisible ? [_sideSummary] : new[] { _summary }).Concat(_queue.GetVisualDescendants().OfType<TextBlock>().Where(x => x.Text?.EndsWith('%') == true))
+        .Where(x => x.IsEffectivelyVisible && x.TextLayout.TextLines.Any(line => line.HasCollapsed)).Select(x => x.Text ?? "")];
+    /// <summary>For the self-check: how wide each name of the queue is shown.</summary>
+    internal List<double> QueueNamesForCheck => [.. _queue.GetVisualDescendants().OfType<SlidingText>().Where(x => x.IsEffectivelyVisible).Select(x => x.Bounds.Width)];
     public bool Ready => _ready;
     /// <summary>The page at rest shows its series followed and its titles placed (the self-check).</summary>
     public bool AtRest => !_searchShown && _rest.IsVisible && _follows.IsVisible && _placedSection.IsVisible;
@@ -386,7 +391,7 @@ public sealed partial class DownloadsPage : Page
     }
     private void ShowSearchQueue()
     {
-        var summary = _sideShown ? "" : _sideSummary.Text ?? "";
+        var summary = _sideShown ? "" : _summary.Text ?? "";
         _searchQueueText.Text = summary; _searchQueue.IsVisible = summary.Length > 0;
         AutomationProperties.SetName(_searchQueue, L($"Voir la file : {summary}", $"Show the queue: {summary}"));
     }
@@ -556,7 +561,8 @@ public sealed partial class DownloadsPage : Page
         var queue = RemoteBoard.Queue(status);
         var follows = RemoteBoard.Follows(status, now);
         var placed = RemoteBoard.Present(status.Placed, _gone);
-        _summary.Text = _sideSummary.Text = RemoteBoard.Summary(queue);
+        // Beside a search each row says its speed: said twice, it pushed « 1 waiting » out of the column.
+        _summary.Text = RemoteBoard.Summary(queue); _sideSummary.Text = RemoteBoard.Summary(queue, rate: false);
         ShowSearchQueue();
         // The rows of the view shown are kept up to date; those of the other are made when it shows.
         if (_searchShown)
@@ -774,9 +780,10 @@ public sealed partial class DownloadsPage : Page
         var narrow = _narrow;
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition(36, GridUnitType.Pixel));
-        grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star) { MaxWidth = 290 + 18 });
-        // Bar, share, size, speed, time left, peers; when narrow, the time left under the speed, the size and the peers left out.
-        foreach (var width in narrow ? new double[] { -1, 64, 0, 140, 0, 0 } : [-1, 64, 168, 140, 102, 86])
+        // The name before the bar, as on Windows: with as much room for each, « Play » in the row cut a series' name before its season (« Season 3 » in English is the longest).
+        grid.ColumnDefinitions.Add(new ColumnDefinition(1.7, GridUnitType.Star) { MaxWidth = 290 + 18 });
+        // Bar, share (« 100 % » whole, wider in French), size, speed, time left, peers; when narrow, the time left under the speed, the size and the peers left out.
+        foreach (var width in narrow ? new double[] { -1, 70, 0, 140, 0, 0 } : [-1, 70, 168, 140, 102, 86])
             grid.ColumnDefinitions.Add(width < 0 ? new ColumnDefinition(1, GridUnitType.Star) : new ColumnDefinition(width, GridUnitType.Pixel));
         // Its buttons; « Play » before them when the server PC plays downloads while they come (every row as wide, the columns aligned).
         grid.ColumnDefinitions.Add(new ColumnDefinition(Shell.CanPlayDownloads ? 182 : 90, GridUnitType.Pixel));

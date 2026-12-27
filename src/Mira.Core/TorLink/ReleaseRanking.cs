@@ -491,7 +491,8 @@ public static partial class ReleaseRanking
         {
             if (release.Episode is { } from && release.LastEpisode is { } to)
                 return L($"{(release.Season is { } s ? $"Saison {s}, é" : "É")}pisodes {from} à {to}", $"{(release.Season is { } t ? $"Season {t}, e" : "E")}pisodes {from} to {to}");
-            return release.Season is { } season ? L($"Saison {season} complète", $"Complete season {season}") : L("Toutes les saisons", "All seasons");
+            // The number first in English too: what a narrow row cuts is « complete ».
+            return release.Season is { } season ? L($"Saison {season} complète", $"Season {season}, complete") : L("Toutes les saisons", "All seasons");
         }
         if (release.Half is { } half) return release.Absolute ? L($"Épisode {half},5", $"Episode {half}.5") : $"S{Two(release.Season)}E{Two(half)}.5";
         if (release.Episode is not { } episode) return "";

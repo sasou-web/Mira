@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Mira.Core;
 using static Mira.Core.Lang;
 
@@ -44,9 +45,13 @@ public sealed partial class PlayerPage
         var text = new StackPanel { Margin = new Thickness(18, 2, 4, 0), Children = { _nextCount, _nextTitle, _nextDetails, buttons } };
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("192,*") };
         grid.Children.Add(_nextPicture); Grid.SetColumn(text, 1); grid.Children.Add(text);
-        _nextCard = new Squircle { Width = 452, Height = 128, Padding = new Thickness(10), CornerRadius = new CornerRadius(16), Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), Child = grid, IsVisible = false };
+        // « Lire maintenant » and « Annuler » are wider than « Play now » and « Cancel »: « Annuler » went over the card's edge.
+        _nextCard = new Squircle { Width = Lang.Code == "fr" ? 480 : 452, Height = 128, Padding = new Thickness(10), CornerRadius = new CornerRadius(16), Background = Ui.Surface, BorderBrush = Ui.MenuLine, BorderThickness = new Thickness(1), Child = grid, IsVisible = false };
         return _nextCard;
     }
+    /// <summary>For the self-check: how far its buttons stop from the card's edge, negative when they go over it.</summary>
+    internal double NextCardRoom => _nextCard.GetVisualDescendants().OfType<Button>().Where(x => x.IsEffectivelyVisible)
+        .Min(x => _nextCard.Bounds.Width - (x.TranslatePoint(new Point(x.Bounds.Width, 0), _nextCard)?.X ?? double.MaxValue));
     private void PlayNextNow()
     {
         if (_skips.Next is not { } next || _mpv is null || !_loaded) return;
