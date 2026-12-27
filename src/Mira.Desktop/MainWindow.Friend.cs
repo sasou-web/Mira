@@ -24,8 +24,7 @@ public partial class MainWindow
     /// <summary>A friend's invite opened (mira://join#…): the page of maquette A, nothing done before « Start watching ».</summary>
     private void OpenFriendLink(HomeLink link)
     {
-        RestoreFromWindows();
-        WelcomeOverlay.Visibility = Visibility.Collapsed;
+        RevealForLink();
         // One node of the kind per PC: a home joined by a link holds it.
         if (_home is { ThroughTailnet: true }) { ShowFriend(null, FriendText.InHomeAlready); return; }
         _friendLink = link;

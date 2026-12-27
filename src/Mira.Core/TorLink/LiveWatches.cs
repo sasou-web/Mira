@@ -41,6 +41,29 @@ public sealed class LiveWatches<T> where T : class, ILiveWatch
 
     public T Start(T live) => Current = live;
 
+    /// <summary>Where each title closed on the way was left, in seconds, with its length: Jellyfin doesn't have it yet, so nothing else keeps it.</summary>
+    private readonly List<(WatchNowTarget Target, double Seconds, double Length)> _places = [];
+
+    /// <summary>The player closed on a title still downloading (0: deleted, or watched).</summary>
+    public void Left(WatchNowTarget target, double seconds, double length)
+    {
+        _places.RemoveAll(x => WatchNow.Same(x.Target, target));
+        if (seconds > 0 && length > 0) _places.Add((target, seconds, length));
+    }
+    /// <summary>
+    /// Where a title asked again starts: where it was left, by the rules of any title (<see cref="PlaybackSession.StartAt"/>),
+    /// unless that part of the file isn't here (another release of it): from the start, rather than a wait on a black picture.
+    /// </summary>
+    public double PlaceOf(WatchNowTarget target, LiveState? state, bool remember, int back)
+    {
+        if (_places.Find(x => WatchNow.Same(x.Target, target)) is not { Target: not null } place || state is null) return 0;
+        var here = state.Phase == LivePhase.Done || state.Size <= 0 ? place.Length : place.Length * state.Edge / state.Size;
+        var item = new MediaItem { RunTimeTicks = TimeSpan.FromSeconds(place.Length).Ticks, UserData = new() { PlaybackPositionTicks = TimeSpan.FromSeconds(place.Seconds).Ticks } };
+        return place.Seconds <= here ? PlaybackSession.StartAt(item, remember, back) : 0;
+    }
+    /// <summary>Another account opened: it starts nothing where this one left it.</summary>
+    public void ForgetPlaces() => _places.Clear();
+
     /// <summary>No longer followed: the one that played beside it is the one under way again.</summary>
     public void Forget(T live)
     {

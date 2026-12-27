@@ -1,0 +1,3 @@
+- **A deleted title stays deleted (Windows)**: a download sorted only in part, or a film whose extras were still on their way, could come back to the library on its own after you deleted it. It now comes back only if you ask for it.
+- **Extras no longer stop halfway (Windows)**: deleting a film while its extras arrived left every other title waiting for the rest of its own, for good.
+- **“Try again” says what happens (Windows)**: on a title deleted from the library, the line kept saying “file gone from the library” whatever came of it. It now says that it waits for the files, or that they can't be found.

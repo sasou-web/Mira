@@ -77,6 +77,30 @@ internal static class LibraryTests
             Assert(trail.Count == TitleTrail.Limit && trail.Back() is { Item.Id: "t34" }, "Pile gardée pendant les titres d’une personne, rendue au retour.");
             return Task.CompletedTask;
         });
+        await Test("Another account: Home asks for its movies and shows, whatever page the last one was on", () =>
+        {
+            foreach (var left in new Catalog[]
+            {
+                new() { View = "library", AllCollections = true }, new() { View = "library", Person = ("p", "Hayao Miyazaki", true) }, new() { View = "library", Studio = ("s", "Studio Ghibli") },
+                new() { View = "search", Saga = ("b", "Saga") }, new() { View = "library", ParentId = "anime", Favorites = true }
+            })
+            {
+                left.Shelves = new() { [HomeLayout.Favorites] = [new() { Id = "theirs" }] };
+                left.Clear(); left.View = "home";
+                Assert(left is { Person: null, Studio: null, Saga: null, ParentId: null, AllCollections: false, Favorites: false } && left.Asked("") == "Movie,Series" && left.IsHome("") && left.Shelves.Count == 0, "Nothing of the page left: " + left.Asked("") + " " + left.GridTitle(""));
+            }
+            return Task.CompletedTask;
+        });
+        await Test("A row of Home Jellyfin did not answer for stays as it was; one it refuses goes", () =>
+        {
+            List<MediaItem> before = [new() { Id = "a" }];
+            foreach (var why in new Exception[] { new TaskCanceledException(), new HttpRequestException("no route"), new HttpRequestException("busy", null, HttpStatusCode.ServiceUnavailable), new HttpRequestException("error", null, HttpStatusCode.InternalServerError) })
+                Assert(ReferenceEquals(Catalog.RowAfter(why, before), before), "Kept: " + why.Message);
+            foreach (var status in new[] { HttpStatusCode.Forbidden, HttpStatusCode.NotFound })
+                Assert(Catalog.RowAfter(new HttpRequestException("refused", null, status), before) is null, "Gone: " + status);
+            Assert(Catalog.RowAfter(new TaskCanceledException(), null) is null, "Never shown: nothing to keep.");
+            return Task.CompletedTask;
+        });
         await Test("Pages gardées : Films → Accueil → Films revient où il était ; un second clic ne recharge rien ; pas les titres d’une personne", () =>
         {
             var memory = new PageMemory(); var catalog = new Catalog { View = "Movie" };
@@ -94,7 +118,9 @@ internal static class LibraryTests
             Assert(PageMemory.Shows(catalog, "library", "anime") && !PageMemory.Shows(catalog, "library", null), "Animes à l’écran : Animes est la même page, Toute la bibliothèque une autre.");
             catalog.Person = ("p", "Hayao Miyazaki", true);
             Assert(PageMemory.KeyOf(catalog) is null && !PageMemory.Shows(catalog, "library", "anime"), "Titres d’une personne : pas une page du rail.");
-            catalog.Person = null; catalog.View = "offline";
+            catalog.Person = null; catalog.ParentId = null; catalog.AllCollections = true;
+            Assert(PageMemory.KeyOf(catalog) is null && !PageMemory.Shows(catalog, "library", null), "Every collection (Home's « See all »): Your library, clicked in the rail, is another page.");
+            catalog.AllCollections = false; catalog.View = "offline";
             Assert(PageMemory.KeyOf(catalog) is null && PageMemory.Shows(catalog, "offline", null), "Sur ce PC : lu à l’instant, jamais rechargé par un second clic.");
             var items = new List<MediaItem> { new() { Id = "x" } };
             memory.Keep("Series", Left(10) with { Items = items }, loading: false); items.Clear();
@@ -730,7 +756,7 @@ internal static class LibraryTests
             var short24 = film with { RunTimeTicks = TimeSpan.Parse("00:24:23").Ticks, UserData = new() };
             Assert(short24.DurationLabel == "24 min" && (short24 with { RunTimeTicks = TimeSpan.Parse("00:24:40").Ticks }).DurationLabel == "25 min"
                 && MediaItem.FormatDuration(TimeSpan.Parse("01:59:40")) == "2 h 00" && MediaItem.FormatDuration(TimeSpan.FromSeconds(10)) == "1 min"
-                && MediaQuality.Left(TimeSpan.Parse("00:24:07")) == "24 min restantes" && MediaQuality.Left(TimeSpan.FromSeconds(20)) == "1 min restantes" && MediaQuality.Left(TimeSpan.Zero) is null,
+                && MediaQuality.Left(TimeSpan.Parse("00:24:07")) == "24 min restantes" && MediaQuality.Left(TimeSpan.FromSeconds(20)) == "1 min restante" && MediaQuality.Left(TimeSpan.Zero) is null,
                 $"Rounded: {short24.DurationLabel}, {MediaQuality.Left(TimeSpan.Parse("00:24:07"))}");
             // On the hour, English says « 2 hr left », never « 2 hr 0 min left » (French keeps « 2 h 00 restantes »).
             var wasLanguage = Lang.Code; Lang.Use(Lang.English);
@@ -1130,6 +1156,17 @@ internal static class LibraryTests
             asked.Clear();
             var page = await client.BrowseAsync("Movie", start: 640, limit: JellyfinClient.PageSize);
             Assert(page.Items.Count == 60 && page.Items[0].Id == "film-0640" && asked.SequenceEqual([(640, 60)]), "Next page: " + string.Join(" ", asked));
+        });
+        await Test("Home: the seasons of a series featured are counted without its specials", async () =>
+        {
+            var asked = "";
+            using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
+            {
+                asked = request.RequestUri!.PathAndQuery;
+                return Task.FromResult(JsonResponse(new { Items = new object[] { new { Id = "s0", Name = "Specials", Type = "Season", IndexNumber = 0 }, new { Id = "s1", Name = "Season 1", Type = "Season", IndexNumber = 1 }, new { Id = "s2", Name = "Season Unknown", Type = "Season" } } }));
+            }));
+            Assert(await client.SeasonCountAsync("show 1") == 1, "The specials, and the files at the root, taken for seasons");
+            Assert(asked.StartsWith("/Shows/show%201/Seasons?userId=user-1&isMissing=false", StringComparison.Ordinal), asked);
         });
         await Test("Accueil et « Titres à corriger » : chaque film, même sur un serveur qui les regroupe en collections", async () =>
         {

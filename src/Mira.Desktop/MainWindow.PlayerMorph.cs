@@ -305,6 +305,8 @@ public partial class MainWindow
             // The controls' windows show now (ShowPlayerControls, below), in the black, the picture's last frame behind: nothing left
             // for WPF's drawing thread to finish first. Never long: the frames stop with the window reduced.
             await Task.WhenAny(RenderedAsync(2), Task.Delay(100));
+            // Reduced in that very moment (Escape, I): nothing else lifts the sheet, which stayed black over the library and the video.
+            if (_lights is null && _morphing && _miniPlayer) _ = shade.LiftAsync(LiftMs);
             if (_lights is not null || _morphing) return;
         }
         else await shade.CoverAsync();

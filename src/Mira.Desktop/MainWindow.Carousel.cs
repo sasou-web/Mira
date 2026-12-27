@@ -16,6 +16,19 @@ public partial class MainWindow
     private readonly Dictionary<string, Task<MediaItem?>> _heroSeries = [];
     private Task _heroReady = Task.CompletedTask;
     private bool _heroClockAttached;
+    /// <summary>
+    /// The title whose name and buttons the banner shows: what « Watch », « More info » and the heart act on. Not the slide
+    /// (_hero), known only once its picture came: an account opened for the first time had buttons that did nothing meanwhile.
+    /// </summary>
+    private MediaItem? _heroNamed;
+    /// <summary>The name and the buttons are leaving for the next title's, to rise again with it.</summary>
+    private bool _heroCopyAway;
+    /// <param name="pictures">Another account: the pictures go too, they stayed behind its first title until its own came. The same one elsewhere (home again) keeps them.</param>
+    private void ForgetHero(bool pictures = false)
+    {
+        _hero = _heroNamed = null; if (!pictures) return;
+        HeroImage.Source = HeroPreviousImage.Source = HeroLogo.Source = null;
+    }
     /// <summary>The slide loading (the banner still meanwhile), the newest winning; left behind by another account (<see cref="HeroLoads"/>).</summary>
     private readonly HeroLoads _heroLoads = new();
     /// <summary>
@@ -45,9 +58,9 @@ public partial class MainWindow
             if (_images is { } cache)
             {
                 var imageTask = cache.GetAsync(item, true); var logoTask = cache.LogoAsync(item);
-                var infoTask = item.SeriesId is { } id && _client is { } client ? LoadHeroSeriesAsync(client, id) : Task.FromResult<MediaItem?>(null);
+                var infoTask = _client is not { } client ? Task.FromResult<MediaItem?>(null) : item.SeriesId is { } id ? LoadHeroSeriesAsync(client, id) : HeroSeasonsAsync(client, item);
                 await Task.WhenAll(imageTask, logoTask, infoTask);
-                image = imageTask.Result; logo = logoTask.Result; info = infoTask.Result;
+                image = imageTask.Result; logo = await ReadableLogoAsync(logoTask.Result); info = infoTask.Result;
             }
             // The accent sampling decodes a thumbnail: do it off the UI thread so the crossfade starts on time.
             var shade = HeroStrengthAsync(image, HeroFactsLine(item, info).Width);
@@ -70,10 +83,10 @@ public partial class MainWindow
                 // Text leaves briefly, then the new title rises in: no hard cut between two titles.
                 if (HeroCopy.Opacity > .01 && !Motion.Reduced && !first)
                 {
-                    Motion.Fade(HeroCopy, 0, Motion.Quick);
+                    _heroCopyAway = true; Motion.Fade(HeroCopy, 0, Motion.Quick);
                     await Task.Delay(140); if (!_heroLoads.Current(version)) return;
                 }
-                UpdateHeroCopy(item, info, logo); Motion.Reveal(HeroCopy, Motion.Slow, 9);
+                UpdateHeroCopy(item, info, logo); _heroCopyAway = false; Motion.Reveal(HeroCopy, Motion.Slow, 9);
                 if (logo is not null) Motion.Fade(HeroLogo, 1, Motion.Banner, 0, Motion.Soft);
             }
             else
@@ -83,6 +96,8 @@ public partial class MainWindow
                 if (HeroLogo.Source is null && logo is not null) Motion.Fade(HeroLogo, 1, Motion.Banner, 0, Motion.Soft);
                 // Its facts may be longer than when its shade was measured (its series known since).
                 var line = _heroFactsWidth; UpdateHeroCopy(item, info, logo); if (_heroFactsWidth > line) MeasureHeroShade();
+                // Its bar clicked twice: the first click's text was leaving when this one took over, and nothing brought it back.
+                if (_heroCopyAway) { _heroCopyAway = false; Motion.Reveal(HeroCopy, Motion.Slow, 9); }
             }
             foreach (var candidate in _heroCandidates) _ = WarmHeroAsync(candidate);
         }
@@ -99,6 +114,7 @@ public partial class MainWindow
     }
     private void UpdateHeroCopy(MediaItem item, MediaItem? series, ImageSource? logo)
     {
+        _heroNamed = item;
         HeroTitle.Text = item.DisplayTitle; HeroTitle.Visibility = logo is null ? Visibility.Visible : Visibility.Collapsed;
         HeroLogo.Source = logo; HeroLogo.Visibility = logo is null ? Visibility.Collapsed : Visibility.Visible;
         HeroPlayText.Text = item.Resumable && _settings.RememberPosition ? L("Reprendre", "Resume") : L("Regarder", "Watch");
@@ -175,7 +191,24 @@ public partial class MainWindow
     private async Task WarmHeroAsync(MediaItem item)
     {
         if (_images is not { } cache) return;
-        await Task.WhenAll(cache.GetAsync(item, true), cache.LogoAsync(item));
+        var logo = cache.LogoAsync(item);
+        await Task.WhenAll(cache.GetAsync(item, true), logo); await ReadableLogoAsync(logo.Result);
+    }
+    /// <summary>The seasons of the series featured, counted without their specials, by series and Jellyfin's own count.</summary>
+    private readonly Dictionary<(string Id, int Count), int> _heroSeasons = [];
+    /// <summary>
+    /// A series featured with its seasons as its page names them: « 2 seasons » for a season and its specials was Jellyfin's
+    /// count. Null for a film, a series of one season, or without an answer: what the list said stays.
+    /// </summary>
+    private async Task<MediaItem?> HeroSeasonsAsync(JellyfinClient client, MediaItem item)
+    {
+        if (item is not { Type: "Series", ChildCount: > 1 and var count }) return null;
+        if (!_heroSeasons.TryGetValue((item.Id, count), out var seasons))
+        {
+            try { _heroSeasons[(item.Id, count)] = seasons = await client.SeasonCountAsync(item.Id); }
+            catch (Exception ex) when (IsExpected(ex)) { return null; }
+        }
+        return item with { ChildCount = seasons };
     }
     private Task<MediaItem?> LoadHeroSeriesAsync(JellyfinClient client, string id)
     {

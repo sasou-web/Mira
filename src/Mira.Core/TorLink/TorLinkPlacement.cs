@@ -214,7 +214,7 @@ public sealed class TorLinkPlacement : IDisposable
     public async Task ExtrasAsync(JellyfinClient client, CancellationToken token)
     {
         if (_extras || client.SessionOver) return;
-        if (Importer.Entries.FirstOrDefault(x => x is { Extras.Operations.Count: > 0, State: TorLinkImportState.Imported or TorLinkImportState.Partial }) is not { Extras: { } held } entry) return;
+        if (Importer.Entries.FirstOrDefault(x => x is { Extras.Operations.Count: > 0, Gone: false, State: TorLinkImportState.Imported or TorLinkImportState.Partial }) is not { Extras: { } held } entry) return;
         _extras = true;
         try
         {
@@ -238,7 +238,9 @@ public sealed class TorLinkPlacement : IDisposable
         var owner = entry.JellyfinId is { } id && first is not null && ExtrasBatches.Under(first.Destination, folder) ? id
             : (await client.FindIndexedAsync([video.Destination], token)).GetValueOrDefault(video.Destination);
         if (owner is null) return false;
-        return ExtrasBatches.Settled(placed, (await client.ExtrasAsync(owner, token)).Select(x => x.Path));
+        try { return ExtrasBatches.Settled(placed, (await client.ExtrasAsync(owner, token)).Select(x => x.Path)); }
+        // Not under that id, or no longer: not read yet, ExtrasBatches.Patience goes on. Thrown, it held the extras of every title for good.
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound) { return false; }
     }
 
     /// <summary>

@@ -1191,6 +1191,29 @@ internal static class PlayerTests
             Assert(files.Again(fewer, french, memory) is null && files.Again("not json", french, null) is null, "The French file gone: " + files.Again(fewer, french, memory));
             return Task.CompletedTask;
         });
+        await Test("A subtitle file loaded from this computer: still there, and shown, once the stream is opened again", () =>
+        {
+            const string en = "http://jf/Videos/a/a/Subtitles/0/0/Stream.srt", mine = @"C:\Subs\Film mine.srt", other = @"C:\Subs\Other.srt";
+            (string, MediaStream)[] asked = [(en, new() { Index = 0, Type = "Subtitle", IsExternal = true, Path = "/media/Film.en.srt" })];
+            string List(params string[] files) => """[{"id":1,"type":"sub","lang":"ger"}""" + string.Concat(files.Select((x, i) => $$""",{"id":{{i + 2}},"type":"sub","external":true,"external-filename":{{JsonSerializer.Serialize(x)}}}""")) + "]";
+            var files = new BesideSubtitles(); files.Opened(List(en), asked);
+            files.Loaded("3", other); files.Loaded("4", mine); files.Loaded("5", mine);
+            Assert(files.Files.SequenceEqual([other, mine]) && files.Of("4") is null, "To give mpv again, each once: " + string.Join(", ", files.Files));
+            var shown = files.Shown("4");
+            // After sleep: the files come in another order, mpv writes the path its own way.
+            var after = List(mine.Replace('\\', '/'), en, other); files.Opened(after, asked);
+            Assert(files.Again(after, shown, null) == "2" && files.Again(after, files.Shown("3"), null) == "3", "The one that showed, by its file: " + files.Again(after, shown, null));
+            // Kept on Jellyfin meanwhile: it comes from there, under the path it has there, never twice.
+            files.OnServer(mine, "/config/Film.mine.srt");
+            Assert(files.Files.SequenceEqual([other]) && files.Of("2") == "/config/Film.mine.srt" && files.Shown("2").Path == "/config/Film.mine.srt", "Jellyfin's from now on");
+            var both = List(other, en + "?kept"); files.Opened(both, [.. asked, (en + "?kept", new() { Index = 1, Type = "Subtitle", IsExternal = true, Path = "/config/Film.mine.srt" })]);
+            Assert(files.Again(both, new(shown.Id, "/config/Film.mine.srt", mine), null) == "3", "Found again as Jellyfin's file");
+            files.OnServer(@"C:\Subs\Never loaded.srt", "/config/x.srt"); Assert(files.Files.Count == 1, "Another title's file");
+            files.Forget("/config/Film.mine.srt"); files.Opened(both, asked); Assert(files.Of("3") is null, "Deleted from Jellyfin: gone");
+            files.NewTitle(); files.Opened(both, asked);
+            Assert(files.Files.Count == 0 && files.Again(both, files.Shown("2"), null) is null, "Another title starts without them");
+            return Task.CompletedTask;
+        });
         await Test("Progression bornée et libellés d’épisodes", () =>
         {
             var item = new MediaItem { Id = "x", Name = "Le départ", SeriesName = "Les étoiles", Type = "Episode", ParentIndexNumber = 2, IndexNumber = 3, RunTimeTicks = 100, UserData = new() { PlaybackPositionTicks = 200 } };

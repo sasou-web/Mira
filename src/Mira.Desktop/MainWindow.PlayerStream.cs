@@ -27,6 +27,8 @@ public partial class MainWindow
     /// conversion chosen in the menu (-1: none), and whether the person chose them (then kept for the series).
     /// </summary>
     private TrackMemory? _reopenTracks; private int? _reopenText; private bool _reopenChosen;
+    /// <summary>The subtitles showing as a stream is opened again: a file beside the video is found again by itself (<see cref="ShowFileAgain"/>), any other track by language and name.</summary>
+    private ShownSubtitles? _reopenShown;
     /// <summary>The stream opened again, its tracks not chosen again yet (<see cref="ChooseStartTracks"/>).</summary>
     private bool _tracksDue;
     /// <summary>The tracks playing, kept while the file plays: mpv forgets them with a file that stops.</summary>
@@ -54,7 +56,7 @@ public partial class MainWindow
     private void UseStream(ServerStream? stream)
     {
         _stream = stream; _converted = stream is { Converted: true } ? new(stream) : null;
-        _recovery.Reset(); _reopenTracks = null; _reopenText = null; _reopenChosen = false; _tracksDue = false; _recoveryLoad = false; ResetQualityCeiling();
+        _recovery.Reset(); _reopenTracks = null; _reopenShown = null; _reopenText = null; _reopenChosen = false; _tracksDue = false; _recoveryLoad = false; ResetQualityCeiling();
         _trackIds = default; _playingTracks = null; _startTracks = null;
         // « C » turns back on this title's subtitles, never those of the one before.
         _subtitlesBeforeOff = null; _convertedBeforeOff = null;
@@ -85,6 +87,10 @@ public partial class MainWindow
         var (aid, sid) = _loaded ? (_mpv.Get("aid"), _mpv.Get("sid")) : _trackIds;
         var memory = _tracksDue ? _reopenTracks : _loaded ? CurrentTracks() : _playingTracks;
         var tracks = _tracksDue ? _reloadTracks : (aid, _besideSubtitles.Shown(sid), _besideSubtitles.Shown(_subtitlesBeforeOff));
+        var showing = _tracksDue ? _reopenShown : _besideSubtitles.Shown(sid);
+        // A file of text that shows (loaded from this PC, or beside the video): no pictures of the same language drawn in its place.
+        var file = showing?.File is not null || showing?.Path is { } shownPath && before.Source.MediaStreams.Any(s => s.IsExternal && s.Path == shownPath && !ServerStreams.Picture(s));
+        if (file) burn ??= -1;
         SetPlayerLoading(true);
         var stream = await ServerStreams.OpenAsync(client, _speed, _settings.Quality, item, new StreamWish(_session.Position, audio, burn, memory, _qualityCeiling), _settings.AudioLanguage, ReachableFileAsync);
         // A newer choice asked meanwhile (two qualities in a row on a slow connection): the last one wins, whichever answers
@@ -100,9 +106,11 @@ public partial class MainWindow
         // The tracks themselves on the same file; by language and name on another stream (FileLoaded).
         _reloadTracks = !stream.Converted && stream.Location == before.Location ? tracks : null;
         if (_reloadTracks is null) _subtitlesBeforeOff = null;
-        _reopenTracks = memory; _reopenText = text; _reopenChosen = chosen; _tracksDue = true;
+        _reopenTracks = memory; _reopenText = text; _reopenChosen = chosen; _reopenShown = showing; _tracksDue = true;
         if (before.Converted && before.PlaySessionId != stream.PlaySessionId) _ = StopEncodingAsync(client, before.PlaySessionId);
         _stream = stream; _converted = stream.Converted ? new(stream) : null;
+        // One that Jellyfin has, on a conversion: itself, not the first of its language.
+        if (text is null && file && showing?.Path is { } beside && _converted is { } fetched && stream.Source.MediaStreams.FirstOrDefault(s => s.IsExternal && s.Path == beside) is { } again && fetched.Path(again.Index) is not null) _reopenText = again.Index;
         _session.Reopened(stream.Source, stream.PlaySessionId, stream.PlayMethod); _session.Position = position;
         if (_fileOpen) _skipEnds++;
         _fileOpen = true; _loaded = false; SeekBar.IsEnabled = false; _wake = WakeState.Reloading;
@@ -286,7 +294,8 @@ public partial class MainWindow
         if (_converted is not { } converted || _mpv is null || _recovering || !_loaded) return;
         var stream = converted.Stream; ShowPlayerControls();
         if (audio is null && burn is null && stream.Burned is null) { ShowConvertedText(text is >= 0 ? text : null, remember: true); return; }
-        var shownText = converted.Shown(_mpv.Get("sid")) is { } shown && !converted.IsPicture(shown) ? shown : -1;
+        // None for a file loaded from this PC: it shows again by itself.
+        var sid = _mpv.Get("sid"); int? shownText = converted.Shown(sid) is { } shown && !converted.IsPicture(shown) ? shown : _besideSubtitles.Shown(sid).File is null ? -1 : null;
         // The menu would show the tracks of the conversion that ends.
         PlayerOptionsPopup.IsOpen = false;
         try { await ReopenStreamAsync(audio: audio ?? stream.Audio, burn: burn ?? (audio is not null ? stream.Burned ?? -1 : -1), text: burn is not null ? -1 : text ?? shownText, chosen: true, always: true); }
@@ -303,6 +312,16 @@ public partial class MainWindow
         if (_client is null || converted.Path(chosen) is not { } path || converted.Stream.Source.MediaStreams.FirstOrDefault(s => s.Index == chosen) is not { } track) return;
         if (_textFetching.Add((converted, chosen))) _ = AddConvertedTextAsync(converted, chosen, _client.ServerUri(path).AbsoluteUri, track, remember);
     }
+    /// <summary>
+    /// On a stream opened again, the file beside the video that showed (<see cref="_reopenShown"/>): one loaded from this PC
+    /// went without a word after sleep, a cut or another quality. False when none did, or it is no longer there.
+    /// </summary>
+    private bool ShowFileAgain()
+    {
+        if (_mpv is null || _reopenShown is not { } shown || (shown.File ?? shown.Path) is null || _besideSubtitles.Again(_mpv.Get("track-list"), shown, null) is not { } id) return false;
+        _textChosen = null; _mpv.Set("sid", id);
+        return true;
+    }
     /// <summary>The conversion's text subtitles last chosen (null: none), and those on their way from Jellyfin.</summary>
     private int? _textChosen;
     private readonly HashSet<(ConvertedTracks, int)> _textFetching = [];
@@ -317,9 +336,12 @@ public partial class MainWindow
         try { added = await mpv.CommandAsync("sub-add", url, "select", track.AddedTitle, track.Language ?? ""); }
         finally { _textFetching.Remove((converted, chosen)); }
         if (!added || generation != _playGeneration || !ReferenceEquals(converted, _converted) || _mpv is null) return;
-        if (_mpv.Get("sid") is { } sid && !ConvertedTracks.Off(sid)) converted.Added(chosen, sid);
+        var id = ConvertedTracks.IdOf(_mpv.Get("track-list"), url);
+        if (id is not null) converted.Added(chosen, id);
         // Chosen again in the meantime (none, or other subtitles): that choice stands.
-        if (_textChosen != chosen) ShowConvertedText(_textChosen);
-        else if (remember) RememberTracks();
+        if (_textChosen != chosen) { ShowConvertedText(_textChosen); return; }
+        // Another asked for before it, arrived after: mpv shows the last one to come.
+        if (id is not null && _mpv.Get("sid") != id) _mpv.Set("sid", id);
+        if (remember) RememberTracks();
     }
 }

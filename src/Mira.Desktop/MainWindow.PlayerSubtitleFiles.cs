@@ -99,9 +99,10 @@ public partial class MainWindow
             }
         }
         catch (Exception e) when (IsExpected(e)) { failed = Friendly(e); }
-        // The menu closed meanwhile: said on the video.
-        if (!details.IsVisible) { SaySubtitle(failed, 8, true, generation); return; }
-        keep.IsEnabled = delete.IsEnabled = true; details.Text = failed; details.Foreground = Palette.Get("Danger"); Accessible.Say(details);
+        // Its buttons back whatever shows now: another page of the menu gone to meanwhile, the question is there on the way back.
+        keep.IsEnabled = delete.IsEnabled = true; details.Text = failed; details.Foreground = Palette.Get("Danger");
+        // The menu closed, or on another page: said on the video.
+        if (details.IsVisible) Accessible.Say(details); else SaySubtitle(failed, 8, true, generation);
     }
     /// <summary>
     /// The file is gone from Jellyfin (<paramref name="now"/>: its tracks since, each after it one number lower): its track
@@ -123,16 +124,17 @@ public partial class MainWindow
             if (_recovering || !_loaded) return;
             int? Now(int? index) => index is { } known ? BesideSubtitles.IndexNow(before, now, known) : null;
             var text = shown is { } index && !converted.IsPicture(index) ? Now(index) : loaded is null ? null : now.FirstOrDefault(s => s.IsExternal && s.Path == loaded)?.Index;
-            try { await ReopenStreamAsync(audio: Now(converted.Stream.Audio), burn: Now(converted.Stream.Burned) ?? -1, text: text ?? -1, always: true); }
+            try { await ReopenStreamAsync(audio: Now(converted.Stream.Audio), burn: Now(converted.Stream.Burned) ?? -1, text: text ?? (_besideSubtitles.Shown(sid).File is null ? -1 : null), always: true); }
             catch (Exception ex) when (IsExpected(ex)) { EndReopenLoading(); ShowPlayerStatus(Friendly(ex), 6); }
             return;
         }
         // The timing « Sync the season » gave that file goes with it, before the tracks change number.
         if (sid is not null && gone.Contains(sid)) ApplyKeptSync();
         _session.Renumbered(now); RenumberKeptSync(before, now);
-        if (!PlayerOptionsPopup.IsOpen || TracksMenu.Visibility != Visibility.Visible) return;
+        if (!PlayerOptionsPopup.IsOpen || TracksMenu.Visibility != Visibility.Visible && SubtitleLookMenu.Visibility != Visibility.Visible && SubtitleSearchMenu.Visibility != Visibility.Visible) return;
+        // Under « Look » or the search too, gone to while Jellyfin deleted it: their way back only shows the list again.
         _menuBuilding = true;
         try { BuildTrackMenu(); } finally { _menuBuilding = false; }
-        SubtitleTrackList.Children.OfType<RadioButton>().FirstOrDefault(IsChosen)?.Focus();
+        if (TracksMenu.Visibility == Visibility.Visible) SubtitleTrackList.Children.OfType<RadioButton>().FirstOrDefault(IsChosen)?.Focus();
     }
 }

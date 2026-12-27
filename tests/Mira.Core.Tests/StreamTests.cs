@@ -313,6 +313,11 @@ internal static class StreamTests
             Assert(tracks.StartText(null, "fre,eng") is null && new ConvertedTracks(stream with { Audio = 2 }).StartText(null, "fre,eng") == 4 && tracks.MpvId(4) is null, "Starts with the settings' languages");
             tracks.Added(4, "1");
             Assert(tracks.MpvId(4) == "1" && tracks.Shown("1") == 4 && tracks.Shown("no") is null && !tracks.ShowsOther("1") && tracks.ShowsOther("2") && !tracks.ShowsOther("no"), "mpv's id, and a file of the person's");
+            // Two asked for one after the other and arrived together: each its own, whatever mpv shows.
+            string english = "http://jellyfin.example/Videos/item-1/source-1/Subtitles/5/0/Stream.subrip", french = "http://jellyfin.example/Videos/item-1/source-1/Subtitles/4/0/Stream.subrip";
+            var list = $$"""[{"id":1,"type":"video","selected":true},{"id":1,"type":"audio"},{"id":1,"type":"sub","external":true,"external-filename":"{{english}}"},{"id":2,"type":"sub","external":true,"external-filename":"{{french}}","selected":true}]""";
+            Assert(ConvertedTracks.IdOf(list, english) == "1" && ConvertedTracks.IdOf(list, french) == "2", "Each text track by the address it was asked at");
+            Assert(ConvertedTracks.IdOf(list, french + "x") is null && ConvertedTracks.IdOf(null, french) is null && ConvertedTracks.IdOf("{", french) is null, "No such track, no list");
             var memory = tracks.Remember("1");
             Assert(memory is { Audio: "eng", Subtitles: true, Subtitle: "fre", Forced: true } && tracks.Remember("2") is null && tracks.Remember("no") is { Subtitles: false }, $"Kept for the series: {memory}");
             Assert(tracks.StartText(memory, "eng") == 4 && tracks.StartText(memory! with { Subtitles = false }, "fre") is null, "The series' text subtitles, or none");

@@ -8,8 +8,11 @@ namespace Mira.Core;
 /// </summary>
 public enum SubtitleDeleted { Deleted, Gone, Refused, NotDeleted }
 
-/// <summary>The subtitles showing: mpv's number (« no » for none), and their file on the server; null for a track of the video, or a file only this device has.</summary>
-public sealed record ShownSubtitles(string? Id, string? Path);
+/// <summary>
+/// The subtitles showing: mpv's number (« no » for none), their file on the server (null for a track of the video, or a
+/// file only this device has), and the file of this device when the person loaded it.
+/// </summary>
+public sealed record ShownSubtitles(string? Id, string? Path, string? File = null);
 
 /// <summary>
 /// The subtitle files Jellyfin keeps for the title playing, by the player's track that shows each (« Delete this file? »
@@ -19,32 +22,59 @@ public sealed record ShownSubtitles(string? Id, string? Path);
 public sealed class BesideSubtitles
 {
     private readonly Dictionary<string, string> _paths = [];
+    /// <summary>The files of this device the person loaded during this title, each with its path on the server once Jellyfin keeps it.</summary>
+    private readonly Dictionary<string, string?> _loaded = [];
+    /// <summary>The tracks that show one of them.</summary>
+    private readonly Dictionary<string, string> _here = [];
 
-    /// <summary>A stream opened: the files asked of Jellyfin, each found in mpv's <c>track-list</c> by the address it was asked at.</summary>
+    /// <summary>Another title: nothing loaded for the last one goes with it.</summary>
+    public void NewTitle() { _paths.Clear(); _loaded.Clear(); _here.Clear(); }
+    /// <summary>
+    /// A file of this device loaded by the person (« Load a file… »), in <paramref name="track"/>: for this playback only,
+    /// so for each stream it is opened on again (after sleep, another quality), where mpv has it no more.
+    /// </summary>
+    public void Loaded(string? track, string file) { _loaded.TryAdd(file, null); if (track is { Length: > 0 }) _here[track] = file; }
+    /// <summary>Jellyfin keeps the file loaded, at <paramref name="path"/>: it comes from there from now on.</summary>
+    public void OnServer(string file, string? path)
+    {
+        if (path is not { Length: > 0 } || !_loaded.ContainsKey(file)) return;
+        _loaded[file] = path;
+        foreach (var track in _here.Where(x => x.Value == file)) _paths[track.Key] = path;
+    }
+    /// <summary>The files to give mpv again on a stream opened again: those only this device has.</summary>
+    public IReadOnlyList<string> Files => [.. _loaded.Where(x => x.Value is null).Select(x => x.Key)];
+
+    /// <summary>A stream opened: the files asked of Jellyfin, and those of this device, each found in mpv's <c>track-list</c> by the address it was asked at.</summary>
     public void Opened(string? trackList, IEnumerable<(string Address, MediaStream Stream)> asked)
     {
-        _paths.Clear();
+        _paths.Clear(); _here.Clear();
         var paths = new Dictionary<string, string>();
         foreach (var (address, stream) in asked) if (stream.Path is { Length: > 0 } path) paths[address] = path;
-        if (paths.Count == 0) return;
+        if (paths.Count == 0 && _loaded.Count == 0) return;
         try
         {
             using var doc = JsonDocument.Parse(trackList ?? "[]");
             foreach (var track in doc.RootElement.EnumerateArray())
-                if (track.GetProperty("type").GetString() == "sub" && track.TryGetProperty("external-filename", out var file) && file.GetString() is { } address && paths.TryGetValue(address, out var path))
-                    _paths[track.GetProperty("id").ToString()] = path;
+            {
+                if (track.GetProperty("type").GetString() != "sub" || !track.TryGetProperty("external-filename", out var file) || file.GetString() is not { } address) continue;
+                var id = track.GetProperty("id").ToString();
+                if (paths.TryGetValue(address, out var path)) _paths[id] = path;
+                else if (_loaded.Keys.FirstOrDefault(x => Written(x) == Written(address)) is { } mine) { _here[id] = mine; if (_loaded[mine] is { } kept) _paths[id] = kept; }
+            }
         }
         catch (JsonException) { }
+        // mpv may write a path of this computer its own way.
+        static string Written(string path) => path.Replace('\\', '/').ToUpperInvariant();
     }
     /// <summary>A track added during the playback (a file loaded, or found by the search), once Jellyfin lists its file.</summary>
     public void Added(string? track, string? path) { if (track is { Length: > 0 } && path is { Length: > 0 }) _paths[track] = path; }
     /// <summary>The file on the server a track shows; null for a track of the video, or a file only this device has.</summary>
     public string? Of(string? track) => track is not null && _paths.TryGetValue(track, out var path) ? path : null;
     /// <summary>The subtitles a track shows, for <see cref="Again"/> once the stream is opened again.</summary>
-    public ShownSubtitles Shown(string? track) => new(track, Of(track));
+    public ShownSubtitles Shown(string? track) => new(track, Of(track), track is not null ? _here.GetValueOrDefault(track) : null);
     /// <summary>
     /// mpv's number, on the same file opened again (after sleep, the connection back), of the subtitles that showed: a file
-    /// of the server by its path, a track of the video by its number. Never a file by its number: they are asked for all at
+    /// of the server or of this device by its path, a track of the video by its number. Never a file by its number: they are asked for all at
     /// once, and mpv numbers them as they come, in another order each time (the wrong language 12 times out of 18,
     /// 2026-12-25). Neither found, the same language and name (<paramref name="memory"/>); null: the player's own choice.
     /// Called once <see cref="Opened"/> has read <paramref name="trackList"/>.
@@ -53,6 +83,7 @@ public sealed class BesideSubtitles
     {
         if (shown.Id is not { Length: > 0 } id) return null;
         if (ConvertedTracks.Off(id)) return "no";
+        if (shown.File is { } file && _here.FirstOrDefault(x => x.Value == file).Key is { } mine) return mine;
         if (shown.Path is { } path) { if (_paths.FirstOrDefault(x => x.Value == path).Key is { } track) return track; }
         else if (OfVideo(trackList, id)) return id;
         return memory is null ? null : SeriesTracks.Choose(trackList, memory).Subtitle;
@@ -70,7 +101,8 @@ public sealed class BesideSubtitles
     public IReadOnlyList<string> Forget(string path)
     {
         var tracks = _paths.Where(x => x.Value == path).Select(x => x.Key).ToList();
-        foreach (var track in tracks) _paths.Remove(track);
+        foreach (var track in tracks) { _paths.Remove(track); _here.Remove(track); }
+        foreach (var file in _loaded.Where(x => x.Value == path).Select(x => x.Key).ToList()) _loaded.Remove(file);
         return tracks;
     }
 

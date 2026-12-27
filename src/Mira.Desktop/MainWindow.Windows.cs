@@ -34,6 +34,16 @@ public partial class MainWindow
         // Once what brought the window here has had its turn (a link's page, a film).
         if (_startupScreenWaits) Dispatcher.BeginInvoke(ShowWaitingStartupScreen, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
+    /// <summary>
+    /// The window in front for the page a link opens (a friend's party, the home, a friend): never the welcome of a new
+    /// install over it, nor the film playing, which goes on in the mini player. The question stayed behind the film, unseen.
+    /// </summary>
+    private void RevealForLink()
+    {
+        RestoreFromWindows();
+        WelcomeOverlay.Visibility = Visibility.Collapsed;
+        if (_playing && !_miniPlayer) SetMiniPlayerSmoothly(true);
+    }
     /// <summary>The cross of the window (its button, Alt+F4, the taskbar's « Close window »), not « Quit Mira » nor a restart.</summary>
     private bool _closeFromCross;
     /// <summary>On the PC of Jellyfin, answering the relay for the other devices' Downloads pages (MainWindow.TorLinkRemote.cs).</summary>

@@ -345,6 +345,13 @@ public sealed partial class JellyfinClient : IDisposable
     public Task<ItemsResult> EpisodesAsync(string seriesId, CancellationToken ct = default) =>
         GetAsync<ItemsResult>($"Shows/{Uri.EscapeDataString(seriesId)}/Episodes?userId={Connection.UserId}&fields=Overview&isMissing=false", ct);
     /// <summary>
+    /// How many seasons a series has, as its page names them: the count that comes with a series (ChildCount) takes the
+    /// specials, and the files lying at its root, for seasons.
+    /// </summary>
+    public async Task<int> SeasonCountAsync(string seriesId, CancellationToken ct = default) =>
+        (await GetAsync<ItemsResult>($"Shows/{Uri.EscapeDataString(seriesId)}/Seasons?userId={Connection.UserId}&isMissing=false&enableImages=false&enableUserData=false", ct))
+            .Items.Select(x => x.IndexNumber ?? 1).Where(x => x > 0).Distinct().Count();
+    /// <summary>
     /// « Télécharger sur le PC serveur »: the films and series Jellyfin finds for a title found or a word of it, to say it is
     /// already here (OwnedTitles.FindAsync).
     /// </summary>

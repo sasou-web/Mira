@@ -28,6 +28,8 @@ public partial class MainWindow
     private JellyfinClient? _discordClient;
     private string? _discordParty;
     private JellyfinClient? _discordPartyFor;
+    /// <summary>Which reading of the party link counts (an answer from before « New link » would put the old one back), and when a failed one is tried again.</summary>
+    private int _discordPartyRead; private DateTime _discordPartyAgain;
     private DateTime _discordAt;
     private string? _discordSent;
     private string? _discordWithheld;
@@ -99,20 +101,28 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex)) { }
     }
 
-    /// <summary>This account's party link, once per connection: only one that reaches the internet (Funnel) may go on a card.</summary>
+    /// <summary>
+    /// This account's party link, once per connection and per « New link » (<see cref="ForgetDiscordParty"/>): only one that
+    /// reaches the internet (Funnel) may go on a card. Without an answer, asked again a minute later.
+    /// </summary>
     private async Task ReadDiscordPartyAsync()
     {
-        if (OwnClient is not { } client || ReferenceEquals(_discordPartyFor, client)) return;
-        _discordPartyFor = client; _discordParty = null;
+        if (OwnClient is not { } client || ReferenceEquals(_discordPartyFor, client) || DateTime.UtcNow < _discordPartyAgain) return;
+        var read = ++_discordPartyRead; _discordPartyFor = client; _discordParty = null;
         try
         {
             var party = await client.PartyAsync(ct: _connectionLifetime.Token);
-            if (!ReferenceEquals(_discordPartyFor, client)) return;
+            if (read != _discordPartyRead || !ReferenceEquals(_discordPartyFor, client)) return;
             _discordParty = party is { Everywhere: true } ? DiscordPresence.PartyButton(party.Link)?.Url : null;
             UpdateDiscord(force: true);
         }
-        catch (Exception ex) when (IsExpected(ex)) { }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            if (read == _discordPartyRead) { _discordPartyFor = null; _discordPartyAgain = DateTime.UtcNow.AddMinutes(1); }
+        }
     }
+    /// <summary>The party has a new link: the card's button kept the old one, which no longer opens anything.</summary>
+    private void ForgetDiscordParty() { ++_discordPartyRead; _discordPartyFor = null; _discordParty = null; _discordPartyAgain = default; UpdateDiscord(force: true); }
 
     /// <summary>The card or the pipe changed: Réglages' line and preview, the ⋮ menu and the notification area's menu follow.</summary>
     private void DiscordChanged()

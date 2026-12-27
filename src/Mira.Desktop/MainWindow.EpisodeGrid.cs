@@ -103,6 +103,8 @@ public partial class MainWindow
     {
         /// <summary>The width, in pixels, its still was last asked at (<see cref="AskStill"/>); none yet, or never for a still « Cacher les spoilers » hides.</summary>
         public int StillPixels { get; set; }
+        /// <summary>Its still did not come (Jellyfin out of reach, too slow): asked again once Jellyfin answers (<see cref="RetryMissedStills"/>).</summary>
+        public bool StillMissed { get; set; }
     }
     // The episodes' tiles of the grid drawn last, by key: the next drawing keeps those whose key is the same (smoothness
     // lot 6: the grid was made again two to four times while a series' page opened, each still asked for again).
@@ -213,10 +215,21 @@ public partial class MainWindow
         {
             var still = await request;
             // A sharper one asked meanwhile sets itself.
-            if (still is null || parts.StillPixels != pixels) return;
+            if (parts.StillPixels != pixels) return;
+            if (still is null) { parts.StillMissed = true; return; }
             parts.Still.Source = still;
             if (first && !cached) Motion.Fade(parts.Still, 1, Motion.Slow, 0, Motion.Soft);
         }
+    }
+    /// <summary>
+    /// The stills that did not come, asked again now that Jellyfin answers, as the posters of the page behind
+    /// (<see cref="RetryMissedArtwork"/>): their tiles stayed grey until the season or the page was left.
+    /// </summary>
+    private void RetryMissedStills()
+    {
+        var missed = false;
+        foreach (var parts in _episodeTilePool.Values.Where(x => x.StillMissed)) { parts.StillMissed = false; parts.StillPixels = 0; missed = true; }
+        if (missed) ScheduleStills();
     }
     private void SizeTile(FrameworkElement tile, FrameworkElement picture)
     {

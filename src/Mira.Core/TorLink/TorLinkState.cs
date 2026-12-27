@@ -265,13 +265,8 @@ public sealed partial class TorLinkState : IDownloadSource
     /// <summary>Written beside, then renamed over the file, as TorLink writes its own.</summary>
     private static bool Replace(string path, string content)
     {
-        var temporary = path + ".mira.tmp";
-        try { File.WriteAllText(temporary, content); File.Move(temporary, path, true); return true; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            try { File.Delete(temporary); } catch (Exception again) when (again is IOException or UnauthorizedAccessException) { }
-            return false;
-        }
+        try { WholeFile.Write(path, System.Text.Encoding.UTF8.GetBytes(content), ".mira.tmp"); return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
     private static string? Text(JsonElement element, string name) =>

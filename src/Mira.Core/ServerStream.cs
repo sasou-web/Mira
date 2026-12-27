@@ -267,6 +267,22 @@ public sealed class ConvertedTracks(ServerStream stream)
     public string? MpvId(int index) => _added.TryGetValue(index, out var id) ? id : null;
     public void Added(int index, string mpvId) => _added[index] = mpvId;
     /// <summary>
+    /// mpv's id of the text track fetched at <paramref name="address"/>, from its <c>track-list</c>; null when it has none.
+    /// Never the track mpv shows: two asked for one after the other often arrive together, and both took the last one's id
+    /// (the menu said « French », the screen showed English).
+    /// </summary>
+    public static string? IdOf(string? trackList, string address)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(trackList ?? "[]");
+            return doc.RootElement.EnumerateArray()
+                .Where(t => t.GetProperty("type").GetString() == "sub" && t.TryGetProperty("external-filename", out var file) && file.GetString() == address)
+                .Select(t => t.GetProperty("id").ToString()).LastOrDefault();
+        }
+        catch (JsonException) { return null; }
+    }
+    /// <summary>
     /// The subtitles shown, by Jellyfin's index: the pictures drawn in, else the text track mpv shows (<paramref name="sid"/>);
     /// null for none, or for a file of the person's (« Charger un fichier… »).
     /// </summary>
