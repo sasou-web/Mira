@@ -221,10 +221,12 @@ public partial class MainWindow
         RenderServerStatus(new RelayStatus(null, [], [], downloads, [], follows), DateTimeOffset.UtcNow);
     }
 
-    private async Task ResumeHereAsync()
+    /// <summary>TorLink without a window goes on with its queue: null once it runs, otherwise why not.</summary>
+    private async Task<string?> ResumeHereAsync()
     {
-        await StartLocalTorLinkAsync();
+        var problem = await StartLocalTorLinkAsync();
         if (_serverScreen && _serverLocal) await LoadServerDownloadsAsync();
+        return problem;
     }
 
     /// <summary>TorLink without a window on this PC, for this screen: null once it runs, otherwise why not, in this PC's words.</summary>
