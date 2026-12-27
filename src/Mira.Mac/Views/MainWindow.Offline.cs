@@ -32,6 +32,8 @@ public sealed partial class MainWindow
     public OfflineCopy? CopyOf(string id) => _offline.FirstOrDefault(x => x.Item.Id == id);
     /// <summary>A complete copy whose file is there (a disk unplugged: Jellyfin streams it again); a title's other part too.</summary>
     public OfflineCopy? KeptCopy(string id) => OfflineCopies.Find(_offline, id) is { Complete: true } copy && File.Exists(copy.VideoPath) ? copy : null;
+    /// <summary>What a title kept whole lacks (<see cref="OfflineCopies.Missing"/>): its file gone, or its disk unplugged; null when it is there or was never kept.</summary>
+    internal string? MissingCopy(string id) => OfflineCopies.Find(_offline, id) is { } copy ? OfflineCopies.Missing(copy) : null;
     /// <summary>
     /// The other files of a title in several parts kept on this Mac with it, with the progress made here meanwhile: what
     /// plays after its first part out of reach of Jellyfin. None for a title kept whole in one file, or before them.

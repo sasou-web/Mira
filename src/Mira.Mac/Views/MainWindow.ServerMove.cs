@@ -122,14 +122,39 @@ public sealed partial class MainWindow
             if (await session.Client.LearnServerIdAsync(session.Lifetime) is not { } id || !ReferenceEquals(session, Session)) return;
             var key = await session.Client.LearnServerProofAsync(session.Lifetime);
             if (!ReferenceEquals(session, Session)) return;
-            var connection = session.Connection;
-            // Only over the same session: another account signed in meanwhile keeps its own.
-            await Task.Run(() =>
-            {
-                if (Profile.LoadConnection() is { } saved && saved.Server == connection.Server && saved.UserId == connection.UserId && saved.Token == connection.Token)
-                    Profile.SaveConnection(saved with { ServerId = id, ServerProof = key ?? saved.ServerProof });
-            });
+            await KeepWithSessionAsync(session.Connection, saved => saved with { ServerId = id, ServerProof = key ?? saved.ServerProof });
         }
         catch (Exception ex) when (Errors.Expected(ex) || ex is OperationCanceledException) { }
     }
+
+    /// <summary>
+    /// Renamed on Jellyfin since it signed in here, as on Windows: its new name on the rail and in Réglages, and kept with the
+    /// session. « Watch together » looks for this account by its name among the group's, and never found itself under the old one.
+    /// </summary>
+    private async Task LearnNameAsync(Session session)
+    {
+        if (ReferenceEquals(_nameAsked, session) || InParty) return;
+        _nameAsked = session;
+        try
+        {
+            if (await session.Client.RenamedAsync(session.Lifetime) is not { } name || !ReferenceEquals(session, Session)) return;
+            _avatar.Text = name[..1].ToUpperInvariant(); SyncChanged();
+            await KeepWithSessionAsync(session.Connection, saved => saved with { UserName = name });
+        }
+        catch (Exception ex) when (Errors.Expected(ex) || ex is OperationCanceledException) { }
+    }
+    /// <summary>
+    /// What was learned of the account, written with its saved session; only over the same one: another account signed in
+    /// meanwhile keeps its own. One at a time: its server's key and its new name come at the same moment.
+    /// </summary>
+    private Task KeepWithSessionAsync(Connection open, Func<Connection, Connection> learned) => Task.Run(() =>
+    {
+        lock (_sessionFile)
+            if (Profile.LoadConnection() is { } saved && saved.Server == open.Server && saved.UserId == open.UserId && saved.Token == open.Token) Profile.SaveConnection(learned(saved));
+    });
+    private readonly Lock _sessionFile = new();
+    /// <summary>The session whose name was asked already: once per opening, as soon as Jellyfin answers.</summary>
+    private Session? _nameAsked;
+    /// <summary>For the self-check: the letter of the account on the rail.</summary>
+    internal string? AccountLetterForCheck => _avatar.Text;
 }

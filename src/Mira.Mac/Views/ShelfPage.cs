@@ -196,7 +196,7 @@ public sealed class ShelfPage : Page
         }
         _state.Hide();
         if (_editing) { RenderEditing(ordered); return; }
-        if (same) return;
+        if (same) { Cards.Give(_grid, shown); return; }
         var images = Shell.Session?.Images;
         foreach (var title in shown)
         {

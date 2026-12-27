@@ -69,7 +69,7 @@ public sealed partial class DetailPage
         // An extension without the relay, or a hiccup: the page is complete without the buttons.
         catch (Exception ex) when (Errors.Expected(ex)) { return; }
         if (!ReferenceEquals(session, Shell.Session)) return;
-        _missingStatus = status; Shell.LiveAgent = status.Agent;
+        _missingStatus = status;
         // Placed before the page opened: its episodes were just read.
         foreach (var x in status.Missing ?? []) if (Placed(status, x)) _missingPlaced.Add(x.Id);
         _missingLookedAt = DateTime.UtcNow;

@@ -57,11 +57,11 @@ public sealed partial class MainWindow
     private StackPanel? _curtainPanel, _curtainButtons;
     /// <summary>What had the focus when the curtain came: it goes back there once it is gone, as with a sheet.</summary>
     private Control? _curtainOrigin;
-    /// <summary>What the relay last said of Mira on the PC of Jellyfin (Downloads, a title page): whether it takes « Watch now ».</summary>
-    internal RelayAgent? LiveAgent { get; set; }
+    /// <summary>What the relay last said of Mira on the PC of Jellyfin, whichever screen asked it (<see cref="JellyfinClient.ServerAgent"/>), for the account open: whether it takes « Watch now ».</summary>
+    private RelayAgent? LiveAgent => Session?.Client.ServerAgent;
 
     /// <summary>« Watch now » can be offered: Mira with qBittorrent on the PC of Jellyfin takes it.</summary>
-    public bool WatchNowAvailable => Session is not null && LiveAgent is { Online: true, Live: true };
+    public bool WatchNowAvailable => LiveAgent is { Online: true, Live: true };
 
     /// <summary>The releases of a title on the PC of Jellyfin (one search, as « Get »), those that are this very title, best first. Opens nothing.</summary>
     public async Task<WatchNowFound> FindReleasesAsync(WatchNowTarget target, CancellationToken ct)

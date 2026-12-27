@@ -113,7 +113,7 @@ public sealed class GuestLinksSection
     /// <summary>The address of the links: what to run on the PC of Jellyfin, and the field for what it shows.</summary>
     private Control AddressForm(string? current)
     {
-        var command = new TextBox { Text = GuestLinks.FunnelCommand(), IsReadOnly = true, FontSize = 13, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left };
+        var command = new TextBox { Text = GuestLinks.FunnelCommand(_shell.Session?.Connection.Server), IsReadOnly = true, FontSize = 13, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left };
         Avalonia.Automation.AutomationProperties.SetName(command, L("Commande de Funnel", "Funnel command"));
         var box = new TextBox { Text = current ?? "", Width = 340, FontSize = 14, Watermark = "https://pc.tailnet.ts.net" };
         Avalonia.Automation.AutomationProperties.SetName(box, L("Adresse publique de Mira", "Mira’s public address"));

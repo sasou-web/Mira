@@ -30,6 +30,8 @@ public sealed partial class PlayerPage
     /// </summary>
     private (string? Audio, ShownSubtitles Subtitles, ShownSubtitles BeforeOff)? _reloadTracks;
     private TrackMemory? _reopenTracks; private int? _reopenText; private bool _reopenChosen;
+    /// <summary>The subtitles showing as a stream is opened again: a file beside the video is found again by itself, never another of its language.</summary>
+    private ShownSubtitles? _reopenShown;
     /// <summary>The stream opened again, its tracks not chosen again yet (<see cref="ChooseStartTracksAsync"/>).</summary>
     private bool _tracksDue;
     /// <summary>The tracks playing, kept while the file plays: mpv forgets them with a file that stops.</summary>
@@ -115,13 +117,17 @@ public sealed partial class PlayerPage
         var generation = _generation; var request = ++_reopenRequest;
         // Opened again before the tracks of the last time were chosen again (cut twice): those, not what mpv took meanwhile.
         var (aid, sid) = _loaded ? (_mpv.Get("aid"), _mpv.Get("sid")) : _trackIds;
-        var memory = _tracksDue ? _reopenTracks : _loaded ? CurrentTracks() : _playingTracks;
+        var memory = _tracksDue ? _reopenTracks : _loaded ? PlayingTracks() : _playingTracks;
         var tracks = _tracksDue ? _reloadTracks : (aid, _besideSubtitles.Shown(sid), _besideSubtitles.Shown(_subtitlesBeforeOff));
+        var showing = _tracksDue ? _reopenShown : _besideSubtitles.Shown(sid, _converted);
+        // A file of text that shows (loaded from this Mac, or beside the video): no pictures of the same language drawn in its place, as on Windows.
+        if ((_tracksDue ? _ownShown : OwnSubtitle(_mpv, sid)) is not null
+            || showing?.Path is { } shownPath && before.Source.MediaStreams.Any(s => s.IsExternal && s.Path == shownPath && !ServerStreams.Picture(s))) burn ??= -1;
         _spinner.IsVisible = true;
         var stream = await ServerStreams.OpenAsync(session.Client, _shell.Speed, _shell.Settings.Quality, item, new StreamWish(_session.Position, audio, burn, memory, _qualityCeiling), _shell.Settings.AudioLanguage, FileHere);
         // A newer choice asked meanwhile (two qualities in a row on a slow connection): the last one wins, whichever answers
         // first; the first to answer won, and the menu said the other (analysis of 2026-12-17, W2-4).
-        if (generation != _generation || _stopped || _mpv is null || request != _reopenRequest || !ReferenceEquals(before, _stream)) return false;
+        if (generation != _generation || _stopped || _mpv is null || request != _reopenRequest || _stream?.PlaySessionId != before.PlaySessionId) return false;
         // Paused or played on while Jellyfin answered: as it is now, not as it was when asked (GPT-L05).
         var keepPaused = paused ?? _mpv.Flag("pause");
         if (!always && !stream.Converted && !before.Converted && stream.Location == before.Location) { EndReopenLoading(); return false; }
@@ -135,7 +141,7 @@ public sealed partial class PlayerPage
         if (!_tracksDue) (_ownShown, _ownBeforeOff) = (OwnSubtitle(_mpv, sid), OwnSubtitle(_mpv, _subtitlesBeforeOff));
         if (chosen && (burn ?? text) is not null) _ownShown = null;
         if (_reloadTracks is null) _subtitlesBeforeOff = null;
-        _reopenTracks = memory; _reopenText = text; _reopenChosen = chosen; _tracksDue = true;
+        _reopenTracks = memory; _reopenText = text; _reopenChosen = chosen; _reopenShown = showing; _tracksDue = true;
         if (before.Converted && before.PlaySessionId != stream.PlaySessionId) _ = StopEncodingAsync(session.Client, before.PlaySessionId);
         _stream = stream; _converted = stream.Converted ? new(stream) : null;
         _session.Reopened(stream.Source, stream.PlaySessionId, stream.PlayMethod); _session.Position = position;
@@ -157,12 +163,14 @@ public sealed partial class PlayerPage
         var sid = _mpv.Get("sid");
         return _converted is { } converted ? converted.Remember(sid) : SeriesTracks.Remember(_mpv.Get("track-list"), _mpv.Get("aid"), sid);
     }
+    /// <summary>The same for this title opened again (<see cref="ConvertedTracks.Playing"/>).</summary>
+    private TrackMemory? PlayingTracks() => _mpv is { } mpv && _converted is { } converted ? converted.Playing(mpv.Get("sid")) : CurrentTracks();
     /// <summary>Each tick: the tracks playing, read again only when mpv's choice changes.</summary>
     private void KeepTracks(MpvPlayer mpv)
     {
         var ids = (mpv.Get("aid"), mpv.Get("sid"));
         if (ids == _trackIds) { if (_keptDue) ApplyKeptSync(mpv); return; }
-        _trackIds = ids; _playingTracks = CurrentTracks();
+        _trackIds = ids; _playingTracks = PlayingTracks();
         // The subtitles timed as « Sync the season » kept them (PlayerPage.SubtitleSync.cs).
         ApplyKeptSync(mpv);
     }
@@ -204,7 +212,12 @@ public sealed partial class PlayerPage
         }
         else if (!reopened && generation == _generation) _mpv?.ChooseStartSubtitles(_shell.Settings.SubtitleLanguage, _forcedFiles);
         if (generation != _generation) return;
-        if (reopened) AddOwnSubtitles(item);
+        if (reopened)
+        {
+            // On another stream, a file beside the video by its path (the same file again found its own above).
+            if (_converted is null && _reloadTracks is null && _mpv is { } mpv && _reopenShown is { Path: not null } shown && _besideSubtitles.Again(mpv.Get("track-list"), shown, null) is { } file) mpv.Set("sid", file);
+            AddOwnSubtitles(item);
+        }
         if (reopened && _reopenChosen) RememberTracks();
         _reloadTracks = null; _reopenText = null; _reopenChosen = false; _tracksDue = false;
     }
@@ -385,14 +398,15 @@ public sealed partial class PlayerPage
     {
         if (_mpv is not { } mpv) return;
         var generation = _generation; bool added;
-        try { added = await mpv.CommandAsync("sub-add", url, "select", track.AddedTitle, track.Language ?? ""); }
+        // « auto »: shown below, and only if they are still the ones chosen (none, other subtitles or a file loaded meanwhile stand).
+        try { added = await mpv.CommandAsync("sub-add", url, "auto", track.AddedTitle, track.Language ?? ""); }
         finally { _textFetching.Remove((converted, chosen)); }
-        if (!added || generation != _generation || !ReferenceEquals(converted, _converted) || _mpv is null) return;
-        var id = ConvertedTracks.IdOf(_mpv.Get("track-list"), url);
-        if (id is not null) converted.Added(chosen, id);
-        // Chosen again in the meantime (none, or other subtitles): that choice stands.
-        if (_textChosen != chosen) { ShowConvertedText(_textChosen); return; }
-        if (id is not null && _mpv.Get("sid") != id) _mpv.Set("sid", id);
+        if (!added || generation != _generation || _mpv is null || _converted is not { } now || now.Stream.PlaySessionId != converted.Stream.PlaySessionId) return;
+        // Under the number they have now: a file kept beside the title meanwhile moves them all.
+        if (BesideSubtitles.IndexNow(converted.Stream.Source.MediaStreams, now.Stream.Source.MediaStreams, chosen) is not { } index || ConvertedTracks.IdOf(_mpv.Get("track-list"), url) is not { } id) return;
+        now.Added(index, id);
+        if (_textChosen != index) return;
+        if (_mpv.Get("sid") != id) _mpv.Set("sid", id);
         if (remember) RememberTracks();
     }
 }

@@ -61,7 +61,7 @@ public sealed partial class PlayerPage
             else
             {
                 if (!mpv.TryCommand("sub-add", file, file == _ownShown ? "select" : "auto")) continue;
-                track = mpv.Get("track-list/count") is { } count && int.TryParse(count, out var tracks) ? mpv.Get($"track-list/{tracks - 1}/id") : null;
+                track = ConvertedTracks.IdOf(mpv.Get("track-list"), file);
                 _besideSubtitles.Added(track, kept);
             }
             if (file == _ownBeforeOff) _subtitlesBeforeOff = track;
@@ -71,7 +71,6 @@ public sealed partial class PlayerPage
     private bool _canDeleteSubtitles, _deletingSubtitle;
     /// <summary>The file « Delete this file? » is about, and why the last try failed; null without a question.</summary>
     private (string Path, string? Failed)? _subtitleAsk;
-    /// <summary>For the self-check: a track taken for a file of Jellyfin this account may delete, then its question.</summary>
     /// <summary>For the self-check: the file on the server of the subtitles showing, or of a track.</summary>
     public string? SubtitleFileForCheck => SubtitleFileOfForCheck(_mpv?.Get("sid"));
     public string? SubtitleFileOfForCheck(string? track) => _besideSubtitles.Of(track);
@@ -81,8 +80,21 @@ public sealed partial class PlayerPage
     public Task ChooseConvertedForCheck(int index) => ChooseConvertedAsync(text: index);
     public Task DeleteSubtitleForCheck(string path) => DeleteSubtitleAsync(path);
     public void ToggleSubtitlesForCheck() => ToggleSubtitles();
+    /// <summary>For the self-check: the rows of the subtitles' menu, each by its file on the server (empty: none), the one ticked, one clicked.</summary>
+    public IReadOnlyList<string> SubtitleRowsForCheck => [.. (_converted is { } converted ? converted.Subtitles.Select(x => FileOf(converted, ConvertedTracks.Index(x))) : [])
+        .Concat((_mpv?.Tracks() ?? []).Where(t => t.Type == "sub" && _converted?.Fetched(t.Id) != true).Select(t => _besideSubtitles.Of(t.Id) ?? ""))];
+    public string? ShownRowForCheck => _mpv?.Get("sid") is not { } sid || ConvertedTracks.Off(sid) ? null : _converted?.Shown(sid) is { } index ? FileOf(_converted, index) : _besideSubtitles.Of(sid);
+    public void ChooseSubtitleRowForCheck(string path)
+    {
+        if (_converted is { } converted && converted.Subtitles.FirstOrDefault(x => FileOf(converted, ConvertedTracks.Index(x)) == path) is { } row) _ = ChooseConvertedAsync(text: ConvertedTracks.Index(row));
+        else if (_mpv?.Tracks().FirstOrDefault(t => t.Type == "sub" && _besideSubtitles.Of(t.Id) == path) is { } track) ChooseTrack("sid", track.Id);
+    }
+    private static string FileOf(ConvertedTracks converted, int index) => converted.Stream.Source.MediaStreams.FirstOrDefault(s => s.Index == index)?.Path ?? "";
+    public int? SyncIndexForCheck => SyncSource()?.Index;
+    public static void ForgetSentForCheck() => _subtitlesSent.Clear();
     /// <summary>For the self-check: a stream opened again whose tracks are not chosen again yet.</summary>
     public bool TracksDueForCheck => _tracksDue;
+    /// <summary>For the self-check: a track taken for a file of Jellyfin this account may delete, then its question.</summary>
     public void AskDeleteForCheck(string? track, string path) { _canDeleteSubtitles = true; _besideSubtitles.Added(track, path); _subtitleAsk = (path, null); RefreshMenus(); }
 
     /// <summary>At each title: whether this account may delete a subtitle file, asked once per account (again after a failure).</summary>
@@ -159,6 +171,40 @@ public sealed partial class PlayerPage
         else SaySubtitle(failed, 8, true, generation);
     }
     /// <summary>
+    /// The title's tracks as Jellyfin numbers them <paramref name="now"/>, a subtitle file added or deleted beside it: each
+    /// one known here by its number takes the new one (the menu, « C », the timings kept), else another language's comes.
+    /// </summary>
+    private void RenumberTracks(IReadOnlyList<MediaStream> now)
+    {
+        var before = _session.Source?.MediaStreams ?? [];
+        int? Now(int? index) => index is { } known ? BesideSubtitles.IndexNow(before, now, known) : null;
+        _convertedBeforeOff = Now(_convertedBeforeOff); RenumberKeptSync(before, now);
+        if (_converted is { } converted && _session.Item is { } item)
+        {
+            _textChosen = Now(_textChosen); _converted = converted.Renumbered(item.Id, now); _stream = _converted.Stream; now = _stream.Source.MediaStreams;
+        }
+        _session.Renumbered(now);
+    }
+    /// <summary>
+    /// A subtitle file just kept on Jellyfin: listed first, it moved the number of every other track. Read again rather
+    /// than worked out; not read (Jellyfin out of reach), the numbers stay those of the stream opened.
+    /// </summary>
+    private async Task ReadTracksAgainAsync(JellyfinClient client, string itemId, string? sourceId, int generation)
+    {
+        IReadOnlyList<MediaStream> now;
+        try { now = await client.StreamsAsync(itemId, sourceId); }
+        catch (Exception ex) when (Errors.Expected(ex)) { return; }
+        if (generation == _generation && _mpv is not null && !_recovering && now.Count > 0) RenumberTracks(now);
+    }
+    /// <summary>On a conversion, a file Jellyfin has just listed is one of its tracks: the one mpv shows already, never a second row for it.</summary>
+    private void ShownFromServer(string? path, string? track)
+    {
+        if (_converted is not { } converted || path is null || track is null || ConvertedTracks.Off(track)
+            || converted.Stream.Source.MediaStreams.FirstOrDefault(s => s.IsExternal && s.Path == path) is not { } stream) return;
+        converted.Added(stream.Index, track);
+        if (_mpv?.Get("sid") == track) _textChosen = stream.Index;
+    }
+    /// <summary>
     /// The file is gone from Jellyfin (<paramref name="now"/>: its tracks since, each after it one number lower): its track
     /// goes from the player, the subtitles off when it was the one showing. A conversion is opened again where it is: Jellyfin
     /// reads its audio track by the number in its address, which is another track's now.
@@ -173,22 +219,20 @@ public sealed partial class PlayerPage
         if (_session.Item is { } item) _ownSubtitles.RemoveAll(file => _subtitlesSent.GetValueOrDefault((item.Id, Path.GetFullPath(file))) == path);
         foreach (var track in gone) mpv.TryCommand("sub-remove", track);
         if (_subtitlesBeforeOff is { } off && gone.Contains(off)) _subtitlesBeforeOff = null;
+        int? Now(int? index) => index is { } known ? BesideSubtitles.IndexNow(before, now, known) : null;
+        // The timing « Sync the season » gave that file goes with it, before the tracks change number.
+        var closed = shown is { } seen && Now(seen) is null; if (closed) mpv.Set("sid", "no");
+        if (closed || sid is not null && gone.Contains(sid)) ApplyKeptSync(mpv);
+        RenumberTracks(now);
         if (converted is not null)
         {
             (_tracks.Flyout as Flyout)?.Hide();
-            int? Now(int? index) => index is { } known ? BesideSubtitles.IndexNow(before, now, known) : null;
-            // The timing « Sync the season » gave that file goes with it, before the tracks change number; those « C » turned off too.
-            if (shown is not null && Now(shown) is null) { mpv.Set("sid", "no"); ApplyKeptSync(mpv); }
-            RenumberKeptSync(before, now); _convertedBeforeOff = Now(_convertedBeforeOff);
             if (_recovering || !_loaded) return;
             var text = shown is { } index && !converted.IsPicture(index) ? Now(index) : loaded is null ? null : now.FirstOrDefault(s => s.IsExternal && s.Path == loaded)?.Index;
             try { await ReopenStreamAsync(audio: Now(converted.Stream.Audio), burn: Now(converted.Stream.Burned) ?? -1, text: text ?? -1, always: true); }
             catch (Exception ex) when (Errors.Expected(ex)) { EndReopenLoading(); ShowStatus(Errors.Friendly(ex), 6); }
             return;
         }
-        // The timing « Sync the season » gave that file goes with it, before the tracks change number.
-        if (sid is not null && gone.Contains(sid)) ApplyKeptSync(mpv);
-        _session.Renumbered(now); RenumberKeptSync(before, now);
         RefreshMenus();
     }
 }

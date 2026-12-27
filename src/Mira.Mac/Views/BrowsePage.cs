@@ -49,6 +49,8 @@ public sealed partial class BrowsePage : Page
     private readonly StackPanel _episodesSection = new() { Spacing = 16, IsVisible = false, Margin = new Thickness(0, 30, 0, 0) },
         _sagasSection = new() { Spacing = 16, IsVisible = false, Margin = new Thickness(0, 30, 0, 0) };
     private List<MediaItem> _foundEpisodes = [], _foundSagas = [];
+    /// <summary>What the cards of the episodes and of the sagas found show (<see cref="Cards.Key"/>), as they were drawn.</summary>
+    private string _episodesDrawn = "", _sagasDrawn = "";
     private readonly ScrollViewer _scroll;
     private readonly TextBlock _count = new() { FontSize = 12, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
     /// <summary>The search, as on Windows: 760 wide at most, its magnifier at the left, × to clear it at the right.</summary>
@@ -902,15 +904,19 @@ public sealed partial class BrowsePage : Page
         _episodesSection.IsVisible = episodes.Count > 0; _sagasSection.IsVisible = sagas.Count > 0;
         if (Shell.Session is not { } session) return;
         // By what each card shows (Cards.Key), not its title alone: an episode watched from here, or a collection given
-        // another picture, kept the card of the first search.
-        if (!episodes.Select(Cards.Key).SequenceEqual(_foundEpisodes.Select(Cards.Key)))
+        // another picture, kept the card of the first search. As it was when drawn: a title marked from its card changes here.
+        var (keys, sagaKeys) = (string.Join('\n', episodes.Select(Cards.Key)), string.Join('\n', sagas.Select(Cards.Key)));
+        (_foundEpisodes, _foundSagas) = (episodes, sagas);
+        if (keys == _episodesDrawn) Cards.Give(_episodes, episodes);
+        else
         {
-            _foundEpisodes = episodes; _episodes.Children.Clear();
+            _episodesDrawn = keys; _episodes.Children.Clear();
             foreach (var episode in episodes) _episodes.Children.Add(Cards.Wide(episode, session.Images, OpenFound, menu: Shell.Menu));
         }
-        if (!sagas.Select(Cards.Key).SequenceEqual(_foundSagas.Select(Cards.Key)))
+        if (sagaKeys == _sagasDrawn) Cards.Give(_sagas, sagas);
+        else
         {
-            _foundSagas = sagas; _sagas.Children.Clear();
+            _sagasDrawn = sagaKeys; _sagas.Children.Clear();
             foreach (var saga in sagas) { var card = Cards.Poster(saga, session.Images, OpenFound, Shell.Menu); card.Width = 168; _sagas.Children.Add(card); }
         }
     }

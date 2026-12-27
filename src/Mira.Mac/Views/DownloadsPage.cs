@@ -554,7 +554,7 @@ public sealed partial class DownloadsPage : Page
 
     private void Render(RelayStatus status, DateTimeOffset now)
     {
-        _filled = true; _agent = status.Agent; _status = status; Shell.LiveAgent = status.Agent;
+        _filled = true; _agent = status.Agent; _status = status;
         DescribeAgent(now);
         // What it says comes in together once the PC answered; nothing under the search field before.
         if (!_rest.IsVisible) { _rest.IsVisible = true; Motion.Reveal(_rest, Motion.Normal, 0); }
@@ -760,7 +760,7 @@ public sealed partial class DownloadsPage : Page
             await ControlAsync(download, "delete");
     }
 
-    /// <summary>What makes a line another one, buttons included: whole, it is being checked and « Play » goes (<see cref="DownloadPlays.Playable"/>).</summary>
+    /// <summary>What makes a line another one, buttons included: whole, its pieces are being checked (<see cref="RemoteLines.Checking"/>).</summary>
     private static string LineShape(BoardLine line, RelayStatus? status) => line.Download is { } d ? $"d{d.Status}{d.Progress >= 100}{status?.Controls.Any(x => x.Target == d.Id)}" : line.Request is { } r ? $"r{r.State}" : $"p{line.Pick?.State}";
 
     /// <summary>The wide row at rest: picture, name and quality, then the bar and the columns (or what it waits for), then its buttons.</summary>
@@ -845,7 +845,7 @@ public sealed partial class DownloadsPage : Page
         // Beside a search in a small window: the state without the size and the peers.
         var thin = _side < 428;
         var said = RemoteBoard.Waiting(line, now) ?? (download is not null && status?.Controls.FirstOrDefault(x => x.Target == download.Id) is { } pending ? RemoteLines.ActionLine(pending.Action) : null) ?? (thin ? RemoteLines.Brief(download!) : RemoteLines.Download(download!));
-        var withBar = download is not null && download.Status is "downloading" or "queued" or "paused" or "stopped";
+        var withBar = download is not null && download.Status is "downloading" or "queued" or "paused" or "stopped" or ArrivingShows.Away;
         var shape = $"{LineShape(line, status)}|{withBar}|{PosterShape(line.PosterId)}|{thin}|{Shell.CanPlayDownloads}";
         return new("c:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, [said], withBar ? RemoteLines.Share(download!) : null, () => MakeCompactLine(line, withBar, status, thin));
     }

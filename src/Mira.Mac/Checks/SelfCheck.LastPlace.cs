@@ -59,7 +59,7 @@ public static partial class SelfCheck
                 File.Move(copy.VideoPath, copy.VideoPath + ".away"); mock.Unreachable = true;
                 await window.PlayAsync(copy.Item); await Until(() => window.Player is { FailureShown: true }, 20);
                 var told = window.Player?.FailureText ?? "rien";
-                check(told.Contains(Lang.L("gardé sur ce Mac", "kept on this Mac")), "« Sur ce Mac » : le fichier parti et Jellyfin muet, le lecteur parle du fichier", told);
+                check(told == OfflineCopies.Missing(copy), "« Sur ce Mac » : le fichier parti et Jellyfin muet, le lecteur parle du fichier", told);
                 mock.Unreachable = false; await window.StopPlaybackAsync(); File.Move(copy.VideoPath + ".away", copy.VideoPath); await window.RetryForCheck();
                 // « Watched » from its menu there: the mark stays, in the copy too, which draws the page without Jellyfin.
                 window.Go("offline"); await Until(() => Card() is not null, 5);

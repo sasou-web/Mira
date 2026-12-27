@@ -37,7 +37,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>« Play » on a download still coming: Mira on the PC of Jellyfin hands one over (said by the relay).</summary>
-    internal bool CanPlayDownloads => Session is not null && LiveAgent is { Online: true, Live: true, Handover: true };
+    internal bool CanPlayDownloads => LiveAgent is { Online: true, Live: true, Handover: true };
 
     /// <summary>A card still coming: play it, or see it in Downloads. Nothing of Jellyfin's (it has no title for it yet).</summary>
     internal ContextMenu ArrivingMenu(RelayDownload download, Control anchor)
