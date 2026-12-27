@@ -3,6 +3,9 @@
 ; Installs for the current user only, without administrator rights, in %LOCALAPPDATA%\Programs\Mira:
 ; Mira keeps its data folder beside Mira.exe, which must stay writable. Updates install over it and keep that data.
 
+#if Ver < EncodeVer(6, 7, 0)
+  #error Inno Setup 6.7 or later: its light and dark styles are Mira's pages
+#endif
 #ifndef AppVersion
   #error Pass the version with /DAppVersion=x.y.z
 #endif
@@ -34,10 +37,21 @@ OutputBaseFilename=Mira-{#AppVersion}-win-x64-setup
 SetupIconFile=..\src\Mira.Desktop\Assets\mira.ico
 UninstallDisplayIcon={app}\Mira.exe
 UninstallDisplayName=Mira
-WizardStyle=modern
-; The language asked first, English or French (the one of Windows chosen by default): Mira then speaks it, until its
-; settings say otherwise. An update run silently keeps the previous one (UsePreviousLanguage).
-ShowLanguageDialog=yes
+; Mira's pages (B, "Le grand m"): its mark down the left side, one page of choices, the bar, "Open Mira"; white or
+; black as Windows is. Laid out in [Code] (DressPages); with a contrast theme, Inno Setup's own pages show instead.
+WizardStyle=modern dynamic hidebevels
+WizardBackColor=#ffffff
+WizardBackColorDynamicDark=#000000
+WizardImageFile=images\side-light-*.png
+WizardImageFileDynamicDark=images\side-dark-*.png
+WizardSmallImageFile=images\mark-light-*.png
+WizardSmallImageFileDynamicDark=images\mark-dark-*.png
+WizardResizable=no
+DisableWelcomePage=no
+DisableReadyPage=yes
+; English or French, as Windows is; asked only when Windows speaks neither. Mira then speaks it, until its settings say
+; otherwise. An update keeps the previous one (UsePreviousLanguage).
+ShowLanguageDialog=auto
 Compression=lzma2/max
 SolidCompression=yes
 ; A running Mira is closed before its files are replaced (Restart Manager: Mira's SessionEnding saves the window,
@@ -54,9 +68,45 @@ VersionInfoDescription=Mira {#AppVersion} setup
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+Name: "french"; MessagesFile: "compiler:Languages\French.isl,French.isl"
 
 [CustomMessages]
+french.MiraInstallTitle=Installer Mira
+english.MiraInstallTitle=Install Mira
+french.MiraTagline=Le lecteur de tes films et séries.
+english.MiraTagline=The player for your movies and shows.
+french.MiraEngineChoice=Télécharger le moteur vidéo mpv (31 Mo)
+english.MiraEngineChoice=Download the mpv video engine (31 MB)
+french.MiraFolder=Dossier :
+english.MiraFolder=Folder:
+french.MiraChange=Changer…
+english.MiraChange=Change…
+french.MiraUpdateTitle=Mettre Mira à jour
+english.MiraUpdateTitle=Update Mira
+french.MiraUpdateLine=Tes comptes et tes réglages restent.
+english.MiraUpdateLine=Your accounts and settings stay.
+french.MiraUpdateButton=Mettre à jour
+english.MiraUpdateButton=Update
+french.MiraOpenTitle=À fermer d’abord
+english.MiraOpenTitle=Before going on
+french.MiraOpenLine=Encore ouvert : %1.
+english.MiraOpenLine=Still open: %1.
+french.MiraCloseButton=Fermer et continuer
+english.MiraCloseButton=Close and continue
+french.MiraInstalling=Mira s’installe…
+english.MiraInstalling=Installing Mira…
+french.MiraUpdating=Mira se met à jour…
+english.MiraUpdating=Updating Mira…
+french.MiraInstalled=Mira est installé.
+english.MiraInstalled=Mira is installed.
+french.MiraUpdated=Mira est à jour.
+english.MiraUpdated=Mira is up to date.
+french.MiraInstalledLine=Il s’ouvre aussi depuis le menu Démarrer.
+english.MiraInstalledLine=It also opens from the Start menu.
+french.MiraOpenButton=Ouvrir Mira
+english.MiraOpenButton=Open Mira
+french.MiraLaterButton=Fermer
+english.MiraLaterButton=Close
 french.MiraRegister=Ajout de Mira au menu Démarrer…
 english.MiraRegister=Adding Mira to the Start menu…
 french.MiraDeleteData=Supprimer aussi les données de Mira (%2) ?%n%nSession Jellyfin, préférences, cache, moteur vidéo mpv et, s’ils ont été installés par Mira, Node.js et TorLink, avec le journal de TorLink.%n%nSinon, elles restent dans %1 et servent à la prochaine installation.
@@ -83,8 +133,8 @@ french.MiraEngineGroup=Lecture :
 english.MiraEngineGroup=Playback:
 french.MiraEngineTask=Télécharger le moteur vidéo mpv (31 Mo), nécessaire à la lecture
 english.MiraEngineTask=Download the mpv video engine (31 MB), needed for playback
-french.MiraEngineStatus=Téléchargement et vérification du moteur vidéo mpv…
-english.MiraEngineStatus=Downloading and checking the mpv video engine…
+french.MiraEngineStatus=Téléchargement du moteur vidéo mpv…
+english.MiraEngineStatus=Downloading the mpv video engine…
 french.MiraSizeGB=%1,%2 Go
 english.MiraSizeGB=%1.%2 GB
 french.MiraSizeMB=%1 Mo
@@ -107,7 +157,8 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "\data,\data\*"; Flags: ig
 Filename: "{app}\Mira.exe"; Parameters: "--register-windows"; StatusMsg: "{cm:MiraRegister}"; Flags: runhidden waituntilterminated
 Filename: "{app}\Mira.exe"; Parameters: "--register-windows --shortcut ""{userdesktop}\Mira.lnk"""; Tasks: desktopicon; Flags: runhidden waituntilterminated
 ; A failed download does not stop Setup: Mira offers the engine again before the first playback.
-Filename: "{app}\Mira.exe"; Parameters: "--install-engine"; StatusMsg: "{cm:MiraEngineStatus}"; Tasks: mpvengine; Flags: runhidden waituntilterminated
+Filename: "{app}\Mira.exe"; Parameters: "--install-engine"; StatusMsg: "{cm:MiraEngineStatus}"; Tasks: mpvengine; Flags: runhidden waituntilterminated; BeforeInstall: Waiting(True); AfterInstall: Waiting(False)
+; "Open Mira" on the last page. An update Mira started reopens it from DeinitializeSetup instead, since it runs silently.
 Filename: "{app}\Mira.exe"; Description: "{cm:LaunchProgram,Mira}"; Flags: nowait postinstall skipifsilent
 
 
@@ -119,6 +170,255 @@ const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
 var
   PublicLinkOpen: Boolean;
+  { Mira's pages are there, over Inno Setup's; an older Mira is updated. }
+  Dressed, Updating: Boolean;
+  { The column at the right of the mark. }
+  X, W: Integer;
+  Engine, Shortcut: TNewCheckBox;
+  Path, ChangeText, PreparingTitle, PreparingLine: TNewStaticText;
+  Change: TBitmapButton;
+  Later: TNewButton;
+
+function Words(const Page: TWinControl; const Text: String; const Top, Size: Integer; const Style: TFontStyles): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(WizardForm);
+  Result.Parent := Page;
+  Result.AutoSize := False;
+  Result.WordWrap := True;
+  Result.Font.Name := 'Segoe UI';
+  Result.Font.Height := -ScaleY(Size);
+  Result.Font.Style := Style;
+  Result.SetBounds(X, ScaleY(Top), W, ScaleY(Size + 14));
+  Result.Caption := Text;
+end;
+
+function Title(const Page: TWinControl; const Text: String): TNewStaticText;
+begin
+  Result := Words(Page, Text, 48, 26, [fsBold]);
+end;
+
+{ Inno Setup's own size does not grow like the rest on a scaled screen. }
+function Choice(const Page: TWinControl; const Text: String; const Top: Integer): TNewCheckBox;
+begin
+  Result := TNewCheckBox.Create(WizardForm);
+  Result.Parent := Page;
+  Result.Font.Name := 'Segoe UI';
+  Result.Font.Height := -ScaleY(12);
+  Result.SetBounds(X, ScaleY(Top), W, ScaleY(20));
+  Result.Caption := Text;
+end;
+
+procedure ShowPath();
+begin
+  Path.Caption := MinimizePathName(WizardForm.DirEdit.Text, Path.Font, W);
+end;
+
+{ Inno Setup's own window to pick a folder, which adds "Mira" to the one picked. }
+procedure ChangeClick(Sender: TObject);
+begin
+  WizardForm.DirBrowseButton.OnClick(WizardForm.DirBrowseButton);
+  ShowPath();
+end;
+
+procedure LaterClick(Sender: TObject);
+begin
+  if WizardForm.RunList.Items.Count > 0 then WizardForm.RunList.Checked[0] := False;
+  WizardForm.NextButton.OnClick(WizardForm.NextButton);
+end;
+
+{ The bottom button, wide enough for its words, against the one at its right, and where the keyboard starts. }
+procedure Offer(const Text: String; const Width: Integer);
+begin
+  { One page of choices: nothing to go back to, and Setup shows Back beside the names of the open programs. }
+  WizardForm.BackButton.Visible := False;
+  WizardForm.NextButton.Caption := Text;
+  WizardForm.NextButton.Width := ScaleX(Width);
+  WizardForm.NextButton.Left := WizardForm.CancelButton.Left - ScaleX(10) - WizardForm.NextButton.Width;
+  if not WizardForm.Visible or WizardForm.NextButton.CanFocus then WizardForm.ActiveControl := WizardForm.NextButton;
+end;
+
+{ Mira's pages, on Inno Setup's: it still checks the folder and the room on the disk, closes what is open, installs. }
+procedure DressPages();
+var
+  Page: TNewNotebookPage;
+begin
+  X := ScaleX(234);
+  W := WizardForm.ClientWidth - X - ScaleX(24);
+  with WizardForm do
+  begin
+    WizardBitmapImage.Parent := WizardForm;
+    WizardBitmapImage.SetBounds(0, 0, ScaleX(202), ClientHeight);
+    WizardBitmapImage.BringToFront;
+    WizardBitmapImage2.Visible := False;
+    MainPanel.Visible := False;
+    InnerNotebook.SetBounds(0, 0, ClientWidth, InnerNotebook.Top + InnerNotebook.Height);
+  end;
+
+  { An update starts here: nothing to choose, its folder and choices are known. }
+  WizardForm.WelcomeLabel1.Visible := False;
+  WizardForm.WelcomeLabel2.Visible := False;
+  Title(WizardForm.WelcomePage, CustomMessage('MiraUpdateTitle'));
+  Words(WizardForm.WelcomePage, CustomMessage('MiraUpdateLine'), 90, 14, []);
+
+  { Every choice of an installation, on the folder's page. }
+  Page := WizardForm.SelectDirPage;
+  WizardForm.SelectDirBitmapImage.Visible := False;
+  WizardForm.SelectDirLabel.Visible := False;
+  WizardForm.SelectDirBrowseLabel.Visible := False;
+  WizardForm.DiskSpaceLabel.Visible := False;
+  WizardForm.DirEdit.Visible := False;
+  WizardForm.DirBrowseButton.Visible := False;
+  Title(Page, CustomMessage('MiraInstallTitle'));
+  Words(Page, CustomMessage('MiraTagline'), 90, 14, []);
+  Engine := Choice(Page, CustomMessage('MiraEngineChoice'), 150);
+  Engine.Checked := True;
+  Shortcut := Choice(Page, CustomMessage('CreateDesktopIcon'), 180);
+  Words(Page, CustomMessage('MiraFolder'), 236, 12, []);
+  Path := Words(Page, '', 254, 12, []);
+  Path.WordWrap := False;
+  ShowPath();
+  { The link is a real button, for the keyboard and the screen reader; its words are over it, a picture button draws none. }
+  Change := TBitmapButton.Create(WizardForm);
+  Change.Parent := Page;
+  Change.Caption := CustomMessage('MiraChange');
+  if IsDarkInstallMode then Change.BackColor := $000000 else Change.BackColor := $FFFFFF;
+  Change.OnClick := @ChangeClick;
+  ChangeText := Words(Page, CustomMessage('MiraChange'), 274, 12, [fsUnderline]);
+  ChangeText.WordWrap := False;
+  ChangeText.AutoSize := True;
+  ChangeText.Cursor := crHand;
+  ChangeText.OnClick := @ChangeClick;
+  Change.SetBounds(ChangeText.Left - ScaleX(6), ChangeText.Top - ScaleY(4), ChangeText.Width + ScaleX(12), ChangeText.Height + ScaleY(8));
+
+  PreparingTitle := Title(WizardForm.PreparingPage, '');
+  PreparingLine := Words(WizardForm.PreparingPage, '', 90, 14, []);
+  PreparingLine.Height := ScaleY(80);
+  { Its other question, a restart Windows still owes, keeps its words. }
+  WizardForm.PreparingErrorBitmapImage.Left := X;
+  WizardForm.PreparingErrorBitmapImage.Top := ScaleY(96);
+  WizardForm.PreparingLabel.SetBounds(X + ScaleX(24), ScaleY(96), W - ScaleX(24), WizardForm.PreparingLabel.Height);
+  WizardForm.PreparingYesRadio.SetBounds(X, WizardForm.PreparingYesRadio.Top, W, WizardForm.PreparingYesRadio.Height);
+  WizardForm.PreparingNoRadio.SetBounds(X, WizardForm.PreparingNoRadio.Top, W, WizardForm.PreparingNoRadio.Height);
+
+  if Updating then Title(WizardForm.InstallingPage, CustomMessage('MiraUpdating')) else Title(WizardForm.InstallingPage, CustomMessage('MiraInstalling'));
+  WizardForm.FilenameLabel.Visible := False;
+  WizardForm.StatusLabel.Font.Height := -ScaleY(14);
+  WizardForm.StatusLabel.SetBounds(X, ScaleY(90), W, ScaleY(22));
+  WizardForm.ProgressGauge.SetBounds(X, ScaleY(120), W, ScaleY(8));
+
+  WizardForm.FinishedHeadingLabel.Visible := False;
+  if Updating then Title(WizardForm.FinishedPage, CustomMessage('MiraUpdated')) else Title(WizardForm.FinishedPage, CustomMessage('MiraInstalled'));
+  WizardForm.FinishedLabel.Font.Height := -ScaleY(14);
+  WizardForm.FinishedLabel.SetBounds(X, ScaleY(90), W, WizardForm.FinishedLabel.Height);
+  WizardForm.YesRadio.SetBounds(X, WizardForm.YesRadio.Top, W, WizardForm.YesRadio.Height);
+  WizardForm.NoRadio.SetBounds(X, WizardForm.NoRadio.Top, W, WizardForm.NoRadio.Height);
+  Later := TNewButton.Create(WizardForm);
+  Later.Parent := WizardForm;
+  with WizardForm.CancelButton do Later.SetBounds(Left, Top, Width, Height);
+  Later.Caption := CustomMessage('MiraLaterButton');
+  Later.OnClick := @LaterClick;
+  Later.Visible := False;
+end;
+
+procedure InitializeWizard();
+begin
+  WizardForm.Caption := FmtMessage(SetupMessage(msgSetupWindowTitle), ['Mira {#AppVersion}']);
+  Updating := WizardForm.PrevAppDir <> '';
+  if HighContrastActive then Exit;
+  DressPages();
+  Dressed := True;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := False;
+  if PageID = wpWelcome then
+    Result := not Dressed or not Updating
+  else if Dressed and (PageID = wpSelectTasks) then
+  begin
+    { Its boxes exist from here on: an installation's choices go there. An update keeps its own, a silent one what its
+      command line says. }
+    if not Updating and not WizardSilent then
+    begin
+      if Shortcut.Checked then WizardSelectTasks('desktopicon') else WizardSelectTasks('!desktopicon');
+      if Engine.Checked then WizardSelectTasks('mpvengine') else WizardSelectTasks('!mpvengine');
+    end;
+    Result := True;
+  end;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  { Enter on the link clicks "Install" too, the window's default button: the link is what was meant. }
+  if Dressed and (CurPageID = wpSelectDir) and not WizardSilent and (WizardForm.ActiveControl = Change) then
+  begin
+    ChangeClick(Change);
+    Result := False;
+  end;
+end;
+
+{ Mira, or anything else open on a file Setup replaces, as Windows names it: "Mira", "Mira, VLC". }
+function StillOpenApps(): String;
+begin
+  Result := Trim(WizardForm.PreparingMemo.Text);
+  StringChangeEx(Result, #13#10, ', ', True);
+end;
+
+{ Setup comes to this page twice when files are in use: first while it looks, then with the names of what has them. }
+procedure DressPreparing();
+var
+  Asking: Boolean;
+begin
+  Asking := WizardForm.PreparingMemo.Visible;
+  if Asking then
+  begin
+    PreparingTitle.Caption := CustomMessage('MiraOpenTitle');
+    PreparingLine.Caption := FmtMessage(CustomMessage('MiraOpenLine'), [StillOpenApps()]);
+    { "Close them" is the answer Setup proposes by itself: the button gives it. }
+    WizardForm.PreparingErrorBitmapImage.Visible := False;
+    WizardForm.PreparingLabel.Visible := False;
+    WizardForm.PreparingMemo.Visible := False;
+    WizardForm.PreparingYesRadio.Visible := False;
+    WizardForm.PreparingNoRadio.Visible := False;
+    Offer(CustomMessage('MiraCloseButton'), 130);
+  end
+  else if Updating then PreparingTitle.Caption := CustomMessage('MiraUpdateTitle')
+  else PreparingTitle.Caption := CustomMessage('MiraInstallTitle');
+  PreparingLine.Visible := Asking;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  Restart: Boolean;
+begin
+  if not Dressed then
+  begin
+    if CurPageID = wpSelectTasks then WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
+    Exit;
+  end;
+  case CurPageID of
+    wpWelcome: Offer(CustomMessage('MiraUpdateButton'), 100);
+    wpSelectDir: Offer(SetupMessage(msgButtonInstall), 75);
+    wpPreparing: DressPreparing();
+    wpFinished:
+      begin
+        { Windows must restart first: Inno Setup's question and its answers. }
+        Restart := WizardForm.YesRadio.Visible;
+        WizardForm.RunList.Visible := False;
+        Later.Visible := not Restart;
+        if Restart then Exit;
+        WizardForm.FinishedLabel.Caption := CustomMessage('MiraInstalledLine');
+        Offer(CustomMessage('MiraOpenButton'), 100);
+      end;
+  end;
+end;
+
+{ The files are in place and the engine downloads, for a time nobody knows: a bar that says so. }
+procedure Waiting(const On_: Boolean);
+begin
+  if On_ then WizardForm.ProgressGauge.Style := npbstMarquee else WizardForm.ProgressGauge.Style := npbstNormal;
+end;
 
 { Automatic update started by Mira with "Redémarrer" (/SILENT /RELAUNCH=1 /FROM=x.y.z /MIRA=<its Mira.exe>): Mira reopens
   when Setup ends, installed or not (a failed or cancelled Setup restores the previous files), and reports the outcome. }

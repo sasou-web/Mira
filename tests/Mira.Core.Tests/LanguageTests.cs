@@ -164,7 +164,7 @@ internal static class LanguageTests
             Assert(Says("Groupe de Alex") == "Alex’s group" && Says("Marc's group") == "Marc’s group" && Says("Movie night") == "Movie night" && Together.GroupText(alexs) == "Alex’s group · 1 person", "Read in English: " + Says("Groupe de Alex"));
             return Task.CompletedTask;
         });
-        await Test("Langue : l’installateur demande l’anglais ou le français, a chaque texte dans les deux et garde le choix pour Mira", () =>
+        await Test("Langue : l’installateur prend celle de Windows, ne la demande que si elle n’est ni l’anglais ni le français, et la garde pour Mira", () =>
         {
             var repository = Repository() ?? throw new Exception("Repository not found from " + AppContext.BaseDirectory);
             var script = File.ReadAllLines(Path.Combine(repository, "installer", "Mira.iss"));
@@ -173,8 +173,8 @@ internal static class LanguageTests
             Assert(messages.Count > 5 && unpaired.Count == 0, "Messages without both languages: " + string.Join(", ", unpaired));
             var languages = script.Where(x => x.StartsWith("Name: \"", StringComparison.Ordinal) && x.Contains("MessagesFile", StringComparison.Ordinal)).ToList();
             Assert(languages is [var first, _] && first.Contains("\"english\"", StringComparison.Ordinal), "English first, the default when Windows' language is neither: " + string.Join(" | ", languages));
-            Assert(script.Contains("ShowLanguageDialog=yes")
-                && script.Contains(@"Root: HKCU; Subkey: ""Software\Mira""; ValueType: string; ValueName: ""Language""; ValueData: ""{language}""; Flags: uninsdeletevalue uninsdeletekeyifempty"), "Asked, then kept for Mira");
+            Assert(script.Contains("ShowLanguageDialog=auto")
+                && script.Contains(@"Root: HKCU; Subkey: ""Software\Mira""; ValueType: string; ValueName: ""Language""; ValueData: ""{language}""; Flags: uninsdeletevalue uninsdeletekeyifempty"), "Windows' own, or asked, then kept for Mira");
             Assert(Lang.Known("english") == "en" && Lang.Known("french") == "fr", "Inno Setup's names, read by Mira");
             return Task.CompletedTask;
         });

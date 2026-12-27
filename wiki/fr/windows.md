@@ -17,6 +17,8 @@ La [dernière version](https://github.com/sasou-web/Mira/releases/latest) propos
 
 Le runtime .NET est inclus : il n’y a rien d’autre à installer.
 
+L’installateur tient en une page : coche un raccourci sur le Bureau si tu en veux un, ou **Changer…** de dossier, puis **Installer** et **Ouvrir Mira**. {since 1.0.0}
+
 ## Si Edge retient le téléchargement
 
 Microsoft Edge peut retenir le fichier : « Mira-…-setup.exe n’est pas couramment téléchargé ». Là aussi, c’est la signature qui manque, pas un problème dans le fichier. Chrome et Firefox ne demandent rien.

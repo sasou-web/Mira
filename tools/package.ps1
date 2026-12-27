@@ -110,6 +110,15 @@ try {
             Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
     }
     if ($Iscc) {
+        # Mira says "tu" in French: installer/French.isl speaks over the compiler's own file, and a newer Inno Setup may
+        # bring a sentence to it. Said while a build is only checked; a release goes out with that sentence.
+        $said = Get-Content -LiteralPath (Join-Path $workspace 'installer/French.isl') -Encoding UTF8 | Where-Object { $_ -match '^(\w+)=' } | ForEach-Object { $Matches[1] }
+        $formal = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $Iscc) 'Languages/French.isl') -Encoding UTF8 |
+            Where-Object { $_ -match '^(\w+)=(.*)$' -and $said -notcontains $Matches[1] -and $Matches[2] -match '\b(vous|votre|vos)\b|\b(cliquez|veuillez|choisissez|fermez|lisez)\b' }
+        if ($formal) {
+            $message = "Inno Setup's French says `"vous`" where installer/French.isl says nothing: $($formal -join ' | ')"
+            if ($From) { Write-Warning $message } else { throw $message }
+        }
         & $Iscc /Q "/DAppVersion=$version" "/DSourceDir=$bundle" "/DOutputDir=$output" (Join-Path $workspace 'installer/Mira.iss')
         if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }
         Write-Hash (Join-Path $output "Mira-$version-win-x64-setup.exe")
