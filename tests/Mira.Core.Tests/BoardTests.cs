@@ -43,6 +43,9 @@ internal static class BoardTests
             Lang.Use("en"); try { label = ReleaseRanking.EpisodeLabel(season); } finally { Lang.Use("fr"); }
             Assert(label == "Season 3, complete", "A whole season says its number first, a narrow row cuts the end: " + label);
             string Short(string name) { var line = RemoteBoard.Queue(status with { Requests = [], Follows = [], Downloads = [queue[2].Download! with { Name = name }] })[0]; return $"{line.Episode} → {line.EpisodeShort}"; }
+            // Two episodes of an anime numbered since its beginning read « Épisod… » both (Dell, 2026-12-27).
+            foreach (var (name, said) in new[] { ("[SubsPlease] One Piece - 1071 (1080p) [ABCD1234].mkv", "Épisode 1071 → E1071"), ("The.Bear.S01E01-E02.1080p.WEB.h264-ETHEL", "S01E01-E02 → S01E01-02"), ("The.Bear.COMPLETE.SERIES.1080p.WEB.h264-ETHEL", "Toutes les saisons → Tout") })
+                Assert(Short(name) == said, $"In a line too narrow, {name}: {Short(name)}");
             var pack = Short("The.Bear.S03.COMPLETE.1080p.WEB.h264-ETHEL"); var one = Short("The.Bear.S03E02.1080p.WEB.h264-ETHEL");
             Assert(pack == "Saison 3 complète → S03" && one == "S03E02 → S03E02", $"A line too narrow for « Season 3, complete » says « S03 », an episode stays as it is: {pack} ; {one}");
             return Task.CompletedTask;
@@ -185,6 +188,7 @@ internal static class BoardTests
             Assert(NameFit.Widths(200, 104, 60) == (104, 60), "Tout tient : chacun à sa largeur.");
             Assert(NameFit.Widths(136, 104, 60) == (76, 60), "Colonne étroite : « S01E04 » entier, le nom coupé : " + NameFit.Widths(136, 104, 60));
             Assert(NameFit.Widths(100, 104, 130) == (40, 60), "« Saison 3, complète » trop long : le nom garde deux cinquièmes, la fin de la saison est coupée : " + NameFit.Widths(100, 104, 130));
+            Assert(NameFit.Widths(100, 104, 80, shortest: true) == (25, 75), "« S01E01-02 », déjà au plus court : le nom ne garde qu’un quart : " + NameFit.Widths(100, 104, 80, shortest: true));
             Assert(NameFit.Widths(100, 24, 130) == (24, 76), "Un nom court n’est jamais coupé : " + NameFit.Widths(100, 24, 130));
             Assert(NameFit.Widths(double.PositiveInfinity, 104, 60) == (104, 60), "Sans limite : chacun à sa largeur.");
             return Task.CompletedTask;

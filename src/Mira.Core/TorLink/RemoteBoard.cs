@@ -11,7 +11,7 @@ namespace Mira.Core.TorLink;
 public sealed record BoardLine(string Key, string Title, int? Year, string Episode, string Quality, string? Full, bool Followed, string? PosterId, bool Episodic,
     RelayDownload? Download = null, RelayRequest? Request = null, RelayPick? Pick = null)
 {
-    /// <summary><see cref="Episode"/> in a line too narrow for it: « S03 » for « Season 3, complete ».</summary>
+    /// <summary><see cref="Episode"/> in a line too narrow for it: « S03 » for « Season 3, complete », « E1071 » for « Episode 1071 ».</summary>
     public string EpisodeShort { get; init; } = Episode;
 }
 
@@ -72,7 +72,7 @@ public static class RemoteBoard
         var (title, full) = release.Title.Length > 0 ? (release.Title, name.Trim()) : (name.Trim(), null);
         return new(key, title, episode.Length == 0 ? release.Year : null, episode, ReleaseRanking.QualityLine(release), full, follow is not null, follow?.SeriesId ?? poster,
             episode.Length > 0 || follow is not null)
-        { EpisodeShort = release is { Pack: true, Season: { } season, Episode: null } ? "S" + season.ToString("00", System.Globalization.CultureInfo.InvariantCulture) : episode };
+        { EpisodeShort = ReleaseRanking.EpisodeShort(release) };
     }
 
     /// <summary>

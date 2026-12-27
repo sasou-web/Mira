@@ -500,6 +500,16 @@ public static partial class ReleaseRanking
         return $"S{Two(release.Season)}E{Two(episode)}{(release.LastEpisode > episode ? $"-E{Two(release.LastEpisode)}" : "")}";
     }
 
+    /// <summary>The same where its words don't hold (a row of the thin queue): « S03 », « E1071 », « S01E01-02 », « E1-12 », « Tout ».</summary>
+    public static string EpisodeShort(ReleaseInfo release)
+    {
+        static string Two(int? n) => (n ?? 0).ToString("00", CultureInfo.InvariantCulture);
+        if (release.Half is { } half && !release.Pack) return release.Absolute ? L($"E{half},5", $"E{half}.5") : EpisodeLabel(release);
+        if (release.Episode is not { } first) return !release.Pack ? "" : release.Season is { } whole ? $"S{Two(whole)}" : L("Tout", "All");
+        var last = release.LastEpisode > first ? release.LastEpisode : null;
+        return release.Absolute || release.Season is not { } season ? $"E{first}{(last is { } to ? $"-{to}" : "")}" : $"S{Two(season)}E{Two(first)}{(last is null ? "" : $"-{Two(last)}")}";
+    }
+
     /// <summary>Whether no one shares a release, as its site says (SubsPlease never says): never put forward as the best pick.</summary>
     public static bool Dead(RankedRelease entry) => ReportsHealth(entry.Hit.Source) && entry.Hit.Seeders <= 0;
 
