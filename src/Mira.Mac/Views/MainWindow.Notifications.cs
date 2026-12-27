@@ -111,7 +111,7 @@ public sealed partial class MainWindow
     private void GroupMember(string said, bool joined)
     {
         if (joined && Group.Group is { } group && (WindowState == WindowState.Minimized || !IsActive))
-            MacNotifications.Show(group.GroupName, said + ".", null, BringForward, "together", TimeSpan.FromHours(1));
+            MacNotifications.Show(group.Label, said + ".", null, BringForward, "together", TimeSpan.FromHours(1));
         if (Player is { } player) player.ShowMember(said); else Notice(said + ".");
     }
 }

@@ -15,11 +15,13 @@ public static partial class SelfCheck
         // —— The menu of the rail's group: who runs which Mira first (GroupVersions), lines to read, the arrows going straight to what presses ——
         void Group(string text) { using var told = JsonDocument.Parse(text); window.Group.Message(window.Session!, "SyncPlayGroupUpdate", told.RootElement.Clone()); }
         var (mine, my) = (window.Session!.Connection.UserName, JellyfinClient.AppVersion); var olderWord = Lang.L("plus ancienne", "older");
-        foreach (var (sams, name, said) in new[] { ("0.0.1", "26-group-menu", $"Alex's group / {mine}, {GroupVersions.You}, Mira {my} / Sam, Mira 0.0.1, {olderWord} / Léa, Jellyfin Web"),
-            ("99.0.0", "26-group-menu-older", $"Alex's group / {mine}, {GroupVersions.You}, Mira {my}, {olderWord} / Sam, Mira 99.0.0 / Léa, Jellyfin Web") })
+        // Made by a Mira in the other language: named in this one's.
+        var (made, shown) = (Lang.L("Alex's group", "Groupe de Alex"), Lang.L("Groupe d’Alex", "Alex’s group"));
+        foreach (var (sams, name, said) in new[] { ("0.0.1", "26-group-menu", $"{shown} / {mine}, {GroupVersions.You}, Mira {my} / Sam, Mira 0.0.1, {olderWord} / Léa, Jellyfin Web"),
+            ("99.0.0", "26-group-menu-older", $"{shown} / {mine}, {GroupVersions.You}, Mira {my}, {olderWord} / Sam, Mira 99.0.0 / Léa, Jellyfin Web") })
         {
             mock.GroupApps = [new(mine, "Mira", my), new("Sam", "Mira", sams), new("Léa", "Jellyfin Web", "10.11.0")];
-            Group(JsonSerializer.Serialize(new { Type = "GroupJoined", Data = new { GroupId = "versions-group", GroupName = "Alex's group", Participants = new[] { "Sam", mine, "Léa" }, State = "Idle" } }));
+            Group(JsonSerializer.Serialize(new { Type = "GroupJoined", Data = new { GroupId = "versions-group", GroupName = made, Participants = new[] { "Sam", mine, "Léa" }, State = "Idle" } }));
             await Until(() => window.Group.AppsKnown && window.GroupRail.IsEffectivelyVisible, 5);
             var people = window.GroupMenu(window.Session!, window.Group.Group!, null); people.Open(window.GroupRail); await Until(() => people.IsOpen, 3); await Task.Delay(250);
             var lines = string.Join(" / ", people.Items.OfType<Separator>().Select(x => Avalonia.Automation.AutomationProperties.GetName(x)).Where(x => x is { Length: > 0 }));
@@ -68,6 +70,13 @@ public static partial class SelfCheck
             check(pill.Width > 100 && chips.Width > 300 && !pill.Intersects(chips) && chips.X >= 0 && (pill.Y > chips.Bottom) == below, $"lecteur, à plusieurs : « Sam a rejoint le groupe » à côté des prénoms ou dessous, jamais caché ({wide:0} de large)", $"message {pill}, prénoms {chips}, lecteur {room}");
             CaptureVisual(window, output, $"26-group-row-{wide:0}");
         }
+        // The « ⋯ » menu: the group's name and how many are in it, each whole beside « Copy link » and « Leave ».
+        var menu = (Flyout)player.MoreButton.Flyout!; menu.ShowAt(player.MoreButton); await Until(() => menu.IsOpen, 3); await Task.Delay(500);
+        var said = ((Control)menu.Content!).GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible && x.Text is { Length: > 0 }).ToList();
+        var name = said.FirstOrDefault(x => x.Text!.Contains("Alex", StringComparison.Ordinal)); var count = said.FirstOrDefault(x => x.Text!.Contains(Together.People(people.Length), StringComparison.Ordinal));
+        check(name is not null && count is not null && !new[] { name, count }.Any(x => x.TextLayout.TextLines.Any(line => line.HasCollapsed)), "menu du lecteur : le nom du groupe et combien vous y êtes, en entier", $"« {name?.Text} », « {count?.Text} », {name?.Bounds.Width:0} px");
+        if (menu.Content is Control open) CaptureVisual(open, output, "26-group-more-menu");
+        menu.Hide(); await Task.Delay(200);
         Group(new { Type = "GroupLeft", Data = "pill-group" }); mock.GroupApps = [];
         await window.StopPlaybackAsync(); window.Width = width; window.Height = height; await Task.Delay(500);
     }

@@ -1116,10 +1116,17 @@ public sealed partial class PlayerPage : UserControl
         var inGroup = Group.Active && Group.Group is not null;
         if (inGroup || _shell.Session is not null && !_shell.InParty && _playingCopy is null)
         {
-            var together = MenuHeading(L("Regarder ensemble", "Watch together")); together.Margin = new Thickness(12, 16, 12, 8);
-            menu.Children.Add(together);
             var group = Group.Group;
-            var people = new TextBlock { Text = inGroup && group is not null ? Together.GroupText(group) : L("Avec un ami, chacun chez soi", "With a friend, each at home"), FontSize = 13.5, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var together = MenuHeading(L("Regarder ensemble", "Watch together")); together.Margin = default;
+            var heading = new DockPanel { Margin = new Thickness(12, 16, 12, 8) };
+            // How many beside the heading, as on Windows: after the name, beside two buttons, it was cut.
+            if (inGroup && group is not null)
+            {
+                var count = new TextBlock { Text = Together.People(Math.Max(1, group.Participants.Count)), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.Faint, VerticalAlignment = VerticalAlignment.Center };
+                DockPanel.SetDock(count, Dock.Right); heading.Children.Add(count);
+            }
+            heading.Children.Add(together); menu.Children.Add(heading);
+            var people = new TextBlock { Text = inGroup && group is not null ? group.Label : L("Avec un ami, chacun chez soi", "With a friend, each at home"), FontSize = 13.5, Foreground = Ui.TextBody, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             if (inGroup && group is { Participants.Count: > 0 }) ToolTip.SetTip(people, string.Join(", ", group.Participants));
             var line = new DockPanel { Margin = new Thickness(12, 0) };
             if (inGroup)
@@ -1142,8 +1149,8 @@ public sealed partial class PlayerPage : UserControl
         // Last, as on Windows: what is playing and how.
         if (PlaybackInfo() is { } info)
         {
-            var heading = MenuHeading(L("Informations", "Info")); heading.Margin = new Thickness(12, 16, 12, 8);
-            menu.Children.Add(heading); menu.Children.Add(info);
+            var about = MenuHeading(L("Informations", "Info")); about.Margin = new Thickness(12, 16, 12, 8);
+            menu.Children.Add(about); menu.Children.Add(info);
             if (GreyRepairLine() is { } grey) menu.Children.Add(grey);
         }
         return menu;

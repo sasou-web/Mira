@@ -341,7 +341,7 @@ public sealed class WatchGroup
             if (Group is null && ReferenceEquals(session, _shell.Session)) _shell.Notice(L("Jellyfin n’a pas répondu. Réessaie dans un instant.", "Jellyfin didn’t answer. Try again in a moment."));
             // A new group is empty: its invitation comes at once, the way to bring someone in.
             else if (Group is not null && invite) await InviteAsync();
-            else if (Group is { } group && !_shell.InParty && !quiet) _shell.Notice(L($"Tu es dans « {group.GroupName} » : Lecture lance le titre pour tout le groupe, au même moment chez chacun.", $"You’re in “{group.GroupName}”: Play starts the title for the whole group, at the same moment for everyone."));
+            else if (Group is { } group && !_shell.InParty && !quiet) _shell.Notice(L($"Tu es dans « {group.Label} » : Lecture lance le titre pour tout le groupe, au même moment chez chacun.", $"You’re in “{group.Label}”: Play starts the title for the whole group, at the same moment for everyone."));
         }
         catch (UnauthorizedAccessException) { _shell.Notice(NoSyncPlay); }
         catch (Exception ex) when (Errors.Expected(ex)) { _shell.Notice(Errors.Friendly(ex), tone: NoticeTone.Error); }
@@ -371,7 +371,7 @@ public sealed class WatchGroup
         }
         // No party link (a Jellyfin without Mira's extension): the group's mira:// link, and how to join it from Mira.
         var reached = Together.InviteServer(server, here, here ? LocalNetwork.ThisPcOnTailnet() : null, here ? LocalNetwork.ThisPc() : null);
-        await InviteSheet.ShowAsync(_shell, L($"Ton ami rejoint « {group.GroupName} » depuis Mira, avec son compte de ce Jellyfin.", $"Your friend joins “{group.GroupName}” from Mira, with their account on this Jellyfin."),
+        await InviteSheet.ShowAsync(_shell, L($"Ton ami rejoint « {group.Label} » depuis Mira, avec son compte de ce Jellyfin.", $"Your friend joins “{group.Label}” from Mira, with their account on this Jellyfin."),
             Together.AppLink(reached, group.GroupId, Together.GroupHost(group.GroupName)), Together.InviteSteps(reached));
     }
     /// <summary>The link « Invite » gives (<see cref="InviteAsync"/>): your party link, else the group's mira:// link; null out of a group.</summary>

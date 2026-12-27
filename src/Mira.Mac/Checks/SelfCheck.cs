@@ -342,7 +342,7 @@ public static partial class SelfCheck
             {
                 var under = home.CrossingRows().First().TranslatePoint(default, home);
                 var (said, name, banner, spot) = home.GroupChipForCheck([new("own", "Contrôle's group", [window.Session!.Connection.UserName], "Idle"), new("sam", "Sam's group", ["Sam", "Noa"], "Playing")]);
-                Check(said == Lang.L("Regarder avec Sam et Noa", "Watch with Sam and Noa") && name!.Contains("Sam's group", StringComparison.Ordinal), "accueil : le groupe ouvert, celui des autres d’abord", $"« {said} », « {name} »");
+                Check(said == Lang.L("Regarder avec Sam et Noa", "Watch with Sam and Noa") && name!.Contains(Lang.L("« Groupe de Sam »", "“Sam’s group”"), StringComparison.Ordinal), "accueil : le groupe ouvert, celui des autres d’abord, dans la langue de cette Mira", $"« {said} », « {name} »");
                 Check(banner && Math.Abs(spot.Height - 36) < 1 && spot.Right <= home.Bounds.Width - 40 && home.CrossingRows().First().TranslatePoint(default, home) == under, "accueil : la pastille du groupe sur la bannière, aucune rangée ne bouge", $"{spot}");
                 await Task.Delay(200); Capture(window, output, "02a-home-group");
                 (said, name, _, _) = home.GroupChipForCheck([new("own", "Contrôle's group", [window.Session!.Connection.UserName], "Idle")]);

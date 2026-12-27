@@ -160,7 +160,7 @@ public sealed partial class SettingsPage : Page
     public FriendsSection Friend { get; }
     public FamilySection Family { get; }
     private GuestLinksSection Guests { get; }
-    private AutoSubtitlesSection Subtitles { get; }
+    internal AutoSubtitlesSection Subtitles { get; }
     /// <summary>« Autoriser un appareil », which Aide's « Inviter un ami » opens.</summary>
     private readonly SettingFold _devices;
     public ViewersSection Viewing { get; }

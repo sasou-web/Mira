@@ -50,14 +50,29 @@ public static partial class SelfCheck
         check(lines is [{ Bar: > .299 and < .301 } first, { Bar: > .999 } second] && first.Words == Lang.L("30 % | 53 Go | Vérification… | reste 1 h 05 | ", "30% | 53 GB | Checking… | 1 hr 5 min left | ") && second.Words == Lang.L("100 % | 83 Go | Vérification… |  | ", "100% | 83 GB | Checking… |  | "),
             "téléchargements : tout est reçu, la ligne dit où en est la vérification et le temps restant", string.Join(" ; ", lines.Select(x => $"« {x.Words} » barre {x.Bar:0.00}")));
         capture(window, output, "07a-downloads-checking");
-        var needs = new TextBlock { Text = Lang.L("Longue Serie · Saison 3…", "Longue Serie · Season 3…"), FontSize = 16, FontWeight = Avalonia.Media.FontWeight.Bold, FontFamily = window.FontFamily }; needs.Measure(Size.Infinity);
-        var names = downloads.QueueNamesForCheck;
-        check(names.Count == 2 && names.All(x => x >= needs.DesiredSize.Width), "téléchargements : une série que « Lire » accompagne garde sa saison dans son nom", $"« {needs.Text} » demande {needs.DesiredSize.Width:0}, le nom a {string.Join(" et ", names.Select(x => $"{x:0}"))}");
+        var seasons = downloads.QueueEpisodesForCheck;
+        check(seasons is { Lines: 2, Cut.Count: 0 }, "téléchargements : une série que « Lire » accompagne garde sa saison dans son nom", $"{seasons.Lines} lignes ; {string.Join(" ; ", seasons.Cut)}");
         window.Width = 960; window.Height = 600; await Task.Delay(400);
         var seen = downloads.QueueSeenForCheck;
         check(seen.Count == 2 && seen[0].Contains(Lang.L("30 % | Vérification… | reste 1 h 05", "30% | Checking… | 1 hr 5 min left"), StringComparison.Ordinal), "téléchargements : le temps restant se lit dans une petite fenêtre aussi", string.Join(" ; ", seen));
         capture(window, output, "07a-downloads-checking-small");
         check(downloads.QueueCutForCheck.Count == 0 && seen[1].Contains(Lang.L("100 %", "100%"), StringComparison.Ordinal), "téléchargements : « 100 % » se lit en entier dans une petite fenêtre", $"coupé : {string.Join(" ; ", downloads.QueueCutForCheck)}");
+        // A queue of one series: which episode is what tells its lines apart, and how it goes is said whole, at rest and beside a search.
+        var hidden = new List<string>(); var cutHere = new List<string>(); var named = new List<int>();
+        void Read(string where) { var (lines, cut) = downloads.QueueEpisodesForCheck; named.Add(lines); hidden.AddRange(cut.Select(x => $"{where} : {x}")); cutHere.AddRange(downloads.QueueCutForCheck.Select(x => $"{where} : {x}")); }
+        await State("episodes");
+        foreach (var (width, height) in new[] { (1347d, 851d), (960d, 600d) })
+        {
+            window.Width = width; window.Height = height; await Task.Delay(400); Read($"{width:0}"); capture(window, output, $"07a-downloads-episodes-{width:0}");
+        }
+        await downloads.SearchAsync("Brume basse"); await Task.Delay(300);
+        foreach (var (width, height) in new[] { (960d, 600d), (1152d, 676d), (1440d, 900d) })
+        {
+            window.Width = width; window.Height = height; await Task.Delay(400); Read($"{width:0}, à côté d’une recherche"); capture(window, output, $"07a-downloads-episodes-beside-{width:0}");
+        }
+        downloads.ClearForCheck(); await Task.Delay(300);
+        check(hidden.Count == 0 && named.All(x => x == 4), "téléchargements : dans une file d’une même série, chaque ligne dit son épisode ou sa saison", $"{string.Join(", ", named)} lignes ; {string.Join(" ; ", hidden)}");
+        check(cutHere.Count == 0, "téléchargements : le débit, le temps restant et l’état de chaque ligne se lisent en entier", string.Join(" ; ", cutHere));
         window.Width = 1347; window.Height = 851; await Task.Delay(300);
         // « Search name… », a small window under the series; Escape gives the keyboard back.
         await State("rest");
@@ -89,6 +104,7 @@ public static partial class SelfCheck
         cutAside.AddRange(downloads.QueueCutForCheck);
         check(cutAside.Count == 0, "téléchargements : à côté d’une recherche, ce que fait la file se lit en entier, dans une grande et une petite fenêtre", $"coupé : {string.Join(" ; ", cutAside)}");
         check(fold.Whole, "téléchargements : à côté d’une recherche dans la plus petite fenêtre, le nombre de titres rangés est entier", $"une ligne de {fold.Wide:0} px");
+        check(fold.Named, "téléchargements : à côté d’une recherche dans la plus petite fenêtre, le titre de ce qui est rangé se lit en entier, à côté d’un nombre à trois chiffres", $"« {fold.Title} »");
         downloads.ClearForCheck();
         window.Width = wide; window.Height = high; await State("");
         await Until(() => downloads.RestLayout.Queue, 5); await Task.Delay(300);

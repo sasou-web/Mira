@@ -1,0 +1,4 @@
+- **Downloads you can tell apart (Mac)**: with several episodes of one series on their way, a long name hid which one each line was. The name now gives way and the episode stays, and beside a search the speed and the time left are no longer cut.
+- **Nothing cut in a small window (Mac)**: in Discover, what is said under a title reads to its end and the buttons of the week's pick stay side by side. The long name of a movie without a logo takes two lines at most. When Jellyfin can't keep a change to the automatic subtitles, Settings scrolls to the reason.
+- **A group's name in your language (Mac)**: joined from a Mira in French, Sam's group was called “Groupe de Sam” in yours. It is “Sam’s group”, and the player's menu says how many people are in it without cutting the number.
+- **French that reads right (Mac)**: a question mark, a colon or a closing quote no longer goes alone to the next line.

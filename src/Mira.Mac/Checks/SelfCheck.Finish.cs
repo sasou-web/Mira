@@ -520,7 +520,9 @@ public static partial class SelfCheck
             "Mira/subtitles/settings" => Status(HttpStatusCode.InternalServerError),
             _ => null,
         };
+        var size = (window.Width, window.Height); window.Width = 960; window.Height = 600;
         window.Go("settings"); await Until(() => window.Current is SettingsPage, 5); var page = (SettingsPage)window.Current!; page.Show("care"); await Task.Delay(1200);
+        page.Subtitles.Section.IsExpanded = true; await Task.Delay(300);
         string Texts() => string.Join(" | ", page.GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible && x.Text is { Length: > 0 }).Select(x => x.Text));
 
         var searches = page.GetLogicalDescendants().OfType<ToggleSwitch>().FirstOrDefault(x => AutomationProperties.GetName(x)?.Contains(Lang.L("Chercher tout seul", "Search automatically")) == true);
@@ -528,6 +530,11 @@ public static partial class SelfCheck
         await Task.Delay(700);
         var now = page.GetLogicalDescendants().OfType<ToggleSwitch>().FirstOrDefault(x => AutomationProperties.GetName(x)?.Contains(Lang.L("Chercher tout seul", "Search automatically")) == true);
         check(searches is not null && now?.IsChecked == false, "sous-titres automatiques : refusé par Jellyfin, l’interrupteur revient", $"trouvé {searches is not null}, allumé {now?.IsChecked}");
+        // In a small window, its reason was under the window's edge: the switch went back without a word.
+        var reason = page.Subtitles.Said; var shown = reason.TranslatePoint(new Point(0, reason.Bounds.Height), page.PageScroll)?.Y ?? -1;
+        capture(window, output, "29-finish-subtitles-refused");
+        check(reason is { IsEffectivelyVisible: true, Text.Length: > 0 } && shown > 0 && shown <= page.PageScroll.Bounds.Height, "sous-titres automatiques : refusé dans une petite fenêtre, la raison se voit", $"« {reason.Text} » à {shown:0} sur {page.PageScroll.Bounds.Height:0}");
+        (window.Width, window.Height) = size; await Task.Delay(300);
 
         page.Show("security"); var read = await Until(() => window.Security is not null, 10); await Task.Delay(400);
         gone.Add("Users"); await window.ReadSecurityAsync(again: true); await Task.Delay(400);
