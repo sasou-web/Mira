@@ -24,7 +24,7 @@ public sealed partial class DiscoverPage
     private const double Side = 400, Gap = 16, Lead = 440, Edge = 56;
     private readonly DockPanel _head = new() { IsVisible = false };
     private readonly TextBlock _heading = new() { FontSize = 32, FontWeight = FontWeight.ExtraBold, Text = Magazine.Title };
-    private readonly TextBlock _subheading = new() { FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _subheading = new() { FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(0, 4, 24, 0), TextWrapping = TextWrapping.Wrap };
     private Squircle? _kinds;
     private ChoiceTrack? _track;
     private readonly List<Button> _chips = [];

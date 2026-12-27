@@ -36,7 +36,7 @@ public sealed partial class MainWindow
             ([L("Espace", "Space")], L("lecture ou pause", "play or pause")),
             (["←", "→"], L("10 s en arrière, en avant", "10 s back, forward")),
             (["⇧", "← →"], L("1 min en arrière, en avant", "1 min back, forward")),
-            (["0", L("à", "to") + " 9"], L("aller à 0 – 90 %", "jump to 0 – 90 %")),
+            (["0", L("à", "to") + " 9"], L("aller à 0 – 90 %", "jump to 0–90%")),
             (["↑", "↓"], L("volume", "volume")),
             (["M"], L("couper le son", "mute")),
             (["C"], L("sous-titres", "subtitles")),
