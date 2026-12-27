@@ -686,8 +686,10 @@ public sealed class Secret
     private static byte[] Derive(string text, byte[] salt, int iterations) =>
         Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(text), salt, iterations, HashAlgorithmName.SHA256, 32);
 
-    private static byte[]? Bytes(string text)
+    /// <summary>Null for a text that isn't base 64, or that the file doesn't hold.</summary>
+    private static byte[]? Bytes(string? text)
     {
+        if (text is null) return null;
         try { return Convert.FromBase64String(text); }
         catch (FormatException) { return null; }
     }

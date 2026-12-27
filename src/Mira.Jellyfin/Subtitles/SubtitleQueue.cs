@@ -53,6 +53,7 @@ public sealed class SubtitleQueue
         {
             try { _waits = JsonSerializer.Deserialize<List<SubtitleWait>>(text, Json) ?? []; }
             catch (JsonException) { _waits = []; }
+            _waits.RemoveAll(x => string.IsNullOrEmpty(x?.ItemId) || string.IsNullOrEmpty(x.Language));
         }
 
         if (file is null) return;

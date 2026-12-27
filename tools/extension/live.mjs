@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { Arriving } from './arriving.mjs';
 
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const hash = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
 /** @param {{ call: Function, check: Function, base: string, host: string, friend: string, media: string, seen: string }} given */
@@ -88,4 +89,38 @@ export async function checkLive({ call, check, base, host, friend, media, seen }
   } finally {
     await arriving.stop();
   }
+
+  // Converted, a picture with a hole of 14 s and a sound longer than it: every segment listed is given, from the start and
+  // opened in the hole. One that no picture starts was asked again and again of ffmpeg, and never came.
+  const broken = new Arriving({ call, token: host, source: `${media}/Sources/Trou Test.mkv`, folder: `${media}/Arriving`, seen: `${seen}/Arriving`, rate: 0, piece: 65_536 });
+  try {
+    const id = await broken.start();
+    // Opened while nothing of it is there, and left by the app: the next one who asks gets the film.
+    const left = await fetch(`${base}/Mira/live/${id}/stream?ApiKey=${host}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(4000) }).then((r) => r.status, () => 'left');
+    broken.rate = 1e9;
+    await sleep(2500);
+    const [first, second] = [await open(id, { device: phone, stage: 1 }), await open(id, { device: phone, stage: 1, from: 20 })];
+    check('live: opened too early then left by the app, the film opens once it is there', left === 'left' && first.status === 200, `first ${left}, then ${first.status} ${first.status === 200 ? '' : first.text.slice(0, 120)}`);
+    if (first.status !== 200 || second.status !== 200) return;
+    const roots = [first, second].map((o) => String(o.json?.transcodingUrl ?? '').replace('/master.m3u8', ''));
+    const cuts = [...(await get(`${roots[0]}/main.m3u8`)).bytes.toString().matchAll(/#EXTINF:([\d.]+)/g)].map((m) => Number(m[1]));
+    const within = (path) => Promise.race([get(path).then((r) => (r.status === 200 && r.bytes.subarray(4, 8).toString() === 'moof' ? firstShown(r.bytes) : r.status)), sleep(15_000).then(() => 'never')]);
+    const [whole, hole] = [[], []];
+    for (let i = 0; i < cuts.length; i++) whole.push(await within(`${roots[0]}/${i}.m4s`));
+    for (const i of [3, 4, 2]) hole.push(await within(`${roots[1]}/${i}.m4s`));
+    // Each starts where the list says, on the clock of the first part of the video.
+    const clock = (await get(`${roots[0]}/init.mp4`)).bytes;
+    const scale = clock.readUInt32BE(clock.indexOf('mdhd') + 16);
+    const right = (times, at) => times.length === at.length && times.every((t, i) => typeof t === 'bigint' && Math.abs(Number(t) / scale - at[i] * 6) < 0.2);
+    check('live: a hole in the picture and a longer sound, every segment given at its place', cuts.length === 8 && Math.abs(cuts.reduce((a, b) => a + b, 0) - 53) < 0.5 && right(whole, cuts.map((_, i) => i)) && right(hole, [3, 4, 2]),
+      `${cuts.map((c) => c.toFixed(1)).join(' ')} s; from the start ${whole.map((t) => (typeof t === 'bigint' ? (Number(t) / scale).toFixed(2) : t)).join(' ')}; from the hole ${hole.map((t) => (typeof t === 'bigint' ? (Number(t) / scale).toFixed(2) : t)).join(' ')}`);
+  } finally {
+    await broken.stop();
+  }
 }
+
+/** When the first track of a fragment starts, in its own clock (« tfdt »). */
+const firstShown = (bytes) => {
+  const at = bytes.indexOf('tfdt');
+  return bytes[at + 4] === 1 ? bytes.readBigUInt64BE(at + 8) : BigInt(bytes.readUInt32BE(at + 8));
+};

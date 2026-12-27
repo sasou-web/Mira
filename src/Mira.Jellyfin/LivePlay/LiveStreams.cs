@@ -71,7 +71,7 @@ public sealed class LiveStreams(IMediaEncoder encoder, IServerConfigurationManag
         if (FreeSpace(folder) is { } free && free < Room) return new(null, null, null, 507, "Le PC de Jellyfin n’a presque plus de place pour préparer la vidéo.");
         var tools = await ToolsAsync(ffmpeg, cancellationToken).ConfigureAwait(false);
         var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
-        var starts = LivePlaylists.Cut(media.Duration, plan.CopiesVideo ? looked.Keyframes : null);
+        var starts = LivePlaylists.Cut(media.Duration, plan.CopiesVideo ? looked.Keyframes : null, plan.Video.End);
         var stream = new LiveStream(new(ffmpeg, Path.Combine(folder, id), plan, media, starts, tools, (use, first, subtitles) => LiveCommand.Convert(looked.Address, plan, use, starts, first, subtitles), log));
         log.LogInformation("Mira: a video still arriving is sent to an iPhone: {Codec} {Width}x{Height} {Range} {Video}, {Audio} {Sound}, {Count} segments",
             plan.Video.Codec, plan.Width, plan.Height, plan.Video.Range, plan.CopiesVideo ? "copied" : "converted by " + tools.Encoder, plan.Audio?.Codec, plan.CopiesAudio ? "copied" : "converted", starts.Length);
@@ -135,19 +135,29 @@ public sealed class LiveStreams(IMediaEncoder encoder, IServerConfigurationManag
             // Known to the feed before ffprobe asks for it.
             var looked = new Looked(live, file.Path, token, "", new("", 0, 0, 0, [], []), null);
             lock (_gate) _looked[live] = looked;
-            foreach (var root in JellyfinLoopback.Roots(host, pathBase))
+            var read = false;
+            try
             {
-                var address = $"{root}Mira/live/feed/{token}";
-                if (!await AnswersAsync(address, cancellationToken).ConfigureAwait(false)) continue;
-                var said = await RunAsync(ffprobe, LiveCommand.Probe(address), TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false);
-                if (LiveMedia.Parse(said, file.Pieces.FileSize) is not { } media) break;
-                looked = looked with { Address = address, Media = media, Keyframes = Keyframes(file.Path, live, media.Start) };
-                lock (_gate) _looked[live] = looked;
-                return looked;
-            }
+                foreach (var root in JellyfinLoopback.Roots(host, pathBase))
+                {
+                    var address = $"{root}Mira/live/feed/{token}";
+                    if (!await AnswersAsync(address, cancellationToken).ConfigureAwait(false)) continue;
+                    var said = await RunAsync(ffprobe, LiveCommand.Probe(address), TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false);
+                    if (LiveMedia.Parse(said, file.Pieces.FileSize) is not { } media) break;
+                    looked = looked with { Address = address, Media = media, Keyframes = Keyframes(file.Path, live, media.Start) };
+                    lock (_gate) _looked[live] = looked;
+                    read = true;
+                    return looked;
+                }
 
-            lock (_gate) _looked.Remove(live);
-            return null;
+                return null;
+            }
+            finally
+            {
+                // The app gone meanwhile too: kept, it would say « no video in it » to everyone who asks next.
+                if (!read)
+                    lock (_gate) _looked.Remove(live);
+            }
         }
         finally
         {
@@ -248,10 +258,7 @@ public sealed class LiveStreams(IMediaEncoder encoder, IServerConfigurationManag
     /// <summary>What a program says before <paramref name="limit"/>; « » when it failed.</summary>
     private async Task<string> RunAsync(string program, List<string> arguments, TimeSpan limit, CancellationToken cancellationToken)
     {
-        var start = new ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        LiveStream.Alone(start);
-        using var process = new Process { StartInfo = start };
+        using var process = new Process { StartInfo = LiveCommand.Start(program, arguments) };
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         stop.CancelAfter(limit);
         try
@@ -279,7 +286,9 @@ public sealed class LiveStreams(IMediaEncoder encoder, IServerConfigurationManag
             while (true)
             {
                 await Task.Delay(TimeSpan.FromSeconds(20), stoppingToken).ConfigureAwait(false);
-                Tidy(DateTimeOffset.UtcNow);
+                try { Tidy(DateTimeOffset.UtcNow); }
+                // Never thrown, whatever it is: .NET would stop the whole program, Jellyfin.
+                catch (Exception e) when (!stoppingToken.IsCancellationRequested) { log.LogWarning(e, "Mira: the videos still arriving were not tidied"); }
             }
         }
         catch (OperationCanceledException) { /* Jellyfin stops. */ }

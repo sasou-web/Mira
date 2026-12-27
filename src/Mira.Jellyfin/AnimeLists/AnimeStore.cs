@@ -122,7 +122,12 @@ public sealed class AnimeStore
     {
         _file = file;
         ServerSecrets.Plain();
-        try { _kept = ServerFile.Read(file) is { } text ? JsonSerializer.Deserialize<Kept>(text, Json) ?? new() : new(); }
+        try
+        {
+            _kept = ServerFile.Read(file) is { } text ? JsonSerializer.Deserialize<Kept>(text, Json) ?? new() : new();
+            ServerFile.Whole(_kept.Accounts?.Values, _kept.Links?.Values);
+            foreach (var account in _kept.Accounts!.Values) ServerFile.Whole(account.Sites?.Values, account.Pending, account.Journal, account.Unsure, account.Aside);
+        }
         catch (JsonException)
         {
             // Damaged: put aside, everyone signs in again (the lists themselves are on the sites).
