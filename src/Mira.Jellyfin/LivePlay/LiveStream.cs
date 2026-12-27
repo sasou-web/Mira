@@ -13,6 +13,9 @@ public sealed record LiveWorks(string Ffmpeg, string Folder, LivePlan Plan, Live
 /// One device watching a video still arriving, as HLS: ffmpeg converts it from where the device is and a little ahead,
 /// each segment written to a file as soon as it is whole, taken away once well behind. A segment asked for is waited
 /// for while the conversion is about to reach it; otherwise the conversion starts again from there (a seek).
+/// A segment starts with a picture: one that the film has no picture for (a still image, a broken recording) would never
+/// come, however often it is asked. A conversion that meets such a hole starts again at a fixed rate, which fills it;
+/// a copy can't, and says so (<see cref="Over"/>) once one of these is asked: the app then asks a conversion.
 /// </summary>
 public sealed class LiveStream : IDisposable
 {
@@ -32,6 +35,8 @@ public sealed class LiveStream : IDisposable
     private readonly long[] _sizes;
     /// <summary>When each segment was made, kept once it is taken away: its subtitles are known.</summary>
     private readonly DateTime?[] _made;
+    /// <summary>The segments no picture starts, whatever is done.</summary>
+    private readonly bool[] _never;
     private readonly Dictionary<int, LiveCues> _cues;
     private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private LiveTools _tools;
@@ -49,6 +54,7 @@ public sealed class LiveStream : IDisposable
         _tools = works.Tools;
         _sizes = new long[works.Starts.Length];
         _made = new DateTime?[works.Starts.Length];
+        _never = new bool[works.Starts.Length];
         _cues = works.Plan.Subtitles.ToDictionary(x => x.Index, _ => new LiveCues());
         Directory.CreateDirectory(works.Folder);
     }
@@ -104,6 +110,7 @@ public sealed class LiveStream : IDisposable
             lock (_gate)
             {
                 if (_sizes[index] > 0) return PathOf(index);
+                if (_never[index]) _failures = MaxFailures;
                 if (_over || _failures >= MaxFailures || _run is { Ended: true, Whole: true } && index >= _run.At) return null;
                 // The last one asked decides where the conversion is: one asked before it, still waiting (Apple's player
                 // drops it a moment after a seek), never takes it back.
@@ -218,18 +225,13 @@ public sealed class LiveStream : IDisposable
     private async Task ConvertAsync(Run run, int from)
     {
         var stop = run.Stop.Token;
-        var start = new ProcessStartInfo(_works.Ffmpeg)
-        {
-            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = _works.Folder,
-        };
         LiveTools tools;
         lock (_gate) tools = _tools;
-        foreach (var argument in _works.Command(tools, from, run.Subtitles)) start.ArgumentList.Add(argument);
-        Alone(start);
-        using var process = new Process { StartInfo = start };
+        using var process = new Process { StartInfo = LiveCommand.Start(_works.Ffmpeg, _works.Command(tools, from, run.Subtitles), _works.Folder) };
         var errors = "";
         Stream? file = null;
-        var writing = -1;
+        var (writing, due, hole) = (-1, from, false);
+        byte[]? start = null;
         // Its own: a run stopped a moment ago may still be closing the same segment.
         var part = Path.Combine(_works.Folder, $"run{run.Number}.part");
         try
@@ -239,14 +241,25 @@ public sealed class LiveStream : IDisposable
             var said = TailAsync(process.StandardError, stop);
             await LiveFragments.ReadAsync(process.StandardOutput.BaseStream, bytes =>
             {
-                lock (_gate) _start ??= bytes.ToArray();
-                Pulse();
+                start = bytes.ToArray();
                 return ValueTask.CompletedTask;
             }, async fragment =>
             {
                 var index = LivePlaylists.At(_works.Starts, fragment.Start);
                 // A copy starts at the keyframe before the one asked.
                 if (index < from) return null;
+                // The fragment lasts until the next one: the hole is seen before its first segment is given, too long.
+                var next = LivePlaylists.At(_works.Starts, fragment.End);
+                if (Misses(due, index) || Misses(index + 1, next))
+                {
+                    hole = true;
+                    throw new InvalidDataException($"no picture between {fragment.Start:0.0} and {fragment.End:0.0} s");
+                }
+
+                due = Math.Max(due, Math.Max(index, next));
+                // Given with the first segment: until then, the conversion may start again another way.
+                lock (_gate) (_start, start) = (_start ?? start, null);
+                Pulse();
                 if (index != writing)
                 {
                     await CloseAsync(true).ConfigureAwait(false);
@@ -282,7 +295,8 @@ public sealed class LiveStream : IDisposable
         foreach (var track in run.Subtitles.Keys) await ReadAsync(run, track).ConfigureAwait(false);
         lock (_gate)
         {
-            if (!stop.IsCancellationRequested && !run.Whole)
+            if (hole) _works.Log?.LogInformation("Mira: a video still arriving is converted again, another way: {Reason}", errors.Trim());
+            else if (!stop.IsCancellationRequested && !run.Whole)
             {
                 _works.Log?.LogWarning("Mira: the conversion of a video still arriving stopped: {Error}", errors.Trim());
                 if (run.Gave) _failures = 0;
@@ -296,6 +310,30 @@ public sealed class LiveStream : IDisposable
         run.Stop.Cancel();
         foreach (var path in run.Subtitles.Values.Append(part)) Delete(path);
         Pulse();
+
+        // Segments passed without a picture; true: the conversion starts again, a way that makes them.
+        bool Misses(int first, int end)
+        {
+            if (first >= end) return false;
+            lock (_gate)
+            {
+                if (!_works.Plan.CopiesVideo && !tools.Steady)
+                {
+                    _tools = _tools with { Steady = true };
+                    return true;
+                }
+
+                // A graphics card's encoder that doesn't cut where it is told (Intel's, before « -forced_idr »).
+                if (!_works.Plan.CopiesVideo && tools.Encoder != "libx264" && _start is null)
+                {
+                    _tools = _tools with { Encoder = "libx264" };
+                    return true;
+                }
+
+                for (var i = first; i < end; i++) _never[i] = true;
+                return false;
+            }
+        }
 
         async Task CloseAsync(bool whole)
         {
@@ -387,13 +425,6 @@ public sealed class LiveStream : IDisposable
     {
         try { process.Kill(true); }
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { /* Gone already. */ }
-    }
-
-    /// <summary>The PC's web proxy is never asked for this server's own address.</summary>
-    public static void Alone(ProcessStartInfo start)
-    {
-        ArgumentNullException.ThrowIfNull(start);
-        foreach (var name in start.Environment.Keys.Where(x => x.Equals("http_proxy", StringComparison.OrdinalIgnoreCase)).ToList()) start.Environment.Remove(name);
     }
 
     /// <summary>The last words of ffmpeg, for Jellyfin's log; the address it reads (a secret of this server) left out.</summary>

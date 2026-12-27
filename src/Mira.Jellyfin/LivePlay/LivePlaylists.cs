@@ -14,15 +14,18 @@ public static class LivePlaylists
     /// The start of each segment. Copied, each starts on a keyframe of the file, the first at least
     /// <see cref="LiveCommand.Target"/> after the one before; converted (<paramref name="keyframes"/> null), one every
     /// <see cref="LiveCommand.Target"/>, further apart in a very long video (each is an argument of ffmpeg, whose command line
-    /// Windows limits). A last segment too short joins the one before.
+    /// Windows limits). A last segment too short joins the one before; so does what is left once the picture is over
+    /// (<paramref name="picture"/>: where it ends, 0 when unknown), its sound or subtitles longer: nothing would start a segment there.
     /// </summary>
-    public static double[] Cut(double duration, IReadOnlyList<LiveKeyframe>? keyframes)
+    public static double[] Cut(double duration, IReadOnlyList<LiveKeyframe>? keyframes, double picture = 0)
     {
         var starts = new List<double> { 0 };
         if (keyframes is null)
         {
             var step = Math.Max(LiveCommand.Target, Math.Ceiling(duration / 2000));
-            for (var i = 1; i * step < duration - 1; i++) starts.Add(i * step);
+            // More than a minute before the end: rather a length left from another file than the truth.
+            var last = picture > 0 && picture < duration && picture > duration - 60 ? picture : duration;
+            for (var i = 1; i * step < last - 1; i++) starts.Add(i * step);
             return [.. starts];
         }
 

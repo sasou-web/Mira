@@ -131,6 +131,12 @@ q -f lavfi -i testsrc2=duration=45:size=640x360:rate=24 -f lavfi -i sine=frequen
   -disposition:s:0 default -disposition:s:1 forced -disposition:s:2 0 -disposition:s:3 0 \
   -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -c:s:0 copy -c:s:1 copy -c:s:2 srt -c:s:3 srt -t 45 "$SIGNS/Signes Test (2022).mkv"
 rm -rf "$TMP"
+# For « Watch now » alone, outside the libraries (tools/extension/live.mjs): a picture with nothing for 14 s, longer than a
+# segment of a conversion, and a sound that goes on 8 s after it.
+mkdir -p "$ROOT/Sources"
+q -f lavfi -i testsrc2=duration=45:size=640x360:rate=24 -f lavfi -i sine=frequency=700:duration=53 \
+  -filter_complex '[0:v]select=lt(t\,13)+gt(t\,27)[v]' -map '[v]' -map 1:a -fps_mode passthrough \
+  -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac "$ROOT/Sources/Trou Test.mkv"
 
 # Files Jellyfin sends to Apple's player in ways it may refuse: the video copied out of an MP4 (Jellyfin lists 6 s
 # segments, ffmpeg cuts at keyframes), interlaced video copied as it is, HEVC and x264 open GOPs (segments that do not

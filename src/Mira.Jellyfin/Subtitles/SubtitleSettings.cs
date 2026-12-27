@@ -82,8 +82,10 @@ public sealed class SubtitleConfig
             {
                 ServerSecrets.Plain();
                 _settings = JsonSerializer.Deserialize<SubtitleSettings>(text, Json) ?? new SubtitleSettings();
+                ServerFile.Whole(_settings.Languages, new object?[] { _settings.OpenSubtitles, _settings.SubDl });
                 // A key or password sealed by another Windows account reads as nothing: asked again in the settings.
                 _settings.OpenSubtitles.ApiKey ??= "";
+                _settings.OpenSubtitles.Username ??= "";
                 _settings.OpenSubtitles.Password ??= "";
                 _settings.SubDl.ApiKey ??= "";
                 if (ServerSecrets.Plain() && ServerSecrets.Sealing)

@@ -60,6 +60,9 @@ internal static class LivePlayTests
             Assert(LiveKeyframes.Cuts(keys, 30) && LivePlaylists.Cut(30, keys).SequenceEqual([0, 6.5, 20]), string.Join(" ", LivePlaylists.Cut(30, keys)));
             Assert(!LiveKeyframes.Cuts(keys, 90) && !LiveKeyframes.Cuts([new(0, 0), new(40, 0)], 60) && !LiveKeyframes.Cuts([new(5, 0)], 10) && !LiveKeyframes.Cuts(null, 10), "An index that skips some isn't cut on");
             Assert(LivePlaylists.Cut(30.5, null).SequenceEqual([0, 6, 12, 18, 24]) && LivePlaylists.Cut(3, null).SequenceEqual([0]), string.Join(" ", LivePlaylists.Cut(30.5, null)));
+            // A sound that goes on after the picture: no segment where nothing starts one; a length that can't be right, let go.
+            Assert(LivePlaylists.Cut(54.5, null, 45).SequenceEqual([0, 6, 12, 18, 24, 30, 36, 42]) && LivePlaylists.Media(LivePlaylists.Cut(54.5, null, 45), 54.5, null, "").Contains("#EXTINF:12.500000,\n7.m4s\n"), string.Join(" ", LivePlaylists.Cut(54.5, null, 45)));
+            Assert(LivePlaylists.Cut(7200, null, 600).Length == 1200 && LivePlaylists.Cut(30.5, null, 31).Length == 5 && LivePlaylists.Cut(30, keys, 10).SequenceEqual([0, 6.5, 20]), "A length left from another file");
             // Each cut is an argument of ffmpeg: a day of video still fits Windows' command line.
             Assert(string.Join(',', LivePlaylists.Cut(86_400, null)).Length < 20_000, "A long command line");
             double[] starts = [0, 6.5, 20];
@@ -120,6 +123,13 @@ internal static class LivePlayTests
             Assert(drawn.Contains("-ss 6.5 -i") && drawn.Contains("[0:0]scale=1920:1080,tonemapx=") && drawn.Contains("[0:5]scale,") && drawn.Contains("-map [o] -map 0:1 -c:v libx264") && drawn.Contains("-force_key_frames 6.5,13 "), drawn);
             var hardware = Line(new(phone with { Hdr = false }), 0, new("h264_qsv", null));
             Assert(hardware.Contains("-vf scale=1920:1080,format=yuv420p -c:v h264_qsv") && hardware.Contains("-forced_idr 1") && hardware.Contains("-force_key_frames 0,6.5,13") && hardware.Contains("-b:v "), hardware);
+            // A picture with a hole: at a fixed rate from where the conversion starts, the same clock either way.
+            var steady = Line(new(phone with { Hdr = false }), 1, new("libx264", null, true));
+            Assert(steady.Contains("-vf scale=1920:1080,fps=23.976024:start_time=6.5,format=yuv420p -c:v libx264") && steady.Contains("-video_track_timescale 120000") && hardware.Contains("-video_track_timescale 120000")
+                && !hardware.Contains("fps=") && !copy.Contains("timescale"), steady);
+            Assert(film.Video! with { Base = 24, Fps = 18.8 } is { Steady: 24 } && film.Video! with { Base = 1000, Fps = 29.9 } is { Steady: 29.9 } && film.Video! with { Base = 0, Fps = 0 } is { Steady: 25 } && film.Video! with { Base = 0.1, Fps = 0.1 } is { Steady: 10 }, "The rate");
+            var start = LiveCommand.Start("ffprobe", LiveCommand.Probe("http://x/feed"));
+            Assert(start.StandardOutputEncoding is System.Text.UTF8Encoding && start.StandardErrorEncoding is System.Text.UTF8Encoding && start.ArgumentList.Contains("http://x/feed") && start is { RedirectStandardOutput: true, UseShellExecute: false }, "UTF-8, whatever the console's page");
             // Disc Dolby Vision: its HDR10 picture alone.
             var disc = film with { Tracks = [film.Tracks[0] with { DolbyVision = 7 }] };
             Assert(string.Join(' ', LiveCommand.Convert("x", LivePlan.Make(disc, new(phone), true)!, new(), [0], 0, new Dictionary<int, string>())).Contains("-tag:v hvc1 -bsf:v filter_units=remove_types=62-63"), "Profile 7");
@@ -140,6 +150,10 @@ internal static class LivePlayTests
             Assert(media.Tracks.Count == 3 && media is { Duration: 7200.5, Bitrate: > 19_000_000 and < 20_000_000 } && media.Chapters is [{ Start: 90.09, Name: "Opening" }], media.ToString());
             Assert(media.Video is { Range: "PQ", DolbyVision: 8, Level: 153, Fps: > 23.97 and < 23.98, Interlaced: false } && media.Tracks[1] is { Language: "jpn", Channels: 6, Default: true }, "Video and audio");
             Assert(media.Tracks[2] is { Picture: true, Text: false, Forced: true, Language: "fre", Title: "Forced" }, media.Tracks[2].ToString());
+            // Where the picture ends, as an MP4 says it, then as mkvmerge or MakeMKV do; not said, or not a time: unknown.
+            double Ends(string said, string start = "0.023") => LiveMedia.Parse($$$"""{"streams":[{"index":0,"codec_name":"h264","codec_type":"video","width":640,"height":360,"r_frame_rate":"24/1",{{{said}}}}],"format":{"start_time":"{{{start}}}","duration":"54.5"}}""", 1)!.Video!.End;
+            Assert(Math.Abs(Ends("\"start_time\":\"0.023\",\"duration\":\"45.0\"") - 45) < 0.001 && Math.Abs(Ends("\"tags\":{\"DURATION\":\"01:00:45.120000000\"}", "0") - 3645.12) < 0.001 && Math.Abs(Ends("\"tags\":{\"DURATION-eng\":\"00:00:45.000000000\"}", "0") - 45) < 0.001
+                && Ends("\"tags\":{\"DURATION\":\"soon\"}") == 0 && Ends("\"tags\":{}") == 0 && media.Video is { End: 0, Base: > 23.97 and < 23.98 }, "Where the picture ends");
             Assert(LiveMedia.Parse("", 1) is null && LiveMedia.Parse("{}", 1) is null && LiveMedia.Parse("{\"streams\":[],\"format\":{\"duration\":\"10\"}}", 1) is null && LiveMedia.Parse("[1]", 1) is null, "Not a video");
             return Task.CompletedTask;
         });
