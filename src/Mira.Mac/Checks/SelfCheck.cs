@@ -143,6 +143,17 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=player-menus: the player's menus from the keys and a controller, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "player-menus")
+            {
+                await window.PlayAsync((await window.Session!.Client.EpisodesAsync("series-1")).Items[0], fromStart: true);
+                if (await Until(() => window.Player is { IsFileLoaded: true } ready && ready.EpisodesButton.IsEnabled, 30)) await PlayerMenusAsync(window, window.Player!, output, Check);
+                else Check(false, "menus du lecteur : l’épisode s’ouvre", window.NoticeText ?? "");
+                await window.StopPlaybackAsync();
+                exit = results.Count > 0 && results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=subtitles-back: the subtitles of a film over the network once the Mac wakes, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "subtitles-back")
             {
@@ -2224,7 +2235,8 @@ public static partial class SelfCheck
                     var rows = menu?.GetVisualDescendants().OfType<Button>().Count(x => x.Tag is string) ?? 0;
                     ScreenColour(Path.Combine(output, "08c-player-episodes.png"));
                     Check(rows >= 2 && (menu is null || Unnamed(menu).Count == 0), "lecteur : menu « Épisodes »", $"{rows} épisodes");
-                    player.EpisodesButton.Flyout.Hide();
+                    player.EpisodesButton.Flyout.Hide(); await Task.Delay(300);
+                    await PlayerMenusAsync(window, player, output, Check);
                     Key(window, Avalonia.Input.Key.P);
                     Check(await Until(() => window.Player?.Item?.Id == episodes[0].Id, 30), "lecteur : épisode précédent (P)", window.Player?.Item?.Name ?? window.NoticeText ?? "lecteur fermé");
                 }

@@ -143,7 +143,7 @@ public sealed partial class PlayerPage : UserControl
         _more.Flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight, ShowMode = FlyoutShowMode.Standard };
         ((Flyout)_tracks.Flyout).Opening += (_, _) => { _subtitleView = false; _look = LookPage.None; _subtitleAsk = null; ((Flyout)_tracks.Flyout).Content = TracksMenu(); AboveBar((Flyout)_tracks.Flyout, _tracks); };
         ((Flyout)_more.Flyout).Opening += (_, _) => { ((Flyout)_more.Flyout).Content = FitAbove(MoreMenu()); AboveBar((Flyout)_more.Flyout, _more); };
-        MarkWhileOpen(_tracks); MarkWhileOpen(_more);
+        MarkWhileOpen(_tracks); MarkWhileOpen(_more); ReadMenuKeys(_tracks); ReadMenuKeys(_more);
         var play = new Button { Content = _pauseIcon, Classes = { "player" } }; play.Click += (_, _) => TogglePause();
         ToolTip.SetTip(play, L("Lecture / pause · Espace", "Play / pause · Space"));
         var mute = new Button { Content = _volumeIcon, Classes = { "player" } }; mute.Click += (_, _) => ToggleMute();
@@ -1028,7 +1028,7 @@ public sealed partial class PlayerPage : UserControl
     /// </summary>
     private Control TwoFloors(StackPanel audio, StackPanel subtitles)
     {
-        var load = PairButton("plus", L("Charger un fichier…", "Load a file…"), L("Charger un fichier de sous-titres", "Load a subtitle file"), () => _ = LoadSubtitleAsync());
+        var load = PairButton("plus", L("Charger un fichier…", "Load a file…"), L("Charger un fichier de sous-titres", "Load a subtitle file"), () => _ = LoadSubtitleAsync()); load.Tag = MainWindow.FileWindow;
         // Not halves: « Charger un fichier… » needs more.
         var files = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 8, 0, 4) };
         files.Children.Add(load);
@@ -1296,8 +1296,8 @@ public sealed partial class PlayerPage : UserControl
     }
     public void RefreshMenus()
     {
-        if (_tracks.Flyout is Flyout { IsOpen: true } tracks) tracks.Content = TracksMenu();
-        if (_more.Flyout is Flyout { IsOpen: true } more) more.Content = FitAbove(MoreMenu());
+        Rebuild(_tracks, TracksMenu);
+        Rebuild(_more, () => FitAbove(MoreMenu()));
     }
     private async Task LoadSubtitleAsync()
     {
