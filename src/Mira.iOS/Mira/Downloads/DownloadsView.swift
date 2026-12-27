@@ -97,7 +97,7 @@ struct DownloadsView: View {
         .confirmationDialog("Cancel download", isPresented: Binding(get: { cancelling != nil }, set: { if !$0 { cancelling = nil } }), titleVisibility: .visible, presenting: cancelling) { download in
             Button("Cancel download", role: .destructive) { Task { await control(download, "delete") } }
         } message: { _ in
-            Text("TorLink stops it and deletes what it has already downloaded on the server PC.")
+            Text("It stops, and what has already arrived on the server PC is deleted.")
         }
     }
 

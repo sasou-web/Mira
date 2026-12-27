@@ -143,7 +143,7 @@ public partial class MainWindow
 
     // —— What shows ——
 
-    /// <summary>« To replace » above the queue, and the line beside « In TorLink »: on Jellyfin's PC only.</summary>
+    /// <summary>« To replace » above the queue, and the line beside « On this PC »: on Jellyfin's PC only.</summary>
     private void RenderFileChecks()
     {
         if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(RenderFileChecks); return; }

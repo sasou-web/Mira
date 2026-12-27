@@ -429,11 +429,11 @@ public partial class MainWindow
         return buttons;
     }
 
-    /// <summary>« Annuler » deletes what TorLink already has: asked once more.</summary>
+    /// <summary>« Annuler » deletes what has already arrived: asked once more. TorLink or qBittorrent, the words are the same.</summary>
     private async Task ConfirmServerCancelAsync(RelayDownload download, string name)
     {
         if (await ConfirmAsync(L($"Annuler « {name} » ?", $"Cancel “{name}”?"),
-            _serverLocal ? L("TorLink l’arrête et supprime ce qu’il en a déjà reçu.", "TorLink stops it and deletes what it has already received.") : L("TorLink l’arrête et supprime ce qu’il en a déjà reçu sur le PC serveur.", "TorLink stops it and deletes what it has already received on the server PC."),
+            _serverLocal ? L("Il s’arrête, et ce qui est déjà arrivé est supprimé.", "It stops, and what has already arrived is deleted.") : L("Il s’arrête, et ce qui est déjà arrivé sur le PC serveur est supprimé.", "It stops, and what has already arrived on the server PC is deleted."),
             L("Annuler le téléchargement", "Cancel the download"), L("Garder", "Keep")))
             await ControlServerAsync(download, "delete");
     }

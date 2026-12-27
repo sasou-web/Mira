@@ -129,7 +129,7 @@ public partial class MainWindow
     private void DescribeServerPlace()
     {
         var here = _serverLocal;
-        ServerQueueTitle.Text = ServerSideTitle.Text = here ? L("Dans TorLink", "In TorLink") : L("Sur le PC serveur", "On the server PC");
+        ServerQueueTitle.Text = ServerSideTitle.Text = here ? L("Sur ce PC", "On this PC") : L("Sur le PC serveur", "On the server PC");
         DescribeServerResults();
         ServerMagnetHint.Text = here ? QBittorrentInstalled() ? L("Le lien d’un site que tu connais : qBittorrent le télécharge sur ce PC, puis Mira le range dans ta bibliothèque.", "A link from a site you know: qBittorrent downloads it on this PC, then Mira sorts it into your library.")
                 : L("Le lien d’un site que tu connais : TorLink le télécharge sur ce PC, puis Mira le range dans ta bibliothèque.", "A link from a site you know: TorLink downloads it on this PC, then Mira sorts it into your library.")
