@@ -57,6 +57,8 @@ public partial class MainWindow
     private void ShowParty(PartyLink? party)
     {
         PartyPanel.Visibility = PartyButtons.Visibility = party is null ? Visibility.Collapsed : Visibility.Visible;
+        // « Link copied. This link only works at home » goes once it no longer does.
+        if (_partyLink is { } before && before.Copied != party?.Copied && GuestStatus.Text == before.Copied) GuestStatus.Text = "";
         _partyLink = party; GuestRow.Dot = null; GuestRow.State = "";
         if (party is null) return;
         GuestRow.State = party.Reaches; GuestRow.Dot = party.Reaches.Length == 0 ? null : Palette.Get("Warning");

@@ -210,7 +210,8 @@ public partial class MainWindow
             _friendCodeBox = null;
             steps.Add((FriendReach.LetIn, guide.Codes ? FriendReach.LetInCode(guide.Name) : FriendReach.LetInPassword(guide.Name),
                 guide.LetIn ? null : guide.Codes ? FriendCodeField(code) : FriendCopyField(made!.Value.Password, L("Copier son mot de passe", "Copy their password")),
-                guide.LetIn || !guide.Codes ? null : FriendComputer(guide.Name, made!.Value.Password), guide.LetIn));
+                // Still there once a device is in: the friend may have an iPhone and a PC.
+                !guide.Codes ? null : FriendComputer(guide.Name, made!.Value.Password), guide.LetIn));
         }
         var now = guide.Help ? -1 : steps.FindIndex(x => !x.Done);
         for (var i = 0; i < steps.Count; i++)
@@ -226,6 +227,7 @@ public partial class MainWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var lit = current && !done;
         var badge = new Border
         {
@@ -240,8 +242,9 @@ public partial class MainWindow
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
         words.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Get(done || lit ? "Text" : "TextBody") });
         words.Children.Add(new TextBlock { Text = text, Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0, 4, 0, 0) });
-        if (note is not null) words.Children.Add(note);
         Grid.SetColumn(words, 1); grid.Children.Add(words);
+        // Under the button too: beside it, a small window left a password or a second button too little width (Dell, 2026-12-27).
+        if (note is not null) { Grid.SetRow(note, 1); Grid.SetColumn(note, 1); Grid.SetColumnSpan(note, 2); grid.Children.Add(note); }
         if (action is not null) { action.Margin = new Thickness(16, 0, 0, 0); action.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(action, 2); grid.Children.Add(action); }
         return grid;
     }

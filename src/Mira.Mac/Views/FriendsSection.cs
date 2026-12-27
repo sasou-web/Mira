@@ -327,7 +327,8 @@ public sealed class FriendsSection
         else
             steps.Add((FriendReach.LetIn, guide.Codes ? FriendReach.LetInCode(name) : FriendReach.LetInPassword(name),
                 guide.LetIn ? null : guide.Codes ? CodeField(guide) : CopyField(guide, guide.Password, L("Copier son mot de passe", "Copy their password")),
-                guide.LetIn || !guide.Codes ? null : Ui.Column(8, Note(FriendReach.LetInComputer(name)), CopyField(guide, guide.Password, L("Copier son mot de passe", "Copy their password"))), guide.LetIn));
+                // Still there once a device is in: the friend may have an iPhone and a PC.
+                !guide.Codes ? null : Ui.Column(8, Note(FriendReach.LetInComputer(name)), CopyField(guide, guide.Password, L("Copier son mot de passe", "Copy their password"))), guide.LetIn));
         // Aide's guide marks none: nothing is done there.
         var now = guide.Help ? -1 : steps.FindIndex(x => !x.Done);
         for (var i = 0; i < steps.Count; i++)
@@ -338,7 +339,7 @@ public sealed class FriendsSection
     }
     private static Grid Step(int number, bool done, bool current, string title, string text, Control? action, Control? note)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 12) };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), Margin = new Thickness(0, 12) };
         var lit = current && !done;
         var badge = new Squircle
         {
@@ -350,8 +351,9 @@ public sealed class FriendsSection
         Avalonia.Automation.AutomationProperties.SetName(badge, done ? L($"Étape {number}, faite", $"Step {number}, done") : L($"Étape {number}", $"Step {number}"));
         grid.Children.Add(badge);
         var words = Ui.Column(4, new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = done || lit ? Ui.Ink : Ui.TextBody }, Note(text));
-        if (note is not null) words.Children.Add(note);
         Grid.SetColumn(words, 1); grid.Children.Add(words);
+        // Under the button too, as on Windows: beside it, a small window left a password too little width.
+        if (note is not null) { note.Margin = new Thickness(0, 8, 0, 0); Grid.SetRow(note, 1); Grid.SetColumn(note, 1); Grid.SetColumnSpan(note, 2); grid.Children.Add(note); }
         if (action is not null) { action.Margin = new Thickness(16, 0, 0, 0); action.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(action, 2); grid.Children.Add(action); }
         return grid;
     }
