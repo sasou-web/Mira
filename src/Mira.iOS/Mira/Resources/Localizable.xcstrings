@@ -6561,12 +6561,12 @@
         }
       }
     },
-    "TorLink stops it and deletes what it has already downloaded on the server PC.": {
+    "It stops, and what has already arrived on the server PC is deleted.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "TorLink l’arrête et supprime ce qu’il en a déjà sur le PC serveur."
+            "value": "Il s’arrête, et ce qui est déjà arrivé sur le PC serveur est supprimé."
           }
         }
       }
