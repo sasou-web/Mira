@@ -221,7 +221,8 @@ public partial class MainWindow
         var placed = PlacedOf(status);
         ServerQueueSummary.Text = RemoteBoard.Summary(queue);
         // Beside a search, the speed is on each row: with it, the count of what waits was cut.
-        ServerSideSummary.Text = RemoteBoard.Summary(queue, rate: false);
+        // On two lines, it breaks after a « · »: « 1 failed » whole, never the dot first.
+        ServerSideSummary.Text = RemoteBoard.Summary(queue, rate: false).Replace(' ', '\u00a0').Replace("·\u00a0", "· ");
         ShowServerSearchQueue();
         // The rows of the page shown are kept up to date; those of the other are made when it shows.
         if (_serverSearchShown)
@@ -348,9 +349,9 @@ public partial class MainWindow
         // Cut short, it slides to show its end under the pointer; its episode stays, a queue of one series said the same on every row.
         var sliding = SlidingText.Wrap(name);
         if (line.Episode.Length == 0) { sliding.ToolTip = line.Full ?? line.Title; return sliding; }
-        var episode = Text();
-        episode.Inlines.Add(new Run(" · ") { Foreground = Palette.Get("Faint") }); episode.Inlines.Add(new Run(line.Episode));
-        return new NameRow(sliding, episode) { ToolTip = line.Full ?? line.Title };
+        var episode = Text(); var said = new Run(line.Episode);
+        episode.Inlines.Add(new Run(" · ") { Foreground = Palette.Get("Faint") }); episode.Inlines.Add(said);
+        return new NameRow(sliding, episode, said, line.EpisodeShort) { ToolTip = line.Full ?? line.Title };
     }
 
     /// <summary>A picture Jellyfin has (a poster), else a plain tile with the kind's icon.</summary>
@@ -475,7 +476,8 @@ public partial class MainWindow
             var done = line.Download?.Status is "completed" or "seeding";
             var row = new DockPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             row.Children.Add(new Icon { Kind = failed ? "warning" : done ? "check" : "clock", Width = 16, Height = 16, Foreground = Palette.Get(failed ? "Warning" : done ? "Success" : "Faint"), Margin = new Thickness(0, 0, 9, 0) });
-            var said = new TextBlock { FontSize = 13, Foreground = Palette.Get(failed ? "WarningText" : "TextSecondary"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
+            // A failure is a sentence: on two lines where one is too short, or « no space left on the server PC's disk » lost its end.
+            var said = new TextBlock { FontSize = 13, Foreground = Palette.Get(failed ? "WarningText" : "TextSecondary"), TextWrapping = TextWrapping.Wrap, MaxHeight = 40, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Tag = "keep" };
             row.Children.Add(said);
             Grid.SetColumn(row, 2); Grid.SetColumnSpan(row, 6); grid.Children.Add(row);
             texts = [said];

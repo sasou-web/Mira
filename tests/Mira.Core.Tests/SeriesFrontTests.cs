@@ -36,6 +36,8 @@ internal static class SeriesFrontTests
             Assert(Size("The Last Mage", 140) == 68 && Size("The Last Mage", 72) == 68, "One line at its largest, in the smallest window too");
             Assert(Size("The Apothecary Diaries, season by season", 140) == 68 && Size("The Apothecary Diaries, season by season", 72) == 44, "Two lines where they fit, else smaller on one: " + Size("The Apothecary Diaries, season by season", 72));
             Assert(SeriesFront.NameSize(140, size => Name("The Last Mage", size), 48) == 48, "Never larger than asked");
+            // A film's column at 1280 px is narrow: 80 letters hold on two lines at 32 (Dell, 2026-12-27).
+            Assert(SeriesFront.NameSize(145, size => (size > 33 ? 3 : 2, 2 * SeriesFront.NameLine(size)), 68, SeriesFront.FilmLeast) == 32, "A film's name goes smaller than a series'");
             Assert(Size(new string('x', 400), 140) == 34, "Too long: the least size, cut");
             const string text = "A maid of the palace solves, by herself, what nobody dares to ask. Then the court notices.";
             Assert(SeriesFront.Cut(text, x => x.Length <= 27) == "A maid of the palace solves", "Without the comma it would end on: " + SeriesFront.Cut(text, x => x.Length <= 27));

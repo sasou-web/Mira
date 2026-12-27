@@ -9,7 +9,11 @@ namespace Mira.Core.TorLink;
 /// poster it shows (a series followed or asked from its page, the title a better version replaces), never a picture from elsewhere.
 /// </summary>
 public sealed record BoardLine(string Key, string Title, int? Year, string Episode, string Quality, string? Full, bool Followed, string? PosterId, bool Episodic,
-    RelayDownload? Download = null, RelayRequest? Request = null, RelayPick? Pick = null);
+    RelayDownload? Download = null, RelayRequest? Request = null, RelayPick? Pick = null)
+{
+    /// <summary><see cref="Episode"/> in a line too narrow for it: « S03 » for « Season 3, complete ».</summary>
+    public string EpisodeShort { get; init; } = Episode;
+}
 
 /// <summary>
 /// A series followed as its row of the table shows it: what is under way for it (or what its last check found), its next
@@ -67,7 +71,8 @@ public static class RemoteBoard
         var episode = ReleaseRanking.EpisodeLabel(release);
         var (title, full) = release.Title.Length > 0 ? (release.Title, name.Trim()) : (name.Trim(), null);
         return new(key, title, episode.Length == 0 ? release.Year : null, episode, ReleaseRanking.QualityLine(release), full, follow is not null, follow?.SeriesId ?? poster,
-            episode.Length > 0 || follow is not null);
+            episode.Length > 0 || follow is not null)
+        { EpisodeShort = release is { Pack: true, Season: { } season, Episode: null } ? "S" + season.ToString("00", System.Globalization.CultureInfo.InvariantCulture) : episode };
     }
 
     /// <summary>

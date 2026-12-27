@@ -71,7 +71,7 @@ public partial class MainWindow
     }
     /// <summary>The name of a series without a logo: as large as its logo's room lets it be, on two lines at most.</summary>
     private void SizeSeriesName(double room, double width) => SizeName(DetailTitle, room, Math.Min(DetailTitle.MaxWidth, width), SeriesFront.NameMost);
-    private static void SizeName(TextBlock name, double room, double width, double most)
+    private static void SizeName(TextBlock name, double room, double width, double most, double least = SeriesFront.NameLeast)
     {
         var copy = Copy(name, name.Text); copy.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
         var size = SeriesFront.NameSize(room, size =>
@@ -79,7 +79,7 @@ public partial class MainWindow
             copy.FontSize = size; copy.LineHeight = SeriesFront.NameLine(size);
             copy.Measure(new Size(width, double.PositiveInfinity));
             return ((int)Math.Round(copy.DesiredSize.Height / copy.LineHeight), copy.DesiredSize.Height);
-        }, most);
+        }, most, least);
         name.FontSize = size; name.LineHeight = SeriesFront.NameLine(size); name.MaxHeight = 2 * name.LineHeight + 1;
     }
     /// <summary>
