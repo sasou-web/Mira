@@ -77,13 +77,18 @@ public static partial class SelfCheck
         var (width, height) = (window.Width, window.Height); var hidden = window.RailButtonsForCheck.Where(x => !x.IsVisible).ToList(); var bad = new List<string>();
         // Named by what it syncs, once it does.
         foreach (var button in hidden) if (Avalonia.Automation.AutomationProperties.GetName(button) is not { Length: > 0 }) Avalonia.Automation.AutomationProperties.SetName(button, Lang.L("Synchronisation", "Sync"));
+        // Only the heights this screen can hold: macOS refuses a taller window (GitHub's Macs: 681 points at most), and Avalonia
+        // then keeps the page laid out at the height asked for, which no one can bring about by hand.
+        var heights = new SortedSet<int>();
         try
         {
             foreach (var all in new[] { false, true })
-                foreach (var tall in new[] { 600, 700, 800, 1000 })
+                foreach (var tall in new[] { 600, 650, 700, 800, 1000 })
                 {
                     foreach (var button in hidden) button.IsVisible = all;
-                    window.Width = 960; window.Height = tall; await Task.Delay(300);
+                    window.Width = 960; window.Height = tall;
+                    if (!await Until(() => Math.Abs(window.ClientSize.Height - tall) < 1, 3)) break;
+                    await Task.Delay(300); heights.Add(tall);
                     var places = window.RailPlacesForCheck;
                     foreach (var (above, below) in places.Zip(places.Skip(1))) if (below.Place.Y < above.Place.Bottom - .5) bad.Add($"{tall} : « {below.Name} » sur « {above.Name} »");
                     if (places[^1].Place.Bottom > window.ClientSize.Height) bad.Add($"{tall} : « {places[^1].Name} » dépasse");
@@ -92,7 +97,7 @@ public static partial class SelfCheck
                 }
         }
         finally { foreach (var button in hidden) button.IsVisible = false; (window.Width, window.Height) = (width, height); await Task.Delay(300); }
-        check(bad.Count == 0, "barre de gauche : rien ne se recouvre dans une fenêtre basse, même avec tous ses boutons", string.Join(" / ", bad.Take(4)));
+        check(bad.Count == 0 && heights.Contains(600), "barre de gauche : rien ne se recouvre dans une fenêtre basse, même avec tous ses boutons", $"{string.Join(", ", heights)} : {(bad.Count == 0 ? "rien" : string.Join(" / ", bad.Take(6)))}");
     }
 
     /// <summary>A Mac set to another region: Mira in English writes and compares as English does, never by that region's calendar or signs.</summary>
