@@ -126,6 +126,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
             LocalTrailerCount = id == "movie-3" ? 1 : 0,
             RemoteTrailers = id == "movie-2" ? new object[] { new { Url = "https://www.youtube.com/watch?v=mira-check", Name = "Trailer" } } : Array.Empty<object>(), Taglines = id == "movie-1" ? new[] { "Quand le jour tombe, la forêt s’allume." } : [],
             People = new[] { Person("actor-1", "Jeanne Essai", "Actor", "Lina"), Person("actor-2", "Paul Témoin", "Actor", "Le passeur"), Person("director-1", "Réa Lisatrice", "Director") },
+            // « Ciel ouvert » is part of a saga: Discover's card of one to complete.
+            ProviderIds = id == "movie-3" ? new Dictionary<string, string> { ["TmdbCollection"] = "4343" } : [],
             UserData = new { PlaybackPositionTicks = (long)(progress * FilmSeconds * TimeSpan.TicksPerSecond), Played = false, IsFavorite = id == "movie-2", LastPlayedDate = progress > 0 ? DateTimeOffset.UtcNow.AddHours(-2) : (DateTimeOffset?)null }
         };
         _movies =
@@ -469,6 +471,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         return asked switch
         {
             "/3/person/4242/movie_credits" => Json(new { cast = Array.Empty<object>(), crew = new[] { Film(9001, "Le Grand Large", -800, 4000, "Director"), Film(9002, "Les Îles", -1600, job: "Director"), Film(9003, "Après la pluie", 60, 0, "Director"), Film(9004, "Le Monteur", -400, job: "Editor") } }),
+            "/3/collection/4343" => Json(new { id = 4343, name = "La saga du ciel", backdrop_path = "/b4343.jpg", parts = new[] { Film(9401, "Ciel couvert", -700) } }),
             // The week's trends: the number one beside the pick, the Top 10 under it (« La une », its outlined ranks).
             "/3/trending/all/week" => Json(new { results = Enumerable.Range(9301, 6).Select(id => (object)Film(id, $"Tendance {id - 9300}", -200 - id % 9 * 30)).ToArray() }),
             "/3/movie/upcoming" => Json(new { results = new[] { Film(9101, "Bientôt l’hiver", 30, 0), Film(9102, "Le Retour du phare", 90, 0) } }),

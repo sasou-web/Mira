@@ -1608,7 +1608,7 @@ public static partial class SelfCheck
             if (mock is not null)
             {
                 window.Go("discover");
-                Check(await Until(() => window.Current is DiscoverPage { BlocksShown: ["pick", "trending", "top", "focus", .., "coming"] }, 15), "découvrir : la une, la tendance et le Top 10, la réalisatrice à l’honneur, les rangées et les sorties",
+                Check(await Until(() => window.Current is DiscoverPage { BlocksShown: ["pick", "saga", "trending", "top", "focus", .., "coming"] }, 15), "découvrir : la une, une saga à compléter, la tendance et le Top 10, la réalisatrice à l’honneur, les rangées et les sorties",
                     string.Join(" | ", (window.Current as DiscoverPage)?.BlocksShown ?? []) + " " + ((window.Current as DiscoverPage)?.State.Title ?? ""));
                 if (window.Current is DiscoverPage discover)
                 {

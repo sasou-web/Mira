@@ -71,6 +71,18 @@ public partial class MainWindow
                 await CaptureAsync(output, "24-discover-pick"); UpdateLayout();
                 if (row.Children.OfType<Button>().Select(x => Math.Round(x.TranslatePoint(new Point(), row).Y)).Distinct().Count() > 1)
                     throw new InvalidOperationException($"The week's pick shows its {row.Children.Count} buttons on more than one line at 1440: {row.ActualWidth:0} px.");
+                // The two cards beside the pick no taller than it once their pictures are there (466 px for its 440), and the tabs
+                // as far as the cards, 48 px short of them before, and under the window's buttons (ogsas's PC, 2026-12-24).
+                var lead = (Grid)DiscoverRows.Children[0]; var sides = Descendants<DiscoverTile>(lead).ToList();
+                foreach (var image in sides.SelectMany(x => Descendants<Image>(x))) image.Source = new WriteableBitmap(1280, 720, 96, 96, PixelFormats.Bgr32, null);
+                await AtRestAsync();
+                Rect In(FrameworkElement x, Visual page) => x.TransformToAncestor(page).TransformBounds(new Rect(x.RenderSize));
+                Rect week = In((FrameworkElement)lead.Children[0], lead), beside = sides.Select(x => In(x, lead)).Aggregate(Rect.Union);
+                if (sides.Count != 2 || Math.Abs(week.Top - beside.Top) > 1 || Math.Abs(week.Bottom - beside.Bottom) > 1)
+                    throw new InvalidOperationException($"The week's pick goes from {week.Top:0.#} to {week.Bottom:0.#}, the {sides.Count} cards beside it from {beside.Top:0.#} to {beside.Bottom:0.#}.");
+                Rect tabs = In(DiscoverKindsBox, this), page = In(DiscoverRows, this), buttons = In(MaximizeButton, this);
+                if (Math.Abs(tabs.Right - page.Right) > 1 || tabs.Top < buttons.Bottom)
+                    throw new InvalidOperationException($"Discover's tabs end at {tabs.Right:0.#} from {tabs.Top:0.#} down, its cards at {page.Right:0.#}, the window's buttons at {buttons.Bottom:0.#}.");
                 // The line under a side's name, whole in Mira's smallest window (cut by 2 px in English there).
                 Width = 960; Height = 600; await AtRestAsync(); await CaptureAsync(output, "24-discover-small"); UpdateLayout();
                 var said = Descendants<TextBlock>(DiscoverRows).First(x => x.Text == Magazine.TrendingSide);
