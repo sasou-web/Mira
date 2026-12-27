@@ -333,7 +333,7 @@ public partial class MainWindow
         _settings.ShowProgress = true; _settings.ReduceMotion = ReduceMotionCheck.IsChecked == true; _settings.PosterDensity = Choice(DensityChoice);
         _settings.HeroAutoPlay = HeroAutoPlayCheck.IsChecked == true; Motion.Reduced = _settings.ReduceMotion;
         // Turned on again: from what Jellyfin has now, not every episode that came while it was off.
-        if (!_settings.EpisodeNotices && EpisodeNoticesCheck.IsChecked == true) _settings.EpisodesSeenFor = "";
+        if (!_settings.EpisodeNotices && EpisodeNoticesCheck.IsChecked == true) NewEpisodes.ForgetMarks(_settings);
         _settings.EpisodeNotices = EpisodeNoticesCheck.IsChecked == true; if (_settings.EpisodeNotices) EpisodesMayHaveArrived();
         _settings.AudioLanguage = AudioLanguageBox.Text.Trim(); _settings.SubtitleLanguage = SubtitleLanguageBox.Text.Trim();
         _settings.SubtitleSize = (int)SubtitleSizeSlider.Value; _settings.SubtitleHeight = SubtitleHeight(); _settings.MpvPath = MpvEngine.Chosen(MpvPathBox.Text) ?? "";
@@ -608,7 +608,7 @@ public partial class MainWindow
             ApproveDeviceStatus.Text = approval switch
             {
                 CodeApproval.Approved => account.Id is null ? L("Appareil autorisé : il se connecte à ton compte.", "Device allowed: it’s signing in to your account.")
-                    : L($"Appareil autorisé : il se connecte au compte de {account.Name}.", $"Device allowed: it’s signing in to {account.Name}’s account."),
+                    : L($"Appareil autorisé : il se connecte au compte {Elision.De(account.Name ?? "")}.", $"Device allowed: it’s signing in to {account.Name}’s account."),
                 CodeApproval.Unknown => L("Code inconnu ou expiré. Vérifie-le, ou demandes-en un nouveau sur l’appareil.", "Unknown or expired code. Check it, or ask for a new one on the device."),
                 _ => L("Quick Connect est désactivé sur ce serveur : active-le dans le tableau de bord de Jellyfin (Général).", "Quick Connect is off on this server: turn it on in Jellyfin’s Dashboard (General)."),
             };

@@ -571,7 +571,7 @@ public partial class MainWindow
             var content = new StackPanel { Orientation = Orientation.Horizontal };
             content.Children.Add(new TextBlock { Text = "+" + group.Others.Count.ToString(Lang.Culture), FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             content.Children.Add(chevron);
-            string Closed() => L($"{more} de {group.Title}", $"{more} of {group.Title}");
+            string Closed() => L($"{more} {Elision.De(group.Title)}", $"{more} of {group.Title}");
             toggle = new Button { Style = (Style)FindResource("Quiet"), Padding = new Thickness(7, 5, 7, 5), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Content = content, Foreground = Palette.Get("TextBody"), ToolTip = more };
             AutomationProperties.SetName(toggle, Closed());
             var shown = others;
