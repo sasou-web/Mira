@@ -40,7 +40,7 @@ final class BreaksTests: MiraUITestCase {
         XCTAssertEqual(left, 10, accuracy: 3, "The film is not where Jellyfin left it")
         capture("B1-break-over")
         big.tap()
-        XCTAssertTrue(waitFor({ (seconds(app) ?? 0) > left + 2 }, timeout: 30), "The film does not go on at Play")
+        XCTAssertTrue(waitFor({ (seconds(app) ?? 0) > left + 2 }, timeout: 30), "The film does not go on at Play, at \(seconds(app) ?? -1) s. \(lastAsked())")
         closePlayer(app)
     }
 
@@ -171,9 +171,9 @@ final class BreaksTests: MiraUITestCase {
         XCTAssertTrue(waitForReport("/Start", item: ids[2], timeout: 20, after: starts[2]), "Play did not start the next episode. \(lastAsked())")
     }
 
-    /// A film still coming, played up to what has arrived: a jump back plays again from there, and paused while it waits, it
-    /// stays paused once the rest has come (both did nothing before the 1.0 once Apple's player had given up, and the film
-    /// started again by itself).
+    /// A film still coming, played up to what has arrived: a jump back plays again from there, paused meanwhile or not
+    /// (Apple's player, held by the segment that is not there, stood still), and paused while it waits, it stays paused once
+    /// the rest has come (it started again by itself).
     @MainActor
     func testArrivingPaused() throws {
         XCUIApplication().terminate()
@@ -183,42 +183,55 @@ final class BreaksTests: MiraUITestCase {
         let film = app.buttons["arriving." + String(repeating: "a1", count: 20)]
         XCTAssertTrue(film.waitForExistence(timeout: 25), "Movies has no film still coming")
         film.tap()
-        let play = app.buttons["arriving.play"]
-        XCTAssertTrue(play.waitForExistence(timeout: 5), "Its poster opened no sheet")
-        play.tap()
-        let back = app.buttons["player.back10"], note = app.descendants(matching: .any)["player.note"]
+        let sheet = app.buttons["arriving.play"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "Its poster opened no sheet")
+        sheet.tap()
+        let back = app.buttons["player.back10"], play = app.buttons["player.play"], small = app.buttons["mini.play"]
+        let note = app.descendants(matching: .any)["player.note"], minimize = app.buttons["player.minimize"]
         XCTAssertTrue(back.waitForExistence(timeout: 30), "Its player never opened. \(lastAsked())")
-        XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(note.waitForExistence(timeout: 45), "Nothing said the rest isn't here, at \(seconds(app) ?? -1) s")
-        // Longer than Apple's player waits for a segment: the stream is let go.
-        Thread.sleep(forTimeInterval: 20)
+        Thread.sleep(forTimeInterval: 10)
         let edge = try XCTUnwrap(seconds(app), "The timeline says no time")
         XCTAssertTrue(reveal(back, app), "The player shows no Back 10 seconds")
         back.tap()
         XCTAssertTrue(waitFor({ (seconds(app) ?? edge) < edge - 5 }, timeout: 5), "Back 10 seconds does nothing while the rest is waited for, at \(seconds(app) ?? -1) s")
-        XCTAssertTrue(waitFor({ (seconds(app) ?? 0) >= edge - 2 }, timeout: 40), "It does not play again from there, at \(seconds(app) ?? -1) s")
+        XCTAssertTrue(waitFor({ (seconds(app) ?? 0) >= edge - 2 }, timeout: 40), "It does not play again from there, at \(seconds(app) ?? -1) s. \(lastAsked())")
         XCTAssertTrue(note.waitForExistence(timeout: 20), "At the end of what has arrived again, nothing says so")
-        Thread.sleep(forTimeInterval: 20)
-        let minimize = app.buttons["player.minimize"]
-        XCTAssertTrue(reveal(minimize, app), "The player shows no Reduce button")
-        minimize.tap()
-        XCUIDevice.shared.orientation = .portrait
-        let small = app.buttons["mini.play"]
-        XCTAssertTrue(small.waitForExistence(timeout: 10), "The reduced player has no Pause")
-        XCTAssertEqual(small.label, "Pause")
-        small.tap()
-        XCTAssertTrue(waitForLabel(small, "Play", timeout: 5), "Pause does nothing while the rest is waited for")
+
+        // Paused there (in the reduced player: the big one shows its wheel), then back: still paused, and Play plays.
+        pauseReduced()
+        app.descendants(matching: .any)["mini"].tap()
+        XCTAssertTrue(reveal(back, app), "The player did not come back")
+        back.tap()
+        XCTAssertTrue(waitFor({ (seconds(app) ?? edge) < edge - 5 }, timeout: 5), "Back 10 seconds does nothing while paused, at \(seconds(app) ?? -1) s")
+        Thread.sleep(forTimeInterval: 5)
+        XCTAssertTrue(reveal(play, app), "The player shows no Play")
+        XCTAssertEqual(play.label, "Play", "Paused, it plays by itself after a jump back")
+        play.tap()
+        XCTAssertTrue(waitFor({ (seconds(app) ?? 0) >= edge - 2 }, timeout: 40), "Back while paused, then Play: it does not play, at \(seconds(app) ?? -1) s. \(lastAsked())")
+        XCTAssertTrue(note.waitForExistence(timeout: 20), "At the end of what has arrived a third time, nothing says so")
+
+        // Paused there, the rest comes: still paused.
+        pauseReduced()
         mock("/Mock/Arrived?seconds=999")
         Thread.sleep(forTimeInterval: 15)
         XCTAssertEqual(small.label, "Play", "Paused while it waited, the film plays on by itself")
         app.descendants(matching: .any)["mini"].tap()
-        let big = app.buttons["player.play"]
-        XCTAssertTrue(reveal(big, app), "The player did not come back")
+        XCTAssertTrue(reveal(play, app), "The player did not come back")
         let left = try XCTUnwrap(seconds(app), "The timeline says no time")
         XCTAssertEqual(left, edge, accuracy: 3, "The film is not where it was paused")
-        big.tap()
-        XCTAssertTrue(waitFor({ (seconds(app) ?? 0) > left + 2 }, timeout: 30), "The film does not go on at Play")
+        play.tap()
+        XCTAssertTrue(waitFor({ (seconds(app) ?? 0) > left + 2 }, timeout: 30), "The film does not go on at Play, at \(seconds(app) ?? -1) s. \(lastAsked())")
         closePlayer(app)
+
+        func pauseReduced() {
+            XCTAssertTrue(reveal(minimize, app), "The player shows no Reduce button")
+            minimize.tap()
+            XCTAssertTrue(small.waitForExistence(timeout: 10), "The reduced player has no Pause")
+            XCTAssertEqual(small.label, "Pause")
+            small.tap()
+            XCTAssertTrue(waitForLabel(small, "Play", timeout: 5), "Pause does nothing while the rest is waited for")
+        }
     }
 
     /// A title removed from Jellyfin since its card was drawn: its page says so, with nothing to ask again.
