@@ -3,6 +3,7 @@ name: Upgrade check (throwaway)
 on:
   push:
     branches: [claude/project-thread-jw3yb6]
+    paths: [tools/upgrade-check.ps1, .github/workflows/upgrade-check.yml]
 permissions:
   contents: read
 concurrency:

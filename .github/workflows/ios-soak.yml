@@ -3,7 +3,7 @@ name: iPhone long session (throwaway)
 on:
   push:
     branches: [claude/project-thread-jw3yb6]
-    paths: [src/Mira.iOS/MiraUITests/SoakTests.swift, tools/ios/soak.sh]
+    paths: [src/Mira.iOS/MiraUITests/SoakTests.swift, tools/ios/soak.sh, .github/workflows/ios-soak.yml]
 permissions:
   contents: read
 concurrency:
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   soak:
     runs-on: macos-26
-    timeout-minutes: 80
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

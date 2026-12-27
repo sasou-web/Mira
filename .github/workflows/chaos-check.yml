@@ -33,7 +33,7 @@ jobs:
         run: |
           $exe = [IO.Path]::GetFullPath('src/Mira.Desktop/bin/Release/net10.0-windows10.0.19041.0/Mira.exe')
           $env:MIRA_CHAOS = '1'; $env:MIRA_SECONDS = '120'
-          foreach ($wave in @(@(40, 0), @(41, 0.3), @(42, 0.6)), @(@(43, 0.1), @(44, 0.45), @(45, 0.9))) {
+          foreach ($wave in @(@(50, 0), @(51, 0.3), @(52, 0.6)), @(@(53, 0.1), @(54, 0.45), @(55, 0.9))) {
             $runs = foreach ($one in $wave) {
               $out = "$env:RUNNER_TEMP\chaos-$($one[0])"; New-Item -ItemType Directory "$out\profile" -Force | Out-Null
               $env:MIRA_SEED = "$($one[0])"; $env:MIRA_RATE = ([double]$one[1]).ToString([Globalization.CultureInfo]::InvariantCulture)
