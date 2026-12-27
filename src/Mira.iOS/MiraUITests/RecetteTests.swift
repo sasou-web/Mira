@@ -368,6 +368,9 @@ final class RecetteTests: MiraUITestCase {
                 found.append("Fiche: \(id) hors de l'écran (\(element.frame), écran de \(screen.width))")
             }
         }
+        // « … » grew on its own past the size its neighbours stop at: twice as large as Watched.
+        let more = app.buttons["title.more"].frame, watched = app.buttons["title.watched"].frame
+        if abs(more.height - watched.height) > 1 { found.append("Fiche: « … » de \(more.size), Vu de \(watched.size)") }
         capture("I14-fiche")
         XCTAssertTrue(found.isEmpty, "Texte coupé en très grand texte (\(found.count)) : \(found.joined(separator: " | "))")
     }

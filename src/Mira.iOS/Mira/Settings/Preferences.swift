@@ -227,7 +227,8 @@ extension JellyfinClient {
 final class ChoicesSync {
     private let preferences: Preferences
     private var running: Task<Void, Never>?
-    private var again = false
+    /// The look asked for while another one was under way: with the account it is for (a profile switched meanwhile).
+    private var next: JellyfinClient?
     private var soonTask: Task<Void, Never>?
     private var lastAt = Date.distantPast
 
@@ -250,13 +251,13 @@ final class ChoicesSync {
 
     func stop() {
         soonTask?.cancel()
-        again = false
+        next = nil
         lastAt = .distantPast
     }
 
     /// Never throws: Jellyfin not answering keeps what changed here, with its time, for the next look.
     func run(_ client: JellyfinClient) {
-        if running != nil { again = true; return }
+        if running != nil { next = client; return }
         let account = client.userId
         lastAt = Date()
         running = Task { [weak self] in
@@ -282,9 +283,9 @@ final class ChoicesSync {
                 }
             }
             running = nil
-            if again {
-                again = false
-                run(client)
+            if let next {
+                self.next = nil
+                run(next)
             }
         }
     }

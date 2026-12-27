@@ -559,6 +559,9 @@ struct EpisodeTileTitle: View {
             .font(MiraFont.bold(15, .subheadline))
             .lineLimit(2)
             .multilineTextAlignment(.leading)
+            // As high as its words: a tile shares its row's height evenly between picture and words, and a long name lost
+            // its second line (« The Man fro… ») with room left under it.
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -598,10 +601,9 @@ struct EpisodeTile: View {
                     }
                     .overlay(alignment: .topTrailing) {
                         if watched {
-                            Image(systemName: "checkmark")
+                            BoxedSymbol(name: "checkmark", side: 22, square: true)
                                 .font(.caption2.weight(.heavy))
                                 .foregroundStyle(.white)
-                                .frame(width: 22, height: 22)
                                 .background(.black.opacity(0.62), in: .circle)
                                 .padding(7)
                         }
@@ -620,10 +622,9 @@ struct EpisodeTile: View {
                     .overlay {
                         if isNext {
                             // White as the page's Play, as on Windows and the Mac: the tile wears no frame of its own.
-                            Image(systemName: "play.fill")
+                            BoxedSymbol(name: "play.fill", side: 36, square: true)
                                 .font(.footnote.weight(.bold))
                                 .foregroundStyle(Palette.onAccent)
-                                .frame(width: 36, height: 36)
                                 .background(Palette.ink, in: .circle)
                         }
                     }
@@ -647,9 +648,10 @@ struct EpisodeTile: View {
                             Text(verbatim: detail).font(MiraFont.footnote).foregroundStyle(Palette.muted).lineLimit(1)
                         }
                         if hidden {
-                            Text("Not watched yet: summary hidden.").font(MiraFont.footnote).italic().foregroundStyle(Palette.faint).lineLimit(2)
+                            Text("Not watched yet: summary hidden.").font(MiraFont.footnote).italic().foregroundStyle(Palette.faint).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         } else if case let overview = OverviewText.plain(episode.overview, flat: true), !overview.isEmpty {
                             Text(verbatim: overview).font(MiraFont.footnote).foregroundStyle(Palette.faint).lineLimit(2).multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

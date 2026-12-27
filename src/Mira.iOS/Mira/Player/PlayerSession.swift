@@ -560,6 +560,8 @@ final class PlayerSession: NSObject {
             return false
         }
         if player.currentItem?.status == .failed { letGo(at) }
+        // Paused while it waits: its stream opens again paused.
+        let paused = isPaused
         if let edge, at > edge - LivePlay.again {
             look = StallWatch()
             arrivedSince = nil
@@ -568,7 +570,7 @@ final class PlayerSession: NSObject {
             if live.landed {
                 atEdge = false
                 player.replaceCurrentItem(with: nil)
-                reopen(at)
+                reopen(at, paused: paused)
             } else if let failure = live.failure {
                 fail(LivePlay.said(failure))
             } else if now.timeIntervalSince(since) > 1.5 {
@@ -587,7 +589,7 @@ final class PlayerSession: NSObject {
         atEdge = false
         arrivedSince = nil
         player.replaceCurrentItem(with: nil)
-        reopen(at)
+        reopen(at, paused: paused)
         return true
     }
 
@@ -608,6 +610,9 @@ final class PlayerSession: NSObject {
         reopening = at
         player.replaceCurrentItem(with: nil)
     }
+
+    /// Its stream was let go where what has arrived ends (`letGo`): nothing plays until more of it is there, or a jump back.
+    private var waitsForArrival: Bool { live != nil && atEdge && reopening != nil && !liveOpening }
 
     /// Where a jump goes: there, or as far as the title has come, which is then said over the picture.
     private func reachable(_ seconds: Double) -> Double {
@@ -944,7 +949,7 @@ final class PlayerSession: NSObject {
         }
         let audioNames = TrackNames.names(audio), subtitleNames = TrackNames.names(subtitles)
         model.audio = audio.map { PlayerTrack(index: $0.index, name: audioNames[$0.index] ?? "") }
-        model.subtitles = subtitles.map { PlayerTrack(index: $0.index, name: subtitleNames[$0.index] ?? "") }
+        model.subtitles = subtitles.map { PlayerTrack(index: $0.index, name: subtitleNames[$0.index] ?? "", isText: $0.isTextSubtitleStream == true) }
         model.audioIndex = audioIndex
         model.subtitleIndex = subtitleIndex ?? -1
         updateShiftable()
@@ -1242,11 +1247,6 @@ final class PlayerSession: NSObject {
         guard !closed else { return }
         chooseTracks(next, file, goesOn: byItself == nil)
         item = keptNext?.item ?? next
-        // A speed « Sync automatically » found was that title's subtitles' only.
-        subtitleSpeed = 1
-        model.subtitleSpeed = 1
-        syncUndo = nil
-        model.syncLine = nil
         newTitle(at: 0)
         reopenedAt = nil
         source = nil
@@ -1332,6 +1332,11 @@ final class PlayerSession: NSObject {
         nextAsked = false
         startedAt = seconds
         trickplay = nil
+        // A speed « Sync automatically » found was the other title's subtitles' only; in a group too.
+        subtitleSpeed = 1
+        model.subtitleSpeed = 1
+        syncUndo = nil
+        model.syncLine = nil
         model.time = seconds
         describe()
         lowerLights(over: true)
@@ -1893,16 +1898,25 @@ extension PlayerSession: PlayerActions {
     }
 
     func skip(_ seconds: Double) {
-        let now = playhead
-        guard !closed, now.isFinite, player.currentItem?.status == .readyToPlay else { return }
+        let now = waitsForArrival ? resumeSeconds : playhead
+        guard !closed, now.isFinite, waitsForArrival || player.currentItem?.status == .readyToPlay else { return }
         let end = duration
         seek(to: min(max(0, now + seconds), end > 0 ? end - 1 : now + seconds))
     }
 
     func seek(to seconds: Double) {
-        guard !closed, player.currentItem?.status == .readyToPlay else { return }
+        guard !closed, waitsForArrival || player.currentItem?.status == .readyToPlay else { return }
         let seconds = reachable(seconds)
         model.time = seconds
+        // Back to what has arrived: its stream opens again there.
+        if waitsForArrival {
+            atEdge = false
+            edgeSince = nil
+            arrivedSince = nil
+            reopen(seconds, paused: pendingPaused)
+            model.touched()
+            return
+        }
         groupTarget = nil
         land(seconds)
         model.touched()

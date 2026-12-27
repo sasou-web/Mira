@@ -125,7 +125,10 @@ struct LibraryView: View {
                 .accessibilityIdentifier("library.sort")
             }
         }
-        .refreshable { await reload() }
+        .refreshable {
+            ShelfGrouping.shared.forget()
+            await reload()
+        }
         // SwiftUI runs it again at each appearance (back from a title, the tab shown again): a grid that already holds
         // this query's titles stays as far as it was scrolled, read again in place at times (keepUp), never cut back to its
         // first page (audit I1-1); a new query (filter, sort, library) reads its first page.
@@ -180,10 +183,10 @@ struct LibraryView: View {
                 Menu {
                     Picker("Genre", selection: $query.genre) {
                         Text("All genres").tag(String?.none)
-                        ForEach(genres, id: \.self) { genre in Text(verbatim: genre).tag(String?.some(genre)) }
+                        ForEach(GenreGroups.groups(genres), id: \.value) { genre in Text(verbatim: genre.label).tag(String?.some(genre.value)) }
                     }
                 } label: {
-                    chip(query.genre.map { Text(verbatim: $0) } ?? Text("Genre"), on: query.genre != nil, menu: true)
+                    chip(query.genre.map { Text(verbatim: GenreGroups.of($0, []).label) } ?? Text("Genre"), on: query.genre != nil, menu: true)
                 }
                 Menu {
                     Picker("Year", selection: $query.year) {
@@ -538,7 +541,11 @@ struct LibraryView: View {
         // What Jellyfin did not answer keeps what was known, and is asked again when the page shows again or a way to
         // Jellyfin comes back (an empty Genre or Year stayed for the whole session before, B3-5).
         if let found { libraries = found.filter { Library.holds($0.kind, series: series) } }
-        if let ofGenres { genres = ofGenres }
+        if let ofGenres {
+            genres = ofGenres
+            // A genre opened from a title's page came with one of its names: the titles kept under the others show too.
+            if let picked = query.genre { query.genre = GenreGroups.of(picked, ofGenres).value }
+        }
         if let ofYears { years = ofYears }
         if let jellyfin {
             languages = LibraryFilters.languagesSupported(jellyfin)

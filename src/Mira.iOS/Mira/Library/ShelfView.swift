@@ -18,6 +18,8 @@ struct ShelfView: View {
     /// Read from Jellyfin once (the card's titles show until then).
     @State private var fetched = false
     @State private var order: [String]?
+    /// This account's choice for the collection, as Jellyfin last gave it: the « … » menu says whether it is grouped.
+    @State private var choice: CollectionShelf.Choice?
     @State private var byRelease = false
     @State private var loading = true
     @State private var failure: Error?
@@ -89,7 +91,10 @@ struct ShelfView: View {
         }
         // SwiftUI runs it again at each appearance: read there the first time only, then after a playback (onAppear).
         .task { if !fetched { await load() } }
-        .refreshable { await load() }
+        .refreshable {
+            ShelfGrouping.shared.forget()
+            await load()
+        }
         // A way to Jellyfin found again: a page that could not be read is asked again.
         .onChange(of: app.way) { _, way in
             if way != nil, failure != nil { Task { await load() } }
@@ -208,7 +213,7 @@ struct ShelfView: View {
     private var more: some View {
         Menu {
             if let client = app.client {
-                let grouped = ShelfGrouping.shared.isGrouped(client, box)
+                let grouped = ShelfGrouping.shared.isGrouped(client, box, chosen: choice)
                 Button {
                     Task { await setGrouped(!grouped, undoable: true) }
                 } label: {
@@ -279,8 +284,10 @@ struct ShelfView: View {
             async let own = client.item(box.id)
             titles = try await read
             // This account's order is a bonus: without it (a Jellyfin that does not answer it), the titles in their own.
-            order = (try? await chosen)?[box.id]?.order
-            if let fresh = try? await own { box.userData = fresh.userData; box.name = fresh.name ?? box.name }
+            choice = (try? await chosen)?[box.id]
+            order = choice?.order
+            // Its ids too: Home and Search leave them out, and a saga is known by them.
+            if let fresh = try? await own { box.userData = fresh.userData; box.name = fresh.name ?? box.name; box.providerIds = fresh.providerIds ?? box.providerIds }
             failure = nil
             fetched = true
         } catch JellyfinError.unauthorized {
@@ -304,8 +311,12 @@ struct ShelfView: View {
         if !title.isSeries { app.start(title, fromStart: up == nil); return }
         if up != nil, let episode = target, episode.isEpisode, episode.seriesId == title.id { app.start(episode); return }
         Task {
-            guard let client = app.client, let episode = try? await client.nextUp(series: title.id) else { return }
-            app.start(episode, fromStart: up == nil)
+            guard let client = app.client else { return }
+            do {
+                if let episode = try await client.nextUp(series: title.id) { app.start(episode, fromStart: up == nil) }
+            } catch JellyfinError.unauthorized {} catch {
+                app.actionMessage = Messages.text(error)
+            }
         }
     }
 
@@ -352,6 +363,7 @@ struct ShelfView: View {
         byRelease = false
         do {
             let all = try await client.setShelfChoice(box.id) { var x = $0; x.order = wanted; return x }
+            choice = all[box.id]
             ShelfGrouping.shared.took(client, all)
             if let up = upNext, up.isSeries { target = try? await client.nextUp(series: up.id) }
         } catch {
@@ -364,6 +376,7 @@ struct ShelfView: View {
         guard let client = app.client else { return }
         do {
             let all = try await client.setShelfChoice(box.id) { var x = $0; x.grouped = grouped; return x }
+            choice = all[box.id]
             ShelfGrouping.shared.took(client, all)
         } catch {
             app.together.notice = Messages.text(error)
@@ -415,10 +428,9 @@ struct NumberedPoster: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     if CollectionShelf.watched(item) {
-                        Image(systemName: "checkmark")
+                        BoxedSymbol(name: "checkmark", side: 24, square: true)
                             .font(.caption.weight(.bold))
                             .foregroundStyle(Palette.onAccent)
-                            .frame(width: 24, height: 24)
                             .background(Palette.accent, in: .circle)
                             .padding(7)
                     }
@@ -466,10 +478,9 @@ struct ShelfCard: View {
                     .frame(width: width, height: width * 3 / 2)
                     .overlay(alignment: .topTrailing) {
                         if !titles.isEmpty, titles.allSatisfy(CollectionShelf.watched) {
-                            Image(systemName: "checkmark")
+                            BoxedSymbol(name: "checkmark", side: 24, square: true)
                                 .font(.caption.weight(.bold))
                                 .foregroundStyle(Palette.onAccent)
-                                .frame(width: 24, height: 24)
                                 .background(Palette.accent, in: .circle)
                                 .padding(7)
                         }
@@ -483,7 +494,11 @@ struct ShelfCard: View {
             .padding(.top, 10)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name).font(MiraFont.subheadline).foregroundStyle(Palette.ink).lineLimit(2)
-                Text(verbatim: CollectionShelf.cardLine(count)).font(MiraFont.footnote).foregroundStyle(Palette.muted).lineLimit(1)
+                ViewThatFits(in: .horizontal) {
+                    Text(verbatim: CollectionShelf.cardLine(count)).lineLimit(1)
+                    Text(verbatim: CollectionShelf.cardCount(count)).lineLimit(1)
+                }
+                .font(MiraFont.footnote).foregroundStyle(Palette.muted)
             }
         }
         .frame(width: width, alignment: .leading)

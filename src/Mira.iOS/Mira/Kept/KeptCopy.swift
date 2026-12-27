@@ -262,6 +262,12 @@ enum KeptRules {
         return ended && !segments.isEmpty ? (initial, segments) : nil
     }
 
+    /// When a copy asked for now says it was: after every other, by a second, as its file keeps the date without its
+    /// fraction (a season asked at once came back in any order once Mira had restarted).
+    static func added(after copies: [KeptCopy], now: Date) -> Date {
+        max(now, copies.map(\.added).max()?.addingTimeInterval(1) ?? now)
+    }
+
     /// A title's other files to keep with it, from Jellyfin's list of its parts (Videos/{id}/AdditionalParts): the title
     /// itself, if Jellyfin gives it again, left out, as MovieParts does.
     static func parts(of title: KeptCopy, others: [Item]) -> [KeptCopy] {

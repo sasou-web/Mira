@@ -29,6 +29,8 @@ enum Palette {
     static let success = Color(hex: 0x86C6A2)
     /// The track of a progress line under its light fill: dark over artwork (ProgressTrack on Windows and the Mac).
     static let progressTrack = Color.black.opacity(0.55)
+    /// The same on the page itself, where a dark one can't be seen (ProgressTrackPage on Windows).
+    static let progressTrackPage = Color.white.opacity(0.22)
 }
 
 /// Mira's radii, the names and values of Windows' `Cinema.xaml` (`tests/fixtures/design-tokens.json`): a field or a
@@ -82,6 +84,33 @@ enum MiraFont {
         if let inline = UIFont(name: "Nunito-Bold", size: 17) {
             bar.titleTextAttributes = [.font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: inline)]
         }
+    }
+}
+
+/// A symbol in a box of its own: the column before a row's words (Settings, the home), a round button, a badge on a
+/// poster. Symbol and box grow with the text, together, up to the largest size outside Accessibility, as the tab bar and
+/// a title's round buttons do: in a box that stayed the same, it came out of its row or its circle at the large sizes.
+struct BoxedSymbol: View {
+    let name: String
+    var side: CGFloat = 26
+    /// As high as it is wide, for a circle.
+    var square = false
+
+    var body: some View { Box(name: name, side: side, square: square).dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
+
+    /// Apart: the measure has to read the size that `body` limits.
+    private struct Box: View {
+        let name: String
+        let square: Bool
+        @ScaledMetric private var side: CGFloat
+
+        init(name: String, side: CGFloat, square: Bool) {
+            self.name = name
+            self.square = square
+            _side = ScaledMetric(wrappedValue: side, relativeTo: .body)
+        }
+
+        var body: some View { Image(systemName: name).frame(width: side, height: square ? side : nil) }
     }
 }
 

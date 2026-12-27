@@ -42,9 +42,10 @@ extension JellyfinClient {
         return (answer?["RequestReceptionTime"] as? String, answer?["ResponseTransmissionTime"] as? String)
     }
 
-    /// Tells Jellyfin this session plays video and takes remote commands: its WebSocket then carries SyncPlay's.
+    /// Tells Jellyfin this session plays video. No remote commands: Mira on iPhone obeys none, and « Play on… » offered it
+    /// for nothing; its WebSocket carries SyncPlay's all the same (checked on Jellyfin 10.9.11 and 12.4).
     func capabilities() async {
-        _ = try? await send("POST", "Sessions/Capabilities", ["playableMediaTypes": "Video", "supportsMediaControl": "true"], timeout: 6)
+        _ = try? await send("POST", "Sessions/Capabilities", ["playableMediaTypes": "Video", "supportsMediaControl": "false"], timeout: 6)
     }
 
     /// Jellyfin's WebSocket for this session on the way taken now, its token in the header rather than the address.

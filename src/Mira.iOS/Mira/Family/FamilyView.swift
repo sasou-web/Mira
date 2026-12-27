@@ -188,7 +188,7 @@ private struct HallPage: View {
 
     private var leaveNote: String {
         guard let home = app.family.membership else { return "" }
-        return home.throughTailnet ? String(localized: "To come back, you’ll need the home’s password and a new link from \(home.name).")
+        return home.throughTailnet ? Elision.mend(String(localized: "To come back, you’ll need the home’s password and a new link from \(home.name)."), home.name)
             : String(localized: "To come back, you’ll need the home’s password.")
     }
 
@@ -280,7 +280,7 @@ private struct PinPage: View {
                     .buttonStyle(.glass)
                     .accessibilityIdentifier("family.pin.back")
                     if let home = family.membership {
-                        Text(verbatim: String(localized: "Forgot it? Ask \(home.name)’s administrator."))
+                        Text(verbatim: Elision.mend(String(localized: "Forgot it? Ask \(home.name)’s administrator."), home.name))
                             .font(MiraFont.footnote)
                             .foregroundStyle(Palette.muted)
                     }
@@ -323,10 +323,9 @@ private struct JoinPage: View {
                 }
                 .accessibilityIdentifier("family.join")
                 HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: card.fromLink ? "link" : "house.fill")
+                    BoxedSymbol(name: card.fromLink ? "link" : "house.fill", side: 22)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Palette.success)
-                        .frame(width: 22)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: card.heading).font(MiraFont.headline).foregroundStyle(Palette.ink)

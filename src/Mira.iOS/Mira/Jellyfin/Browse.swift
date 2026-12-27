@@ -7,6 +7,7 @@ struct BrowseQuery: Sendable, Hashable {
 
     var types = "Movie,Series"
     var sort = Sort.recent
+    /// Every name Jellyfin gives the genre picked, joined by « | » (GenreGroups).
     var genre: String?
     var year: String?
     /// Watched or not: nil for every title, false the unwatched ones, true the watched ones (Played of Core's CatalogQuery).

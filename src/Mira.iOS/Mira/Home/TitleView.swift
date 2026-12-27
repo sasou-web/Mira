@@ -55,8 +55,6 @@ struct TitleView: View {
     /// « My list » on an anime's page: what the lists are asked about (a film, or the season shown), and what they say.
     @State private var animeAsk: AnimeAsk?
     @State private var anime: AnimeFound?
-    /// The round buttons beside Play, growing with the text.
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 48
 
     init(route: TitleRoute) {
         self.route = route
@@ -218,7 +216,7 @@ struct TitleView: View {
             if progress > 0 || held != nil {
                 let shown = progress > 0 ? HeldProgress(value: progress, left: ItemText.remaining(item)) : held
                 HStack(spacing: 12) {
-                    ProgressLine(value: shown?.value ?? 0).frame(maxWidth: 160)
+                    ProgressLine(value: shown?.value ?? 0, track: Palette.progressTrackPage).frame(maxWidth: 160)
                     if let left = shown?.left {
                         Text(left).font(MiraFont.footnote).foregroundStyle(Palette.muted)
                     }
@@ -320,7 +318,7 @@ struct TitleView: View {
                 .accessibilityIdentifier("title.collection")
             }
         } label: {
-            Image(systemName: "ellipsis").font(.body.weight(.bold)).foregroundStyle(Palette.ink).frame(width: side, height: side).contentShape(.circle)
+            BoxedSymbol(name: "ellipsis", side: 48, square: true).font(.body.weight(.bold)).foregroundStyle(Palette.ink).contentShape(.circle)
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)

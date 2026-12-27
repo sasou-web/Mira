@@ -221,7 +221,10 @@ enum CollectionShelf {
         return parts.joined(separator: "  ·  ")
     }
     /// « Collection · 17 titles » under the card.
-    static func cardLine(_ titles: Int, french: Bool = french) -> String { "Collection  ·  " + count(titles, ("titre", "titres"), ("title", "titles"), french) }
+    static func cardLine(_ titles: Int, french: Bool = french) -> String { "Collection  ·  " + cardCount(titles, french: french) }
+
+    /// « 17 titles »: where the card is too narrow for the line above, which its pile of posters says as well.
+    static func cardCount(_ titles: Int, french: Bool = french) -> String { count(titles, ("titre", "titres"), ("title", "titles"), french) }
     static func titlesHeading(_ count: Int, french: Bool = french) -> String { L("Titres", "Titles", french) + "  ·  \(count)" }
     static func groupedNotice(_ titles: Int, _ name: String, french: Bool = french) -> String {
         L("\(titles) titres regroupés dans « \(name) ».", "Grouped \(titles) titles as “\(name)”.", french)
@@ -346,8 +349,10 @@ final class ShelfGrouping {
         }
     }
 
-    /// Whether a collection's titles are one card in the library for this account (its choice, else its kind).
-    func isGrouped(_ client: JellyfinClient, _ box: Item) -> Bool {
+    /// Whether a collection's titles are one card in the library for this account (its choice, else its kind). `chosen`:
+    /// the choice its page has just read; Movies and Shows may not have read theirs yet.
+    func isGrouped(_ client: JellyfinClient, _ box: Item, chosen: CollectionShelf.Choice? = nil) -> Bool {
+        if let grouped = chosen?.grouped { return grouped }
         if kept?.key == key(client), let kept {
             if let chosen = kept.choices[box.id]?.grouped { return chosen }
             if kept.index.shelves.contains(where: { $0.box.id == box.id }) { return true }

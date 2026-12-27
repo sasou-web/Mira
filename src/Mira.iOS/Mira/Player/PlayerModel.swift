@@ -39,6 +39,8 @@ protocol PlayerActions: AnyObject {
 struct PlayerTrack: Identifiable, Hashable, Sendable {
     let index: Int
     let name: String
+    /// Subtitles in text: drawn on this iPhone, in its look. Pictures (PGS, DVD) come already drawn, in the video.
+    var isText = true
     var id: Int { index }
 }
 
@@ -130,6 +132,8 @@ final class PlayerModel {
     /// The subtitles' delay (seconds, later when positive), and whether the chosen ones can be shifted (text ones).
     var subtitleDelay: Double = 0
     var canShiftSubtitles = false
+    /// The subtitles chosen are text: iOS's look changes them (a title still downloading too, which cannot be shifted).
+    var subtitlesAreText: Bool { subtitles.contains { $0.index == subtitleIndex && $0.isText } }
     /// The speed « Sync automatically » found for them (1: the file's own): shown at (time − delay) / speed.
     var subtitleSpeed: Double = 1
     /// « Sync automatically » offered: text subtitles Mira can read, a server with Mira's extension.

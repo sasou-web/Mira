@@ -19,6 +19,17 @@ struct DiagnosticsTests {
         for row in rows { #expect(Diagnostics.redact(row[0]) == row[1], "\(row[0])") }
     }
 
+    /// The cases of Core's DiagnosticsTests.
+    @Test("Un nom de compte en deux mots part en entier du chemin")
+    func accountFolder() {
+        for (line, expected) in [
+            (#"Cannot open file 'C:\Users\Jean Dupont\Videos\x.mkv': Permission denied"#, #"Cannot open file 'C:\Users\…\Videos\x.mkv': Permission denied"#),
+            (#"C:\Users\Shaun O'Hara Smith\Videos and C:\Users\Alex"#, #"C:\Users\…\Videos and C:\Users\…"#),
+            ("/Users/Jean Dupont/Library/Mira", "/Users/…/Library/Mira"),
+            ("'/home/alex' opened, '/mnt/films/x.mkv' not", "'/home/…' opened, '/mnt/films/x.mkv' not"),
+        ] { #expect(Diagnostics.redact(line) == expected, "\(line)") }
+    }
+
     @Test("Réseau nommé par sa sorte")
     func networks() throws {
         let rows = try #require(try fixture()["network"] as? [[Any]])

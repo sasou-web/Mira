@@ -236,7 +236,7 @@ enum AnimeText {
         return sent.from >= sent.to ? words("Épisode \(sent.to) coché \(place)", "Episode \(sent.to) ticked \(place)") : words("Épisodes \(sent.from) à \(sent.to) cochés \(place)", "Episodes \(sent.from) to \(sent.to) ticked \(place)")
     }
     static func notTicked(_ x: AnimeUnsure) -> String {
-        x.season.map { words("Pas coché : quel anime est la saison \($0) de \(x.name) ?", "Not ticked: which anime is Season \($0) of \(x.name)?") } ?? words("Pas coché : quel anime est \(x.name) ?", "Not ticked: which anime is \(x.name)?")
+        x.season.map { words("Pas coché : quel anime est la saison \($0) \(Elision.de(x.name)) ?", "Not ticked: which anime is Season \($0) of \(x.name)?") } ?? words("Pas coché : quel anime est \(x.name) ?", "Not ticked: which anime is \(x.name)?")
     }
 
     // MARK: A title's page

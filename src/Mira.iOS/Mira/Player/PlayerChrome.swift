@@ -194,7 +194,7 @@ private struct TracksMenu: View {
                     }
                 }
             }
-            if model.subtitleIndex >= 0 && captions.styles.count > 1 {
+            if model.subtitlesAreText && captions.styles.count > 1 {
                 CaptionStyleMenu(list: captions)
             }
             // Half a second at a time, as on Windows and Mac; the menu stays open between taps.
@@ -860,7 +860,7 @@ private struct StillWatchingCard: View {
                 Button { model.actions?.close() } label: { Text("Stop").font(MiraFont.callout) }
                     .buttonStyle(.glass)
                     .accessibilityIdentifier("player.stillWatching.stop")
-                Button { model.actions?.keepWatching() } label: { Text("Keep watching").font(MiraFont.callout) }
+                Button { model.actions?.keepWatching() } label: { Text("Keep watching").font(MiraFont.callout).foregroundStyle(Palette.onAccent) }
                     .buttonStyle(.glassProminent)
                     .accessibilityIdentifier("player.stillWatching.continue")
             }

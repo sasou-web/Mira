@@ -173,10 +173,9 @@ struct MainView: View {
             await app.lists.read()
         }
         // Signed in or opened: what changed on the other devices comes, what changed here goes.
-        .task(id: app.session?.userId) {
-            app.syncChoices()
-            await app.lookForNewEpisodes()
-        }
+        .task(id: app.session?.userId) { app.syncChoices() }
+        // Once this account's pages are on screen: « Who's watching? » answered, too.
+        .task(id: app.newsAccount) { await app.lookForNewEpisodes() }
         .alert("Can’t play this title", isPresented: Binding(get: { app.playerMessage != nil }, set: { if !$0 { app.playerMessage = nil } })) {
             if let retry = app.retry {
                 Button("Try again") {

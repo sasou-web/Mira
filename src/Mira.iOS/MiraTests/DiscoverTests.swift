@@ -180,6 +180,15 @@ struct DiscoverTests {
         let animeShow = try item("Series", ["Animation"]), animeFilm = try item("Movie", ["Anime"]), animation = try item("Movie", ["Animation"]), scifi = try item("Series", ["Science-Fiction"])
         #expect(Magazine.hasAnime([animeShow]) && Magazine.hasAnime([animeFilm]) && !Magazine.hasAnime([animation]))
         #expect(Magazine.topShowGenre([scifi])?.id == 10765)
+        // Series' own genres, by TMDB's names in either language: counted, and brought to one number before the count (C6-6).
+        func top(_ many: Int, _ most: [String], _ few: Int, _ others: [String]) throws -> Int? {
+            Magazine.topShowGenre(Array(repeating: try item("Series", most), count: many) + Array(repeating: try item("Series", others), count: few))?.id
+        }
+        #expect(try top(8, ["Sci-Fi & Fantasy", "Action & Adventure"], 3, ["Comedy"]) == 10759)
+        #expect(try top(8, ["Science-Fiction & Fantastique"], 2, ["Drame"]) == 10765)
+        #expect(try top(3, ["Kids"], 1, ["Comedy"]) == 10762)
+        #expect(try top(8, ["Sci-Fi & Fantasy", "Drama"], 1, ["Drama"]) == 18)
+        #expect(Magazine.topShowGenre([try item("Series", ["Science Fiction", "Fantasy"]), try item("Series", ["Sci-Fi"]), try item("Series", ["Comedy"]), try item("Series", ["Comedy"])])?.id == 35, "Counted once per series")
 
         func title(_ id: Int, show: Bool = false, anime: Bool = false, release: String = "2020-01-01") -> DiscoverTitle {
             DiscoverTitle(id: id, name: "t\(id)", originalName: nil, release: release, overview: "Summary", poster: "/p.jpg", backdrop: "/b.jpg", rating: 7.5, votes: 1000,
