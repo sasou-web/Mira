@@ -2909,6 +2909,27 @@ internal static class LibraryTests
             Assert(new[] { created.Movies, created.Series, created.Anime }.All(x => File.Exists(Path.Combine(x, LibraryMarker.FileName))), "Folders made by the setup are marked");
             return Task.CompletedTask;
         });
+        await Test("Titre mis à la Corbeille puis rangé de nouveau : de retour dans Mira dès que son fichier est là, sans attendre un quart d’heure", async () =>
+        {
+            // Seen on the Dell with a real download (2026-12-27): the film deleted, its link pasted again, placed under the same
+            // name, so with the same id for Jellyfin; Movies stayed empty for 15 minutes, « Refresh » included.
+            var root = Path.Combine(testRoot, "returned"); var film = Path.Combine(root, "Films", "Paper Lanterns (2019)", "Paper Lanterns (2019).mkv"); var show = Path.Combine(root, "Séries", "Harbour");
+            void Write(string file) { Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllText(file, "x"); }
+            var catalog = new Catalog(); List<MediaItem> listed = [new() { Id = "film" }, new() { Id = "show" }, new() { Id = "e1", SeriesId = "other" }];
+            string Shown() => string.Join(",", catalog.WithoutTrashed(listed).Select(x => x.Id));
+            Assert(!await catalog.ReturnedAsync(), "Nothing sent to the Recycle Bin: nothing to look for");
+            catalog.Forget("film", file: film); catalog.Forget("show", file: show); catalog.Forget("e1");
+            Assert(!await catalog.ReturnedAsync() && Shown() == "", "Their files still away: kept out of what Jellyfin sends");
+            // Jellyfin may write its .nfo and images beside a title it has not taken out yet: no video, not back.
+            Write(Path.Combine(show, "tvshow.nfo")); Write(Path.ChangeExtension(film, ".nfo"));
+            Assert(!await catalog.ReturnedAsync() && Shown() == "", "Its .nfo written again is not the title");
+            Write(film);
+            Assert(await catalog.ReturnedAsync() && Shown() == "film", "The film's file is there again: shown at once, the others not");
+            Write(Path.Combine(show, "Season 01", "Harbour S01E01.mkv"));
+            Assert(await catalog.ReturnedAsync() && Shown() == "film,show" && !await catalog.ReturnedAsync(), "The series with an episode again, said once");
+            File.Delete(film); catalog.Forget("film", file: film);
+            Assert(!await catalog.ReturnedAsync() && Shown() == "show", "Deleted again: out again");
+        });
         await Test("Fichiers d’un titre : un dossier de série, le dossier d’un film seul, sinon son fichier, ses autres parties et versions avec lui ; jamais une bibliothèque ni hors d’elles", () =>
         {
             var root = Path.Combine(testRoot, "title-files"); var films = Path.Combine(root, "Films"); var series = Path.Combine(root, "Séries");

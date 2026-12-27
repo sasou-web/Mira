@@ -238,15 +238,29 @@ public sealed class Catalog
 
     /// <summary>How long a title sent to the Recycle Bin from Mira stays out of Jellyfin's answers (its scan takes it out for good).</summary>
     public static readonly TimeSpan TrashedFor = TimeSpan.FromMinutes(15);
-    private readonly Dictionary<string, DateTimeOffset> _trashed = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (DateTimeOffset Until, string? File)> _trashed = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The list without the titles (and their episodes) sent to the Recycle Bin a moment ago.</summary>
     public List<MediaItem> WithoutTrashed(List<MediaItem> items, DateTimeOffset? now = null)
     {
         if (_trashed.Count == 0) return items;
         var at = now ?? DateTimeOffset.UtcNow;
-        foreach (var gone in _trashed.Where(x => x.Value <= at).Select(x => x.Key).ToList()) _trashed.Remove(gone);
+        foreach (var gone in _trashed.Where(x => x.Value.Until <= at).Select(x => x.Key).ToList()) _trashed.Remove(gone);
         return _trashed.Count == 0 ? items : items.Where(x => !_trashed.ContainsKey(x.Id) && (x.SeriesId is null || !_trashed.ContainsKey(x.SeriesId))).ToList();
+    }
+    /// <summary>
+    /// The titles sent to the Recycle Bin whose file is there again (downloaded again, put back): no longer kept out of
+    /// Jellyfin's answers. Placed under the same name, a title keeps its id: Mira hid it for a quarter of an hour once
+    /// back, while Downloads said « available in Jellyfin » (Dell, 2026-12-27). The disk is read off the interface's
+    /// thread, and only while a title is kept out. True when one came back.
+    /// </summary>
+    public async Task<bool> ReturnedAsync()
+    {
+        var away = _trashed.Where(x => x.Value.File is not null).ToList();
+        if (away.Count == 0) return false;
+        var back = await Task.Run(() => away.Where(x => TitleFiles.HasVideo(x.Value.File!)).ToList());
+        // Deleted once more meanwhile: that one stays out.
+        return back.Count(x => _trashed.TryGetValue(x.Key, out var now) && now == x.Value && _trashed.Remove(x.Key)) > 0;
     }
     private CollectionShelf.Index WithoutTrashed(CollectionShelf.Index index) => _trashed.Count == 0 || index.Shelves.Count == 0 ? index
         : new(index.Shelves.Select(x => x with { Titles = WithoutTrashed([.. x.Titles]) }));
@@ -295,10 +309,11 @@ public sealed class Catalog
         if (item.Type == "Series") foreach (var episode in episodes.Concat(Resume).Where(x => x.SeriesId == item.Id)) { episode.UserData.Played = played; episode.UserData.PlaybackPositionTicks = 0; }
     }
     /// <summary>A film or series gone from Jellyfin (sent to the Recycle Bin from Mira): out of every list, its episodes with it.</summary>
-    public void Forget(string id, DateTimeOffset? now = null)
+    /// <param name="file">Its video, or the series' folder: there again, the title is back (<see cref="ReturnedAsync"/>).</param>
+    public void Forget(string id, DateTimeOffset? now = null, string? file = null)
     {
         // Jellyfin lists a title sent to its Recycle Bin until its next scan: kept out of what it sends meanwhile.
-        _trashed[id] = (now ?? DateTimeOffset.UtcNow) + TrashedFor;
+        _trashed[id] = ((now ?? DateTimeOffset.UtcNow) + TrashedFor, file);
         bool Of(MediaItem x) => x.Id == id || x.SeriesId == id;
         // Out of Jellyfin's list too: the next page starts one place earlier, or a title would be skipped.
         var removed = Items.RemoveAll(Of); (_total, _listed) = (_total - removed, _listed - removed); Fetched = Math.Max(0, Fetched - removed);
