@@ -197,7 +197,8 @@ internal static class GuestTests
                     while (true)
                     {
                         TcpClient connection;
-                        try { connection = await listener.AcceptTcpClientAsync(stop.Token); } catch (OperationCanceledException) { return; }
+                        // Windows: stopped as it starts to listen again, it says « aborted » (995) and not « cancelled ».
+                        try { connection = await listener.AcceptTcpClientAsync(stop.Token); } catch (Exception ex) when (ex is OperationCanceledException or SocketException && stop.IsCancellationRequested) { return; }
                         _ = Task.Run(async () =>
                         {
                             using var held = connection; var stream = connection.GetStream(); var reader = new StreamReader(stream, Encoding.ASCII);
