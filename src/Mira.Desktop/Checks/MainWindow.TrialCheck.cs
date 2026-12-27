@@ -42,8 +42,8 @@ public partial class MainWindow
             _fallbackRefresh.Stop(); _searchTimer.Stop(); Width = 1280; Height = 800;
             if (mode == "make")
             {
-                // Two accounts opened on this PC, the administrator's last.
-                await Enter(server, "Sam", "sam-check");
+                // Two accounts opened on this PC: Sam signed out, then the administrator.
+                await Enter(server, "Sam", "sam-check"); _profile.ClearConnection();
                 await Enter(server, Environment.GetEnvironmentVariable("MIRA_CHECK_USER")!, Environment.GetEnvironmentVariable("MIRA_CHECK_PASSWORD")!);
                 var client = _client!;
                 _settings.Volume = 0; _settings.AutoNext = false; _settings.AutoSkip = false; _settings.HideSpoilers = true; _settings.ResumeBack = 10; _settings.SubtitleSize = 62;

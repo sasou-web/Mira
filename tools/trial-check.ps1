@@ -12,7 +12,8 @@ $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 $Work = [IO.Path]::GetFullPath($Work); New-Item -ItemType Directory -Force -Path $Work | Out-Null
 $script:failed = 0; $clock = [Diagnostics.Stopwatch]::StartNew()
 function Say([string]$text) { Write-Host ('[{0,6:F1}] {1}' -f $clock.Elapsed.TotalSeconds, $text) }
-function Scene([string]$name, [scriptblock]$body) { try { & $body; Say "PASS $name" } catch { $script:failed++; Say "FAIL $name : $($_.Exception.Message)" } }
+function End-Miras { $ours = @(Get-Process -Name 'Mira' -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -like "$place*" } catch { $false } }); if ($ours.Count) { $ours | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 } }
+function Scene([string]$name, [scriptblock]$body) { try { & $body; Say "PASS $name" } catch { $script:failed++; Say "FAIL $name : $($_.Exception.Message)"; End-Miras } }
 function Wait-For([scriptblock]$condition, [int]$seconds) {
     $deadline = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $deadline) { if (& $condition) { return $true }; Start-Sleep -Milliseconds 500 }
@@ -56,11 +57,20 @@ function Words([int]$processId) {
     return $words | Select-Object -Unique
 }
 # The packaged Mira opened on the data as a person's: signed in by itself, seen by Jellyfin at this version; what its window says.
+# Installed: no argument at all, its data beside it, GitHub's own feed, the upkeep of the extension ("--offscreen" would leave the
+# upkeep out, "--data" the feed). With -Portable, "--data" alone: nothing of it is registered on this PC. The windows show: run
+# this script on a hidden desktop where someone could see them.
 function Open-Mira([string]$version, [int]$stay, [string]$feed = '') {
     $since = [DateTime]::UtcNow; $device = (Get-Content -LiteralPath (Join-Path $data 'device-id') -Raw).Trim()
-    $process = Start-Process -FilePath $exe -ArgumentList "--data `"$data`" --offscreen$feed" -WorkingDirectory $place -PassThru; $null = $process.Handle
-    $came = Wait-For { $process.Refresh(); if ($process.HasExited) { throw "Mira $version ended by itself (code $($process.ExitCode))" }
+    $start = @{ FilePath = $exe; WorkingDirectory = $place; PassThru = $true }; if ($Portable -or $feed) { $start.ArgumentList = "--data `"$data`"$feed" }
+    $process = Start-Process @start; $null = $process.Handle; $script:opened = $process
+    $came = Wait-For { $script:opened.Refresh(); if ($script:opened.HasExited) {
+            # Started as an administrator, Mira hands over to a start with the person's own rights.
+            Start-Sleep -Seconds 4
+            $other = Get-Process -Name 'Mira' -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -like "$place*" } catch { $false } } | Select-Object -First 1
+            if (-not $other) { throw "Mira $version ended by itself (code $($script:opened.ExitCode))" }; $null = $other.Handle; $script:opened = $other }
         @(Ask 'Sessions') | ForEach-Object { $_ } | Where-Object { $_.DeviceId -eq $device -and $_.ApplicationVersion -eq $version -and $_.UserName -eq $User -and ([DateTime]$_.LastActivityDate).ToUniversalTime() -gt $since } } 90
+    $process = $script:opened
     if (-not $came) { throw "Jellyfin did not see Mira $version signed in as $User within 90 s; the window says: $((Words $process.Id) -join ' | ')" }
     Start-Sleep -Seconds $stay; $process.Refresh(); if ($process.HasExited) { throw "Mira $version ended by itself (code $($process.ExitCode))" }
     $words = Words $process.Id; Say "      Mira $version says: $(($words | Select-Object -First 60) -join ' | ')"
@@ -113,9 +123,24 @@ try {
     Copy-Item -LiteralPath $data -Destination $copy -Recurse
     Scene "$New over ${Old}: signed in by itself, no message, the newest version for it, the server untouched" {
         Put $NewPackages $New; $mira = Open-Mira $New 100
-        if (-not (Log-Has "jour \($([regex]::Escape($New))\)")) { throw "Mira $New did not find itself up to date: $(Get-Content -LiteralPath (Join-Path $data 'updates\update.log') -Encoding UTF8 -Tail 5 -ErrorAction SilentlyContinue)" }
+        if ($Portable) { Say "      (its updates are not looked at here: --data)" }
+        else {
+            Say "      update.log: $(@(Get-Content -LiteralPath (Join-Path $data 'updates\update.log') -Encoding UTF8 -Tail 6 -ErrorAction SilentlyContinue) -join ' / ')"
+            if (-not (Log-Has "jour \($([regex]::Escape($New))\)")) { throw "Mira $New did not find itself up to date" }
+        }
         if (Log-Has "pr.te : $([regex]::Escape($Old))") { throw "Mira $New prepared $Old as an update" }
         Close-Mira $mira; Server-Unchanged; Troubles
+    }
+    if (Test-Path -LiteralPath (Join-Path $OldPackages 'mira-update.json')) {
+        Scene "$New is not taken back to $Old by a feed that offers the published ${Old}, signed with Mira's own key" {
+            $feed = Start-Process -FilePath $TestServer -ArgumentList "--update-server `"$OldPackages`" $Port $Old" -WindowStyle Hidden -PassThru
+            try {
+                Start-Sleep -Seconds 2; $log = Join-Path $data 'updates\update.log'; $lines = @(Get-Content -LiteralPath $log -Encoding UTF8 -ErrorAction SilentlyContinue).Count
+                $mira = Open-Mira $New 20 " --update-feed http://127.0.0.1:$Port/releases"; Close-Mira $mira
+                $said = @(Get-Content -LiteralPath $log -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -Skip $lines); Say "      update.log: $($said -join ' / ')"
+                if (-not ($said -match "jour \($([regex]::Escape($New))\)") -or $said -match "pr.te :") { throw "$New did not refuse $Old" }
+            } finally { if (-not $feed.HasExited) { $feed.Kill() } }
+        }
     }
     Scene "$New finds everything $Old had" { Compare-Seen $script:before (Look $NewCheck '3-trial') "$Old then $New" }
     Scene "$Old put back with the same data: signed in, everything there" {
@@ -144,7 +169,7 @@ try {
 }
 catch { $script:failed++; Say "FAIL $($_.Exception.Message)"; Troubles }
 finally {
-    Get-Process -Name 'Mira' -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -like "$place*" } catch { $false } } | Stop-Process -Force -ErrorAction SilentlyContinue
+    End-Miras
     if (-not $Portable -and (Test-Path -LiteralPath (Join-Path $place 'unins000.exe'))) { Start-Process -FilePath (Join-Path $place 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' | Out-Null; [void](Wait-For { -not (Test-Path $uninstallKey) } 90) }
     # Jellyfin's own word on what went wrong for these Miras.
     try { @(Ask 'System/Logs') | ForEach-Object { $_ } | Sort-Object DateModified -Descending | Select-Object -First 1 | ForEach-Object { $log = Invoke-RestMethod -Uri "$Server/System/Logs/Log?name=$([uri]::EscapeDataString($_.Name))" -Headers $admin; $wrong = @($log -split "`n" | Where-Object { $_ -match '\[ERR\]' }); Say "Jellyfin's log: $($wrong.Count) errors"; $wrong | Group-Object { $_ -replace '^\S+ \S+ ', '' } | Sort-Object Count -Descending | Select-Object -First 12 | ForEach-Object { Write-Host "        $($_.Count) x $($_.Name)" } } } catch { Say "Jellyfin's log not read: $($_.Exception.Message)" }

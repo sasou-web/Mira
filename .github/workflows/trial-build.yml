@@ -96,6 +96,7 @@ jobs:
           & 'C:\Program Files\Git\bin\bash.exe' -c 'tools/web/media.sh "$PWD/.artifacts/media" > /dev/null'; if ($LASTEXITCODE) { exit 1 }
           $folder = New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\0.9.35"
           foreach ($kind in 'setup', 'portable') { foreach ($end in '', '.sha256') { Invoke-WebRequest -Uri "https://github.com/sasou-web/Mira/releases/download/v0.9.35/Mira-0.9.35-win-x64-$kind.exe$end" -OutFile "$folder\Mira-0.9.35-win-x64-$kind.exe$end" } }
+          foreach ($name in 'mira-update.json', 'mira-update.json.sig') { Invoke-WebRequest -Uri "https://github.com/sasou-web/Mira/releases/download/v0.9.35/$name" -OutFile "$folder\$name" }
           foreach ($file in Get-ChildItem $folder -Filter '*.exe') { if ((Get-FileHash $file).Hash -ne ((Get-Content "$file.sha256" -Raw).Trim() -split '\s+')[0]) { throw "$file does not match its SHA-256" } }
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
