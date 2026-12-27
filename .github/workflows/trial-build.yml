@@ -1,0 +1,190 @@
+name: Trial build (throwaway)
+# Not for main: a trial build of Mira numbered 0.9.36, never published (no tag, no release, no signed manifest handed over), and the
+# proof that it keeps what a person has, that the published version comes back over it and that a 1.0.0 replaces it. The
+# packages leave the runner encrypted, on this branch only (tools/trial/export.sh). No secret in the logs, no artifact.
+on:
+  push:
+    branches: [claude/project-thread-jw3yb6]
+    paths: [tools/trial/**, tools/trial-check.ps1, src/Mira.Desktop/Checks/MainWindow.TrialCheck.cs, .github/workflows/trial-build.yml]
+permissions:
+  contents: read
+concurrency:
+  group: trial-build
+  cancel-in-progress: true
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  CODE: 6e8005355c13fe244b9ae1a00b6be0a36eb82e27
+  TRIAL: 0.9.36
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 170
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CODE }}
+          path: clean
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v0.9.35
+          path: old
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: The trial, and a test 1.0.0 signed with a key made here
+        shell: pwsh
+        working-directory: clean
+        run: |
+          dotnet restore Mira.sln --configfile NuGet.Config; if ($LASTEXITCODE) { exit 1 }
+          dotnet build Mira.sln -c Release --no-restore -v q; if ($LASTEXITCODE) { exit 1 }
+          $key = & tools/Mira.Release/bin/Release/net10.0-windows/Mira.Release.exe keygen --key "$env:RUNNER_TEMP\test.key"; if ($LASTEXITCODE) { exit 1 }
+          Set-Content -LiteralPath "$env:RUNNER_TEMP\test.pub" -Value $key -Encoding ascii
+          foreach ($version in $env:TRIAL, '1.0.0') {
+            ./tools/package.ps1 -Version $version -Output "$env:RUNNER_TEMP\$version" -SigningKey "$env:RUNNER_TEMP\test.key"
+            Get-ChildItem "$env:RUNNER_TEMP\$version" | ForEach-Object { '{0,12}  {1}' -f $_.Length, $_.Name }
+          }
+          # What is handed over: the installer, the single file, their hashes and the commit; never the manifest signed for the checks.
+          $given = New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\given"
+          Get-ChildItem "$env:RUNNER_TEMP\$env:TRIAL" -Filter '*-win-x64-setup.exe*' | Copy-Item -Destination $given
+          Get-ChildItem "$env:RUNNER_TEMP\$env:TRIAL" -Filter '*-win-x64-portable.exe*' | Copy-Item -Destination $given
+          Set-Content -LiteralPath "$given\commit-windows.txt" -Encoding ascii -Value "$env:TRIAL $(git rev-parse HEAD)"
+          Get-ChildItem $given -Filter '*.sha256' | ForEach-Object { Get-Content -LiteralPath $_.FullName }
+      - name: Hand the trial over, encrypted
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: tools/trial/export.sh "$(cygpath -u "$RUNNER_TEMP")/given" windows
+      - name: The versions with the check in them
+        shell: pwsh
+        run: |
+          Copy-Item src/Mira.Desktop/Checks/MainWindow.TrialCheck.cs old/src/Mira.Desktop/Checks/
+          python tools/trial/hook-old.py old; if ($LASTEXITCODE) { exit 1 }
+          foreach ($one in @(@('old', '0.9.35'), @('.', $env:TRIAL))) {
+            Push-Location $one[0]
+            dotnet restore src/Mira.Desktop/Mira.Desktop.csproj --configfile NuGet.Config -v q; if ($LASTEXITCODE) { exit 1 }
+            dotnet build src/Mira.Desktop/Mira.Desktop.csproj -c Release --no-restore -v q "-p:Version=$($one[1])"; if ($LASTEXITCODE) { exit 1 }
+            Pop-Location
+          }
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: jellyfin
+        with:
+          path: .artifacts/jf
+          key: jellyfin-v12.1-${{ runner.os }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.jellyfin.outputs.cache-hit != 'true'
+        with:
+          repository: jellyfin/jellyfin
+          ref: v12.1
+          path: .artifacts/jellyfin-src
+          persist-credentials: false
+      - name: Jellyfin 12.1 from its sources
+        if: steps.jellyfin.outputs.cache-hit != 'true'
+        working-directory: .artifacts/jellyfin-src
+        run: dotnet publish Jellyfin.Server/Jellyfin.Server.csproj -c Release -o ../jf -p:DebugType=none -nologo -v q
+      - name: ffmpeg, test media, the published version
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Select-Object -Last 3 }
+          & 'C:\Program Files\Git\bin\bash.exe' -c 'tools/web/media.sh "$PWD/.artifacts/media" > /dev/null'; if ($LASTEXITCODE) { exit 1 }
+          $folder = New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\0.9.35"
+          foreach ($kind in 'setup', 'portable') { foreach ($end in '', '.sha256') { Invoke-WebRequest -Uri "https://github.com/sasou-web/Mira/releases/download/v0.9.35/Mira-0.9.35-win-x64-$kind.exe$end" -OutFile "$folder\Mira-0.9.35-win-x64-$kind.exe$end" } }
+          foreach ($file in Get-ChildItem $folder -Filter '*.exe') { if ((Get-FileHash $file).Hash -ne ((Get-Content "$file.sha256" -Raw).Trim() -split '\s+')[0]) { throw "$file does not match its SHA-256" } }
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .artifacts/server-work/libmpv.7z
+          key: libmpv-${{ hashFiles('src/Mira.Core/MpvPackage.cs') }}
+      - name: The trial over 0.9.35 with what a person has, 0.9.35 back, then 1.0.0
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\check\trial" | Out-Null
+          if (Test-Path .artifacts\server-work\libmpv.7z) { Copy-Item .artifacts\server-work\libmpv.7z "$env:RUNNER_TEMP\check\trial" }
+          ./tools/trial/windows.ps1 -Jellyfin "$PWD\.artifacts\jf" -Media "$PWD\.artifacts\media" -OldRoot "$PWD\old" -OldPackages "$env:RUNNER_TEMP\0.9.35" -NewPackages "$env:RUNNER_TEMP\$env:TRIAL" -FinalPackages "$env:RUNNER_TEMP\1.0.0" `
+            -PublicKeyFile "$env:RUNNER_TEMP\test.pub" -TestServer "$PWD\clean\tests\Mira.Tests\bin\Release\net10.0-windows10.0.19041.0\Mira.Tests.exe" -Work "$env:RUNNER_TEMP\check"
+      - name: 0.9.35 updated to the trial, as the 1.0.0 will be offered
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: ./tools/upgrade-check.ps1 -New $env:TRIAL -NewPackages "$env:RUNNER_TEMP\$env:TRIAL" -PublicKeyFile "$env:RUNNER_TEMP\test.pub" -From "0.9.35" -Server "$PWD\clean\tests\Mira.Tests\bin\Release\net10.0-windows10.0.19041.0\Mira.Tests.exe"
+      - name: The trial updated to a test 1.0.0
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          $folder = New-Item -ItemType Directory -Force -Path ".artifacts\upgrade-check\published\$env:TRIAL"
+          Copy-Item "$env:RUNNER_TEMP\$env:TRIAL\Mira-*" $folder
+          ./tools/upgrade-check.ps1 -New 1.0.0 -NewPackages "$env:RUNNER_TEMP\1.0.0" -PublicKeyFile "$env:RUNNER_TEMP\test.pub" -From $env:TRIAL -Server "$PWD\clean\tests\Mira.Tests\bin\Release\net10.0-windows10.0.19041.0\Mira.Tests.exe"
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 100
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CODE }}
+          path: clean
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v0.9.35
+          path: old
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: src/Mira.Tailscale/go.mod
+          cache-dependency-path: src/Mira.Tailscale/go.sum
+      - name: XcodeGen
+        run: for attempt in 1 2 3; do brew install xcodegen && break; [ "$attempt" = 3 ] && exit 1; sleep 30; done
+      - name: Built-in Tailscale and the projects
+        run: |
+          for root in clean old; do (cd "$root" && tools/ios/tailscale.sh && cd src/Mira.iOS && xcodegen generate); done
+      - name: The trial's unsigned .ipa
+        working-directory: clean
+        run: |
+          xcodebuild archive -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -configuration Release -destination "generic/platform=iOS" \
+            -archivePath .artifacts/Mira.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="$TRIAL" CURRENT_PROJECT_VERSION="$TRIAL" > .artifacts-archive.log 2>&1 || { tail -80 .artifacts-archive.log; exit 1; }
+          app=.artifacts/Mira.xcarchive/Products/Applications/Mira.app
+          plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
+          [ "$(plist CFBundleIdentifier)" = app.miracinema.Mira ] && [ "$(plist CFBundleShortVersionString)" = "$TRIAL" ] && [ "$(plist CFBundleVersion)" = "$TRIAL" ] && [ "$(plist MinimumOSVersion)" = 26.0 ]
+          mkdir -p .artifacts/ipa/Payload "$RUNNER_TEMP/given"; cp -R "$app" .artifacts/ipa/Payload/
+          (cd .artifacts/ipa && zip -qry "$RUNNER_TEMP/given/Mira-$TRIAL-ios.ipa" Payload)
+          (cd "$RUNNER_TEMP/given" && shasum -a 256 "Mira-$TRIAL-ios.ipa" | tee "Mira-$TRIAL-ios.ipa.sha256")
+          echo "$TRIAL $(git rev-parse HEAD)" > "$RUNNER_TEMP/given/commit-iphone.txt"
+      - name: Hand the trial over, encrypted
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: tools/trial/export.sh "$RUNNER_TEMP/given" iphone
+      - name: Simulator
+        id: simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          found = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              if "iOS" not in runtime: continue
+              version = tuple(int(x) for x in runtime.rsplit("iOS-", 1)[1].split("-"))
+              found += [(version, d["udid"]) for d in devices if d["name"] == "iPhone 17 Pro"]
+          print(max(found)[1])')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/ios/media/film.mp4
+          key: sintel-trailer-720p-v1
+      - name: The trial over 0.9.35 with what a person has, then 0.9.35 back
+        run: |
+          film=tools/ios/media/film.mp4
+          [ -s "$film" ] || curl -fsSL --retry 3 --max-time 180 -o "$film" https://download.blender.org/durian/trailer/sintel_trailer-720p.mp4
+          for root in clean old; do cp tools/trial/TrialTests.swift "$root/src/Mira.iOS/MiraUITests/"; (cd "$root/src/Mira.iOS" && xcodegen generate > /dev/null); done
+          tools/trial/ios.sh 0.9.35 "$TRIAL" "${{ steps.simulator.outputs.udid }}" "$PWD/old" "$PWD/clean"

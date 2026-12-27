@@ -24,6 +24,7 @@ public partial class MainWindow
     private async Task RunServerCheckAsync()
     {
         var output = Path.GetFullPath(_args[Array.IndexOf(_args, "--server-check") + 1]); Directory.CreateDirectory(output);
+        if (Environment.GetEnvironmentVariable("MIRA_TRIAL") is { Length: > 0 }) { await RunTrialAsync(output); return; }
         var checks = new List<string>(); var step = "start";
         void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); checks.Add("PASS " + message); }
         void Info(string message) => checks.Add("INFO " + message);
