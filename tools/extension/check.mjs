@@ -1020,7 +1020,25 @@ await part('ordre TheTVDB', async () => {
     await call('POST', 'Library/Refresh', { token: host });
     const aired = await until(async () => (await order(ordered.Id)) === '', 120);
     check('ordre TheTVDB : TheTVDB trop lente, la série garde son ordre, puis suit de nouveau ses fichiers', slow === 'dvd' && !!aired, `« ${slow} », puis « ${await order(ordered.Id)} »`);
+
+    // A series Jellyfin knows only later (« Identify »): its files follow TheTVDB's order then, though none changed. Until
+    // 2026-12-27 they waited for an episode added or removed.
+    const late = 'Ordre Tardif Test', lateCode = ['S01E01', 'S01E02', 'S02E01'];
+    for (const code of lateCode) {
+      fs.mkdirSync(`${media}/Séries/${late}/Season ${code.slice(1, 3)}`, { recursive: true });
+      fs.copyFileSync(file('S02E01'), `${media}/Séries/${late}/Season ${code.slice(1, 3)}/${late} ${code}.webm`);
+    }
+    await call('POST', 'Library/Refresh', { token: host });
+    const found = async () => (await items(`includeItemTypes=Series&searchTerm=${late}`))[0];
+    const seen = await until(async () => { const series = await found(); return !!series && (await items(`parentId=${series.Id}&includeItemTypes=Episode&isMissing=false`)).length === 3; }, 90);
+    await weighed();
+    const unknown = seen ? (await call('GET', `Items/${(await found()).Id}?userId=${me.Id}`, { token: host })).json : null;
+    const named = unknown && await call('POST', `Items/${unknown.Id}`, { token: host, body: { ...unknown, ProviderIds: { ...unknown.ProviderIds, Tvdb: '424242' } } });
+    const follows = unknown && await until(async () => (await order(unknown.Id)) === 'dvd', 60);
+    check('ordre TheTVDB : une série reconnue après coup suit l’ordre de ses fichiers', unknown?.DisplayOrder !== 'dvd' && named?.status < 300 && !!follows,
+      `avant « ${unknown?.DisplayOrder ?? ''} », reconnue ${named?.status}, puis « ${unknown ? await order(unknown.Id) : 'jamais vue'} »`);
   } finally {
+    fs.rmSync(`${media}/Séries/Ordre Tardif Test`, { recursive: true, force: true });
     if (fs.existsSync(aside)) { fs.copyFileSync(aside, file('S01E02')); fs.rmSync(aside); }
     for (const extra of [down, ...['S01E03', 'S02E02', 'S02E03', 'S02E04', 'S02E05'].map(file)]) fs.rmSync(extra, { force: true });
     await call('POST', 'Library/Refresh', { token: host });
