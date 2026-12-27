@@ -429,20 +429,22 @@ jobs:
         with:
           path: tools/ios/media/film.mp4
           key: sintel-trailer-720p-v1
-      # Sintel's trailer (52 s), as the build's job: a film long enough to skip in, leave and come back to.
+      # Sintel's trailer (52 s), as the build's job: a film long enough to skip in, leave and come back to. Cut too as Mira's
+      # extension hands a film still downloading (tools/ios/live.sh), which BreaksTests plays: without it, none opens.
       - name: Film for the player
         run: |
-          film=tools/ios/media/film.mp4
-          [ -s "$film" ] && exit 0
-          curl -fsSL --retry 3 --max-time 180 -o "$film" https://download.blender.org/durian/trailer/sintel_trailer-720p.mp4 && exit 0
-          rm -f "$film"
           echo 'imageio-ffmpeg==0.6.0 --hash=sha256:b1ae3173414b5fc5f538a726c4e48ea97edc0d2cdc11f103afee655c463fa742' > "$RUNNER_TEMP/ffmpeg.txt"
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check --quiet --no-deps --only-binary ':all:' --require-hashes \
             --target "$RUNNER_TEMP/ffmpeg" -r "$RUNNER_TEMP/ffmpeg.txt"
           ffmpeg=$(ls "$RUNNER_TEMP"/ffmpeg/imageio_ffmpeg/binaries/ffmpeg-macos-*); chmod +x "$ffmpeg"
-          "$ffmpeg" -loglevel error -f lavfi -i testsrc2=size=1280x544:rate=24 -f lavfi -i sine=frequency=440:sample_rate=48000 \
-            -t 52 -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart "$film"
+          film=tools/ios/media/film.mp4
+          if [ ! -s "$film" ] && ! curl -fsSL --retry 3 --max-time 180 -o "$film" https://download.blender.org/durian/trailer/sintel_trailer-720p.mp4; then
+            rm -f "$film"
+            "$ffmpeg" -loglevel error -f lavfi -i testsrc2=size=1280x544:rate=24 -f lavfi -i sine=frequency=440:sample_rate=48000 \
+              -t 52 -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart "$film"
+          fi
+          FFMPEG="$ffmpeg" sh tools/ios/live.sh "$film" tools/ios/media/live.mp4
       - name: The recette on the simulator
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
