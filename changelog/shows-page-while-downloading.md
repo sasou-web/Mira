@@ -1,0 +1,1 @@
+- **A lighter Shows page while something downloads (Windows, Mac)**: with a large library, the page could catch for a moment every twenty seconds. Mira no longer works out the name of every show again for each download.
