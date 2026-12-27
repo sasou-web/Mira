@@ -32,7 +32,7 @@ public static class ReleaseChecks
         if (packages.ValueKind != JsonValueKind.Array || packages.GetArrayLength() != 1) return L("une seule extension attendue", "a single plugin expected");
         var package = packages[0];
         if (!Guid.TryParse(ReleaseFeed.Text(package, "guid"), out var guid) || guid != MiraWeb.PluginId || ReleaseFeed.Text(package, "name") != MiraWeb.PluginName)
-            return L("ce n’est pas l’extension Mira", "it isn’t the Mira plugin");
+            return L("ce n’est pas l’extension Mira", "it isn’t the Mira extension");
         if (package.ValueKind != JsonValueKind.Object || !package.TryGetProperty("versions", out var versions) || versions.ValueKind != JsonValueKind.Array || versions.GetArrayLength() != 1)
             return L("une seule version attendue", "a single version expected");
         var entry = versions[0];

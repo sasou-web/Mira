@@ -74,7 +74,7 @@ public static class RemoteBoard
     /// « 2 downloading · 14.2 MB/s · 1 checking · 1 paused · 1 waiting »: what the queue does, its speed all together; empty
     /// when nothing is under way.
     /// </summary>
-    public static string Summary(IReadOnlyList<BoardLine> queue)
+    public static string Summary(IReadOnlyList<BoardLine> queue, bool rate = true)
     {
         var downloads = queue.Select(x => x.Download).OfType<RelayDownload>().ToList();
         var verifying = downloads.Count(RemoteLines.Checking);
@@ -82,7 +82,7 @@ public static class RemoteBoard
         var paused = downloads.Count(x => x.Status is "paused" or "stopped");
         var failed = downloads.Count(x => x.Status == "failed") + queue.Count(x => x.Request?.State == "failed" || x.Pick?.State == "failed");
         var waiting = downloads.Count(x => x.Status == "queued") + queue.Count(x => x.Request is { State: not "failed" } || x.Pick is { State: not "failed" });
-        var speed = downloading > 0 ? RemoteLines.Speed(downloads.Where(x => x.Status == "downloading").Sum(x => Math.Max(0, x.Speed))) : "";
+        var speed = rate && downloading > 0 ? RemoteLines.Speed(downloads.Where(x => x.Status == "downloading").Sum(x => Math.Max(0, x.Speed))) : "";
         return string.Join(" · ", new[]
         {
             downloading > 0 ? L($"{downloading} en cours", $"{downloading} downloading") : "", speed,
