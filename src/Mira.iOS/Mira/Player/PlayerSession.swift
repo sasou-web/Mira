@@ -151,6 +151,10 @@ final class PlayerSession: NSObject {
     private var liveOpening = false
     /// The player is stopped at the end of what has arrived, since when, and since when what comes next is there.
     private var atEdge = false
+    /// Apple's player has asked for a segment that had not come, and has not played since, paused or not. It keeps that
+    /// request open for as long as it takes and, sent back meanwhile, asks for nothing and stands still, even over what it
+    /// had played; the segment there at last, it may stand still all the same (CI, 2026-12-27).
+    private var starved = false
     private var edgeSince: Date?
     private var arrivedSince: Date?
     /// Until when « Not here yet » stays after a jump past what has arrived.
@@ -550,10 +554,13 @@ final class PlayerSession: NSObject {
         let gone = player.currentItem == nil || player.currentItem?.status == .failed
         let waits = !liveOpening && (gone || pendingStart != nil || player.timeControlStatus == .waitingToPlayAtSpecifiedRate)
         // Once there, it is until it plays on: what comes meanwhile moves the end of what has arrived away from it.
-        atEdge = waits && (atEdge || edge.map { at >= $0 - LivePlay.near } == true)
+        atEdge = waits && (atEdge || starved || edge.map { at >= $0 - LivePlay.near } == true)
+        if player.timeControlStatus == .playing { starved = false } else if atEdge, !gone, pendingStart == nil { starved = true }
         guard atEdge else {
             edgeSince = nil
-            arrivedSince = nil
+            // Paused there: Apple's player had its time once what comes next is there, and Play does not give it more.
+            let there = edge.map { at > $0 - LivePlay.again } != true
+            arrivedSince = starved && there ? arrivedSince ?? now : nil
             if let until = notHereUntil, until > now { return false }
             notHereUntil = nil
             model.set(\.note, nil)
@@ -611,8 +618,12 @@ final class PlayerSession: NSObject {
         player.replaceCurrentItem(with: nil)
     }
 
-    /// Its stream was let go where what has arrived ends (`letGo`): nothing plays until more of it is there, or a jump back.
-    private var waitsForArrival: Bool { live != nil && atEdge && reopening != nil && !liveOpening }
+    /// Stopped where what has arrived ends, paused there or not: its stream let go (`letGo`), or Apple's player waiting for
+    /// the next segment (`starved`). Nothing plays until more of it is there, or its stream opens again at a jump back.
+    private var waitsForArrival: Bool {
+        guard live != nil, !liveOpening else { return false }
+        return reopening != nil ? atEdge : starved && pendingStart == nil
+    }
 
     /// Where a jump goes: there, or as far as the title has come, which is then said over the picture.
     private func reachable(_ seconds: Double) -> Double {
@@ -684,6 +695,7 @@ final class PlayerSession: NSObject {
         // Jellyfin, another stream): drawn again once it is ready, if they are to be (chooseSubtitles, showKept).
         model.drawnSubtitles = nil
         pendingStart = startSeconds
+        starved = false
         model.lights.attach()
         reopening = nil
         landing = nil
@@ -1910,10 +1922,12 @@ extension PlayerSession: PlayerActions {
         model.time = seconds
         // Back to what has arrived: its stream opens again there.
         if waitsForArrival {
+            let paused = isPaused
             atEdge = false
             edgeSince = nil
             arrivedSince = nil
-            reopen(seconds, paused: pendingPaused)
+            player.replaceCurrentItem(with: nil)
+            reopen(seconds, paused: paused)
             model.touched()
             return
         }
