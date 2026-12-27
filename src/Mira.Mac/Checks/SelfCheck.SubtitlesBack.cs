@@ -110,8 +110,12 @@ public static partial class SelfCheck
                 await Until(() => player is { IsFileLoaded: true, ReopeningForCheck: false, TracksDueForCheck: false }, 30); await Until(() => converted ? asked : player!.SubtitleRowsForCheck.Count(files.Contains) == 3, 10);
                 if (!converted) await Task.Delay(500);
                 await player!.LoadSubtitleAsync(mine);
-                var listed = await Until(() => player.SubtitleRowsForCheck.Contains(MockJellyfin.KeptSubtitle), 15); await Task.Delay(converted ? 2500 : 500);
-                check(OnScreen() == mine, what + way + "le fichier chargé reste à l’écran", OnScreen());
+                var listed = await Until(() => player.SubtitleRowsForCheck.Contains(MockJellyfin.KeptSubtitle), 15);
+                // The English one, asked 2.5 s before it comes: read once it is there. mpv lists it a moment before it answers
+                // (90 ms on a fast PC), and a slow Mac read the rows in that moment, with one more and no file (2026-12-27).
+                var arrived = !converted || await Until(() => player.Engine?.Get("track-list")?.Contains("/Subtitles/0/", StringComparison.Ordinal) == true && !player.SubtitleRowsForCheck.Contains(""), 15);
+                await Task.Delay(500);
+                check(arrived && OnScreen() == mine, what + way + "le fichier chargé reste à l’écran", arrived ? OnScreen() : "l’anglais, demandé avant, n’est jamais arrivé");
                 var rows = player.SubtitleRowsForCheck;
                 check(listed && rows.Order().SequenceEqual(new[] { MockJellyfin.KeptSubtitle }.Concat(files).Order()), what + way + "une ligne par fichier", string.Join(", ", rows));
                 player.ChooseSubtitleRowForCheck(files[1]);
