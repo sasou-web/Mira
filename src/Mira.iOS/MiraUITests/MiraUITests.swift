@@ -791,9 +791,7 @@ final class MiraUITests: MiraUITestCase {
         Thread.sleep(forTimeInterval: 2)
 
         // Paused, the controls stay.
-        let play = app.buttons["player.play"]
-        XCTAssertTrue(reveal(play, app), "The player shows no Play button")
-        if play.label == "Pause" { play.tap() }
+        XCTAssertTrue(pause(app), "The player does not pause")
         settle()
         capture("31-player")
 
@@ -1038,12 +1036,15 @@ final class MiraUITests: MiraUITestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 10), "Sintel's page has no Play")
         let before = reports("/Start", item: Self.sintel)
         start.tap()
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForReport("/Start", item: Self.sintel, timeout: 30, after: before), "Jellyfin never heard that Sintel started")
+        // Paused before anything else: it starts at 40 %, so half a minute is left of it, and a slow Mac took longer than
+        // that to turn the iPhone, ask Jellyfin and find the button (2026-12-27: over, its player had closed).
         let play = app.buttons["player.play"]
-        XCTAssertTrue(reveal(play, app), "The player shows no Play button")
-        if play.label == "Pause" { play.tap() }
-        XCTAssertTrue(waitForLabel(play, "Play", timeout: 5), "Sintel is not paused: \(play.label)")
+        XCTAssertTrue(play.waitForExistence(timeout: 20), "The player shows no Play button")
+        XCTAssertTrue(pause(app), "Sintel does not pause")
+        XCTAssertTrue(waitForReport("/Start", item: Self.sintel, timeout: 30, after: before), "Jellyfin never heard that Sintel started")
+        XCTAssertTrue(pause(app), "Sintel does not stay paused")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle()
         mock("/Mock/Revoke")
         // Paused too, Jellyfin is told every 10 s where the film is: it refuses.
         let closed = address.waitForExistence(timeout: 12)

@@ -152,9 +152,7 @@ final class BreaksTests: MiraUITestCase {
         first.tap()
         XCTAssertTrue(waitForReport("/Start", item: ids[0], timeout: 30, after: starts[0]), "Jellyfin never heard that episode 1 started")
         // Paused while the player is reduced: from the last touch on, three episodes start by themselves.
-        let big = app.buttons["player.play"]
-        XCTAssertTrue(reveal(big, app), "The player shows no Play button")
-        if big.label == "Pause" { big.tap() }
+        XCTAssertTrue(pause(app), "The player does not pause")
         let minimize = app.buttons["player.minimize"]
         XCTAssertTrue(reveal(minimize, app), "The player shows no Reduce button")
         minimize.tap()
