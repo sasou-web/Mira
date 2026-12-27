@@ -142,6 +142,7 @@ public partial class MainWindow : Window
         {
             // Behind the form that asks to sign in again, nothing is read: six refusals every 45 s, each an error in Jellyfin's log (Dell, 2026-12-26).
             if (OwnClient is { SessionOver: true } && LoginOverlay.Visibility == Visibility.Visible) return;
+            ComeHomeWhenQuiet();
             // Offline, the page on screen tries again behind another app too (the Dell's kiosk in front): « Offline » lifts as Jellyfin answers.
             if (!_demo && !_playing && OwnClient is not null && (IsActive || _offlineSince is not null && !OutOfSight) && Cadence.RefreshDue(_listening, _lastRefresh, DateTimeOffset.UtcNow, _offlineSince is not null)) await RefreshAsync(quiet: true);
         };
@@ -718,6 +719,8 @@ public partial class MainWindow : Window
             if (rowRefused is not null && !Unanswered(rowRefused)) { var said = Friendly(rowRefused); if (!quiet || said != saidBefore) SetError(said); _refreshErrorSaid = said; }
             // Jellyfin answers: its libraries, genres and languages, if they could not be read before.
             _ = LoadLibraryChoicesAsync(client);
+            // Jellyfin answers: a title page opened while it was silent gets what it missed (a film's had no « Try again »).
+            if (_detailMissed && !_playing) _ = RefreshDetailAsync();
             // Jellyfin answers: the reports a failure left waiting go now rather than at their next try.
             if (_sync is { PendingCount: > 0 } sync) sync.Wake();
             PumpOffline();

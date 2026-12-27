@@ -54,7 +54,7 @@ public partial class MainWindow
             if (_settings.QBittorrentFolder.Length > 0)
                 SetNotice(L($"qBittorrent télécharge maintenant dans « {folder} », sur le disque de ta bibliothèque. Ce qu’il partage déjà reste où il est.", $"qBittorrent now downloads to “{folder}”, on your library’s drive. What it already shares stays where it is."));
             _settings.QBittorrentFolder = folder;
-            AutoSaveSettings();
+            TrySaveSettings();
         }
         return _settings.QBittorrentFolder.Length > 0 ? _settings.QBittorrentFolder : QBittorrentHistory.DownloadFolder(new(null, null, null));
     }
@@ -343,7 +343,7 @@ public partial class MainWindow
             var adapters = await Task.Run(() => NetworkInterface.GetAllNetworkInterfaces()
                 .Select(x => new NetworkAdapter(x.Name, x.Description, x.OperationalStatus == OperationalStatus.Up)).ToList(), ct);
             var (bind, remember, waiting) = QBittorrentNetwork.Choose(adapters, _settings.QBittorrentVpn, _settings.QBittorrentVpnOff);
-            if (remember != _settings.QBittorrentVpn) { _settings.QBittorrentVpn = remember; AutoSaveSettings(); }
+            if (remember != _settings.QBittorrentVpn) { _settings.QBittorrentVpn = remember; TrySaveSettings(); }
             // Not listed by qBittorrent (the VPN's adapter went with it): what qBittorrent has stays, which is that adapter.
             if (QBittorrentNetwork.Value(await client.NetworkInterfacesAsync(ct), bind) is { } value && await client.NetworkInterfaceAsync(ct) is { } current && current != value)
                 await client.SetPreferencesAsync(new Dictionary<string, object> { ["current_network_interface"] = value, ["current_interface_address"] = "" }, ct);
@@ -365,7 +365,7 @@ public partial class MainWindow
     private void SetQBittorrentVpn(bool off)
     {
         _settings.QBittorrentVpnOff = off;
-        AutoSaveSettings();
+        TrySaveSettings();
         _qbVpnAt = DateTime.MinValue;
         _qbVpnWaiting = null;
         DescribeQBittorrent();

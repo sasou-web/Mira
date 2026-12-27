@@ -254,7 +254,7 @@ public partial class MainWindow
 
     private Button EpisodeTile(MediaItem episode, Dictionary<string, EpisodeTileParts> kept)
     {
-        var isNext = _detailNext?.Id == episode.Id; var wanted = _detailEpisode?.Id == episode.Id;
+        var isNext = _detailNext?.Id == episode.Id; var opened = _detailEpisode?.Id == episode.Id; var wanted = opened && _detailEpisodeFound;
         // « Cacher les spoilers »: an episode not started shows Jellyfin's BlurHash of its still, the still never fetched.
         var hidden = Spoilers.Hides(episode, _settings.HideSpoilers);
         var key = EpisodeTiles.Key(episode, isNext, wanted, hidden);
@@ -316,9 +316,9 @@ public partial class MainWindow
         button.ContextMenu = EpisodeMenu(button);
         // Its still asked once it comes within a screen of the page's view, at its tile's width (LoadVisibleStills).
         _episodeTilePool[key] = new EpisodeTileParts(button, picture, meta, copyLabel, image) { StillPixels = hidden ? int.MaxValue : 0 };
-        // The episode found by a search comes into view the first time its season shows, and takes the keyboard from
+        // The episode the page opens at comes into view the first time its season shows, and takes the keyboard from
         // « Resume » (Enter plays the one searched for) unless it went elsewhere meanwhile; the tile is not lit for that.
-        if (wanted && !_detailEpisodeShown) { _detailEpisodeShown = true; HoldFoundEpisode(button, quiet); }
+        if (opened && !_detailEpisodeShown) { _detailEpisodeShown = true; HoldFoundEpisode(button, quiet); }
         return Tile(button, picture);
     }
 

@@ -172,7 +172,8 @@ public static partial class DiagnosticReport
     private static partial Regex Emails();
     [GeneratedRegex(@"((?:api_?key|token|password|access_token|x-emby-token)\s*[=:]\s*""?)[^\s"",;&]+", RegexOptions.IgnoreCase)]
     private static partial Regex Secrets();
-    [GeneratedRegex(@"((?:[A-Z]:)?[\\/](?:Users|home)[\\/])[^\\/\s""']+", RegexOptions.IgnoreCase)]
+    // The account's folder up to the next separator, « Jean Dupont » whole; last in the path, up to a space or a quote.
+    [GeneratedRegex(@"((?:[A-Z]:)?[\\/](?:Users|home)[\\/])(?:(?:[^\\/:""'<>|*?\r\n]|'(?=\p{L}))+(?=[\\/])|[^\\/\s""']+)", RegexOptions.IgnoreCase)]
     private static partial Regex UserFolders();
     [GeneratedRegex(@"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b")]
     private static partial Regex IPv4();

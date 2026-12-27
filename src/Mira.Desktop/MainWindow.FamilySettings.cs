@@ -43,7 +43,8 @@ public partial class MainWindow
         if (shown && _settingsSearching) _ = FindFamilyAsync();
     }
 
-    private async Task ShowFamilySettingsAsync()
+    /// <param name="away">Asked from « Loin de chez toi »: a failure is said there too, in the place of the home's Tailscale.</param>
+    private async Task ShowFamilySettingsAsync(bool away = false)
     {
         var draw = ++_familyDraw;
         if (_client is not { } client) return;
@@ -64,13 +65,14 @@ public partial class MainWindow
             FamilySettings.Children.Clear();
             FamilySettings.Children.Add(FamilyNote(ex is RelayRefusedException ? ex.Message : Friendly(ex), problem: true));
             FamilySettings.Children.Add(FamilyButton(L("Réessayer", "Try again"), () => _ = ShowFamilySettingsAsync(), quiet: true));
+            if (away) AwayFamilyCard.Child = SettingCard("", SettingBody(SettingNote(FamilyProblem(ex), problem: true), Spaced(SettingAction(L("Réessayer", "Try again"), () => _ = ShowFamilySettingsAsync(away: true)), 12)));
             return;
         }
         if (draw != _familyDraw || !ReferenceEquals(client, _client)) return;
         if (settings is null) { FamilySettings.Children.Clear(); FamilySettings.Children.Add(FamilyNote(HomeText.NoExtension, problem: true)); return; }
         // The home's Tailscale lives in « Loin de chez toi » with the other ways in (ogsas, 2026-11-20, maquette A);
         // here, only where it stands and the way there. Its guide opens there too.
-        AwayFamilyCard.Child = _familyGuide > 0 && tailnet is not null ? FamilyGuide(client, tailnet) : FamilyTailnetRow(client, tailnet);
+        AwayFamilyCard.Child = FamilyAwayCard(client, tailnet);
         _awayFamily = settings; _awayHome = tailnet; _awayKnown = true;
         ShowAway();
         _familySaid = SettingSaid(); _familySaid.Margin = new Thickness(0, 0, 0, 12);

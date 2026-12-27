@@ -33,7 +33,7 @@ public static class MiraWebRelease
         UpdateException Failure(UpdateException ex, bool file) => ex switch
         {
             { Status: HttpStatusCode.NotFound } => NotPublished(),
-            { Network: true } => new(L("Mira n’a pas pu vérifier l’extension Mira sur GitHub : vérifie que ce PC a accès à Internet, puis réessaie.", "Mira couldn’t check Mira’s extension on GitHub: make sure this PC can reach the Internet, then try again.")),
+            { Network: true } => new(L("Mira n’a pas pu vérifier l’extension Mira sur GitHub : vérifie que ce PC a accès à Internet, puis réessaie.", "Mira couldn’t check Mira’s extension on GitHub: make sure this PC can reach the Internet, then try again."), network: true),
             { Status: not null } => ex,
             _ => file ? Altered() : ex,
         };

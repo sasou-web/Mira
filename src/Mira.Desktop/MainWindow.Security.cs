@@ -102,7 +102,9 @@ public partial class MainWindow
             SettingBanner(bad ? "warning" : "check", bad ? "Warning" : "Success", SecurityText.Headline(issues.Count), bad ? SecurityText.Summary(issues) : SecurityText.Good(report), bad
                 ? SettingAction(SecurityText.FixAll, () => _ = FixAllAsync(), primary: true)
                 : SettingAction(SecurityText.CheckAgain, () => _ = ReadSecurityAsync(again: true))),
-            report.Known ? null : SettingBody(SettingNote(SecurityText.Unknown)));
+            report.Known ? null : SettingBody(SettingNote(SecurityText.Unknown)),
+            // « Check again » without an answer: said, or the check looked done, its old hour the only sign.
+            _securityProblem.Length > 0 ? SettingBody(SettingNote(_securityProblem, problem: true)) : null);
 
         var weak = report.Accounts.Count(x => x.Weak);
         var others = report.Devices.Count(x => !x.This);

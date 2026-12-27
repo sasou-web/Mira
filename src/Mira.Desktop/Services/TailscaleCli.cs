@@ -43,10 +43,13 @@ internal static class TailscaleCli
     /// « Inviter par lien »: whether Funnel opens Mira to the Internet (<c>tailscale funnel status --json</c>, read by
     /// <see cref="GuestLinks.FunnelServesMira"/>), and the address it gives this PC; false and null without Tailscale.
     /// </summary>
-    public static (bool Serves, string? Address) Funnel()
+    public static (bool Serves, string? Address) Funnel() { var (serves, address, _) = Funnel(null); return (serves, address); }
+    /// <summary>The same, and where Funnel sends /Mira when that is no longer where <paramref name="server"/> is (<see cref="GuestLinks.FunnelElsewhere"/>).</summary>
+    public static (bool Serves, string? Address, string? Elsewhere) Funnel(string? server)
     {
-        if (Program() is not { } program) return (false, null);
-        return (GuestLinks.FunnelServesMira(Run(program, "funnel status --json")), GuestLinks.FunnelAddress(Run(program, "status --json")));
+        if (Program() is not { } program) return (false, null, null);
+        var status = Run(program, "funnel status --json");
+        return (GuestLinks.FunnelServesMira(status), GuestLinks.FunnelAddress(Run(program, "status --json")), server is null ? null : GuestLinks.FunnelElsewhere(status, server));
     }
 
     /// <summary>
@@ -54,10 +57,11 @@ internal static class TailscaleCli
     /// menu would: whether it serves Mira afterwards, and the page where Funnel is allowed on the tailnet when Tailscale
     /// asks for it first (its command then waits for that: given 20 s, then stopped).
     /// </summary>
-    public static (bool Serves, string? Address, string? EnablePage) OpenFunnel(int port)
+    /// <param name="server">Jellyfin's address, whose port and base address Funnel is sent to.</param>
+    public static (bool Serves, string? Address, string? EnablePage) OpenFunnel(string server)
     {
         if (Program() is not { } program) return (false, null, null);
-        var said = RunAll(program, GuestLinks.FunnelArguments(port), TimeSpan.FromSeconds(20));
+        var said = RunAll(program, GuestLinks.FunnelArguments(server), TimeSpan.FromSeconds(20));
         var (serves, address) = Funnel();
         return (serves, address, serves ? null : GuestLinks.EnablePage(said));
     }

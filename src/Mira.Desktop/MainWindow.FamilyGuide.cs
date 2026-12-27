@@ -27,13 +27,23 @@ public partial class MainWindow
     private HomeTailnetRefusedException? _familyGuideRefused;
     private bool _familyGuideLines;
 
-    private void FamilyGuideGo(int step)
+    /// <param name="changed">Something was just changed on Jellyfin: its answer is what the step shows.</param>
+    private void FamilyGuideGo(int step, bool changed = false)
     {
         _familyGuide = step;
         if (step != 3) { _familyGuideRefused = null; _familyGuideNeedsId = false; }
         if (step == 0) _familyGuideLines = false;
-        _ = ShowFamilySettingsAsync();
+        // Next, Back or Close: at once, from what was read. Waiting for Jellyfin, they did nothing at all while it was silent.
+        if (!changed && _client is { } client && _awayHome is { } known)
+        {
+            AwayFamilyCard.Child = FamilyAwayCard(client, known); ShowAway();
+            // The first three steps ask nothing of Jellyfin.
+            if (_familyGuide is > 0 and < HomeGuide.Steps) return;
+        }
+        _ = ShowFamilySettingsAsync(away: changed);
     }
+    /// <summary>The home's Tailscale on « Loin de chez toi »: its guide while it is open, else its row.</summary>
+    private FrameworkElement FamilyAwayCard(JellyfinClient client, HomeTailnetState? state) => _familyGuide > 0 && state is not null ? FamilyGuide(client, state) : FamilyTailnetRow(client, state);
 
     // ---- The row ----
 
@@ -79,13 +89,13 @@ public partial class MainWindow
 
         async Task UndoAsync()
         {
-            try { await client.HomeUndoPolicyAsync(_connectionLifetime.Token); SetNotice(HomeGuide.Undone); await ShowFamilySettingsAsync(); }
+            try { await client.HomeUndoPolicyAsync(_connectionLifetime.Token); SetNotice(HomeGuide.Undone); await ShowFamilySettingsAsync(away: true); }
             catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilySay(status, ex is RelayRefusedException ? ex.Message : Friendly(ex), true); }
         }
         async Task DisconnectAsync()
         {
             if (!await ConfirmAsync(L("Déconnecter Tailscale du foyer ?", "Disconnect Tailscale from the home?"), L("Plus aucun lien du foyer. Les appareils déjà loin de chez toi gardent leur accès tant que tu ne les retires pas.", "No more home links. Devices already away from home keep their access until you remove them."), L("Déconnecter", "Disconnect"), L("Annuler", "Cancel"))) return;
-            try { await client.HomeConnectTailnetAsync(null, null, _connectionLifetime.Token); _familyLink = null; await ShowFamilySettingsAsync(); }
+            try { await client.HomeConnectTailnetAsync(null, null, _connectionLifetime.Token); _familyLink = null; await ShowFamilySettingsAsync(away: true); }
             catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilySay(status, ex is RelayRefusedException ? ex.Message : Friendly(ex), true); }
         }
     }
@@ -100,10 +110,10 @@ public partial class MainWindow
             case HomeGuide.Remedy.OpenCredentials: OpenWebPage(HomeGuide.CredentialsPage); break;
             case HomeGuide.Remedy.OpenPolicy: OpenWebPage(HomeGuide.PolicyPage); break;
             case HomeGuide.Remedy.SeeLines: lines.Visibility = lines.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible; break;
-            case HomeGuide.Remedy.CheckAgain: await ShowFamilySettingsAsync(); break;
+            case HomeGuide.Remedy.CheckAgain: await ShowFamilySettingsAsync(away: true); break;
             case HomeGuide.Remedy.Fix:
                 FamilySay(status, HomeGuide.Fixing, false);
-                try { await client.HomeFixPolicyAsync(_connectionLifetime.Token); _familyGuide = 0; await ShowFamilySettingsAsync(); }
+                try { await client.HomeFixPolicyAsync(_connectionLifetime.Token); _familyGuide = 0; await ShowFamilySettingsAsync(away: true); }
                 catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilySay(status, FamilyRefusal(ex), true); }
                 break;
         }
@@ -237,7 +247,7 @@ public partial class MainWindow
                 // The secret leaves the clipboard once Jellyfin has it: nothing here keeps it.
                 try { if (found is not null && Clipboard.ContainsText() && Clipboard.GetText().Trim() == found) Clipboard.Clear(); }
                 catch (System.Runtime.InteropServices.ExternalException) { }
-                FamilyGuideGo(4);
+                FamilyGuideGo(4, changed: true);
             }
             catch (HomeTailnetRefusedException ex)
             {
@@ -290,7 +300,7 @@ public partial class MainWindow
         {
             if (state.Fix is not { Count: > 0 }) { FamilyGuideGo(0); return; }
             FamilySay(status, HomeGuide.Fixing, false);
-            try { await client.HomeFixPolicyAsync(_connectionLifetime.Token); FamilyGuideGo(0); }
+            try { await client.HomeFixPolicyAsync(_connectionLifetime.Token); FamilyGuideGo(0, changed: true); }
             catch (Exception ex) when (IsExpected(ex) || ex is RelayRefusedException) { FamilySay(status, FamilyRefusal(ex), true); }
         };
     }

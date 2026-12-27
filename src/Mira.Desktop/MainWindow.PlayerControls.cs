@@ -535,7 +535,7 @@ public partial class MainWindow
     /// <summary>A click on the time: what is left instead of what is played, or back; kept for the next videos.</summary>
     private void PlayerTime_Click(object sender, RoutedEventArgs e)
     {
-        _settings.TimeLeft = !_settings.TimeLeft; AutoSaveSettings();
+        _settings.TimeLeft = !_settings.TimeLeft; TrySaveSettings();
         PositionText.Text = PlayerTime.Position(_session.Position, _session.Duration, _settings.TimeLeft);
         ShowPlayerControls();
     }

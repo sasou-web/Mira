@@ -54,7 +54,8 @@ public partial class MainWindow
             RenderAutoSubtitles();
             if (said is not null) AutoSubtitlesStatus.Text = said;
         }
-        catch (Exception ex) when (IsExpected(ex)) { AutoSubtitlesStatus.Text = ServerError(ex); }
+        // Not kept by Jellyfin: the switch goes back to what it still does, with the reason.
+        catch (Exception ex) when (IsExpected(ex)) { if (ReferenceEquals(client, _client)) RenderAutoSubtitles(); AutoSubtitlesStatus.Text = ServerError(ex); }
     }
 
     /// <summary>A switch of the page: sent as it changes.</summary>

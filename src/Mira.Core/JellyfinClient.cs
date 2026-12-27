@@ -198,7 +198,7 @@ public sealed partial class JellyfinClient : IDisposable
     public Task<ItemsResult> ResumeAsync(CancellationToken ct = default) => GetAsync<ItemsResult>(
         $"UserItems/Resume?userId={Connection.UserId}&limit=16&mediaTypes=Video&includeItemTypes=Movie,Episode&fields=Overview,Genres&enableImageTypes=Primary,Backdrop,Thumb,Logo&enableTotalRecordCount=false", ct);
     public Task<ItemsResult> NextUpAsync(CancellationToken ct = default) => GetAsync<ItemsResult>(
-        $"Shows/NextUp?userId={Connection.UserId}&limit=16&fields=Overview,Genres&enableTotalRecordCount=false", ct);
+        $"Shows/NextUp?userId={Connection.UserId}&limit=16&fields=Overview,Genres&disableFirstEpisode=true&enableTotalRecordCount=false", ct);
     /// <summary>
     /// The films and episodes this account played lately, on any device, newest first (Jellyfin's record of each title's
     /// last play, as the iPhone asks it): « Continuer à regarder » puts each film or series where its last activity is,
@@ -1960,6 +1960,21 @@ public sealed partial class JellyfinClient : IDisposable
     /// on 10.10 and 10.11). A refusal is an answer. Always asked now.
     /// </summary>
     public async Task<bool> ReadyAsync(CancellationToken ct = default) => (await MeAsync(ct, exact: true)).Status != HttpStatusCode.ServiceUnavailable;
+    /// <summary>
+    /// The account's new name when Jellyfin's administrator renamed it, given to <see cref="Connection"/> with it; null
+    /// while it is the same, or when Jellyfin does not say. The session stays good under its old name, and « Watch
+    /// together » looked for this account by that name in its own group.
+    /// </summary>
+    public async Task<string?> RenamedAsync(CancellationToken ct = default)
+    {
+        var me = await MeAsync(ct);
+        if (!me.Ok) return null;
+        using var user = JsonDocument.Parse(me.Body); var root = user.RootElement;
+        static string? Text(JsonElement json, string name) => json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        if (root.ValueKind != JsonValueKind.Object || Text(root, "Id") != Connection.UserId || Text(root, "Name") is not { Length: > 0 } name || name == Connection.UserName) return null;
+        Connection = Connection with { UserName = name };
+        return name;
+    }
     /// <summary>
     /// Whether this account administers Jellyfin (its policy): only an administrator installs Mira web or lets
     /// Tailscale in. Null when Jellyfin does not say.

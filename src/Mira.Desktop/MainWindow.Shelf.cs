@@ -134,7 +134,7 @@ public partial class MainWindow
         if (_settings.CollectionsGroupedTold || _grouping is not { } known || !ReferenceEquals(known.Client, _client)) return;
         var automatic = _catalog.Grouping.Shelves.Where(x => !known.Choices.ContainsKey(x.Box.Id)).ToList();
         if (automatic.Count == 0) return;
-        _settings.CollectionsGroupedTold = true; AutoSaveSettings();
+        _settings.CollectionsGroupedTold = true; TrySaveSettings();
         SetNotice(CollectionShelf.AutomaticNotice(automatic.Sum(x => x.Titles.Count), automatic.Count), L("Annuler", "Undo"), () => _ = UngroupAllAsync(automatic.Select(x => x.Box).ToList()), sticky: false);
     }
     private async Task UngroupAllAsync(List<MediaItem> boxes)
@@ -224,7 +224,7 @@ public partial class MainWindow
             if (_store is { } store) await Task.Run(() => TryCache(() => store.ApplyLocalProgress(read)));
             var chosen = await choices;
             if (version != _shelfVersion) return;
-            _shelfTitles = read; _shelfOrder = chosen.GetValueOrDefault(box.Id)?.Order;
+            _shelfTitles = _catalog.WithoutTrashed(read); _shelfOrder = chosen.GetValueOrDefault(box.Id)?.Order;
             if (_grouping is { } known && ReferenceEquals(known.Client, client)) _grouping = known with { Choices = chosen };
             RenderShelf(loading: false);
             await LoadShelfTargetAsync(client, version);
