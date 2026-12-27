@@ -61,6 +61,25 @@ public partial class MainWindow
             var ranks = Descendants<OutlinedNumber>(DiscoverRows).Count();
             if (blocks < 6 || ranks != 10 || DiscoverHead.Visibility != Visibility.Visible)
                 throw new InvalidOperationException($"Discover shows {blocks} blocks and {ranks} ranks (6 and 10 expected), heading {DiscoverHead.Visibility}.");
+            // Every button the week's pick can have, on one line where the picture has room for them (Dell, 2026-12-27).
+            await AtAnySizeAsync(async () =>
+            {
+                Width = 1440; Height = 900; await AtRestAsync();
+                var row = Descendants<WrapPanel>(DiscoverRows).First(x => x.Children.OfType<Button>().Any(b => Accessible.ContentText(b.Content) == L("Plus d’infos", "More info")));
+                row.Children.Insert(0, ActionButton("PlayerPill", "play", L("Regarder maintenant", "Watch now"))); row.Children.Insert(0, ActionButton("Primary", "download", L("Obtenir", "Get")));
+                foreach (var button in row.Children.OfType<Button>()) { button.Visibility = Visibility.Visible; button.Margin = new Thickness(0, 0, 12, 8); }
+                await CaptureAsync(output, "24-discover-pick"); UpdateLayout();
+                if (row.Children.OfType<Button>().Select(x => Math.Round(x.TranslatePoint(new Point(), row).Y)).Distinct().Count() > 1)
+                    throw new InvalidOperationException($"The week's pick shows its {row.Children.Count} buttons on more than one line at 1440: {row.ActualWidth:0} px.");
+                // The line under a side's name, whole in Mira's smallest window (cut by 2 px in English there).
+                Width = 960; Height = 600; await AtRestAsync(); await CaptureAsync(output, "24-discover-small"); UpdateLayout();
+                var said = Descendants<TextBlock>(DiscoverRows).First(x => x.Text == Magazine.TrendingSide);
+                var all = new TextBlock { Text = said.Text, FontSize = said.FontSize, FontWeight = said.FontWeight, FontFamily = said.FontFamily, LineHeight = said.LineHeight, TextWrapping = said.TextWrapping };
+                all.Measure(new Size(said.TextWrapping == TextWrapping.NoWrap ? double.PositiveInfinity : said.ActualWidth, double.PositiveInfinity));
+                if (all.DesiredSize.Height > said.ActualHeight + 1 || all.DesiredSize.Width > said.ActualWidth + 1)
+                    throw new InvalidOperationException($"« {said.Text} » is cut at 960 × 600: {said.ActualWidth:0.#} × {said.ActualHeight:0.#} px for {all.DesiredSize.Width:0.#} × {all.DesiredSize.Height:0.#}.");
+            });
+            RenderDiscover(); await _magazineFilled; UpdateLayout();
             DiscoverScroll.UpdateLayout(); SmoothScroll.Jump(DiscoverScroll, 860); UpdateLayout();
             await CaptureAsync(output, "24-discover-more");
             SmoothScroll.Jump(DiscoverScroll, 1720); UpdateLayout();

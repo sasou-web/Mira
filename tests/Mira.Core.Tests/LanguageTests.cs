@@ -154,6 +154,14 @@ internal static class LanguageTests
             // A friend's Mira in French opens the link of a host whose Mira is in English, after the group was made again.
             Together.Group english = new("new-id", "Marc's group", ["Marc"], "Idle"), other = new("x", "Groupe de Léa", ["Léa", "Sam"], "Idle");
             Assert(Together.FindGroup([other, english], "old-id", "Marc") == english, "Found by its host across languages");
+            // Shown in the language of the one who reads it, whatever Mira made it; the name kept by Jellyfin does not change
+            // (Dell, 2026-12-27: « Groupe de agent », and a French name in an English Mira).
+            Together.Group alexs = new("a", "Groupe de Alex", ["Alex"], "Idle");
+            string Says(string name) => new Together.Group("g", name, [], "Idle").Label;
+            Assert(Says("Groupe de Alex") == "Groupe d’Alex" && Says("Marc's group") == "Groupe de Marc" && Says("Soirée") == "Soirée" && Says("Groupe de ") == "Groupe de ", "Read in French: " + Says("Groupe de Alex") + " | " + Says("Marc's group"));
+            Assert(Together.GroupText(alexs) == "Groupe d’Alex · 1 personne" && Together.IndicatorText(alexs, "Sam").StartsWith("En groupe · Groupe d’Alex · ", StringComparison.Ordinal), Together.GroupText(alexs) + " | " + Together.IndicatorText(alexs, "Sam"));
+            Lang.Use("en", Us);
+            Assert(Says("Groupe de Alex") == "Alex’s group" && Says("Marc's group") == "Marc’s group" && Says("Movie night") == "Movie night" && Together.GroupText(alexs) == "Alex’s group · 1 person", "Read in English: " + Says("Groupe de Alex"));
             return Task.CompletedTask;
         });
         await Test("Langue : l’installateur demande l’anglais ou le français, a chaque texte dans les deux et garde le choix pour Mira", () =>

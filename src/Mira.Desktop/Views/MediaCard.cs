@@ -189,7 +189,7 @@ public sealed class MediaCard : Button
             placeholder.Visibility = Visibility.Collapsed; ImageRequested = true;
             _visual.Background = Palette.Get("Raised");
             var type = new Grid { Margin = new Thickness(12) };
-            type.Children.Add(new TextBlock { Text = Core.TorLink.ReleaseRanking.QualityLine(Core.TorLink.ReleaseRanking.Parse(arriving.Name)), FontSize = 11, Foreground = Palette.Get("Muted"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 56, 0) });
+            type.Children.Add(new WholeParts(new TextBlock { Text = Core.TorLink.ReleaseRanking.QualityLine(Core.TorLink.ReleaseRanking.Parse(arriving.Name)), FontSize = 11, Foreground = Palette.Get("Muted") }) { Margin = new Thickness(0, 4, 56, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top });
             var bottom = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 48, 12) };
             bottom.Children.Add(new TextBlock { Text = item.DisplayTitle, FontSize = 18, FontWeight = FontWeights.ExtraBold, Foreground = Palette.Get("Text"), TextWrapping = TextWrapping.Wrap, LineHeight = 23, MaxHeight = 92, TextTrimming = TextTrimming.CharacterEllipsis });
             if (item.ProductionYear is { } year) bottom.Children.Add(new TextBlock { Text = year.ToString(Lang.Culture), FontSize = 12, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 4, 0, 0) });

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 
 namespace Mira.Core;
 
@@ -21,13 +20,22 @@ public static class Lang
     /// fr-FR; never the system's customised separators.</summary>
     public static CultureInfo Culture { get; private set; } = EnglishCulture;
 
+    /// <summary>Every French text <see cref="Unbroken"/>, asked by the app at its start (<see cref="Use"/>).</summary>
+    private static bool _unbroken;
     /// <summary>The text in Mira's language: <c>L("Lecture", "Play")</c>.</summary>
-    public static string L(string french, string english) => IsFrench ? french : english;
+    public static string L(string french, string english) => !IsFrench ? english : _unbroken ? Unbroken(french) : french;
     /// <summary>
     /// A French text typed with plain spaces, its punctuation never cut from its word at the end of a line: no « alone
     /// there, no : or ? alone on the next one (a no-break space inside « », and before » : ; ? ! %).
     /// </summary>
-    public static string Unbroken(string french) => Regex.Replace(french, "(?<=«) | (?=[»:;?!%])", "\u00A0");
+    public static string Unbroken(string french)
+    {
+        char[]? held = null;
+        for (var i = 0; i < french.Length; i++)
+            if (french[i] == ' ' && (i > 0 && french[i - 1] == '«' || i + 1 < french.Length && french[i + 1] is '»' or ':' or ';' or '?' or '!' or '%'))
+                (held ??= french.ToCharArray())[i] = '\u00A0';
+        return held is null ? french : new string(held);
+    }
     /// <summary>
     /// A count and its noun, singular or plural by each language's rule (0 is singular in French, plural in English):
     /// <c>Count(n, "épisode", "épisodes", "episode", "episodes")</c> → "1 épisode", "0 episodes".
@@ -70,10 +78,12 @@ public static class Lang
     };
     /// <summary>
     /// Sets the language, with the formats of <paramref name="format"/> when they are of that language (the system's
-    /// regional format by default).
+    /// regional format by default). <paramref name="unbroken"/>: the French punctuation held to its word in every text
+    /// (<see cref="Unbroken"/>), for an app that shows them; no-break spaces that a text compared or searched does not expect.
     /// </summary>
-    public static void Use(string code, CultureInfo? format = null)
+    public static void Use(string code, CultureInfo? format = null, bool unbroken = false)
     {
+        _unbroken = unbroken;
         Code = Known(code) ?? English; IsFrench = Code == French;
         format ??= CultureInfo.CurrentCulture;
         var fallback = IsFrench ? FrenchCulture : EnglishCulture;

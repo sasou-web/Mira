@@ -67,6 +67,10 @@ internal static class PlayerTests
                 Assert(PlayerKeyboard.Combos(layout).Count == 3 && PlayerKeyboard.Combos(layout)[0].Keys[0] == (PlayerKeyboard.IsMac(layout) ? "⌘" : "Ctrl"), $"{layout}: combos");
             }
             Assert(PlayerKeyboard.Rows(PlayerKeyboard.Layout.PcAzerty)[2][1].Legend == "A" && PlayerKeyboard.Rows(PlayerKeyboard.Layout.PcQwerty)[2][1].Legend == "Q", "First letter of the top row");
+            // A key is called the same here and in Help, in the language of the app (Dell, 2026-12-27: « Esc » here, « Échap » there).
+            string Called(PlayerKeyboard.Layout layout) => string.Join(" ", PlayerKeyboard.Place(layout).Where(k => k.Key.Name is "Escape" or "PageUp" or "PageDown").Select(k => k.Key.Legend));
+            var french = Called(PlayerKeyboard.Layout.PcAzerty); Lang.Use(Lang.English); var english = Called(PlayerKeyboard.Layout.PcAzerty); Lang.Use(Lang.French);
+            Assert(french == "Échap Pg préc. Pg suiv." && english == "Esc PgUp PgDn" && Called(PlayerKeyboard.Layout.MacAzerty) == "esc", $"Names of the keys: {french} | {english} | {Called(PlayerKeyboard.Layout.MacAzerty)}");
             Assert(PlayerKeyboard.Action("F11", PlayerKeyboard.Layout.PcAzerty) is not null && PlayerKeyboard.Action("F11", PlayerKeyboard.Layout.MacAzerty) is null, "F11 is Windows'");
             Assert(PlayerKeyboard.Action("Q", PlayerKeyboard.Layout.PcAzerty) is null && PlayerKeyboard.Action(null, PlayerKeyboard.Layout.PcAzerty) is null, "Keys the player never reads stay dark");
             return Task.CompletedTask;

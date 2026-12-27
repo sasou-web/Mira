@@ -1,0 +1,5 @@
+- **A better version that always takes its place (Windows)**: when one of Jellyfin's accounts can't see every library, a better version could stay beside the old one for good, without a word. It now replaces it.
+- **Long titles whole (Windows)**: the page of a movie without a logo cut a long title after one line. It now goes on two. In Discover, the buttons of the week's pick stay side by side, and what is said under a title is no longer cut in a small window.
+- **A group's name in your language (Windows)**: joined from a Mira in French, Sam's group was called “Groupe de Sam” in yours. It is “Sam’s group”, and its menu says how many people are in it without cutting the number.
+- **French that reads right (Windows)**: a question mark, a colon or a closing quote no longer goes alone to the next line, and the player's keys have the names Help gives them: “Échap”, “Pg préc.”.
+- **An answer you can see (Windows)**: in a small window, when Jellyfin couldn't keep a change to the automatic subtitles, the switch went back with its reason below the window's edge. Settings now scrolls to it.

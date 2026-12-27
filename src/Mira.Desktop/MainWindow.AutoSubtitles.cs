@@ -52,10 +52,17 @@ public partial class MainWindow
             if (!ReferenceEquals(client, _client)) return;
             _autoSubtitles = state with { Settings = settings };
             RenderAutoSubtitles();
-            if (said is not null) AutoSubtitlesStatus.Text = said;
+            if (said is not null) SayAutoSubtitles(said);
         }
         // Not kept by Jellyfin: the switch goes back to what it still does, with the reason.
-        catch (Exception ex) when (IsExpected(ex)) { if (ReferenceEquals(client, _client)) RenderAutoSubtitles(); AutoSubtitlesStatus.Text = ServerError(ex); }
+        catch (Exception ex) when (IsExpected(ex)) { if (ReferenceEquals(client, _client)) RenderAutoSubtitles(); SayAutoSubtitles(ServerError(ex)); }
+    }
+
+    /// <summary>What came of a change, under the rows, brought into view: in a small window the switch went back with its reason below the window's bottom (Dell, 2026-12-27).</summary>
+    private void SayAutoSubtitles(string said)
+    {
+        AutoSubtitlesStatus.Text = said;
+        Dispatcher.BeginInvoke(() => { if (AutoSubtitlesStatus.IsVisible) AutoSubtitlesStatus.BringIntoView(); }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     /// <summary>A switch of the page: sent as it changes.</summary>
@@ -236,10 +243,10 @@ public partial class MainWindow
             if (!ReferenceEquals(client, _client)) return;
             _autoSubtitles = state with { Waiting = waiting };
             RenderAutoSubtitles();
-            AutoSubtitlesStatus.Text = added > 0
+            SayAutoSubtitles(added > 0
                 ? Lang.Count(added, "recherche ajoutée.", "recherches ajoutées.", "search added.", "searches added.")
-                : L("Rien à ajouter : tout est déjà en attente ou fait.", "Nothing to add: everything is already waiting or done.");
+                : L("Rien à ajouter : tout est déjà en attente ou fait.", "Nothing to add: everything is already waiting or done."));
         }
-        catch (Exception ex) when (IsExpected(ex)) { AutoSubtitlesStatus.Text = ServerError(ex); button.IsEnabled = true; }
+        catch (Exception ex) when (IsExpected(ex)) { SayAutoSubtitles(ServerError(ex)); button.IsEnabled = true; }
     }
 }
