@@ -24,12 +24,14 @@ namespace Mira.Jellyfin;
 /// read again so that its titles follow. An order someone chose in Jellyfin is never changed; neither is a series
 /// TheTVDB doesn't know. Looked at every 10 minutes, a few series at a time, never while anyone watches. What it
 /// decided is kept beside the plugins' settings (<c>Mira.tvdb-orders.json</c>), so that each series is weighed again
-/// only when its files change.
+/// only when its files change, or when it is identified (as another series, or at last).
 /// </summary>
 public sealed class TvdbOrders : IHostedService, IDisposable
 {
     private static readonly TimeSpan Tick = CheckTick.Or(TimeSpan.FromMinutes(10));
     private const int PerTick = 5;
+    /// <summary>A series is weighed once nothing has been added to it for this long: Jellyfin announces an episode before it is filed under its series.</summary>
+    private static readonly TimeSpan Settled = Tick / 10;
     public static string? File { get; set; }
 
     private readonly ILibraryManager _library;
@@ -42,6 +44,10 @@ public sealed class TvdbOrders : IHostedService, IDisposable
     private readonly object _gate = new();
     /// <summary>The series to weigh, the one whose files changed last first: what was just downloaded shows right soonest.</summary>
     private readonly List<Guid> _dirty = [];
+    /// <summary>When each series to weigh changed last.</summary>
+    private readonly Dictionary<Guid, long> _changed = [];
+    /// <summary>The TheTVDB number each series had when weighed (0: none).</summary>
+    private readonly Dictionary<Guid, int> _numbers = [];
     private readonly ReadOnce<Dictionary<string, Decision>> _decisions = new(Load);
     private bool _everything = true;
     private Task? _loop;
@@ -54,8 +60,10 @@ public sealed class TvdbOrders : IHostedService, IDisposable
     /// <paramref name="Reread"/>: its seasons and episodes forgot the previous order's ids when Mira switched it. Absent:
     /// still to do (switched by 0.9.14, or Jellyfin stopped in between). False: written by 0.9.15 to 0.9.32, which lost
     /// it at the next episode added though it was done: never read again for it.
+    /// <paramref name="Number"/>: its TheTVDB number then (0: none). Absent: written by 0.9.35 or before.
     /// </summary>
-    public sealed record Decision(int Files, string Order, bool Theirs = false, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Reread = null);
+    public sealed record Decision(int Files, string Order, bool Theirs = false, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Reread = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Number = null);
 
     public TvdbOrders(ILibraryManager library, ISessionManager sessions, IFileSystem fileSystem, IServiceProvider services, TitleRefresh refresh, ILogger<TvdbOrders> logger)
     {
@@ -66,6 +74,7 @@ public sealed class TvdbOrders : IHostedService, IDisposable
     {
         _library.ItemAdded += OnChanged;
         _library.ItemRemoved += OnChanged;
+        _library.ItemUpdated += OnUpdated;
         _loop = Task.Run(() => LoopAsync(_stop.Token), CancellationToken.None);
         return Task.CompletedTask;
     }
@@ -74,6 +83,7 @@ public sealed class TvdbOrders : IHostedService, IDisposable
     {
         _library.ItemAdded -= OnChanged;
         _library.ItemRemoved -= OnChanged;
+        _library.ItemUpdated -= OnUpdated;
         await _stop.CancelAsync().ConfigureAwait(false);
         if (_loop is not null) await Task.WhenAny(_loop, Task.Delay(Timeout.Infinite, cancellationToken)).ConfigureAwait(false);
     }
@@ -89,9 +99,25 @@ public sealed class TvdbOrders : IHostedService, IDisposable
         {
             // Not found either (an episode already removed from its series): every series weighed again, an unchanged one costs nothing.
             if (series == Guid.Empty) _everything = true;
-            else { _dirty.Remove(series); _dirty.Insert(0, series); }
+            else First(series);
         }
     }
+
+    /// <summary>A series identified, or identified as another one: its files may fit another order, though none changed.</summary>
+    private void OnUpdated(object? sender, ItemChangeEventArgs e)
+    {
+        if (e.Item is not Series series || NumberOf(series) is not (> 0 and var number)) return;
+        lock (_gate) if (_numbers.TryGetValue(series.Id, out var weighed) && weighed != number) First(series.Id);
+    }
+
+    private void First(Guid series)
+    {
+        _dirty.Remove(series);
+        _dirty.Insert(0, series);
+        _changed[series] = Environment.TickCount64;
+    }
+
+    private static int NumberOf(Series series) => int.TryParse(series.GetProviderId(MetadataProvider.Tvdb), out var number) ? number : 0;
 
     private async Task LoopAsync(CancellationToken ct)
     {
@@ -109,7 +135,9 @@ public sealed class TvdbOrders : IHostedService, IDisposable
 
     private async Task TickAsync(CancellationToken ct)
     {
-        if (_sessions.Sessions.Any(s => s.NowPlayingItem is not null) || Tvdb() is not { } tvdb) return;
+        // While Jellyfin scans, a series may not have its files or its TheTVDB number yet: weighed then, it kept the wrong
+        // order until its files changed again.
+        if (_library.IsScanRunning || _sessions.Sessions.Any(s => s.NowPlayingItem is not null) || Tvdb() is not { } tvdb) return;
         // Held by another program: thrown before any series is taken, all weighed at a next tick. Taken for empty, each
         // order Mira set would pass for someone's own, and never follow the files again.
         _ = _decisions.Value;
@@ -125,8 +153,9 @@ public sealed class TvdbOrders : IHostedService, IDisposable
                     if (!_dirty.Contains(series.Id)) _dirty.Add(series.Id);
                 _everything = false;
             }
-            next = _dirty.Take(PerTick).ToList();
-            _dirty.RemoveRange(0, next.Count);
+            var now = Environment.TickCount64;
+            next = _dirty.Where(x => !_changed.TryGetValue(x, out var at) || now - at >= Settled.TotalMilliseconds).Take(PerTick).ToList();
+            foreach (var id in next) { _dirty.Remove(id); _changed.Remove(id); }
         }
         foreach (var id in next)
         {
@@ -143,8 +172,9 @@ public sealed class TvdbOrders : IHostedService, IDisposable
     private async Task<bool> WeighAsync(Series series, (object Manager, MethodInfo Episodes) tvdb, CancellationToken ct)
     {
         var key = series.Id.ToString("N");
+        var number = NumberOf(series);
         Decision? before;
-        lock (_gate) _decisions.Value.TryGetValue(key, out before);
+        lock (_gate) { _decisions.Value.TryGetValue(key, out before); _numbers[series.Id] = number; }
         var current = series.DisplayOrder ?? "";
         var files = _library.GetItemsResult(new InternalItemsQuery { AncestorIds = [series.Id], IncludeItemTypes = [BaseItemKind.Episode], IsVirtualItem = false, Recursive = true }).Items
             .OfType<Episode>().Where(x => x.ParentIndexNumber is >= 1 && x.IndexNumber is >= 1)
@@ -160,11 +190,16 @@ public sealed class TvdbOrders : IHostedService, IDisposable
             Remember(key, before with { Reread = true });
             return true;
         }
-        if (before is not null && before.Files == files.Count) return true;
-        if (files.Count == 0 || !int.TryParse(series.GetProviderId(MetadataProvider.Tvdb), out var tvdbId)) { Remember(key, new Decision(files.Count, current, Reread: before?.Reread)); return true; }
+        // Its number is only noted when it wasn't kept yet: the order it had with these files stays.
+        if (before is not null && before.Files == files.Count && (before.Number is null || before.Number == number))
+        {
+            if (before.Number is null) Remember(key, before with { Number = number });
+            return true;
+        }
+        if (files.Count == 0 || number <= 0) { Remember(key, new Decision(files.Count, current, Reread: before?.Reread, Number: number)); return true; }
         var language = series.GetPreferredMetadataLanguage() ?? "en";
         var orders = new Dictionary<string, IReadOnlyCollection<(int Season, int Episode)>>();
-        if (await EpisodesAsync(tvdb, tvdbId, language, "", ct).ConfigureAwait(false) is not { } aired) return false;
+        if (await EpisodesAsync(tvdb, number, language, "", ct).ConfigureAwait(false) is not { } aired) return false;
         orders[""] = aired;
         // Every file in the aired order: no need to ask for the others.
         if (!files.All(aired.Contains))
@@ -172,19 +207,19 @@ public sealed class TvdbOrders : IHostedService, IDisposable
             foreach (var order in TvdbOrder.Orders.Skip(1))
             {
                 // Not known for now is not « no such order »: the series would leave the order that fits it.
-                if (await EpisodesAsync(tvdb, tvdbId, language, order, ct).ConfigureAwait(false) is not { } episodes) return false;
+                if (await EpisodesAsync(tvdb, number, language, order, ct).ConfigureAwait(false) is not { } episodes) return false;
                 if (episodes.Count > 0) orders[order] = episodes;
             }
         }
         var chosen = TvdbOrder.Best(files, orders) ?? "";
         // Its order already, read again when it was set: not once more for an episode added (what someone wrote by hand would go).
-        if (chosen == current) { Remember(key, new Decision(files.Count, chosen, Reread: before?.Reread)); return true; }
+        if (chosen == current) { Remember(key, new Decision(files.Count, chosen, Reread: before?.Reread, Number: number)); return true; }
         series.DisplayOrder = chosen;
         await series.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, ct).ConfigureAwait(false);
         // Kept at once: stopped before the end, the order would pass for someone's own; the rest is done at the next pass.
-        Remember(key, new Decision(files.Count, chosen));
+        Remember(key, new Decision(files.Count, chosen, Number: number));
         await RereadAsync(series, chosen, ct).ConfigureAwait(false);
-        Remember(key, new Decision(files.Count, chosen, Reread: true));
+        Remember(key, new Decision(files.Count, chosen, Reread: true, Number: number));
         _logger.LogInformation("Mira: {Series} shown in TheTVDB's {Order} order, which fits its {Files} files", series.Name, TvdbOrder.SeasonType(chosen), files.Count);
         return true;
     }
