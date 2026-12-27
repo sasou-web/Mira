@@ -329,6 +329,8 @@ public sealed class Catalog
         var filtered = query.Genre is not null || query.Year is not null || query.Played is not null || query.MoreFilters > 0 || ParentId is not null && Saga is null || query.PersonId is not null || query.StudioId is not null;
         // Nothing at all in the library (not a search, a filter or the favourites): where videos go is what is missing.
         var emptyLibrary = !demo && search.Length == 0 && !filtered && !Favorites && View is "home" or "library" && Resume.Count == 0;
+        // A page of movies or of shows with nothing in it: the same question, where videos go.
+        var emptyKind = !demo && search.Length == 0 && !filtered && !Favorites && !AllCollections && Saga is null && View is "Movie" or "Series";
         var (icon, title, hint) = (search.Length, filtered) switch
         {
             _ when Silent => ("server", L("Jellyfin n’a pas donné cette liste", "Jellyfin didn’t send this list"), L("Elle s’affichera dès qu’il répondra : actualise pour réessayer.", "It will show up as soon as it answers: refresh to try again.")),
@@ -339,10 +341,12 @@ public sealed class Catalog
             _ when Favorites => ("heart", L("Aucun favori ici pour l’instant", "No favorites here yet"), L("Depuis la fiche d’un titre, choisis « Ajouter aux favoris » pour le retrouver ici.", "On a title’s page, choose “Add to favorites” to find it here.")),
             _ when emptyLibrary => ("folder", L("Ta bibliothèque est vide", "Your library is empty"), L("Range tes films et séries dans les dossiers de Jellyfin : ils apparaîtront ici.", "Put your movies and shows in Jellyfin’s folders: they’ll show up here.")),
             _ when Saga is not null => ("film", L("Aucun titre dans cette collection", "No titles in this collection"), L("Ajoute-y un film ou une série depuis son menu « Ajouter à une collection… ».", "Add a movie or show to it from its menu, “Add to collection…”.")),
+            // An episode dropped straight into Shows is in no series for Jellyfin, so on no page (seen on 12.1, 2026-12-27).
+            _ when emptyKind && View == "Series" => ("library", L("Aucune série pour l’instant", "No shows yet"), L("Donne à chaque série son propre dossier, dans Séries ou Animes : un épisode posé seul n’apparaît pas.", "Give each show its own folder, in Shows or Anime: an episode left on its own doesn’t show up.")),
             _ => ("library", L("Rien à afficher ici", "Nothing to show here"), L("Les titres ajoutés à ta bibliothèque Jellyfin apparaîtront ici.", "Titles added to your Jellyfin library will show up here."))
         };
         // A search alone has its own ×: « Réinitialiser les filtres » only when a filter or the favourites narrow the list.
-        return new(icon, title, hint, Reset: !AwaitsSearch(search) && (filtered || Favorites || search.Length > 0 && View != "search"), Guide: emptyLibrary && !Silent);
+        return new(icon, title, hint, Reset: !AwaitsSearch(search) && (filtered || Favorites || search.Length > 0 && View != "search"), Guide: (emptyLibrary || emptyKind) && !Silent);
     }
 
     /// <summary>The demo's list for this page, searched, filtered and sorted as Jellyfin would.</summary>

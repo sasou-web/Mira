@@ -127,8 +127,8 @@ public sealed class FriendsSection
         Button? create = null;
         create = SettingAction(L("Créer son compte", "Create their account"), () => _ = CreateAsync(name, checks.Where(x => x.Box.IsChecked == true).Select(x => x.Id).ToList(), create!), "primary"); create.HorizontalAlignment = HorizontalAlignment.Left;
         name.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { e.Handled = true; _ = CreateAsync(name, checks.Where(x => x.Box.IsChecked == true).Select(x => x.Id).ToList(), create); } };
-        _body.Children.Add(Note(L("Un compte à lui sur ton Jellyfin : il ne voit que les bibliothèques choisies et ne télécharge rien. Son téléphone se connecte ensuite avec un code, sans mot de passe à lui envoyer.",
-            "An account of their own on your Jellyfin: they only see the libraries you choose and can’t download anything. Their phone then signs in with a code, no password to send them.")));
+        _body.Children.Add(Note(L("Un compte à lui sur ton Jellyfin : il ne voit que les bibliothèques choisies et ne télécharge rien. Son iPhone se connecte ensuite avec un code ; un PC ou un Mac, avec un mot de passe que Mira te donne.",
+            "An account of their own on your Jellyfin: they only see the libraries you choose and can’t download anything. Their iPhone then signs in with a code; a PC or a Mac, with a password Mira gives you.")));
         _body.Children.Add(name);
         _body.Children.Add(Ui.Column(6, new TextBlock { Text = L("BIBLIOTHÈQUES PARTAGÉES", "SHARED LIBRARIES"), Classes = { "label" } }, libraries));
         _body.Children.Add(create);
@@ -326,7 +326,8 @@ public sealed class FriendsSection
             steps.Add((FriendReach.LetIn, FriendReach.LetInHelp, guide.Admin ? Ui.Action(FriendReach.AllowDevice, "phone", "", () => guide.OpenSettings?.Invoke(true)) : null, null, false));
         else
             steps.Add((FriendReach.LetIn, guide.Codes ? FriendReach.LetInCode(name) : FriendReach.LetInPassword(name),
-                guide.LetIn ? null : guide.Codes ? CodeField(guide) : CopyField(guide, guide.Password, L("Copier son mot de passe", "Copy their password")), null, guide.LetIn));
+                guide.LetIn ? null : guide.Codes ? CodeField(guide) : CopyField(guide, guide.Password, L("Copier son mot de passe", "Copy their password")),
+                guide.LetIn || !guide.Codes ? null : Ui.Column(8, Note(FriendReach.LetInComputer(name)), CopyField(guide, guide.Password, L("Copier son mot de passe", "Copy their password"))), guide.LetIn));
         // Aide's guide marks none: nothing is done there.
         var now = guide.Help ? -1 : steps.FindIndex(x => !x.Done);
         for (var i = 0; i < steps.Count; i++)

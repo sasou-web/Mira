@@ -42,7 +42,7 @@ public partial class MainWindow
         {
             // Tailscale's devices only when it is connected here: its command line is not started for nothing.
             var (app, tailnet) = await Task.Run(() => LocalNetwork.ThisPcOnTailnet() is null ? (false, (IReadOnlyList<string>)[]) : (true, ServerSearch.TailnetDevices(TailscaleCli.Status())));
-            _tailscaleAppHere = app;
+            _tailscaleAppHere = app; _tailscaleAppRead = true;
             // Without the app, those « Tailscale intégré » sees, once it is in.
             if (!app && _tailnet?.Node is { Helper: TailnetHelper.Running } node) tailnet = ServerSearch.NodeDevices(node.Status);
             found = await ServerSearch.FindAsync(tailnet);

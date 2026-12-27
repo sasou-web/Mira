@@ -18,6 +18,8 @@ Le PC où tourne Jellyfin a besoin de la vraie **app Tailscale**, connectée à 
 2. Dans Mira pour Windows, ouvre le guide (<kbd>F1</kbd>) et clique sur **Tout préparer** sur la carte **Mira sur ton iPhone**. Il ouvre Jellyfin à tes appareils Tailscale dans le pare-feu, active **Run unattended** de Tailscale (pour qu’il marche avant qu’une session Windows soit ouverte), et garde le PC éveillé sur secteur.
 3. La carte donne ensuite l’adresse Tailscale à taper sur tes appareils. Elle marche aussi à la maison.
 
+Tant que l’app Tailscale n’y est pas connectée, **Réglages → Famille & amis → Loin de chez toi**, sur ce PC, commence par **Installer Tailscale**. {since 1.0.0}
+
 Si le PC se met en veille, Tailscale ne peut pas le réveiller. Sur un portable branché, règle la fermeture du capot sur **Ne rien faire**.
 
 ## Sur tes autres appareils

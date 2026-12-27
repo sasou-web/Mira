@@ -184,6 +184,10 @@ internal static class LibraryTests
             catalog.View = "home"; catalog.ParentId = null; catalog.Person = null; catalog.Clear();
             empty = catalog.Empty("", new CatalogQuery(), demo: false);
             Assert(empty.Icon == "folder" && empty.Guide && !empty.Reset && catalog.Items.Count == 0 && catalog.RecentPlayback.Count == 0, "Bibliothèque vide : le guide.");
+            // The shows' page with nothing in it: an episode left alone in Shows is on no page, so the folders are what to say.
+            var shows = new Catalog { View = "Series" }.Empty("", new CatalogQuery(), demo: false);
+            Assert(shows is { Title: "Aucune série pour l’instant", Guide: true, Reset: false } && shows.Hint.Contains("son propre dossier"), "Page des séries vide : " + shows);
+            Assert(new Catalog { View = "Series" }.Empty("", new CatalogQuery(Genre: "Drame"), demo: false) is { Guide: false, Reset: true } && new Catalog { View = "Series", Favorites = true }.Empty("", new CatalogQuery(), demo: false) is { Icon: "heart", Guide: false }, "Filtres et favoris : autre chose à dire.");
             Assert(!catalog.Empty("", new CatalogQuery(), demo: true).Guide && catalog.Empty("zz", new CatalogQuery(), false).Title == "Aucun résultat pour « zz »", "Démo et recherche.");
             catalog.Silent = true;
             Assert(catalog.Empty("zz", new CatalogQuery(), false) is { Icon: "server", Guide: false } && catalog.Empty("", new CatalogQuery(), false).Title == "Jellyfin n’a pas donné cette liste", "Sans réponse : ni « aucun résultat » ni « bibliothèque vide ».");

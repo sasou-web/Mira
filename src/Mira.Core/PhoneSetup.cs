@@ -171,8 +171,9 @@ public static class PhoneSetup
     public static bool Is(IReadOnlyList<Step> steps, string key, Mark mark) => steps.Any(x => x.Key == key && x.Mark == mark);
 
     /// <summary>The firewall for phones, the worse of the home network and Tailscale: read, or Mira's rule, ready, when it cannot be.</summary>
-    public static JellyfinFirewall.Verdict Firewall(Facts facts) =>
-        facts.Firewall?.Verdict ?? (facts.MiraRule == JellyfinFirewall.RuleState.Ready ? JellyfinFirewall.Verdict.Open : JellyfinFirewall.Verdict.Blocked);
+    public static JellyfinFirewall.Verdict Firewall(Facts facts) => Firewall(facts.Firewall, facts.MiraRule);
+    public static JellyfinFirewall.Verdict Firewall(JellyfinFirewall.Reach? reach, JellyfinFirewall.RuleState rule) =>
+        reach?.Verdict ?? (rule == JellyfinFirewall.RuleState.Ready ? JellyfinFirewall.Verdict.Open : JellyfinFirewall.Verdict.Blocked);
 
     /// <summary>
     /// This PC on Tailscale, once phones get through there (whatever the home network's firewall): the address that

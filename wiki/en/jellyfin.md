@@ -11,7 +11,7 @@ Already have Jellyfin 10.9 or later? Skip to [Get the server ready](#get-the-ser
 
 ## Let Mira install Jellyfin
 
-On the Windows PC that will keep your videos, in Mira's sign-in screen, choose **No server yet: Mira installs Jellyfin on this PC**, then:
+On the Windows PC that will keep your videos, in Mira's sign-in screen, choose **Install Jellyfin**, then:
 
 1. **Videos folder**: `Videos\Jellyfin` by default, or another one with **Browse** (a storage drive, for example). Mira creates **Movies**, **Shows** and **Anime** in it.
 2. **Username** and **password**: they become Jellyfin's administrator account.
@@ -20,6 +20,8 @@ On the Windows PC that will keep your videos, in Mira's sign-in screen, choose *
 Choose a folder outside OneDrive: your films would go online and fill it up. Mira never proposes one inside, and refuses it. {since 1.0.0}
 
 Mira then fills in Jellyfin's first-run wizard: your administrator account, three libraries (Movies, Shows, Anime), access from the Internet turned off. Then it signs you in.
+
+Jellyfin is already installed on this PC, but you never went through its first pages? **Install Jellyfin** finishes that too, without installing it again.
 
 > [!TIP]
 > If Jellyfin's installer shows "Could not start the Jellyfin Server service", choose **Ignore**. The service usually starts right after, and Mira carries on as soon as Jellyfin answers.
@@ -35,6 +37,9 @@ Movies\Spirited Away (2001)\Spirited Away (2001).mkv
 Shows\Arcane\Season 01\Arcane - S01E03.mkv
 Anime\Frieren\Season 01\Frieren - S01E01.mkv
 ```
+
+> [!IMPORTANT]
+> A series always needs its own folder. An episode put straight into **Shows** or **Anime** belongs to no series for Jellyfin, so it shows nowhere in Mira.
 
 The year in brackets avoids mix-ups between films of the same name. Subtitle files next to a video, with the same name and a language (`Spirited Away (2001).en.srt`), are found too.
 

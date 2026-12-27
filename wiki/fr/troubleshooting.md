@@ -29,6 +29,7 @@ Mira dit ce qui ne va pas avec ses mots, avec un bouton qui aide quand il y en a
 
 | Message | Quoi faire |
 | --- | --- |
+| Edge : « n’est pas couramment téléchargé » | Edge retient les fichiers sans signature. **…** → **Conserver**, puis **Conserver quand même**. Voir [Si Edge retient le téléchargement](windows.md#si-edge-retient-le-telechargement). |
 | « Windows a protégé votre ordinateur » | C’est SmartScreen : **Informations complémentaires**, puis **Exécuter quand même**. Voir [Passer SmartScreen](windows.md#passer-smartscreen). |
 | Windows bloque Mira sans bouton **Exécuter quand même** | Le Contrôle intelligent des applications est allumé. Voir [S’il bloque Mira](windows.md#si-le-controle-intelligent-des-applications-bloque-mira). |
 | Fermer la fenêtre ne quitte pas Mira | Il continue de travailler près de l’horloge. Clic droit sur son icône → **Quitter Mira**. Voir [Mira près de l’horloge](windows.md#mira-pres-de-l-horloge). |

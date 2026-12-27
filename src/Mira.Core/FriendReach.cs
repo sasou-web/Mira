@@ -112,6 +112,10 @@ public static class FriendReach
     public static string GiveHome(string name) => L($"Donne l’adresse à {name}", $"Give {name} the address");
     public static string HomeLine => L("L’adresse de ta maison : elle ne marche que sur ton Wi-Fi ou ton câble. Loin de chez toi, elle ne mène nulle part.",
         "Your home address: it only works on your own Wi-Fi or cable. Away from your home it leads nowhere.");
+    /// <summary>The address given while this PC's firewall still keeps everyone out: what to do first (seen by a newcomer, 2026-12-27).</summary>
+    public static string HomeClosed => L("Pour l’instant, ce PC ne laisse entrer aucun appareil. Fais d’abord les étapes de « Mira sur ton iPhone ».",
+        "For now, this PC lets no other device in. Do the steps of “Mira on your iPhone” first.");
+    public static string OpenPhone => L("Ouvrir « Mira sur ton iPhone »", "Open “Mira on your iPhone”");
     public static string HomeUnknown => L("Mira ne connaît pas l’adresse de ta maison d’ici : donne celle que la page de Jellyfin montre sur le PC qui le fait tourner.",
         "Mira doesn’t know your home address from here: give the one Jellyfin’s page shows on the PC it runs on.");
     public static string Share(string name) => L($"Partage le PC de Jellyfin avec {name} sur Tailscale", $"Share Jellyfin’s PC with {name} on Tailscale");
@@ -130,8 +134,11 @@ public static class FriendReach
     public static string AwayUnknown => L("Elle commence par 100. et apparaît ici dès que le PC de Jellyfin est sur Tailscale.",
         "It starts with 100. and shows here as soon as Jellyfin’s PC is on Tailscale.");
     public static string LetIn => L("Laisse entrer son appareil", "Let their device in");
-    public static string LetInCode(string name) => L($"{name} choisit « Se connecter avec un code » et te donne les 6 chiffres. Aucun mot de passe à envoyer.",
-        $"{name} chooses “Sign in with a code” and tells you the 6 digits. No password to send.");
+    public static string LetInCode(string name) => L($"Sur un iPhone, {name} choisit « Se connecter avec un code » et te donne les 6 chiffres.",
+        $"On an iPhone, {name} chooses “Sign in with a code” and tells you the 6 digits.");
+    /// <summary>Beside the code: only Mira for iPhone shows one, a friend on a computer has the password alone to come in.</summary>
+    public static string LetInComputer(string name) => L($"Sur un PC ou un Mac : le nom {name} et ce mot de passe. Envoie-le-lui, Mira ne le garde pas.",
+        $"On a PC or a Mac: the name {name} and this password. Send it to them, Mira doesn’t keep it.");
     public static string LetInPassword(string name) => L($"{name} se connecte avec son prénom et ce mot de passe. Envoie-le-lui : Mira ne le garde pas.",
         $"{name} signs in with their name and this password. Send it to them: Mira doesn’t keep it.");
     public static string Party => L("Juste pour ce soir ? Ton lien de party ne demande ni compte ni Tailscale : qui l’ouvre rejoint ton groupe en invité.",
@@ -149,8 +156,8 @@ public static class FriendReach
         : L("Un compte à lui sur ce Jellyfin : seul son administrateur peut le créer. Il en a déjà un ? Passe à l’étape suivante.",
             "An account of their own on this Jellyfin: only its administrator can make it. Already has one? Go on to the next step.");
     public static string CreateAccount => L("Créer son compte", "Create their account");
-    public static string LetInHelp => L("Ton ami choisit « Se connecter avec un code » et te donne les 6 chiffres : tape-les dans Autoriser un appareil, avec son compte. Ou il se connecte avec son prénom et son mot de passe.",
-        "Your friend chooses “Sign in with a code” and tells you the 6 digits: type them in Allow a device, with their account. Or they sign in with their name and password.");
+    public static string LetInHelp => L("Sur un iPhone, ton ami choisit « Se connecter avec un code » et te donne les 6 chiffres : tape-les dans Autoriser un appareil, avec son compte. Sur un PC ou un Mac, il se connecte avec son nom et son mot de passe.",
+        "On an iPhone, your friend chooses “Sign in with a code” and tells you the 6 digits: type them in Allow a device, with their account. On a PC or a Mac, they sign in with their name and password.");
     public static string AllowDevice => L("Autoriser un appareil", "Allow a device");
     /// <summary>A name at the start of a sentence: « your friend » as « Your friend » (a first name is left as typed).</summary>
     public static string Capital(string name) => name.Length == 0 ? name : char.ToUpper(name[0], Lang.Culture) + name[1..];

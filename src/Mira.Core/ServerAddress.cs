@@ -161,9 +161,14 @@ public static partial class ServerAddress
             ? throw new ServerDiscoveryException(L($"Mira a besoin de Jellyfin {MinimumVersion.Major}.{MinimumVersion.Minor} ou plus récent ; ce serveur est en {info.Version}. Mets Jellyfin à jour pour continuer.",
                 $"Mira needs Jellyfin {MinimumVersion.Major}.{MinimumVersion.Minor} or later; this server runs {info.Version}. Update Jellyfin to continue."))
             // A Jellyfin whose setup wizard was never finished has no account: a sign-in would only say « wrong password ».
-            : !info.Configured ? throw new ServerDiscoveryException(L($"Ce Jellyfin n’est pas encore configuré : ouvre {info.Address}web dans un navigateur, termine son assistant de démarrage (langue, compte, bibliothèques), puis reviens ici.",
-                $"This Jellyfin isn’t set up yet: open {info.Address}web in a browser, finish its setup wizard (language, account, libraries), then come back here."))
+            : !info.Configured ? throw new ServerDiscoveryException(NotSetUp(info.Address, here: OperatingSystem.IsWindows() && Uri.TryCreate(info.Address, UriKind.Absolute, out var uri) && LocalNetwork.IsThisPc(uri.Host)))
             : info;
+    /// <summary>A Jellyfin whose setup wizard was never finished. On this Windows PC (<paramref name="here"/>), « Installer Jellyfin » finishes it in a few seconds: said, rather than its page in a browser.</summary>
+    public static string NotSetUp(string address, bool here) => here
+        ? L($"Jellyfin est installé sur ce PC mais pas encore configuré : choisis « Installer Jellyfin » plus bas, Mira termine pour toi. Ou termine-le toi-même sur {address}web.",
+            $"Jellyfin is installed on this PC but not set up yet: choose “Install Jellyfin” below and Mira finishes it for you. Or finish it yourself at {address}web.")
+        : L($"Ce Jellyfin n’est pas encore configuré : ouvre {address}web dans un navigateur, termine son assistant de démarrage (langue, compte, bibliothèques), puis reviens ici.",
+            $"This Jellyfin isn’t set up yet: open {address}web in a browser, finish its setup wizard (language, account, libraries), then come back here.");
     /// <summary>"10.10.7" or "10.11.0-rc2" → the version; null when the server says something else.</summary>
     public static Version? ParseVersion(string? text) =>
         Version.TryParse((text ?? "").Split('-', '+')[0].Trim(), out var version) ? version : null;

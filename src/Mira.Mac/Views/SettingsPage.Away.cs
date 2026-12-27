@@ -41,7 +41,8 @@ public sealed partial class SettingsPage
         var away = Shell.AwayNow;
         if (_awaySummary is not null && _awayStart is not null)
         {
-            var start = away.Level == AwayLevel.Off && Family.CanStartGuide;
+            // Jellyfin on this Mac without the Tailscale app: that first, said by the line; the guide comes after.
+            var start = away.Level == AwayLevel.Off && Family.CanStartGuide && !Shell.TailscaleAppMissing;
             _awayStart.IsVisible = start;
             _awaySummary.IsVisible = !start && away.Level != AwayLevel.Unknown;
             _awaySummary.Title = away.Title; _awaySummary.About = away.Text;
