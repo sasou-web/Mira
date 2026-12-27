@@ -392,6 +392,9 @@ procedure CurPageChanged(CurPageID: Integer);
 var
   Restart: Boolean;
 begin
+  { Cancelled while the files change, an update would leave two versions mixed: the ones already replaced are not put
+    back. A few seconds; Inno Setup ignores the window's cross too then. }
+  if Updating and (CurPageID = wpInstalling) then WizardForm.CancelButton.Enabled := False;
   if not Dressed then
   begin
     if CurPageID = wpSelectTasks then WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
@@ -421,7 +424,8 @@ begin
 end;
 
 { Automatic update started by Mira with "Redémarrer" (/SILENT /RELAUNCH=1 /FROM=x.y.z /MIRA=<its Mira.exe>): Mira reopens
-  when Setup ends, installed or not (a failed or cancelled Setup restores the previous files), and reports the outcome. }
+  when Setup ends, installed or not, and reports the outcome. Setup stopped halfway leaves the files it already replaced: Mira
+  opened all the same each time it was tried (2026-12-27), and running the installer again puts everything in place. }
 procedure DeinitializeSetup();
 var
   Exe: String;

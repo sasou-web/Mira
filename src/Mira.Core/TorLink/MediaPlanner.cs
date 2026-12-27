@@ -556,7 +556,7 @@ public static partial class MediaPlanner
     }
 
     /// <summary>A name that says several films: « Collection », « Trilogy », « Quadrilogy », « Saga », « 1-4 ».</summary>
-    private static bool Collection(string name) => System.Text.RegularExpressions.Regex.IsMatch(ReleaseName.Readable(name, out _),
+    internal static bool Collection(string name) => System.Text.RegularExpressions.Regex.IsMatch(ReleaseName.Readable(name, out _),
         @"\b(?:Collection|Saga|Box\s?Set|Antholog(?:y|ie)|(?:Duo|Tri|Tetra|Quadri|Penta|Hexa)log(?:y|ie)|Int[ée]grale|Complete)\b|(?<![\w-])\d\s?-\s?\d{1,2}(?![\w-])",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
@@ -903,6 +903,12 @@ public static partial class MediaPlanner
             }
         return null;
     }
+
+    /// <summary>The libraries already have a title of this name: a film's folder, a show's, or a show placed before under it.</summary>
+    internal static bool Holds(MediaLibraries libraries, IReadOnlyList<KnownShow> known, string title, int? year) =>
+        libraries.Movies is { } films && (FindFolder(films, title, year) ?? FilmFolder(films, title, year)) is not null
+        || FindFolder(libraries.Series, title, year, loose: true) is not null || FindFolder(libraries.Anime, title, year, loose: true) is not null
+        || ReleaseName.Key(title) is { Length: > 0 } key && known.Any(x => x.Key == key);
 
     /// <summary>The season an extra is of: its name's, its folders' from the nearest, else the pack's.</summary>
     private static int? SeasonOfExtra(SourceFile file, Context context) => ReleaseName.Parts(file.RelativePath).Reverse()
