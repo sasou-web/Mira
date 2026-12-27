@@ -28,7 +28,7 @@ public sealed partial class PlayerPage
         flyout.Opening += (_, _) => { flyout.Content = ChaptersMenu(); AboveBar(flyout, _chapterButton); };
         flyout.Opened += (_, _) => { _chapterButton.Classes.Add("open"); Dispatcher.UIThread.Post(() => CurrentChapterRow()?.BringIntoView(), DispatcherPriority.Loaded); };
         flyout.Closed += (_, _) => _chapterButton.Classes.Remove("open");
-        _chapterButton.Flyout = flyout;
+        _chapterButton.Flyout = flyout; ReadMenuKeys(_chapterButton);
     }
     /// <summary>At least one chapter has a real name: the list is offered (« Chapter 1 »… alone stay on the bar).</summary>
     private bool HasNamedChapters => _skips.Chapters.Any(c => !PlaybackMarkers.IsNumbered(c.Title));

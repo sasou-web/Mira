@@ -211,7 +211,13 @@ public sealed partial class MainWindow
         return Move(way, targets, FocusManager?.GetFocusedElement() as Control);
     }
     /// <summary>The same in a menu, a window of its own: from one of its controls to another, never out of it.</summary>
-    public bool MoveIn(Control menu, CoreGrid.Direction way) => Move(way, CouchTargets([menu], menu), TopLevel.GetTopLevel(menu)?.FocusManager?.GetFocusedElement() as Control);
+    public bool MoveIn(Control menu, CoreGrid.Direction way) => Move(way, MenuTargets(menu), TopLevel.GetTopLevel(menu)?.FocusManager?.GetFocusedElement() as Control);
+    /// <summary>The first control of a menu.</summary>
+    public bool FocusIn(Control menu) => FocusFirst(MenuTargets(menu));
+    /// <summary>« Load a file… » opens macOS' own window, which a controller neither drives nor closes: not among its choices.</summary>
+    private List<(Control Control, CoreGrid.Box Box)> MenuTargets(Control menu) => [.. CouchTargets([menu], menu).Where(x => !(InCouchMode && _padConnected && Equals(x.Control.Tag, FileWindow)))];
+    /// <summary>The tag of a menu's choice that opens a window of macOS.</summary>
+    public const string FileWindow = "file-window";
     private bool Move(CoreGrid.Direction way, List<(Control Control, CoreGrid.Box Box)> targets, Control? focused)
     {
         if (targets.Count == 0) return false;
@@ -300,7 +306,7 @@ public sealed partial class MainWindow
         if (!InCouchMode) { _pad.Interval = TimeSpan.FromSeconds(2); return; }
         _pad.Interval = TimeSpan.FromMilliseconds(16);
         foreach (var button in _padReader.Read(state, _padClock.Elapsed))
-            if (Couch.For(button, playing: Player is { IsMini: false }) is { } action) Do(action);
+            if (Couch.For(button, playing: Player is { IsMini: false }, menu: Player?.MenuOpen ?? false) is { } action) Do(action);
     }
 
     /// <summary>A controller's button, done as its key would be (<see cref="Couch.For"/>).</summary>
@@ -322,7 +328,11 @@ public sealed partial class MainWindow
             case Couch.Action.JumpBack: Press(Key.Left, KeyModifiers.Shift); break;
             case Couch.Action.JumpForward: Press(Key.Right, KeyModifiers.Shift); break;
             case Couch.Action.Search: if (CurrentSheet is null) { NavigateRoot("search"); } break;
-            case Couch.Action.PreviousPage or Couch.Action.NextPage: TurnRail(action == Couch.Action.NextPage ? 1 : -1); break;
+            case Couch.Action.Menus: Player?.StepMenus(); break;
+            case Couch.Action.PreviousPage or Couch.Action.NextPage:
+                var step = action == Couch.Action.NextPage ? 1 : -1;
+                if (Player is { IsMini: false } player) player.StepMenus(step); else TurnRail(step);
+                break;
         }
     }
     /// <summary>
