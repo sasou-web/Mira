@@ -316,6 +316,7 @@ public sealed partial class MainWindow : Window
         var dock = new DockPanel { Margin = new Thickness(0, TitleBarInset, 0, 18) };
         DockPanel.SetDock(brand, Dock.Top); DockPanel.SetDock(bottom, Dock.Bottom);
         dock.Children.Add(brand); dock.Children.Add(bottom); dock.Children.Add(_railItems);
+        WatchRail(dock, bottom);
         // As on Windows: the rail is the window itself (no panel of its own, no edge), only the chosen page is lit.
         return new Border { Width = RailWidth, Background = Brushes.Transparent, Child = dock };
     }

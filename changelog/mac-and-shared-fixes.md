@@ -1,6 +1,7 @@
 - **One line for each genre (Mac)**: a library read in French and in English listed Comedy and Comédie, each with only some of the titles. Movies and Shows now have one line that finds them all, also when you click a genre on a title's page.
 - **The screen sleeps again when Jellyfin goes off (Mac)**: Jellyfin's PC switched off during a film, your Mac kept its screen on all night. After five minutes without an answer it can turn off as usual, and the film still comes back by itself.
 - **The left bar always comes back (Mac)**: a film started from another device over “Who's watching?” left Mira without its left bar.
+- **Room for every button of the left bar (Mac)**: in a low window, or on a small MacBook with a group open, the buttons of the left bar sat on top of each other and a click could go to the wrong one. They move closer together now.
 - **No menu left behind (Mac)**: “Sync Season” pressed just before Back opened its menu over the next page.
 - **The subtitles you chose (Mac)**: while Jellyfin converts a film, choosing French in the first seconds could show the English ones with French ticked in the menu. And when you delete a subtitle file there, the one you watch keeps its timing and C brings back the right language.
 - **“Your search” only when you searched (Mac)**: an episode opened from Home or a notification had that tag, and its page opened halfway down. It now opens at the top, on the right season.

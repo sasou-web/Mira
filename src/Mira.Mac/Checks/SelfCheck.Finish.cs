@@ -28,6 +28,7 @@ public static partial class SelfCheck
         {
             TextsEnd(window, check);
             Regions(check);
+            await RailRoomAsync(window, output, check, capture);
             await SilentPagesAsync(window, mock, output, check, capture);
             await HomeWhileBusyAsync(window, mock, output, check, capture);
             await TitleWhileBusyAsync(window, mock, output, check, capture);
@@ -65,6 +66,33 @@ public static partial class SelfCheck
             }
         }
         check(bad.Count == 0, "textes : un titre coupé à sa deuxième ligne finit par « … »", string.Join(" / ", bad.Take(4)));
+    }
+
+    /// <summary>
+    /// The rail with all it can hold (Downloads, On this Mac, a group, a season being synced), in the smallest window then in a
+    /// MacBook's: no button over another, none past the window; the usual spacing back with the room.
+    /// </summary>
+    private static async Task RailRoomAsync(MainWindow window, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        var (width, height) = (window.Width, window.Height); var hidden = window.RailButtonsForCheck.Where(x => !x.IsVisible).ToList(); var bad = new List<string>();
+        // Named by what it syncs, once it does.
+        foreach (var button in hidden) if (Avalonia.Automation.AutomationProperties.GetName(button) is not { Length: > 0 }) Avalonia.Automation.AutomationProperties.SetName(button, Lang.L("Synchronisation", "Sync"));
+        try
+        {
+            foreach (var all in new[] { false, true })
+                foreach (var tall in new[] { 600, 700, 800, 1000 })
+                {
+                    foreach (var button in hidden) button.IsVisible = all;
+                    window.Width = 960; window.Height = tall; await Task.Delay(300);
+                    var places = window.RailPlacesForCheck;
+                    foreach (var (above, below) in places.Zip(places.Skip(1))) if (below.Place.Y < above.Place.Bottom - .5) bad.Add($"{tall} : « {below.Name} » sur « {above.Name} »");
+                    if (places[^1].Place.Bottom > window.ClientSize.Height) bad.Add($"{tall} : « {places[^1].Name} » dépasse");
+                    if (tall == 1000 && places.Any(x => x.Place.Height != 46)) bad.Add($"{tall} : boutons tassés pour rien");
+                    if (all && tall == 600) capture(window, output, "21r-rail-smallest");
+                }
+        }
+        finally { foreach (var button in hidden) button.IsVisible = false; (window.Width, window.Height) = (width, height); await Task.Delay(300); }
+        check(bad.Count == 0, "barre de gauche : rien ne se recouvre dans une fenêtre basse, même avec tous ses boutons", string.Join(" / ", bad.Take(4)));
     }
 
     /// <summary>A Mac set to another region: Mira in English writes and compares as English does, never by that region's calendar or signs.</summary>
