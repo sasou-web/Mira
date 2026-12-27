@@ -159,10 +159,14 @@ public partial class MainWindow
                 // A genre come or gone while Mira was open: the chips of Films and Séries read again too, at their next drawing.
                 if (changes > 0) _pageGenresAsked.Clear();
             }
+            // Asked once for every page that offers both kinds (ShowFilterChoicesAsync), even when nothing changed.
+            else _filterChoices["Movie,Series"] = Task.FromResult(filters);
             _choicesKept = choices; ShowFileFilters();
             if (_store is { } kept) _ = Task.Run(() => TryCache(() => kept.SaveChoices(choices)));
             // Changed again while they came: the next refresh asks once more.
             _choicesLoaded = changes == _libraryChanges;
+            // Films or Séries opened meanwhile keep their own genres and years, not both kinds'.
+            _ = ShowFilterChoicesAsync();
             // The libraries TorLink places into, now that Jellyfin says them.
             _ = RefreshTorLinkLibrariesAsync();
         }
@@ -258,6 +262,9 @@ public partial class MainWindow
     {
         var types = ChoiceTypes;
         if (types == _choicesShown || _demo || _client is not { } client) return;
+        // Both kinds': LoadLibraryChoicesAsync asks for them at the refresh Jellyfin answers. Home asked too as an account
+        // opened, once with the connection before it, already cancelled: three times the same two requests (2026-12-27).
+        if (types == "Movie,Series" && !_choicesLoaded && !InParty && !_filterChoices.ContainsKey(types)) return;
         if (!_filterChoices.TryGetValue(types, out var task)) _filterChoices[types] = task = client.FiltersAsync(types, _connectionLifetime.Token);
         CatalogFilters filters;
         try { filters = await task; }
