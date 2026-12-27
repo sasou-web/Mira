@@ -78,6 +78,11 @@ internal static partial class WatchNowTests
             }
             // A big one: its last 4 MB, never the whole 1 % (qBittorrent takes 40 MB there).
             Assert(WatchNow.Ended(File(4000 * Mb + 7, 2 * Mb, 0, 40 * Mb, 3)) && !WatchNow.Ended(File(4000 * Mb + 7, 2 * Mb, 0, 40 * Mb, 2)), "At most 4 MB");
+            // A download slower than the film: what it lacks until its end, and 20 s more. A slow sharer keeps the next pieces that
+            // long (libtorrent asks someone else after 20 s) while the rest arrives past them.
+            var short10 = 600 * Mb;
+            LivePhase At(long start) => WatchNow.Judge(File(short10, Mb, 0, start, 6), speed: 0.8 * Mb, runtime).Phase;
+            Assert(At(210 * Mb) != LivePhase.Ready && At(215 * Mb) == LivePhase.Ready, $"1 MB/s of film at 0.8: {At(210 * Mb)}, {At(215 * Mb)}");
             // Its end comes with the rest: said as such, never « about 5 s » for minutes.
             var rest = WatchNow.Judge(File(276 * Mb + 34_567, Mb / 4, 0, 40 * Mb, 0), speed: Mb, runtime);
             Assert(rest is { Phase: LivePhase.Loading, Percent: 99 } && rest.Eta is { TotalSeconds: > 230 and < 240 }, $"The rest at 1 MB/s: {rest}");
@@ -482,6 +487,51 @@ internal static partial class WatchNowTests
                 async Task<LivePhase> Next(int from, int count) { qb.Arrive(hash, from, count); now += TimeSpan.FromSeconds(1); await agent.StepAsync(CancellationToken.None); return agent.Reports.Single().State.Phase; }
                 Assert(await Next(0, 10) == LivePhase.Loading && await Next(50, 1) == LivePhase.Loading, "Its last piece is there, not its index: " + agent.Reports.Single().State);
                 Assert(await Next(49, 1) == LivePhase.Ready, "The index whole: " + agent.Reports.Single().State);
+            }
+            finally { Directory.Delete(folder, recursive: true); }
+        });
+
+        await Test("Regarder maintenant : un film court sur une connexion à peine plus lente que lui attend d'avoir assez d'avance", async () =>
+        {
+            // Dell, 2026-12-27, « Tears of Steel » (12 min) at 700 KB/s: its length unknown, it was taken for a film of 110 minutes,
+            // started with 16 MB, and its picture froze for 10 then 20 s.
+            var folder = Directory.CreateTempSubdirectory("mira-length-").FullName;
+            try
+            {
+                var now = DateTimeOffset.Parse("2026-12-27T14:00:00Z");
+                var qb = new FakeQBittorrent { Folder = folder };
+                using var client = new QBittorrentClient(18411, "secret", qb);
+                const string id = "0123456789abcdef0123456789abcdef"; const long piece = 4 * Mb, size = 560 * Mb;
+                var hash = new string('c', 40);
+                var starts = new Queue<LiveWork>([new(id, [new($"magnet:?xt=urn:btih:{hash}&dn=Short", "Short.Film.2012.1080p.WEB-DL-X", size, 40, "knaben")], null, null, null, null)]);
+                var agent = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(client), (_, _) => Task.FromResult<LiveAgentWork?>(new([.. starts.TryDequeue(out var one) ? new[] { one } : []], [], [id], 1)),
+                    () => folder, () => now, _ => 100_000 * Mb);
+                await agent.StepAsync(CancellationToken.None);
+                // Its index in front, which says 12 min 14 s.
+                using (var film = File.Create(Path.Combine(folder, "Short.Film.mp4")))
+                {
+                    static byte[] Box(string type, long length, params byte[] body)
+                    {
+                        var box = new byte[8 + body.Length];
+                        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(box, (uint)length);
+                        System.Text.Encoding.ASCII.GetBytes(type, box.AsSpan(4));
+                        body.CopyTo(box, 8);
+                        return box;
+                    }
+                    var clock = new byte[100];
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(clock.AsSpan(12), 1000);
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(clock.AsSpan(16), 734_000);
+                    film.SetLength(size);
+                    film.Write([.. Box("ftyp", 16, new byte[8]), .. Box("moov", 8 + 108, Box("mvhd", 108, clock)), .. Box("mdat", size - 16 - 116)]);
+                }
+                qb.Torrents[hash].Files = [("Short.Film.mp4", size)];
+                (qb.Torrents[hash].PieceSize, qb.Torrents[hash].Speed) = (piece, 700 * 1024);
+                async Task<LiveState> Next(int from, int count, int seconds) { qb.Arrive(hash, from, count); now += TimeSpan.FromSeconds(seconds); await agent.StepAsync(CancellationToken.None); return agent.Reports.Single().State; }
+                await Next(0, 6, 40); await Next((int)(size / piece) - 2, 2, 10);
+                var early = await Next(6, 2, 10);
+                Assert(early.Phase is LivePhase.Slow or LivePhase.Loading, "32 MB of a film of 12 min that needs 780 KB/s: " + early);
+                var later = await Next(8, 50, 330);
+                Assert(later.Phase == LivePhase.Ready, "232 MB: " + later);
             }
             finally { Directory.Delete(folder, recursive: true); }
         });

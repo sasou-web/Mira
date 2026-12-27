@@ -80,6 +80,31 @@ internal static class LivePlayTests
             return Task.CompletedTask;
         });
 
+        await Test("Lire en téléchargeant : ce que dure une vidéo, d'après son propre début", () =>
+        {
+            static TimeSpan? Length(byte[] file, long? arrived = null) => LiveIndex.Length((offset, count) => offset < 0 || offset >= (arrived ?? file.Length) ? null : All(file)(offset, count), file.Length);
+            byte[] Clock(params int[] words) => [.. Box("ftyp", "isom"u8.ToArray()), .. Box("moov", [.. Box("free", new byte[40]), .. Box("mvhd", Words(words)), .. Box("trak", new byte[20])]), .. Box("mdat", new byte[3000])];
+            Assert(Length(Clock(0, 0, 0, 1000, 734_000, 0)) == TimeSpan.FromSeconds(734), "An MP4");
+            Assert(Length(Clock(0x01000000, 0, 0, 0, 0, 600, 0, 60_000, 0)) == TimeSpan.FromSeconds(100), "Its 64-bit clock");
+            Assert(Length([.. Box("ftyp", "isom"u8.ToArray()), .. Box("mdat", new byte[3000]), .. Box("moov", Box("mvhd", Words(0, 0, 0, 1000, 5000, 0)))]) == TimeSpan.FromSeconds(5), "Its index at the end");
+            byte[] Info(params byte[][] fields) => [.. Element(0x1A45DFA3, new byte[20]), .. Element(0x18538067, [.. Element(0x114D9B74), .. Element(0x1549A966, [.. fields.SelectMany(x => x)]), .. Element(0x1F43B675, new byte[900])])];
+            byte[] single = new byte[4], whole = new byte[8];
+            BinaryPrimitives.WriteSingleBigEndian(single, 90_000f); BinaryPrimitives.WriteDoubleBigEndian(whole, 734_167.5);
+            Assert(Length(Info(Number(0x2AD7B1, 1_000_000), Element(0x4489, single))) == TimeSpan.FromSeconds(90), "An MKV");
+            Assert(Length(Info(Element(0x4489, whole))) is { TotalSeconds: > 734.1 and < 734.2 }, "Without its scale: milliseconds");
+            Assert(Length(Matroska([0, 2000], cues: true)) is null && Length(Clock(0, 0, 0, 0, 734_000, 0)) is null && Length(Clock(0, 0, 0, 1000, 0, 0)) is null && Length(new byte[4096]) is null, "One that doesn't say");
+            Assert(Length(Clock(0, 0, 0, 1000, 734_000, 0), 30) is null, "Not here yet");
+            var random = new Random(12);
+            foreach (var file in new[] { Clock(0, 0, 0, 1000, 734_000, 0), Info(Element(0x4489, whole)) })
+                for (var i = 0; i < 2000; i++)
+                {
+                    var broken = (byte[])file.Clone();
+                    for (var j = 0; j < 4; j++) broken[random.Next(Math.Min(200, broken.Length))] = (byte)random.Next(256);
+                    Assert(Length(broken) is null or { TotalSeconds: > 0 and < 200_000 }, "Bytes changed anywhere never throw");
+                }
+            return Task.CompletedTask;
+        });
+
         await Test("Lire en téléchargeant (iPhone) : coupé sur ses images clés, ou toutes les 6 s s'il faut le convertir", () =>
         {
             LiveKeyframe[] keys = [new(0, 100), new(2, 200), new(6.5, 300), new(9, 400), new(20, 500), new(29.8, 600)];

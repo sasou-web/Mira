@@ -206,6 +206,12 @@ public static partial class WatchNow
     /// <summary>The start that has to be there: this much of the film, and at least <see cref="MinStart"/> bytes.</summary>
     public static readonly TimeSpan StartSeconds = TimeSpan.FromSeconds(30);
     public const long MinStart = 16L << 20;
+    /// <summary>
+    /// How long a slow sharer keeps the very next pieces while the rest arrives past them: libtorrent asks someone else after
+    /// 20 s (measured with one fast sharer and three slow ones, 2026-12-27). A film the download can't outrun starts with that
+    /// much more in hand.
+    /// </summary>
+    public static readonly TimeSpan Held = TimeSpan.FromSeconds(20);
     /// <summary>The end of the file asked first (qBittorrent's « first and last pieces »).</summary>
     public const long TailBytes = 4L << 20;
     /// <summary>The speed counted for the rest: measured × this (a source slows down, peers leave).</summary>
@@ -291,7 +297,7 @@ public static partial class WatchNow
     /// Whether the film can start: its start (<see cref="StartSeconds"/>) and its end (<see cref="TailBytes"/>) arrived, and
     /// enough in hand that playing never catches up with the download. Playing at b bytes/s while x bytes are in hand and the
     /// rest arrives at r: x + r·t ≥ b·t until the end, the worst at the end, so x ≥ size·(1 − r/b) (r counted at
-    /// <see cref="Margin"/>). Slower: the time until then, said as <see cref="LivePhase.Slow"/> past two minutes.
+    /// <see cref="Margin"/>), and <see cref="Held"/> more. Slower: the time until then, said as <see cref="LivePhase.Slow"/> past two minutes.
     /// <paramref name="index"/>: where what a player reads at the end of the file starts (<see cref="LiveIndex.Start"/>).
     /// </summary>
     public static LiveVerdict Judge(LivePieces pieces, double speed, TimeSpan runtime, long? index = null)
@@ -301,7 +307,7 @@ public static partial class WatchNow
         var bitrate = size / Math.Max(60, runtime.TotalSeconds);
         var start = Math.Min(size, Math.Max(MinStart, (long)(bitrate * StartSeconds.TotalSeconds)));
         var rate = Math.Max(0, speed) * Margin;
-        var safe = rate >= bitrate ? 0 : (long)Math.Ceiling(size * (1 - rate / bitrate));
+        var safe = rate >= bitrate ? 0 : (long)Math.Ceiling(size * (1 - rate / bitrate) + bitrate * Held.TotalSeconds);
         var need = Math.Min(size, Math.Max(start, safe));
         var have = pieces.Available(0);
         var tail = Ended(pieces, index);

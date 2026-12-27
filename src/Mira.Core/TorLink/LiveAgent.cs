@@ -540,9 +540,13 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         }
 
         var release = session.Work.Releases[session.Source];
-        var runtime = WatchNow.Runtime(ReleaseRanking.Parse(release.Name), null, session.Work.Runtime);
-        // What a player reads at its end, looked for in the file itself: more than its last piece, sometimes.
-        if (!session.Played && session.Path is { } path && WatchNow.Ended(pieces)) session.Index ??= LiveIndex.StartOf(path, pieces);
+        // What it lasts, and what a player reads at its end (more than its last piece, sometimes): the file itself knows best.
+        if (!session.Played && session.Path is { } path)
+        {
+            if (pieces.Available(0) > 0) session.Length ??= LiveIndex.LengthOf(path, pieces);
+            if (WatchNow.Ended(pieces)) session.Index ??= LiveIndex.StartOf(path, pieces);
+        }
+        var runtime = session.Length ?? WatchNow.Runtime(ReleaseRanking.Parse(release.Name), null, session.Work.Runtime);
         var verdict = WatchNow.Judge(pieces, session.Speed, runtime, session.Index);
         // Before it plays, what another of its episodes gets counts too: in the torrent's order, this one's turn comes after.
         DateTimeOffset growth;
@@ -609,6 +613,8 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         public LivePieces? Pieces { get; set; }
         /// <summary>Where what a player reads at the end of the file starts (<see cref="LiveIndex.Start"/>).</summary>
         public long? Index { get; set; }
+        /// <summary>What it lasts, as the file says (<see cref="LiveIndex.Length"/>).</summary>
+        public TimeSpan? Length { get; set; }
         public int Peers { get; set; }
         public int Percent { get; set; }
         public TimeSpan? Eta { get; set; }
@@ -621,7 +627,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         public void Reset(int source, DateTimeOffset now)
         {
             (Source, Started, LastGrowth, LastBytes, Played, ReadyAt, Seen) = (source, now, now, 0, false, null, false);
-            (File, Offset, PieceSize, Path, Pieces, Index, Percent, Eta, Speed, Peers) = (null, 0, 0, null, null, null, 0, null, 0, 0);
+            (File, Offset, PieceSize, Path, Pieces, Index, Length, Percent, Eta, Speed, Peers) = (null, 0, 0, null, null, null, null, 0, null, 0, 0);
             _samples.Clear();
             Refresh();
         }

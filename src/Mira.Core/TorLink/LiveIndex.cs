@@ -7,7 +7,7 @@ namespace Mira.Core.TorLink;
 /// Where a player goes when it opens a video, past its pictures: the index of an MP4 written at its end (« moov »), what the
 /// table of contents of an MKV (« SeekHead ») places there (index, tags). A small video's last piece, all that qBittorrent
 /// takes of its end before the rest (<see cref="WatchNow.Ended"/>), doesn't always hold it: opened then, the player would wait
-/// for the whole download with nothing on screen.
+/// for the whole download with nothing on screen. And what the video lasts, which tells when it can start.
 /// </summary>
 public static class LiveIndex
 {
@@ -30,14 +30,32 @@ public static class LiveIndex
         catch (Exception e) when (e is ArgumentException or IndexOutOfRangeException or OverflowException) { return null; }
     }
 
-    /// <summary>What of a file still being written has arrived; nothing while it can't be opened.</summary>
-    public static long? StartOf(string path, LivePieces pieces)
+    /// <summary>What it lasts, as it says; null when it doesn't, or not yet.</summary>
+    public static TimeSpan? Length(Reader read, long size)
+    {
+        try
+        {
+            if (read(0, 16) is not { Length: >= 16 } head) return null;
+            var seconds = BinaryPrimitives.ReadUInt32BigEndian(head) == 0x1A45DFA3 ? MatroskaSeconds(read, size) : head.AsSpan(4, 4).SequenceEqual("ftyp"u8) ? Mp4Seconds(read, size) : null;
+            // Between a second and two days: the rest is not a video's.
+            return seconds is >= 1 and < 172_800 ? TimeSpan.FromSeconds(seconds.Value) : null;
+        }
+        catch (Exception e) when (e is ArgumentException or IndexOutOfRangeException or OverflowException) { return null; }
+    }
+
+    /// <summary><see cref="Start"/> of a file still being written, by what has arrived of it; nothing while it can't be opened.</summary>
+    public static long? StartOf(string path, LivePieces pieces) => Arrived(path, pieces, Start);
+
+    /// <summary><see cref="Length"/> of a file still being written, by what has arrived of it; nothing while it can't be opened.</summary>
+    public static TimeSpan? LengthOf(string path, LivePieces pieces) => Arrived(path, pieces, Length);
+
+    private static T? Arrived<T>(string path, LivePieces pieces, Func<Reader, long, T?> look) where T : struct
     {
         try
         {
             // Never buffered, as in the extension: a buffer reads ahead, the zeros of what hasn't arrived.
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 0);
-            return Start((offset, count) =>
+            return look((offset, count) =>
             {
                 var most = (int)Math.Min(count, pieces.FileSize - offset);
                 if (offset < 0 || most <= 0 || pieces.Available(offset) < most) return null;
@@ -47,6 +65,57 @@ public static class LiveIndex
             }, pieces.FileSize);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    // « mvhd », in « moov », wherever that is: its clock's ticks a second, then how many it lasts.
+    private static double? Mp4Seconds(Reader read, long size)
+    {
+        if (Box(read, "moov"u8, 0, size) is not { } moov || Box(read, "mvhd"u8, moov.Start, moov.End) is not { } clock || read(clock.Start, 32) is not { } bytes) return null;
+        var wide = bytes[0] == 1;
+        double scale = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(wide ? 20 : 12)), ticks = wide ? BinaryPrimitives.ReadUInt64BigEndian(bytes.AsSpan(24)) : BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(16));
+        return scale > 0 ? ticks / scale : null;
+    }
+
+    private static (long Start, long End)? Box(Reader read, ReadOnlySpan<byte> type, long at, long end)
+    {
+        for (var i = 0; i < 64 && at + 8 <= end; i++)
+        {
+            if (read(at, 16) is not { Length: >= 8 } head) return null;
+            long length = BinaryPrimitives.ReadUInt32BigEndian(head), content = 8;
+            if (length == 1 && head.Length >= 16) (length, content) = ((long)BinaryPrimitives.ReadUInt64BigEndian(head.AsSpan(8)), 16);
+            if (length == 0) length = end - at;
+            if (length < content) return null;
+            if (head.AsSpan(4, 4).SequenceEqual(type)) return (at + content, checked(at + length));
+            at = checked(at + length);
+        }
+        return null;
+    }
+
+    // « Duration », in the « Info » before the first pictures: in ticks of a million nanoseconds unless it says others.
+    private static double? MatroskaSeconds(Reader read, long size)
+    {
+        long at = 0;
+        for (var i = 0; i < 64 && at < size; i++)
+        {
+            if (Element(read, at) is not { } element || element.Id == 0x1F43B675) return null;
+            // Into the file's one segment, then past everything until « Info ».
+            if (element.Id == 0x18538067) { at = element.Start; continue; }
+            if (element.Length < 0) return null;
+            if (element.Id != 0x1549A966) { at = checked(element.Start + element.Length); continue; }
+            double ticks = 0, scale = 1_000_000;
+            for (var part = element.Start; part < element.Start + element.Length;)
+            {
+                if (Element(read, part) is not { Length: >= 0 } field) return null;
+                if (field.Id is 0x4489 or 0x2AD7B1 && field.Length is > 0 and <= 8 && read(field.Start, (int)field.Length) is { } value)
+                {
+                    if (field.Id == 0x2AD7B1) scale = value.Aggregate(0UL, (all, x) => all << 8 | x);
+                    else if (value.Length is 4 or 8) ticks = value.Length == 4 ? BinaryPrimitives.ReadSingleBigEndian(value) : BinaryPrimitives.ReadDoubleBigEndian(value);
+                }
+                part = checked(field.Start + field.Length);
+            }
+            return ticks * scale / 1_000_000_000;
+        }
+        return null;
     }
 
     // Box after box: past the pictures (« mdat »), the first one not here yet is where the end starts.
