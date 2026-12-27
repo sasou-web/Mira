@@ -30,7 +30,8 @@ function Extension-Now { $plugin = @(Ask 'Plugins') | ForEach-Object { $_ } | Wh
 function Repositories-Now { return (@(Ask 'Repositories') | ForEach-Object { $_ } | ForEach-Object { "$($_.Name)=$($_.Url)" }) -join '; ' }
 $extension = Extension-Now; $repositories = Repositories-Now
 Say "Jellyfin $((Ask 'System/Info').Version) at $Server; extension: $extension; repositories: $repositories"
-$sent = [DateTime]::UtcNow
+# On a PC where Mira downloads: downloads of its own, never this PC's, which a trial Mira would read and could sort.
+$env:TORLINK_STATE_DIR = Join-Path $Work 'torlink'
 
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{7D5E2C41-9B8A-4F63-A1E7-3C5B9D2F8A64}_is1'
 if (-not $Portable -and (Test-Path $uninstallKey)) { throw 'Mira is installed on this PC: only -Portable here.' }
@@ -48,6 +49,26 @@ function Put([string]$packages, [string]$version) {
     if ((Version-Of $exe) -ne "$version.0") { throw "$version expected in place, found $(Version-Of $exe)" }
 }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class TrialWindows {
+    delegate bool Seen(IntPtr window, IntPtr state);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Seen seen, IntPtr state);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr wide, IntPtr low);
+    // WM_CLOSE to the window of this process called "Mira", on the desktop this script runs on.
+    public static bool Close(int process) {
+        bool sent = false;
+        EnumWindows((window, state) => {
+            uint owner; GetWindowThreadProcessId(window, out owner); if (owner != (uint)process) return true;
+            StringBuilder text = new StringBuilder(64); GetWindowText(window, text, 64); if (text.ToString() != "Mira") return true;
+            sent = PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); return false;
+        }, IntPtr.Zero);
+        return sent;
+    }
+}
+'@
 # What the window says, as a screen reader hears it.
 function Words([int]$processId) {
     $automation = [System.Windows.Automation.AutomationElement]; $words = @()
@@ -76,8 +97,9 @@ function Open-Mira([string]$version, [int]$stay, [string]$feed = '') {
     $words = Words $process.Id; Say "      Mira $version says: $(($words | Select-Object -First 60) -join ' | ')"
     return $process
 }
+# The window called "Mira" first: on a hidden desktop, CloseMainWindow can name another window of the process.
 function Close-Mira($process) {
-    $process.Refresh(); if (-not $process.HasExited) { $null = $process.CloseMainWindow() }
+    $process.Refresh(); if (-not $process.HasExited -and -not [TrialWindows]::Close($process.Id)) { $null = $process.CloseMainWindow() }
     if (-not $process.WaitForExit(60000)) { $process.Kill(); throw 'Mira did not close in 60 s' }
     if ($process.ExitCode -ne 0) { throw "Mira closed with $($process.ExitCode)" }
 }
@@ -94,6 +116,7 @@ function Look([string]$check, [string]$name, [string]$mode = 'look', [string]$on
 # Settings a version writes for itself: what it last said or did, not a choice of the person's.
 $own = '^setting (MiraWebUpdated|MiraWebServed|LastVersion|.*Seen.*|.*Told.*|Window.*|LastAnnounced.*|NewEpisodes.*|.*Since|ChoicesOf):'
 function Compare-Seen([string[]]$before, [string[]]$after, [string]$what) {
+    if (@($before).Count -lt 20) { throw "$what : nothing to compare" }
     $lost = @($before | Where-Object { $_ -ne 'DONE' -and $_ -notlike 'made:*' -and $_ -notin $after }); $extra = @($after | Where-Object { $_ -ne 'DONE' -and $_ -notlike 'made:*' -and $_ -notlike 'PLAYED*' -and $_ -notin $before })
     foreach ($line in $lost) { Say "      - $line" }; foreach ($line in $extra) { Say "      + $line" }
     $wrong = @($lost | Where-Object { $_ -notmatch $own }) + @($extra | Where-Object { $_ -like 'SET ASIDE*' }); if ($wrong.Count) { throw "$what : $($wrong.Count) thing(s) lost or changed: $($wrong -join ' / ')" }

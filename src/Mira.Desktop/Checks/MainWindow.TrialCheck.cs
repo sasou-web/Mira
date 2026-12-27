@@ -71,7 +71,7 @@ public partial class MainWindow
             await Until("the kept titles listed", () => _offline.Count > 0, 30); step = "what is there";
             var here = _client!.Connection;
             said.Add($"account: {here.UserName} ({here.UserId}) at {here.Server}, device {_profile.DeviceId}");
-            said.Add("known accounts: " + string.Join(", ", _profile.LoadAccounts().Select(x => x.UserName).Order(StringComparer.Ordinal)));
+            said.Add("known accounts: " + string.Join(", ", _profile.LoadAccounts().Select(x => x.UserId).Order(StringComparer.Ordinal)));
             foreach (var choice in typeof(PlayerSettings).GetProperties().Where(x => x is { CanRead: true, CanWrite: true } && (x.PropertyType.IsPrimitive || x.PropertyType == typeof(string))).OrderBy(x => x.Name, StringComparer.Ordinal))
                 said.Add($"setting {choice.Name}: {Convert.ToString(choice.GetValue(_settings), CultureInfo.InvariantCulture)}");
             foreach (var copy in _offline.OrderBy(x => x.Item.Id, StringComparer.Ordinal))
