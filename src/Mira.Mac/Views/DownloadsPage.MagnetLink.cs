@@ -296,8 +296,8 @@ public sealed partial class DownloadsPage
         title.Children.Add(heading);
         if (link.Name is not null && episodic && MagnetLinks.Badge(release) is { Length: > 0 } badge)
             title.Children.Add(new Squircle { CornerRadius = Ui.RadiusSmall, Background = Ui.Raised, Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = badge, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody } });
-        if (link.Name is not null)
-            title.Children.Add(new TextBlock { Text = MagnetLinks.KindName(link.Contents?.Kind ?? (episodic ? MediaKind.Series : MediaKind.Movie)), FontSize = 12, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center });
+        if (link.Name is not null && MagnetLinks.KindSaid(link.Contents, episodic, link.Stage) is { } kind)
+            title.Children.Add(new TextBlock { Text = kind, FontSize = 12, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center });
         words.Children.Add(title);
         var under = link.Name is null ? MagnetLinks.Short(link.Magnet, link.Hash) : ReleaseRanking.QualityLine(release);
         if (under.Length > 0)

@@ -74,8 +74,8 @@ public static class GuestLinks
     /// What Funnel means, said before it is turned on: the guest's traffic passes through Tailscale's servers (still
     /// encrypted end to end), and the PC's name becomes public.
     /// </summary>
-    public static string FunnelPrivacy => L("Funnel fait passer la vidéo de ton invité par les serveurs de Tailscale, chiffrée de bout en bout : Tailscale ne la voit pas. Le nom de ce PC dans Tailscale devient public (son certificat HTTPS est publié). Seul Mira est ouvert, jamais le reste de Jellyfin.",
-        "Funnel sends your guest’s video through Tailscale’s servers, encrypted end to end: Tailscale can’t see it. This PC’s Tailscale name becomes public (its HTTPS certificate is published). Only Mira is opened, never the rest of Jellyfin.");
+    public static string FunnelPrivacy => L("Pour que ton lien s’ouvre de partout, la vidéo de ton invité passe par les serveurs de Tailscale (Funnel), chiffrée de bout en bout : Tailscale ne la voit pas. Le nom de ce PC dans Tailscale devient public (son certificat HTTPS est publié). Seul Mira est ouvert, jamais le reste de Jellyfin.",
+        "For your link to open from anywhere, your guest’s video goes through Tailscale’s servers (Funnel), encrypted end to end: Tailscale can’t see it. This PC’s Tailscale name becomes public (its HTTPS certificate is published). Only Mira is opened, never the rest of Jellyfin.");
 
     /// <summary>Where a link is: not opened yet, or on which device and since when it served.</summary>
     public static string State(GuestLink link, DateTimeOffset now)
@@ -222,6 +222,21 @@ public sealed record PartyLink(
 
     /// <summary>What to tell the host about who the link reaches: why a Funnel address does not answer, when it does not.</summary>
     [JsonIgnore] public string? Said => Reach == "internet" && !Everywhere && !string.IsNullOrWhiteSpace(Tunnel?.Text) ? Tunnel.Text : Note;
+
+    /// <summary>In two words, on its line in Settings: how far the link goes when it is not everywhere, or nothing.</summary>
+    [JsonIgnore]
+    public string Reaches => Everywhere ? "" : Reach switch
+    {
+        null => "",
+        "home" => L("Chez toi seulement", "At home only"),
+        "tailnet" => L("Tailscale seulement", "Tailscale only"),
+        _ => L("Ne répond pas", "Not answering"),
+    };
+
+    /// <summary>Once copied: whom to send it to, or that it does not open everywhere, before a friend finds out (a newcomer, 2026-12-27).</summary>
+    /// <param name="unfolded">Its line is open, where <see cref="Said"/> is read already.</param>
+    public string Copied(bool unfolded = false) => Reaches.Length == 0 || string.IsNullOrWhiteSpace(Said) ? L("Lien copié : envoie-le à qui tu veux.", "Link copied: send it to whoever you like.")
+        : L("Lien copié.", "Link copied.") + (unfolded ? "" : " " + Said);
 }
 
 /// <summary>

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO;
 using System.Text;
+using Mira.Core.TorLink;
 using Mira.Jellyfin.LivePlay;
 using static TestSupport;
 
@@ -51,6 +52,64 @@ internal static class LivePlayTests
                     _ = LiveKeyframes.Read(All(broken), broken.Length);
                 }
             }
+            return Task.CompletedTask;
+        });
+
+        await Test("Lire en téléchargeant : où commence ce qu'un lecteur lit à la fin d'une vidéo, d'après la vidéo elle-même", () =>
+        {
+            static LiveIndex.Reader Until(byte[] file, long arrived) => (offset, count) => offset < 0 || offset >= arrived ? null : All(file)(offset, count);
+            byte[] ending = Mp4(front: false), leading = Mp4(front: true);
+            var moov = 12 + 8 + 5000;
+            Assert(LiveIndex.Start(Until(ending, ending.Length), ending.Length) == moov, "The index of an MP4, after its pictures");
+            Assert(LiveIndex.Start(Until(ending, 2000), ending.Length) == moov, "Known before it arrives: the pictures say where they stop");
+            Assert(LiveIndex.Start(Until(leading, 2000), leading.Length) == leading.Length, "In front: nothing read at the end");
+            var mkv = Matroska([0, 2000, 9500, 16000], cues: true);
+            var cues = mkv.AsSpan().LastIndexOf<byte>([0x1C, 0x53, 0xBB, 0x6B]);
+            Assert(LiveIndex.Start(Until(mkv, mkv.Length - cues), mkv.Length) == cues, $"The index of an MKV, from its table of contents: {LiveIndex.Start(Until(mkv, cues), mkv.Length)}, not {cues}");
+            var bare = Matroska([0, 2000], cues: false);
+            Assert(LiveIndex.Start(Until(bare, bare.Length), bare.Length) == bare.Length, "An MKV without one");
+            Assert(LiveIndex.Start(Until(mkv, 0), mkv.Length) is null && LiveIndex.Start(Until(new byte[4096], 4096), 4096) is null, "Not here yet, or another format");
+            var random = new Random(11);
+            foreach (var file in new[] { ending, leading, mkv })
+                for (var i = 0; i < 2000; i++)
+                {
+                    var broken = (byte[])file.Clone();
+                    for (var j = 0; j < 4; j++) broken[random.Next(Math.Min(400, broken.Length))] = (byte)random.Next(256);
+                    Assert(LiveIndex.Start(Until(broken, broken.Length), broken.Length) is null or >= 0, "Bytes changed anywhere never throw");
+                }
+            return Task.CompletedTask;
+        });
+
+        await Test("Lire en téléchargeant : ce que dure une vidéo, d'après son propre début", () =>
+        {
+            static TimeSpan? Length(byte[] file, long? arrived = null) => LiveIndex.Length((offset, count) => offset < 0 || offset >= (arrived ?? file.Length) ? null : All(file)(offset, count), file.Length);
+            byte[] Clock(params int[] words) => [.. Box("ftyp", "isom"u8.ToArray()), .. Box("moov", [.. Box("free", new byte[40]), .. Box("mvhd", Words(words)), .. Box("trak", new byte[20])]), .. Box("mdat", new byte[3000])];
+            Assert(Length(Clock(0, 0, 0, 1000, 734_000, 0)) == TimeSpan.FromSeconds(734), "An MP4");
+            Assert(Length(Clock(0x01000000, 0, 0, 0, 0, 600, 0, 60_000, 0)) == TimeSpan.FromSeconds(100), "Its 64-bit clock");
+            Assert(Length([.. Box("ftyp", "isom"u8.ToArray()), .. Box("mdat", new byte[3000]), .. Box("moov", Box("mvhd", Words(0, 0, 0, 1000, 5000, 0)))]) == TimeSpan.FromSeconds(5), "Its index at the end");
+            byte[] Info(params byte[][] fields) => [.. Element(0x1A45DFA3, new byte[20]), .. Element(0x18538067, [.. Element(0x114D9B74), .. Element(0x1549A966, [.. fields.SelectMany(x => x)]), .. Element(0x1F43B675, new byte[900])])];
+            byte[] single = new byte[4], whole = new byte[8];
+            BinaryPrimitives.WriteSingleBigEndian(single, 90_000f); BinaryPrimitives.WriteDoubleBigEndian(whole, 734_167.5);
+            Assert(Length(Info(Number(0x2AD7B1, 1_000_000), Element(0x4489, single))) == TimeSpan.FromSeconds(90), "An MKV");
+            Assert(Length(Info(Element(0x4489, whole))) is { TotalSeconds: > 734.1 and < 734.2 }, "Without its scale: milliseconds");
+            Assert(Length(Matroska([0, 2000], cues: true)) is null && Length(Clock(0, 0, 0, 0, 734_000, 0)) is null && Length(Clock(0, 0, 0, 1000, 0, 0)) is null && Length(new byte[4096]) is null, "One that doesn't say");
+            Assert(Length(Clock(0, 0, 0, 1000, 734_000, 0), 30) is null, "Not here yet");
+            // A broken file whose header says a hundred thousand empty fields: let go, not read to its end each second.
+            var endless = Info([.. Enumerable.Repeat(Element(0xEC, []), 100_000)]);
+            var reads = 0;
+            LiveIndex.Reader counted = (offset, count) => { reads++; return All(endless)(offset, count); };
+            Assert(LiveIndex.Length(counted, endless.Length) is null && reads < 5000, $"{reads} reads");
+            endless = [.. Element(0x1A45DFA3, new byte[20]), .. Element(0x18538067, [.. Element(0x114D9B74, [.. Enumerable.Repeat(Element(0x4DBB, [.. Element(0xEC, []), .. Element(0xEC, [])]), 50_000).SelectMany(x => x)]), .. Element(0x1F43B675, new byte[900])])];
+            reads = 0;
+            Assert(LiveIndex.Start(counted, endless.Length) is null && reads < 5000, $"{reads} reads of its table of contents");
+            var random = new Random(12);
+            foreach (var file in new[] { Clock(0, 0, 0, 1000, 734_000, 0), Info(Element(0x4489, whole)) })
+                for (var i = 0; i < 2000; i++)
+                {
+                    var broken = (byte[])file.Clone();
+                    for (var j = 0; j < 4; j++) broken[random.Next(Math.Min(200, broken.Length))] = (byte)random.Next(256);
+                    Assert(Length(broken) is null or { TotalSeconds: > 0 and < 200_000 }, "Bytes changed anywhere never throw");
+                }
             return Task.CompletedTask;
         });
 
@@ -256,6 +315,9 @@ internal static class LivePlayTests
     }
 
     // ───────── An MP4
+
+    /// <summary>An MP4 that says how long it lasts, and nothing to see in it.</summary>
+    internal static byte[] Lasting(int seconds) => [.. Box("ftyp", "isom"u8.ToArray()), .. Box("mdat", new byte[300]), .. Box("moov", Box("mvhd", Words(0, 0, 0, 1000, seconds * 1000, 0)))];
 
     private static byte[] Box(string type, params byte[] body)
     {

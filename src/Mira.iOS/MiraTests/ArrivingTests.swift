@@ -19,9 +19,10 @@ struct ArrivingTests {
         return found
     }
 
-    private func download(_ name: String, _ status: String = "downloading", _ progress: Double = 5, eta: Double? = nil) throws -> RemoteLines.Download {
+    private func download(_ name: String, _ status: String = "downloading", _ progress: Double = 5, eta: Double? = nil, files: [[Int]] = []) throws -> RemoteLines.Download {
         var fields: [String: Any] = ["id": "a", "name": name, "status": status, "progress": progress]
         if let eta { fields["eta"] = eta }
+        if !files.isEmpty { fields["episodes"] = files.map { ["season": $0[0], "episode": $0[1], "progress": 0] } }
         return try JSON.decoder.decode(RemoteLines.Download.self, from: JSONSerialization.data(withJSONObject: fields))
     }
 
@@ -36,13 +37,14 @@ struct ArrivingTests {
     func downloads() throws {
         for one in try cases("downloads") {
             let name = one["name"] as? String ?? ""
-            let download = try download(name, one["status"] as? String ?? "", (one["progress"] as? NSNumber)?.doubleValue ?? 0)
+            let download = try download(name, one["status"] as? String ?? "", (one["progress"] as? NSNumber)?.doubleValue ?? 0, files: one["files"] as? [[Int]] ?? [])
             #expect(DownloadPlays.playable(download) == one["playable"] as? Bool, "\(name) \(download.status)")
             guard let expected = one["play"] as? [String: Any] else { continue }
             let play = try #require(DownloadPlays.of(download))
             let range = expected["episodes"] as? [Int] ?? []
+            let several = (expected["several"] as? [Int]).map { Releases.Seasons(first: $0[0], last: $0[1]) }
             #expect(play == DownloadPlay(title: expected["title"] as? String ?? "", year: expected["year"] as? Int, series: expected["series"] as? Bool ?? false, season: expected["season"] as? Int,
-                                         episode: expected["episode"] as? Int, episodes: range.count == 2 ? Array(range[0]...range[1]) : [], anime: expected["anime"] as? Bool ?? false), "\(name)")
+                                         episode: expected["episode"] as? Int, episodes: range.count == 2 ? Array(range[0]...range[1]) : [], anime: expected["anime"] as? Bool ?? false, several: several), "\(name)")
             for (index, french) in [false, true].enumerated() {
                 func wanted(_ key: String) -> String? { (one[key] as? [String])?[index] }
                 #expect(plain(DownloadPlays.pill(download, french: french)) == wanted("pill"), "\(name)")

@@ -261,6 +261,29 @@ internal static class DiscoverTests
             return Task.CompletedTask;
         });
 
+        await Test("Découvrir : un titre une seule fois par page, le Top 10 et les sagas entiers", () =>
+        {
+            foreach (var c in fixture["issue"]!.AsArray())
+            {
+                List<int> Ids(JsonNode? list) => list!.AsArray().Select(x => x!.GetValue<int>()).ToList();
+                var coming = Ids(c!["coming"]);
+                DiscoverTitle Of(int id) => new(id, $"Film {id}", null, coming.Contains(id) ? today.AddDays(id) : new DateOnly(2020, 1, 1), "Summary", "/p.jpg", "/b.jpg", 7.5, 1000, 10, [], "en");
+                var person = new DiscoverPerson("Alex", null, 1, 3, true);
+                var rows = c["rows"]!.AsArray().Select((row, i) => new DiscoverRow(Enum.Parse<DiscoverReason>(row!["reason"]!.GetValue<string>(), ignoreCase: true), $"row {i}", $"Row {i}", "", Ids(row["titles"]).Select(Of).ToList())
+                { Person = row["reason"]!.GetValue<string>() == "person" ? person : null }).ToList();
+                var page = new DiscoverPage(null, null, rows, new HashSet<int>())
+                {
+                    Picks = [new(Of(c["pick"]!.GetValue<int>()), "why")], Trending = Ids(c["trending"]).Select(Of).ToList(), Coming = coming.Select(x => new DiscoverPick(Of(x), "why")).ToList(),
+                    Sagas = c["saga"]?.GetValue<int>() is { } next ? [new DiscoverSagaCard(7, "Saga", 1, 2, Of(next), "/s.jpg")] : [],
+                };
+                var issue = Magazine.Issue(page, DiscoverKind.All, today); var expect = c["expect"]!;
+                static string Said(IEnumerable<IEnumerable<int>> lists) => string.Join(" | ", lists.Select(x => string.Join(",", x)));
+                IEnumerable<IEnumerable<int>> shown = [[issue.Trending!.Title.Id], issue.Top.Select(x => x.Id), issue.Focus!.Titles.Select(x => x.Id), [issue.Focus.Left], issue.Coming.Select(x => x.Title.Id), .. issue.Rows.Select(x => x.Titles.Select(t => t.Id))];
+                IEnumerable<IEnumerable<int>> meant = [[expect["number1"]!.GetValue<int>()], Ids(expect["top"]), Ids(expect["focus"]), [expect["left"]!.GetValue<int>()], Ids(expect["coming"]), .. expect["rows"]!.AsArray().Select(Ids)];
+                Assert(Said(shown) == Said(meant), $"{c["what"]}\n  shown: {Said(shown)}\n  meant: {Said(meant)}");
+            }
+            return Task.CompletedTask;
+        });
         await Test("Découvrir : « La une » faite d’une bibliothèque contre une extension simulée ; chaque onglet ; extension trop ancienne ; TMDB injoignable", async () =>
         {
             var credits = fixture["credits"]!.ToJsonString();

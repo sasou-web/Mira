@@ -18,6 +18,8 @@ The PC that runs Jellyfin needs the real **Tailscale app**, signed in to your Ta
 2. In Mira for Windows, open the guide (<kbd>F1</kbd>) and click **Set everything up** on the **Mira on your iPhone** card. It opens Jellyfin to your Tailscale devices in the firewall, turns on Tailscale's **Run unattended** (so it works before anyone signs in to Windows), and keeps the PC awake on mains power.
 3. The card then gives the Tailscale address to type on your devices. It works at home too.
 
+Until the Tailscale app is connected there, **Settings → Family & friends → Away from home** on this PC starts with **Install Tailscale**. {since 1.0.0}
+
 If the PC sleeps, Tailscale cannot wake it. On a laptop on mains power, set closing the lid to **Do nothing**.
 
 ## On your other devices

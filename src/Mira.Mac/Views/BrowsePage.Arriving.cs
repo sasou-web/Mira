@@ -77,6 +77,7 @@ public sealed partial class BrowsePage
         if (DateTime.UtcNow - _arrivingRead >= _arrivingTimer.Interval) _ = ReadArrivingAsync();
     }
 
+    internal Task ArrivingForCheck() => ReadArrivingAsync();
     private async Task ReadArrivingAsync()
     {
         if (_arrivingReading || Shell.Session is not { } session) return;
@@ -130,6 +131,7 @@ public sealed partial class BrowsePage
         _items.Clear(); _items.AddRange(titles);
         _grid.Show(_items, GridKind, Poster(session));
         Count();
-        if (_items.Count > 0) _empty.Hide();
+        // The last title still coming gone (cancelled, sorted elsewhere): the page is empty again, and says so.
+        if (_items.Count > 0) _empty.Hide(); else if (!_shelving.Silent) ShowEmpty(_search.Text?.Trim() ?? "");
     }
 }

@@ -763,12 +763,12 @@
         }
       }
     },
-    "At home, the address of the PC with Jellyfin. Away from home, its Tailscale address, with Built-in Tailscale or the Tailscale app on.": {
+    "At home, the address of the PC with Jellyfin: Mira on that PC shows it, with a QR code to scan, under Help. Away from home, its Tailscale address.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À la maison, l’adresse du PC où tourne Jellyfin. Ailleurs, son adresse Tailscale, avec Tailscale intégré ou l’app Tailscale activés."
+            "value": "À la maison, l’adresse du PC où tourne Jellyfin : Mira sur ce PC la montre, avec un QR code à scanner, dans l’Aide. Ailleurs, son adresse Tailscale."
           }
         }
       }
@@ -6561,12 +6561,12 @@
         }
       }
     },
-    "TorLink stops it and deletes what it has already downloaded on the server PC.": {
+    "It stops, and what has already arrived on the server PC is deleted.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "TorLink l’arrête et supprime ce qu’il en a déjà sur le PC serveur."
+            "value": "Il s’arrête, et ce qui est déjà arrivé sur le PC serveur est supprimé."
           }
         }
       }

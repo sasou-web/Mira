@@ -183,6 +183,8 @@ public partial class MainWindow
             Load(sides);
             return grid;
         }
+        // As tall as the pick: the two cards' pictures (16:9) asked for more, and went over it by 13 px on each side.
+        grid.Height = DiscoverLead;
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
         var feature = Feature(pick);
         grid.Children.Add(feature);

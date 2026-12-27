@@ -167,8 +167,7 @@ public partial class MainWindow
         {
             // Its journal held by another program: nothing is known of what was placed, so nothing is (B4-10).
             if (!await Task.Run(torlink.Importer.Readable, ct)) return;
-            // Settled ones are never looked at again; a download waiting for its files, or tried again later, is, with its files.
-            var history = await QBittorrentHistory.ReadAsync(torrents, client.FilesAsync, torlink.Importer.Settled(), ct);
+            var history = await QBittorrentHistory.ReadAsync(torrents, client.FilesAsync, torlink.Importer, torlink.Libraries, ct);
             // A better version of a title, watched while it came: it finished here and not in TorLink, and takes its place all the same.
             await ReplaceDueAsync(history, ImportMode.Share);
             var fresh = history.ReadHistory()!.Select(x => x.Id).Where(x => torlink.Importer.Find(x) is null).ToList();
@@ -293,8 +292,21 @@ public partial class MainWindow
     {
         if (torrent.Category == MagnetLinks.LookCategory) await client.ChooseAsync(torrent.Hash, files, ct);
         else if (torrent.Category != QBittorrentSettings.Category) return L("qBittorrent a déjà ce téléchargement, ajouté sans Mira.", "qBittorrent already has this download, added without Mira.");
-        else if (_liveAgent is { } agent) await agent.WantAsync(client, torrent.Hash, files, ct);
+        else
+        {
+            if (_liveAgent is { } agent) await agent.WantAsync(client, torrent.Hash, files, ct);
+            await SortAgainAsync(torrent.Hash);
+        }
         return null;
+    }
+
+    /// <summary>A download qBittorrent has already, asked for again: what the library lost of it since is sorted again, at the next look rather than in 15 seconds.</summary>
+    private async Task SortAgainAsync(string hash)
+    {
+        if (_torlink is not { } torlink) return;
+        var libraries = torlink.Libraries;
+        await Task.Run(() => torlink.Importer.AskedAgain(hash, libraries));
+        _qbPlacedAt = default;
     }
 
     /// <summary>A link read and closed without downloading it: taken out of qBittorrent at once (otherwise after 15 minutes).</summary>
@@ -474,6 +486,7 @@ public partial class MainWindow
             }
             else if (_client is { } client) await client.TorLinkTorrentAsync(bytes, _connectionLifetime.Token);
             else return;
+            if (_serverLocal) VisitRelaySoon();
             // Its row at the top of the right column says it.
             SmoothScroll.Jump(_serverSearchShown ? ServerQueueScroll : ServerRestScroll);
             await LoadServerDownloadsAsync();

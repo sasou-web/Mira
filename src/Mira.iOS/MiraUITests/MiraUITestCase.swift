@@ -35,8 +35,7 @@ class MiraUITestCase: XCTestCase {
     func closePlayer(_ app: XCUIApplication) {
         // Paused first: the clip of the stand-in Jellyfin lasts 10 s for a title of 12 min, and a title that ends before
         // 90 % is a cut, which closes the player with « Can't play this title ».
-        let play = app.buttons["player.play"]
-        if reveal(play, app), play.label == "Pause" { play.tap() }
+        pause(app)
         let minimize = app.buttons["player.minimize"]
         XCTAssertTrue(reveal(minimize, app), "The player shows no Reduce button")
         minimize.tap()
@@ -58,6 +57,21 @@ class MiraUITestCase: XCTestCase {
             tapPicture(app)
         }
         return element.waitForExistence(timeout: 2)
+    }
+
+    /// The player paused, its controls up. One look at the button gives what it says and where it is, and the touch goes
+    /// there: a film that waits for its picture puts its wheel in the button's place, and on a slow Mac that came between
+    /// finding the button and `play.tap()`, which ended the test (testArriving, 2026-12-27).
+    @MainActor @discardableResult
+    func pause(_ app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
+        let play = app.buttons["player.play"], end = Date().addingTimeInterval(timeout)
+        repeat {
+            guard reveal(play, app), let seen = try? play.snapshot(), seen.frame.midX.isFinite, !seen.frame.isEmpty else { continue }
+            if seen.label != "Pause" { return true }
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: seen.frame.midX, dy: seen.frame.midY)).tap()
+            if waitForLabel(play, "Play", timeout: 5) { return true }
+        } while Date() < end
+        return false
     }
 
     /// The player plays: its button says « Pause ». Asked again with the controls back when they went away in between, as
@@ -146,11 +160,23 @@ class MiraUITestCase: XCTestCase {
     /// keyboard still coming up (docs/PIEGES.md, « iPhone »). A text cut short is left as it is, for the test to fail on.
     @MainActor
     func enter(_ text: String, into field: XCUIElement) {
-        for _ in 0..<3 {
+        // An empty field gives its placeholder as its value.
+        let typed = { () -> Int in
+            guard let value = field.value as? String, value != field.placeholderValue else { return 0 }
+            return value.count
+        }
+        for turn in 0..<3 {
             focus(field)
             field.typeText(text)
-            // An empty field gives its placeholder as its value.
-            if waitFor({ ![nil, "", field.placeholderValue].contains(field.value as? String) }, timeout: 3) { return }
+            if waitFor({ typed() > 0 }, timeout: 8) {
+                guard turn > 0 else { return }
+                // Late, not lost: the keys of the turn before may come too, and the address was there twice (2026-12-27).
+                settle()
+                let there = typed()
+                guard there > text.count else { return }
+                field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: there) + text)
+                return
+            }
             print("MIRA-RECETTE typed again: nothing reached \(field.identifier)")
         }
     }
@@ -341,6 +367,9 @@ class MiraUITestCase: XCTestCase {
     func openSettings(_ app: XCUIApplication) {
         let settings = app.buttons["tab.settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5), "No Settings tab")
+        // Mira just opened again: its opening covers the tabs until Home is drawn, longer when Jellyfin's address has
+        // changed, and takes the touch (testHome's first try, lost 3 times in 30 until 2026-12-27).
+        XCTAssertTrue(app.descendants(matching: .any)["opening"].waitForNonExistence(timeout: 20), "Mira's opening never left")
         settings.tap()
         guard !app.navigationBars["Settings"].waitForExistence(timeout: 10) else { return }
         capture("70-settings-missed")

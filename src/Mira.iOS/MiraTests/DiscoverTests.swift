@@ -210,6 +210,41 @@ struct DiscoverTests {
         #expect(shown.rows.map(\.id) == ["genre-tv:18"] && shown.top.isEmpty && shown.focus == nil && shown.coming.isEmpty && shown.pick == nil)
         #expect(Magazine.issue(page, kind: .anime, today: "2026-12-10").rows.map(\.id) == ["anime"])
     }
+
+    @Test("Un titre une seule fois par page, le Top 10 et les sagas entiers")
+    func once() throws {
+        let x = try fixture()
+        let today = try #require(x["today"] as? String)
+        for c in try #require(x["issue"] as? [[String: Any]]) {
+            let what = c["what"] as? String ?? ""
+            let coming = try #require(c["coming"] as? [Int])
+            func title(_ id: Int) -> DiscoverTitle {
+                DiscoverTitle(id: id, name: "Film \(id)", originalName: nil, release: coming.contains(id) ? "2030-01-\(String(format: "%02d", id % 28 + 1))" : "2020-01-01", overview: "Summary",
+                              poster: "/p.jpg", backdrop: "/b.jpg", rating: 7.5, votes: 1000, popularity: 10, genres: [], language: "en", show: false)
+            }
+            let person = DiscoverPerson(name: "Alex", owned: 3, director: true)
+            let reasons: [String: DiscoverReason] = ["person": .person, "because": .because, "collection": .collection, "genre": .genre]
+            var rows: [DiscoverRow] = []
+            for (index, row) in try #require(c["rows"] as? [[String: Any]]).enumerated() {
+                let reason = try #require(reasons[row["reason"] as? String ?? ""])
+                let ids = try #require(row["titles"] as? [Int])
+                rows.append(DiscoverRow(reason: reason, id: "row \(index)", title: "Row \(index)", why: "", titles: ids.map { title($0) }, person: reason == .person ? person : nil))
+            }
+            var sagas: [DiscoverSagaCard] = []
+            if let next = c["saga"] as? Int { sagas = [DiscoverSagaCard(tmdbId: 7, name: "Saga", owned: 1, out: 2, next: title(next), backdrop: "/s.jpg")] }
+            let page = DiscoverPage(hero: nil, heroWhy: nil, rows: rows, picks: [DiscoverPick(title: title(try #require(c["pick"] as? Int)), why: "why")], sagas: sagas,
+                                    trending: try #require(c["trending"] as? [Int]).map { title($0) }, coming: coming.map { DiscoverPick(title: title($0), why: "why") }, films: 3, shows: 0)
+            let issue = Magazine.issue(page, kind: .all, today: today)
+            let expect = try #require(c["expect"] as? [String: Any])
+            #expect(issue.trending?.title.id == expect["number1"] as? Int, "\(what)")
+            #expect(issue.top.map(\.id) == expect["top"] as? [Int], "\(what)")
+            #expect(issue.focus?.titles.map(\.id) == expect["focus"] as? [Int], "\(what)")
+            #expect(issue.focus?.left == expect["left"] as? Int, "\(what)")
+            #expect(issue.coming.map(\.title.id) == expect["coming"] as? [Int], "\(what)")
+            #expect(issue.rows.map { $0.titles.map(\.id) } == expect["rows"] as? [[Int]], "\(what)")
+        }
+    }
+
     /// The same draws every run: SplitMix64.
     private struct Seeded: RandomNumberGenerator {
         var state: UInt64

@@ -1,0 +1,1 @@
+- **A pasted link takes its name as soon as it is known (Windows, Mac)**: in Downloads, a magnet link pasted without a name shows its long code until its content is read. The line kept that code after the real name had come, until the download was paused or done. It now says the title, its year and its quality right away.

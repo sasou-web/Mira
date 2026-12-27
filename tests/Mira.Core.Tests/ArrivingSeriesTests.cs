@@ -126,6 +126,43 @@ internal static partial class ArrivingSeriesTests
             return Task.CompletedTask;
         });
 
+        await Test("Saisons en route : des fichiers qui n'ont qu'un numéro, et une série dont le nom ne dit rien", async () =>
+        {
+            // The Dell, 2026-12-27: « pioneer-one », in Movies while it came, « Play » playing its biggest file; under its real name,
+            // its page offered 24 episodes for the two it has.
+            static TorrentLayout File(int index, string path, long size = Gb) => new(index, path, size, -1, -1, 1, .5);
+            string Text(IEnumerable<RelayEpisode> episodes) => string.Join(' ', episodes.Select(x => $"{x.Season}x{x.Episode}={x.Progress}"));
+            string[] pioneer = ["pioneer-one/data/season 1/01.mkv", "pioneer-one/data/season 1/01.mp4", "pioneer-one/data/season 1/02.mkv", "pioneer-one/data/season 1/02.mp4"];
+            var read = ArrivingShows.Files([.. pioneer.Select((x, i) => File(i, x))], held: []);
+            Assert(Text(read) == "1x1=50 1x2=50", "Numbers alone: " + Text(read));
+            read = ArrivingShows.Files([.. new[] { 5, 9, 14 }.Select((e, i) => File(i, $"SherlockHolmes1954-55/S{e:00}.mp4"))], held: []);
+            Assert(Text(read) == "1x5=50 1x9=50 1x14=50", "S05: " + Text(read));
+            Assert(ArrivingShows.Files([File(0, "Alien/01 - Alien (1979).mkv"), File(1, "Alien/02 - Aliens (1986).mkv")], held: []).Count == 0, "Films: no episode");
+
+            var layouts = new Dictionary<string, string[]>
+            {
+                [new('a', 40)] = pioneer, [new('b', 40)] = ["Dune.2021/Dune.2021.mkv", "Dune.2021/Featurette - 01.mkv"], [new('c', 40)] = ["Alien/01 - Alien (1979).mkv", "Alien/02 - Aliens (1986).mkv"], [new('d', 40)] = [],
+            };
+            var asked = new List<string>();
+            using var qb = new QBittorrentClient(18411, "secret", new Handler(request =>
+            {
+                if (!request.RequestUri!.AbsolutePath.EndsWith("/files", StringComparison.Ordinal)) return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("Ok.") });
+                var hash = request.RequestUri.Query.Split("hash=")[1][..40]; asked.Add(hash[..1]);
+                var body = System.Text.Json.JsonSerializer.Serialize(layouts[hash].Select((x, i) => new { index = i, name = x, size = 1_000_000_000L - i, priority = 1, progress = .5 }));
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) });
+            }));
+            List<RelayDownload> coming = [Pack(new('a', 40), "pioneer-one", 5, 2000), Pack(new('b', 40), "Dune.2021.2160p.WEB-DL", 5, 2000), Pack(new('c', 40), "Alien", 5, 2000), Pack(new('d', 40), "Some Link", 5, 2000)];
+            var reader = new TorrentEpisodes();
+            var added = await reader.AddAsync(qb, coming, _ => [], CancellationToken.None);
+            Assert(Text(added[0].Episodes ?? []) == "1x1=50 1x2=50" && added.Skip(1).All(x => x.Episodes is null), "Its files say a series: " + string.Join(" | ", added.Select(x => Text(x.Episodes ?? []))));
+            Assert(DownloadPlays.Of(added[0]) is { Series: true, Pack: true, Season: 1, Episodes: [1, 2], Several: null } && ArrivingShows.Files([], []).Count == 0, "A series, its episodes chosen among: " + DownloadPlays.Of(added[0]));
+            Assert(added.Skip(1).All(x => DownloadPlays.Of(x) is { Series: false }), "Films stay films");
+            // It came further: the series is read again; a film never is, nor asked again; one without its files yet, asked again.
+            asked.Clear();
+            await reader.AddAsync(qb, [.. coming.Select(x => x with { Downloaded = 1500 })], _ => [], CancellationToken.None);
+            Assert(string.Concat(asked) == "ad", "Asked again: " + string.Concat(asked));
+        });
+
         await Test("Saisons en route : la saison d'une fiche, ses épisodes prêts, celui qui arrive et ceux qui attendent", () =>
         {
             Lang.Use("en");
@@ -302,7 +339,7 @@ internal static partial class ArrivingSeriesTests
             var (hash, other) = (new string('a', 40), new string('b', 40));
             var season = Pack(hash, "Jujutsu.Kaisen.S03.1080p.x265", 50, 2000);
             int Files() => asked.Count(x => x.Contains("torrents/files"));
-            var read = await reader.AddAsync(qb, [season, Pack(other, "Dune.2021.2160p.WEB-DL", 5, 2000)], x => x == hash ? [1] : [], CancellationToken.None);
+            var read = await reader.AddAsync(qb, [season, Pack(other, "Arcane.S02E04.1080p.WEB", 5, 2000)], x => x == hash ? [1] : [], CancellationToken.None);
             Assert(read[0].Episodes is [{ Season: 3, Episode: 1, Progress: 100 }, { Episode: 2, Progress: 0 }] && read[1].Episodes is null && Files() == 1, $"The season only: {Files()}");
             await reader.AddAsync(qb, [season], _ => [1], CancellationToken.None);
             Assert(Files() == 1, "Nothing more came: not asked again");
@@ -321,7 +358,10 @@ internal static partial class ArrivingSeriesTests
                 void Save(string id, params string[] names) => File.WriteAllBytes(Path.Combine(state.TorrentsDirectory, id + ".torrent"), TorrentBytes("Pack", [.. names.Select(x => (new[] { x }, 1000L))]));
                 Save(hash, "Show.S02E02.mkv", "Show.S02E01.mkv", "Show.S02E03-E04.mkv", "Show.S02.NCOP.mkv", "Show.S02E01.srt");
                 Save(film, "Dune.2021.mkv");
+                var nameless = new string('d', 40);
+                Save(nameless, "S05.mp4", "S09.mp4");
                 var reader = new ListedEpisodes();
+                Assert(reader.Add(state, [Pack(nameless, "SherlockHolmes1954-55", 5)])[0].Holds is [{ Season: 1, Episode: 5 }, { Season: 1, Episode: 9 }], "A series only its files say");
                 List<RelayDownload> coming = [Pack(hash, "Show.S02.1080p", 5), Pack(other, "Other.S01.1080p", 0), Pack(film, "Dune.2021.2160p.WEB-DL", 5)];
                 var read = reader.Add(state, coming);
                 Assert(read[0].Holds is [{ Season: 2, Episode: 1 }, { Episode: 2 }, { Episode: 3 }, { Episode: 4 }] && read[0].Episodes is null, "Its episodes, not how much of each is there");

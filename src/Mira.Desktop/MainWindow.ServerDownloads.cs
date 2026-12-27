@@ -129,7 +129,7 @@ public partial class MainWindow
     private void DescribeServerPlace()
     {
         var here = _serverLocal;
-        ServerQueueTitle.Text = ServerSideTitle.Text = here ? L("Dans TorLink", "In TorLink") : L("Sur le PC serveur", "On the server PC");
+        ServerQueueTitle.Text = ServerSideTitle.Text = here ? L("Sur ce PC", "On this PC") : L("Sur le PC serveur", "On the server PC");
         DescribeServerResults();
         ServerMagnetHint.Text = here ? QBittorrentInstalled() ? L("Le lien d’un site que tu connais : qBittorrent le télécharge sur ce PC, puis Mira le range dans ta bibliothèque.", "A link from a site you know: qBittorrent downloads it on this PC, then Mira sorts it into your library.")
                 : L("Le lien d’un site que tu connais : TorLink le télécharge sur ce PC, puis Mira le range dans ta bibliothèque.", "A link from a site you know: TorLink downloads it on this PC, then Mira sorts it into your library.")
@@ -711,6 +711,8 @@ public partial class MainWindow
         if (replacing) SetNotice(L("Demandé : la nouvelle version prendra la place de l’ancienne une fois téléchargée et vérifiée.", "Requested: the new version will take the old one’s place once downloaded and checked."));
         else if (!_serverLocal && !_serverReady) SetNotice(L("Demande gardée : le PC serveur la fera dès que Mira y sera ouvert.", "Request kept: the server PC will do it as soon as Mira is open there."));
         SmoothScroll.Jump(_serverSearchShown ? ServerQueueScroll : ServerRestScroll);
+        // Jellyfin told of it at once: « Play » on its row was refused until the next visit, up to 8 seconds later.
+        if (_serverLocal) VisitRelaySoon();
         await LoadServerDownloadsAsync();
     }
 

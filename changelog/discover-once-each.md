@@ -1,0 +1,2 @@
+- **Discover without repeats**: the week's pick, its number one and the Top 10 came back in the rows below them (“More from…”, “Because you watched…”). Each title now shows there once, and another one takes its place.
+- **Discover lined up (Windows, Mac)**: the week's pick is as tall as the two cards beside it. On Windows, the tabs now reach the edge of the page.

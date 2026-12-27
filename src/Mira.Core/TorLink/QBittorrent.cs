@@ -205,16 +205,26 @@ public sealed class QBittorrentHistory(IReadOnlyList<TorLinkCompletion> completi
     /// <summary>The finished ones of <paramref name="torrents"/>, with their files from <paramref name="filesOf"/>.</summary>
     public static async Task<QBittorrentHistory> ReadAsync(IReadOnlyList<QBittorrentTorrent> torrents, Func<string, CancellationToken, Task<List<TorrentFileEntry>>> filesOf, ISet<string> known, CancellationToken ct)
     {
-        var done = new List<TorLinkCompletion>(); var files = new Dictionary<string, TorrentInfo>(StringComparer.OrdinalIgnoreCase);
-        foreach (var torrent in torrents.Where(QBittorrentDownloads.Finished))
-        {
-            var at = torrent.CompletedOn > 0 ? DateTimeOffset.FromUnixTimeSeconds(torrent.CompletedOn) : DateTimeOffset.UtcNow;
-            done.Add(new(torrent.Hash, torrent.Name, Source, torrent.Size, torrent.SavePath, at));
-            // Files are asked only for a download not placed yet: the others are not looked at again.
-            if (!known.Contains(torrent.Hash)) files[torrent.Hash] = new(torrent.Name, await filesOf(torrent.Hash, ct));
-        }
+        var done = Completions(torrents); var files = new Dictionary<string, TorrentInfo>(StringComparer.OrdinalIgnoreCase);
+        // Files are asked only for a download not placed yet: the others are not looked at again.
+        foreach (var completion in done.Where(x => !known.Contains(x.Id))) files[completion.Id] = new(completion.Name, await filesOf(completion.Id, ct));
         return new(done, files);
     }
+    /// <summary>
+    /// The same for <paramref name="importer"/>: settled ones are never looked at again, but one downloaded again since its
+    /// title left the library (<see cref="TorLinkImporter.TakeBack"/>); a download waiting for its files, or tried again later, is, with its files.
+    /// </summary>
+    public static async Task<QBittorrentHistory> ReadAsync(IReadOnlyList<QBittorrentTorrent> torrents, Func<string, CancellationToken, Task<List<TorrentFileEntry>>> filesOf, TorLinkImporter importer, MediaLibraries libraries, CancellationToken ct)
+    {
+        var finished = Completions(torrents);
+        // The library is looked at: never on the interface's thread, a disk asleep takes seconds to answer.
+        await Task.Run(() => importer.TakeBack(finished, libraries), ct);
+        return await ReadAsync(torrents, filesOf, importer.Settled(), ct);
+    }
+
+    private static List<TorLinkCompletion> Completions(IEnumerable<QBittorrentTorrent> torrents) =>
+        [.. torrents.Where(QBittorrentDownloads.Finished).Select(x => new TorLinkCompletion(x.Hash, x.Name, Source, x.Size, x.SavePath,
+            x.CompletedOn > 0 ? DateTimeOffset.FromUnixTimeSeconds(x.CompletedOn) : DateTimeOffset.UtcNow, x.AddedOn > 0 ? DateTimeOffset.FromUnixTimeSeconds(x.AddedOn) : null))];
 
     /// <summary>
     /// Where qBittorrent downloads for Mira: beside the first library folder (on its volume: a hard link instead of a
@@ -269,7 +279,7 @@ public sealed record TorrentLayout(int Index, string Path, long Size, int FirstP
 
 /// <summary>A download in qBittorrent, as its Web API lists it (torrents/info): the fields Mira reads.</summary>
 public sealed record QBittorrentTorrent(string Hash, string Name, string State, double Progress, long Speed, int Peers, long Size, long Completed, long Eta,
-    string SavePath, string? ContentPath, string Category, long CompletedOn, double Ratio, bool? Private = null, bool? Sequential = null, bool? FirstLast = null);
+    string SavePath, string? ContentPath, string Category, long CompletedOn, double Ratio, bool? Private = null, bool? Sequential = null, bool? FirstLast = null, long AddedOn = 0);
 
 /// <summary>qBittorrent's downloads in the words of Mira's downloads page (<see cref="RelayDownload"/>).</summary>
 public static class QBittorrentDownloads
@@ -414,7 +424,7 @@ public static class QBittorrentDownloads
             torrents.Add(new(hash, Text(item, "name") ?? hash, Text(item, "state") ?? "", Real(item, "progress"), Whole(item, "dlspeed"),
                 (int)Math.Min(int.MaxValue, Whole(item, "num_seeds") + Whole(item, "num_leechs")), Whole(item, "size"), Whole(item, "completed"), Whole(item, "eta"),
                 Text(item, "save_path") ?? "", Text(item, "content_path"), Text(item, "category") ?? "", Whole(item, "completion_on"), Real(item, "ratio"),
-                Flag(item, "private") ?? Flag(item, "isPrivate"), Flag(item, "seq_dl"), Flag(item, "f_l_piece_prio")));
+                Flag(item, "private") ?? Flag(item, "isPrivate"), Flag(item, "seq_dl"), Flag(item, "f_l_piece_prio"), Whole(item, "added_on")));
         }
         return torrents;
     }

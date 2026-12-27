@@ -151,6 +151,8 @@ internal static class ConnectionTests
             await Refused("http://nas:8096", Serve(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("<html>Jellyfin Server is loading</html>", System.Text.Encoding.UTF8, "text/html") }), "pas un serveur Jellyfin");
             // A Jellyfin whose setup wizard was never finished: no account exists, the sign-in would only say « wrong password ».
             await Refused("http://nas:8096", Serve(_ => JsonResponse(new { ServerName = "Salon", Version = "12.4.0", ProductName = "Jellyfin Server", Id = "server-1", StartupWizardCompleted = false })), "pas encore configuré");
+            // On this Windows PC, Mira's own « Installer Jellyfin » finishes it: said before the page in a browser.
+            Assert(ServerAddress.NotSetUp("http://localhost:8096/", here: true) is var here && here.Contains("« Installer Jellyfin »") && here.Contains("http://localhost:8096/web") && !ServerAddress.NotSetUp("http://nas:8096/", here: false).Contains("Installer Jellyfin"), "Jellyfin installed here, not set up: " + ServerAddress.NotSetUp("http://localhost:8096/", here: true));
             Assert((await ServerAddress.DiscoverAsync("http://nas:8096", Serve(_ => JsonResponse(new { ServerName = "Salon", Version = "12.4.0", ProductName = "Jellyfin Server", Id = "server-1", StartupWizardCompleted = true })))).Configured, "A set up Jellyfin read as not set up");
             await Refused("https://nas", Serve(_ => throw new HttpRequestException("TLS", new System.Security.Authentication.AuthenticationException())), "certificat");
             await Refused("nas", Serve(_ => throw new HttpRequestException("refusé")), "Aucun serveur Jellyfin");
@@ -885,6 +887,14 @@ internal static class ConnectionTests
             Assert(FriendReach.NoAnswer("http://192.168.1.42:8096/")!.Contains("192.168.1.42 est une adresse de maison") && FriendReach.NoAnswer("http://100.88.12.34:8096/")!.Contains("adresse Tailscale")
                 && FriendReach.NoAnswer("https://jellyfin.example.test/") is null, "No answer");
             // Aide's guide speaks of « ton ami », at the start of a sentence too.
+            // « Juste pour ce soir ? » says when the link given stops at home: a friend somewhere else would open nothing.
+            var party = new PartyLink("abc", "http://192.168.1.42:8096/Mira/party/abc", null, "home", "Ce lien ne marche qu’à la maison.");
+            Assert(FriendReach.PartyLine(party) == FriendReach.Party + " Ce lien ne marche qu’à la maison." && FriendReach.PartyLine(party with { Reach = "internet" }) == FriendReach.Party, "Party line");
+            // Settings says the same on the link's own line, and once it is copied; nothing from an extension that says no reach.
+            Assert(party.Reaches == "Chez toi seulement" && party.Copied() == "Lien copié. Ce lien ne marche qu’à la maison." && party.Copied(unfolded: true) == "Lien copié.", "Home link: " + party.Reaches + " / " + party.Copied());
+            Assert(new[] { party with { Reach = "internet" }, party with { Reach = null } }.All(x => x.Reaches == "" && x.Copied() == "Lien copié : envoie-le à qui tu veux."), "Link for everyone");
+            var down = party with { Reach = "internet", Tunnel = new("unreachable", "Le tunnel ne répond pas.") };
+            Assert(down.Reaches == "Ne répond pas" && down.Copied() == "Lien copié. Le tunnel ne répond pas.", "Tunnel down");
             Assert(FriendReach.Capital(FriendReach.AFriend) == "Ton ami" && FriendReach.Capital("Sam") == "Sam" && FriendReach.Capital("") == "", "Capital");
             return Task.CompletedTask;
         });

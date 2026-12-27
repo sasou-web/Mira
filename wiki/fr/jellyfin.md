@@ -11,7 +11,7 @@ Tu as déjà Jellyfin 10.9 ou plus récent ? Passe à [Préparer le serveur](#pr
 
 ## Laisser Mira installer Jellyfin
 
-Sur le PC Windows qui gardera tes vidéos, à l’écran de connexion de Mira, choisis **Pas encore de serveur : Mira installe Jellyfin sur ce PC**, puis :
+Sur le PC Windows qui gardera tes vidéos, à l’écran de connexion de Mira, choisis **Installer Jellyfin**, puis :
 
 1. **Dossier des vidéos** : `Vidéos\Jellyfin` par défaut, ou un autre avec **Parcourir** (un disque de stockage, par exemple). Mira y crée **Films**, **Séries** et **Animes**.
 2. **Nom d’utilisateur** et **mot de passe** : ils deviennent le compte administrateur de Jellyfin.
@@ -20,6 +20,8 @@ Sur le PC Windows qui gardera tes vidéos, à l’écran de connexion de Mira, c
 Choisis un dossier hors de OneDrive : tes films partiraient en ligne et le rempliraient. Mira n’en propose jamais un dedans, et le refuse. {since 1.0.0}
 
 Mira remplit ensuite l’assistant de premier démarrage de Jellyfin : ton compte administrateur, trois bibliothèques (Films, Séries, Animes), accès depuis Internet désactivé. Puis il te connecte.
+
+Jellyfin est déjà installé sur ce PC, mais tu n’as jamais rempli ses premières pages ? **Installer Jellyfin** termine ça aussi, sans le réinstaller.
 
 > [!TIP]
 > Si l’installateur de Jellyfin affiche « Could not start the Jellyfin Server service », choisis **Ignorer**. Le service démarre en général juste après, et Mira continue dès que Jellyfin répond.
@@ -35,6 +37,9 @@ Films\Le Voyage de Chihiro (2001)\Le Voyage de Chihiro (2001).mkv
 Séries\Arcane\Season 01\Arcane - S01E03.mkv
 Animes\Frieren\Season 01\Frieren - S01E01.mkv
 ```
+
+> [!IMPORTANT]
+> Une série a toujours besoin de son propre dossier. Un épisode posé directement dans **Séries** ou **Animes** n’appartient à aucune série pour Jellyfin : il n’apparaît nulle part dans Mira.
 
 L’année entre parenthèses évite de confondre deux films du même nom. Les fichiers de sous-titres à côté d’une vidéo, avec le même nom et une langue (`Le Voyage de Chihiro (2001).fr.srt`), sont trouvés aussi.
 

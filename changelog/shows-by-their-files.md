@@ -1,0 +1,2 @@
+- **A show whose name says no season (Windows, Mac, iPhone)**: “Sherlock Holmes (1954)”, with its episodes numbered in the files alone, was taken for a movie: one movie with five versions in your library, and only its biggest file to play while it downloaded. Mira now looks at the files: it's a show, each episode in its place, and you choose which one to watch.
+- **The episodes that are really coming (Windows, Mac)**: a season whose files are only called “01”, “02” offered 24 episodes to play while it downloaded. It now offers its own.

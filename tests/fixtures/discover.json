@@ -107,5 +107,34 @@
   "genres": [
     { "name": "Science Fiction", "id": 878 }, { "name": "Science-Fiction", "id": 878 }, { "name": "Comédie", "id": 35 },
     { "name": "Animation", "id": 16 }, { "name": "Drame", "id": 18 }, { "name": "Anime", "id": null }
+  ],
+  "_issue": "A title once on the page (2026-12-27): films by their ids, all out except those of coming. pick, saga (the part its card opens), trending (the Top 10 and the week's number one), coming, then the rows in order; expect: what each block shows. Read by Mira.Core.Tests and the iPhone's MiraTests.",
+  "issue": [
+    { "what": "the rows skip what the page shows above, and what comes out has its own row",
+      "pick": 1, "saga": 2, "trending": [3, 1, 11, 12, 13, 14], "coming": [91, 92],
+      "rows": [
+        { "reason": "person", "titles": [1, 2, 3, 21, 22, 23, 24, 25, 26, 27, 28, 29, 91] },
+        { "reason": "because", "titles": [11, 31, 1, 32, 33] },
+        { "reason": "collection", "titles": [2, 41, 1] },
+        { "reason": "person", "titles": [51, 12, 52, 53, 92] },
+        { "reason": "genre", "titles": [61, 62, 63] }
+      ],
+      "expect": { "number1": 3, "top": [3, 1, 11, 12, 13, 14], "focus": [21, 22, 23, 24, 25, 26, 27, 28], "left": 12, "coming": [91, 92],
+        "rows": [[31, 32, 33], [2, 41, 1], [51, 52, 53], [61, 62, 63]] } },
+    { "what": "a row too thin without them stays as it is",
+      "pick": 1, "saga": 2, "trending": [3, 11, 12, 13, 14], "coming": [91, 92],
+      "rows": [
+        { "reason": "person", "titles": [1, 21, 22] },
+        { "reason": "because", "titles": [11, 31, 32, 91] },
+        { "reason": "genre", "titles": [12, 61, 62, 63] }
+      ],
+      "expect": { "number1": 3, "top": [3, 11, 12, 13, 14], "focus": [1, 21, 22], "left": 3, "coming": [91, 92], "rows": [[11, 31, 32, 91], [61, 62, 63]] } },
+    { "what": "without a Top 10 nor a row of what comes out, their titles are free for the rows",
+      "pick": 1, "saga": null, "trending": [3, 11, 12, 13], "coming": [91],
+      "rows": [
+        { "reason": "person", "titles": [21, 22, 23, 91] },
+        { "reason": "because", "titles": [11, 12, 3, 31, 1] }
+      ],
+      "expect": { "number1": 3, "top": [], "focus": [21, 22, 23, 91], "left": 3, "coming": [], "rows": [[11, 12, 31]] } }
   ]
 }

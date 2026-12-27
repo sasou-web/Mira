@@ -135,6 +135,7 @@ public partial class MainWindow
                 var titles = WithArriving(_catalog.Items);
                 ItemCount.Text = FiltersSummary.Text = _catalog.CountLine + ArrivingCount(titles.Count - _catalog.Items.Count);
                 ShowGridItems(titles, false);
+                ShowEmptyState(_catalog.Items.Count == 0 && (_catalog.Silent || titles.Count == 0), SearchBox.Text.Trim());
             }
         }
         catch (Exception ex) when (IsExpected(ex)) { }

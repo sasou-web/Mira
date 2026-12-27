@@ -49,7 +49,7 @@ The whole list, with the versions of Jellyfin and the known limits, is in [What 
 
 ## The short version
 
-1. On the computer that will hold your videos, install Mira for Windows and choose **No server yet: Mira installs Jellyfin on this PC**.
+1. On the computer that will hold your videos, install Mira for Windows and choose **Install Jellyfin**.
 2. Put your videos in the **Movies**, **Shows** and **Anime** folders it creates.
 3. Open the guide (<kbd>F1</kbd>) and click **Set everything up** on the **Mira on your iPhone** card.
 4. Install Mira on your other devices and sign in with the same account.

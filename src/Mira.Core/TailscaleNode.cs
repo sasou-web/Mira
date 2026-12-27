@@ -27,6 +27,10 @@ public static class TailscaleNode
     public static readonly State Unreadable = new(false);
     /// <summary>Days before the expiry from which Mira says it.</summary>
     public const int WarnDays = 14;
+    /// <summary>The Tailscale app for Windows, to install on Jellyfin's PC.</summary>
+    public const string Download = "https://tailscale.com/download/windows";
+    /// <summary>The same for a Mac that runs Jellyfin.</summary>
+    public const string DownloadMac = "https://tailscale.com/download/mac";
     /// <summary>Tailscale's admin console, where each machine's menu has « Disable key expiry ».</summary>
     public const string Machines = "https://login.tailscale.com/admin/machines";
     /// <summary>The tailnet's policy, in the console's JSON editor (TailnetText.Outage).</summary>

@@ -97,7 +97,7 @@ public sealed partial class PlayerPage
     {
         if (_stream is { Converted: true } converted && _shell.Session is { } session) _ = StopEncodingAsync(session.Client, converted.PlaySessionId);
         _stream = null; _converted = null; _skipEnds = 0; _fileOpen = false; _reloading = false; _recoveryLoad = false;
-        _starvedSince = null; _buffering = false; ShowStatus(null);
+        _starvedSince = null; _buffering = _waitSaid = false; ShowStatus(null);
     }
     private static async Task StopEncodingAsync(JellyfinClient client, string playSessionId)
     {
@@ -292,14 +292,20 @@ public sealed partial class PlayerPage
     }
     private Task GiveUpStreamAsync() => FailAsync(StreamRecovery.StuckText, _session.Item);
 
-    /// <summary>mpv waiting for data (a slow connection, a seek far ahead): the spinner after a second, as at the opening.</summary>
+    /// <summary>
+    /// mpv waiting for data (a slow connection, a seek far ahead): the spinner after a second, as at the opening; a title still
+    /// arriving whose next minutes aren't here yet, and why it waits.
+    /// </summary>
     private void ShowBuffering(MpvPlayer mpv)
     {
         _starvedSince = mpv.Flag("paused-for-cache") ? _starvedSince ?? DateTimeOffset.UtcNow : null;
         var buffering = _starvedSince is { } since && DateTimeOffset.UtcNow - since > BufferingShown;
         if (buffering == _buffering) return;
         _buffering = buffering; _spinner.IsVisible = buffering;
+        if (buffering && Live is not null && Core.TorLink.WatchNow.Waiting(_liveState, _session.Position, _session.Duration) is { } why) { ShowStatus(why); _waitSaid = true; }
+        else if (_waitSaid) { _waitSaid = false; ShowStatus(null); }
     }
+    private bool _waitSaid;
     /// <summary>
     /// mpv waiting for data too long on a stream from Jellyfin, as on Windows: it may never end the file (Jellyfin gone
     /// with its PC, a connection that hangs, a Wi-Fi left for another), so the cut is handled as one: Jellyfin silent,

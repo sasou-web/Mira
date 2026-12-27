@@ -138,9 +138,9 @@ final class BreaksTests: MiraUITestCase {
     /// episode just ended again before 2026-12-26).
     @MainActor
     func testStillWatchingReduced() throws {
-        mock("/Mock/ShortEpisodes?more=2")
-        let ids = ["e1", "f4", "f5"].map { $0.padding(toLength: 32, withPad: "0", startingAt: 0) }
-        let starts = ids.map { reports("/Start", item: $0) }, ends = reports("/Stopped", item: ids[1])
+        mock("/Mock/ShortEpisodes?more=5")
+        let ids = ["e1", "e2", "e3", "f4", "f5", "f6", "f7", "f8"].map { $0.padding(toLength: 32, withPad: "0", startingAt: 0) }
+        let starts = ids.map { reports("/Start", item: $0) }, ends = ids.map { reports("/Stopped", item: $0) }
         let app = home()
         openTab(app, "tab.shows")
         let series = app.buttons["Pioneer One, 2010"].firstMatch
@@ -152,23 +152,31 @@ final class BreaksTests: MiraUITestCase {
         first.tap()
         XCTAssertTrue(waitForReport("/Start", item: ids[0], timeout: 30, after: starts[0]), "Jellyfin never heard that episode 1 started")
         // Paused while the player is reduced: from the last touch on, three episodes start by themselves.
-        let big = app.buttons["player.play"]
-        XCTAssertTrue(reveal(big, app), "The player shows no Play button")
-        if big.label == "Pause" { big.tap() }
+        XCTAssertTrue(pause(app), "The player does not pause")
         let minimize = app.buttons["player.minimize"]
         XCTAssertTrue(reveal(minimize, app), "The player shows no Reduce button")
         minimize.tap()
         let play = app.buttons["mini.play"]
         XCTAssertTrue(play.waitForExistence(timeout: 10), "The reduced player has no Play")
+        // An episode lasts 10 s: on a slow Mac the first one is over before the pause (2026-12-27: 24 s to reach it), so
+        // the three are counted from the one paused here.
+        XCTAssertTrue(waitFor({
+            if play.label == "Pause" { play.tap() }
+            Thread.sleep(forTimeInterval: 2)
+            return play.label == "Play"
+        }, timeout: 30), "The reduced player does not pause: \(play.label)")
+        let paused = ids.indices.last { reports("/Start", item: ids[$0]) > starts[$0] } ?? 0
+        guard paused + 4 < ids.count else { return XCTFail("Episode \(paused + 1) was already playing when the player was paused") }
+        let last = paused + 3, held = paused + 4
         play.tap()
-        XCTAssertTrue(waitForReport("/Start", item: ids[1], timeout: 120, after: starts[1]), "The episodes did not follow each other in the reduced player. \(lastAsked())")
-        XCTAssertTrue(waitForReport("/Stopped", item: ids[1], timeout: 40, after: ends), "Episode 4 never ended")
+        XCTAssertTrue(waitForReport("/Start", item: ids[last], timeout: 120, after: starts[last]), "The episodes did not follow each other in the reduced player. \(lastAsked())")
+        XCTAssertTrue(waitForReport("/Stopped", item: ids[last], timeout: 40, after: ends[last]), "Episode \(last + 1) never ended")
         Thread.sleep(forTimeInterval: 5)
-        XCTAssertEqual(reports("/Start", item: ids[2]), starts[2], "After three episodes with nothing touched, the next one did not wait")
+        XCTAssertEqual(reports("/Start", item: ids[held]), starts[held], "After three episodes with nothing touched, the next one did not wait")
         XCTAssertTrue(waitForLabel(play, "Play", timeout: 5), "The reduced player does not offer to play on: \(play.label)")
         capture("B5-still-watching-reduced")
         play.tap()
-        XCTAssertTrue(waitForReport("/Start", item: ids[2], timeout: 20, after: starts[2]), "Play did not start the next episode. \(lastAsked())")
+        XCTAssertTrue(waitForReport("/Start", item: ids[held], timeout: 20, after: starts[held]), "Play did not start the next episode. \(lastAsked())")
     }
 
     /// A film still coming, played up to what has arrived: a jump back plays again from there, paused meanwhile or not

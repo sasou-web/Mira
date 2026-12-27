@@ -250,6 +250,13 @@ public static partial class TitleFiles
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
     }
 
+    /// <summary>A video's file, or a folder holding one: never one with only the .nfo and images Jellyfin writes beside a title. False when unreadable.</summary>
+    public static bool HasVideo(string path)
+    {
+        try { return File.Exists(path) || Directory.Exists(path) && Directory.EnumerateFiles(path, "*", Everything).Any(IsVideo); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     /// <summary>The size of a file, or of a folder and everything in it; 0 when unreadable.</summary>
     public static long Size(string path)
     {

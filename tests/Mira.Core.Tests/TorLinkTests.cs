@@ -327,6 +327,55 @@ internal static class TorLinkTests
             Assert(Targets(one) == "Movie: Inception (2010)/Extras/Dreams Cinema of the Subconscious (2010).mkv | Inception (2010)/Inception (2010).mkv", "One film: " + Targets(one));
             return Task.CompletedTask;
         });
+        await Test("TorLink : une série dont ni le nom ni les dossiers ne disent la saison, aux fichiers « 01 », « S05 » ou « 01 - Titre », rangée en série", () =>
+        {
+            // The Dell, 2026-12-27: archive.org's « SherlockHolmes1954-55 », five episodes named « S05 » to « S24 », became one film,
+            // « SherlockHolmes (1954) », and four versions of it.
+            var dir = Path.Combine(testRoot, "torlink-numbers-alone");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            string Plan(string name, params string[] files) => Asked(name, null, null, files);
+            string Lasting(int minutes, string name, params string[] files) => Asked(name, null, minutes, files);
+            string Asked(string name, MediaKind? hint, int? minutes, params string[] files) => string.Join(" | ", MediaPlanner.Plan(name, null, files.Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 180_000_000)).ToList(), libraries, hint: hint, lasts: _ => minutes is { } m ? TimeSpan.FromMinutes(m) : null)
+                .Operations.Select(x => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/')));
+            string Show(string title, params int[] episodes) => string.Join(" | ", episodes.Select(e => $"SERIES/{title}/Season 01/{title} - S01E{e:00}.mkv"));
+            void Same(string got, string expected) => Assert(got == expected, $"{got}\nexpected: {expected}");
+            Same(Plan("SherlockHolmes1954-55", [.. new[] { 5, 9, 14, 20, 24 }.Select(e => $"SherlockHolmes1954-55/S{e:00}.mkv")]), Show("SherlockHolmes1954-55", 5, 9, 14, 20, 24));
+            Same(Plan("My Show", "My Show/01.mkv", "My Show/02.mkv", "My Show/03.mkv"), Show("My Show", 1, 2, 3));
+            Same(Plan("My Show", "My Show/E01.mkv", "My Show/E02.mkv"), Show("My Show", 1, 2));
+            Same(Plan("My Show", "My Show/1.mkv", "My Show/2.mkv"), Show("My Show", 1, 2));
+            Same(Plan("My Show", "My Show/01 1080p BluRay x264-GRP.mkv", "My Show/02 1080p BluRay x264-GRP.mkv"), Show("My Show", 1, 2));
+            // With a title, or after the show's, a number is a film's as often: how long they last tells (under an hour), or who asked for a show.
+            foreach (var files in new string[][] { ["My Show/01 - The Start.mkv", "My Show/02 - The Rest.mkv"], ["My Show/01_TheStart.mkv", "My Show/02_TheRest.mkv"], ["My Show/My Show 01.mkv", "My Show/My Show 02 1080p.mkv"], ["My Show/My Show 01 1080p BluRay x264-GRP.mkv", "My Show/My Show 02 1080p BluRay x264-GRP.mkv"] })
+            {
+                Same(Lasting(24, "My Show", files), Show("My Show", 1, 2));
+                Same(Asked("My Show", MediaKind.Series, null, files), Show("My Show", 1, 2));
+                Assert(!Lasting(100, "My Show", files).Contains("SERIES/") && !Plan("My Show", files).Contains("SERIES/"), "As long as films, or nothing known of it");
+            }
+            // Some don't say how long they last: the others tell.
+            var said = MediaPlanner.Plan("My Show", null, [.. Enumerable.Range(1, 4).Select(e => new SourceFile($"/dl/0{e} - Part.mkv", $"My Show/0{e} - {"ABCD"[e - 1]} Day.mkv", 1000))], libraries, lasts: x => x.Path.Contains("03") ? TimeSpan.FromMinutes(26) : null);
+            Assert(said.Kind == MediaKind.Series && said.Operations.Count == 4, $"{said.Kind}, {said.Operations.Count}");
+            // « Complete »: a show already, all of its episodes among its extras.
+            Same(Plan("My Show Complete", "My Show/01.mkv", "My Show/02.mkv"), Show("My Show", 1, 2));
+            // The same episode twice, in two files: placed once.
+            Same(Plan("My Show", "My Show/01.mkv", "My Show/02.mkv", "My Show/02.mp4").Split(" | ")[..2] is var twice ? string.Join(" | ", twice) : "", Show("My Show", 1, 2));
+            // What is no episode's number: films with their years, a pack that says several films, a number of the title, one film's
+            // versions, one file alone; nor what was found among films.
+            void Film(string name, MediaKind? hint, params string[] files) { var got = Asked(name, hint, 110, files); Assert(got.StartsWith("FILMS/", StringComparison.Ordinal) && !got.Contains("SERIES/"), $"{name}: {got}"); }
+            Film("Alien", null, "Alien/01 - Alien (1979).mkv", "Alien/02 - Aliens (1986).mkv");
+            Film("Alien Collection", null, "Alien/01 - Alien.mkv", "Alien/02 - Aliens.mkv");
+            Film("Jump Street 1080p", null, "x/21 Jump Street 1080p.mkv", "x/22 Jump Street 1080p.mkv");
+            Film("Toy Story", null, "x/Toy Story 1.mkv", "x/Toy Story 2.mkv", "x/Toy Story 3.mkv");
+            Film("Star Wars", null, "x/1 - A New Hope.mkv", "x/2 - The Empire Strikes Back.mkv");
+            Film("12 Angry Men", null, "x/12 Angry Men 1080p.mkv", "x/12 Angry Men 720p.mkv");
+            Film("Star Wars", null, "x/Star Wars 01 The Phantom Menace.mkv", "x/Star Wars 02 Attack of the Clones.mkv");
+            Film("Le Seigneur des Anneaux", null, "x/01 - La Communaute de l'anneau.mkv", "x/02 - Les Deux Tours.mkv", "x/03 - Le Retour du roi.mkv");
+            Film("Rocky", null, "x/01 - Rocky.mkv", "x/02 - Rocky II.mkv", "x/03 - Rocky III.mkv");
+            Film("Rocky", null, "x/Rocky 01 1080p.mkv", "x/Rocky 02 1080p.mkv");
+            Film("Best films", null, "x/12 Angry Men.mkv", "x/21 Grams.mkv", "x/28 Days Later.mkv");
+            Film("My Film", null, "My Film/01.mkv");
+            Film("My Films", MediaKind.Movie, "x/01.mkv", "x/02.mkv");
+            return Task.CompletedTask;
+        });
         await Test("TorLink : une série aux épisodes « E01 » sans saison, « 01of11 » ou « Part 1 » rangée en série, jamais en un film à versions", () =>
         {
             // Hunt of 2026-12-24 (B7-4): Korean broadcasts, older documentaries and miniseries, found among shows, went to Films:
@@ -914,6 +963,27 @@ internal static class TorLinkTests
             string Number(string name) => ReleaseName.Episode(Path.GetFileName(specials.Files.Single(x => x.RelativePath.Contains(name)).Destination), allowAbsolute: false)!.Label;
             Assert(All("Other Show").Split(" | ").Length == 5 && (Number("Beach"), Number("Arcade"), Number("Winter")) == ("S00E02", "S00E03", "S00E04"), "Specials: " + All("Other Show"));
         });
+        await Test("TorLink : « 01 - Titre » sans rien d’autre : une série quand ses vidéos durent moins d’une heure, sinon des films, d’après les fichiers eux-mêmes", async () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-numbers-lasting"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data")); var downloads = Path.Combine(dir, "downloads");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, downloads, libraries.Movies!, libraries.Series!, libraries.Anime! }) Directory.CreateDirectory(folder);
+            var importer = new TorLinkImporter(Path.Combine(dir, "profile")); var history = new List<object>();
+            async Task<string> Place(char c, string pack, int minutes, params string[] files)
+            {
+                Directory.CreateDirectory(Path.Combine(downloads, pack));
+                foreach (var file in files) System.IO.File.WriteAllBytes(Path.Combine(downloads, pack, file), LivePlayTests.Lasting(minutes * 60));
+                var id = new string(c, 40);
+                history.Add(new { id, name = pack, source = "x1337", sizeBytes = 20, dir = downloads, completedAt = importer.Baseline.AddSeconds(5).ToUnixTimeMilliseconds() });
+                System.IO.File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(history));
+                await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true, requested: new HashSet<string> { id });
+                return string.Join(" | ", importer.Find(id)!.Files.Select(x => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/')).Order(StringComparer.Ordinal));
+            }
+            var show = await Place('a', "Harbour Lights", 26, "01 - The Start.mp4", "02 - The Rest.mp4");
+            Assert(show == "SERIES/Harbour Lights/Season 01/Harbour Lights - S01E01.mp4 | SERIES/Harbour Lights/Season 01/Harbour Lights - S01E02.mp4", show);
+            var films = await Place('b', "Old Heroes", 112, "01 - The Harbour.mp4", "02 - The Lights.mp4");
+            Assert(films.StartsWith("FILMS/", StringComparison.Ordinal) && !films.Contains("SERIES/"), films);
+        });
         await Test("TorLink : « 5-01 - Titre » est l’épisode 1 de la saison 5, et un téléchargement que Mira n’arrive pas à ranger n’arrête pas les autres (S-C1)", async () =>
         {
             var dir = Path.Combine(testRoot, "torlink-season-dash");
@@ -1358,6 +1428,67 @@ internal static class TorLinkTests
             Directory.Delete(title, true); await torlink.CheckPresentAsync(CancellationToken.None); Assert(Now().Gone, "Deleted again");
             importer.Reopen(id);
             Assert(!Now().Gone && TorLinkImporter.RetryDue(Now(), DateTimeOffset.UtcNow), "Asked for: " + Now());
+        });
+        await Test("TorLink : un titre supprimé puis téléchargé de nouveau, ou redemandé, est rangé ; le même téléchargement vérifié ne le ramène jamais", async () =>
+        {
+            // Seen on a real PC, 2026-12-27: a film deleted, its link pasted again; it downloaded, and never came to the library.
+            var dir = Path.Combine(testRoot, "torlink-back"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));
+            var downloads = Path.Combine(dir, "downloads"); var films = Path.Combine(dir, "FILMS"); var series = Path.Combine(dir, "SERIES"); var libraries = new MediaLibraries(films, series, null);
+            foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, downloads, films, series }) Directory.CreateDirectory(folder);
+            File.WriteAllText(state.ConfigFile, JsonSerializer.Serialize(new { downloadDir = downloads }));
+            var importer = new TorLinkImporter(Path.Combine(dir, "profile")); using var torlink = new TorLinkPlacement(state, importer);
+            var start = DateTimeOffset.UtcNow.AddHours(-3).ToUnixTimeSeconds();
+            QBittorrentTorrent Torrent(char c, string name, int added, int done) => new(new string(c, 40), name, "stoppedUP", 1, 0, 0, 10, 10, 0, downloads, Path.Combine(downloads, name), QBittorrentSettings.Category, start + done, 0, Private: false, AddedOn: start + added);
+            async Task Round(QBittorrentTorrent torrent, params string[] files)
+            {
+                foreach (var file in files) { Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(downloads, file))!); if (!File.Exists(Path.Combine(downloads, file))) File.WriteAllBytes(Path.Combine(downloads, file), new byte[10]); }
+                var history = await QBittorrentHistory.ReadAsync([torrent], (_, _) => Task.FromResult(files.Select(x => new TorrentFileEntry(x, 10)).ToList()), importer, libraries, CancellationToken.None);
+                await importer.ProcessAsync(history, libraries, ImportMode.Share, automatic: false, history.ReadHistory()!.Select(x => x.Id).Where(x => importer.Find(x) is null).ToList());
+                await torlink.CheckPresentAsync(CancellationToken.None);
+            }
+            const string film = "Big.Film.2005.1080p.mkv"; var title = Path.Combine(films, "Big Film (2005)"); TorLinkImportEntry Of(char c) => importer.Find(new string(c, 40))!;
+            await Round(Torrent('a', film, 0, 60), film);
+            Assert(Directory.Exists(title) && Of('a').State == TorLinkImportState.Imported, "First time: " + Of('a'));
+            importer.MarkAvailable(Of('a').Id, "old-id");
+            // Deleted: qBittorrent still has it, checks it, says it finished later. Nobody asked for it.
+            Directory.Delete(title, true);
+            foreach (var done in new[] { 60, 600 }) { await Round(Torrent('a', film, 0, done), film); Assert(!Directory.Exists(title) && Of('a').Gone, $"A deleted film came back by itself ({done})"); }
+            // Its link downloaded again: in the library as the first time, and known to Jellyfin anew.
+            await Round(Torrent('a', film, 1200, 1260), film);
+            Assert(Directory.Exists(title) && Of('a') is { State: TorLinkImportState.Imported, Gone: false, JellyfinId: null }, "Downloaded again, never sorted: " + Of('a'));
+            // Deleted once more, that same download doesn't bring it back either.
+            Directory.Delete(title, true); await Round(Torrent('a', film, 1200, 1260), film); await Round(Torrent('a', film, 1200, 1300), film);
+            Assert(!Directory.Exists(title) && Of('a').Gone, "It came back by itself after the second time");
+            // Its link pasted again while qBittorrent still has all of it: nothing to download, only to sort.
+            importer.AskedAgain(Of('a').Id, libraries); await Round(Torrent('a', film, 1200, 1300), film);
+            Assert(Directory.Exists(title) && Of('a') is { State: TorLinkImportState.Imported, Gone: false }, "Asked for again, never sorted: " + Of('a'));
+            // Still in the library: asked for or downloaded again, nothing moves.
+            var before = Of('a'); importer.AskedAgain(before.Id, libraries); await Round(Torrent('a', film, 2000, 2060), film);
+            Assert(Of('a') == before, "Still there, yet sorted again: " + Of('a'));
+            // The library's drive unplugged: nothing says it was deleted.
+            var away = films + "-away"; Directory.Move(films, away); importer.AskedAgain(before.Id, libraries); await Round(Torrent('a', film, 3000, 3060), film);
+            Assert(Of('a') == before, "Drive unplugged, yet sorted again: " + Of('a')); Directory.Move(away, films);
+
+            // An episode of a season deleted, the season downloaded again: that one comes back, the others stay as they are.
+            string[] pack = [Path.Combine("Frieren.S01", "Frieren.S01E01.mkv"), Path.Combine("Frieren.S01", "Frieren.S01E02.mkv")];
+            await Round(Torrent('b', "Frieren.S01", 0, 60), pack);
+            string Episodes() => string.Join(",", Directory.EnumerateFiles(series, "*.mkv", SearchOption.AllDirectories).Select(x => Path.GetFileNameWithoutExtension(x)[^6..]).Order());
+            Assert(Episodes() == "S01E01,S01E02", "The season: " + Episodes());
+            File.Delete(Directory.EnumerateFiles(series, "*E02.mkv", SearchOption.AllDirectories).Single()); await Round(Torrent('b', "Frieren.S01", 0, 90), pack);
+            Assert(Episodes() == "S01E01", "An episode deleted came back by itself: " + Episodes());
+            await Round(Torrent('b', "Frieren.S01", 1200, 1260), pack);
+            Assert(Episodes() == "S01E01,S01E02", "The season downloaded again: " + Episodes());
+
+            // TorLink's: it writes a new end each time it downloads one, and only then.
+            void History(int done) => File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { new { id = new string('c', 40), name = "Other.Film.2010.1080p.mkv", source = "yts", sizeBytes = 10, dir = downloads, completedAt = importer.Baseline.AddSeconds(done).ToUnixTimeMilliseconds() } }));
+            var other = Path.Combine(films, "Other Film (2010)");
+            // Moved into the library: each download writes its file anew.
+            void Written() => File.WriteAllBytes(Path.Combine(downloads, "Other.Film.2010.1080p.mkv"), new byte[10]);
+            Written(); History(5); await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true); Assert(Directory.Exists(other), "TorLink's first time");
+            Directory.Delete(other, true); await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true); Assert(!Directory.Exists(other), "TorLink's came back by itself");
+            Written(); History(900); await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: false); Assert(!Directory.Exists(other), "Sorted although Mira doesn't sort by itself");
+            await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true); Assert(Directory.Exists(other), "TorLink's downloaded again, never sorted: " + Of('c'));
+            Directory.Delete(other, true); await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true); Assert(!Directory.Exists(other), "TorLink's came back by itself after the second time");
         });
         await Test("TorLink : le journal des titres rangés tenu par un autre programme au démarrage : rien d’oublié, rien d’écrit, repris dès qu’il se lit (B4-10)", async () =>
         {

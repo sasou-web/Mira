@@ -38,7 +38,9 @@ public sealed partial class MainWindow
     /// person signs in again.
     /// </summary>
     internal bool YouReachAway => Tailnet.AppHere || Settings.Tailnet && Tailnet.Current?.State is not (TailnetStates.NeedsLogin or TailnetStates.Expired or TailnetStates.MachineAuth);
-    internal AwayState AwayNow => AwayFromHome.For(AwayHome, AwayKnown, YouReachAway);
+    internal AwayState AwayNow => AwayFromHome.For(AwayHome, AwayKnown, YouReachAway, TailscaleAppMissing);
+    /// <summary>As on Windows, Jellyfin on this Mac without its Tailscale app connected: nothing reaches it from elsewhere until it is.</summary>
+    internal bool TailscaleAppMissing => Tailnet.AppRead && !Tailnet.AppHere && Uri.TryCreate(Session?.Connection.Server, UriKind.Absolute, out var uri) && LocalNetwork.IsThisPc(uri.Host);
     /// <summary>The account closed: the next one's profile menu and Réglages start from nothing, not from this one's rights and home.</summary>
     private void ForgetAway()
     {

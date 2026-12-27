@@ -33,6 +33,8 @@ The **Group** button on the left bar (on the iPhone, the sheet the group's butto
 
 Your party is a link, always the same, that brings a friend straight into your group, **even without an account on your Jellyfin and without Tailscale**. Find it in **Settings → Family & friends → Friends → Your party link**, and **Copy** it.
 
+You don't see it? Jellyfin doesn't have Mira's extension yet: on the Jellyfin PC, **Set everything up** installs it (see [Get the server ready](jellyfin.md#get-the-server-ready)).
+
 Send it in Discord, Messages or anywhere: it shows a card with who invites and what you are watching. Your friend:
 
 1. Opens the link and taps **Open in Mira** (Mira for Windows, Mac or iPhone; the page says where to get it otherwise).
@@ -45,7 +47,7 @@ If your friend has an account on your Jellyfin, the same link signs them into th
 
 ### How a link works from anywhere
 
-The link goes through **Tailscale Funnel**, which opens only Mira's page and its guest gateway to the Internet, never the rest of Jellyfin: no dashboard, no sign-in page, no other route. On the Jellyfin PC, Mira for Windows opens Funnel by itself. The very first time, Tailscale asks you to allow Funnel on your account: **Allow Funnel on Tailscale** opens that page, once.
+The link goes through **Tailscale Funnel**, which opens only Mira's page and its guest gateway to the Internet, never the rest of Jellyfin: no dashboard, no sign-in page, no other route. The Jellyfin PC needs the [Tailscale app](away.md#on-the-jellyfin-pc) for that; Mira for Windows then opens Funnel by itself. The very first time, Tailscale asks you to allow Funnel on your account: **Allow Funnel on Tailscale** opens that page, once.
 
 Without Funnel, the link still works at home, and for friends on your Tailscale network.
 

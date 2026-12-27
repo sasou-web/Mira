@@ -118,6 +118,8 @@ public partial class MainWindow
         /// <summary>The home is on Tailscale: « Somewhere else » is one link (maquette A « Le lien »), not Tailscale's sharing.</summary>
         public bool Links { get; set; }
         public Mira.Core.Family.FriendLinkMade? Link { get; set; }
+        /// <summary>This PC's firewall lets no other device in yet: the home address leads nowhere until it does.</summary>
+        public bool Closed { get; set; }
     }
     private FriendGuide? _friendGuide, _helpFriendGuide;
     private TextBox? _friendCodeBox;
@@ -141,6 +143,7 @@ public partial class MainWindow
         RenderFriendGuide();
         _ = ShowFriendPartyAsync(client);
         _ = OfferFriendLinkAsync(client, _friendGuide);
+        if (here) _ = ReadFriendDoorAsync(_friendGuide, uri!.Port);
         _ = Dispatcher.BeginInvoke(() => FriendElsewhere.Focus(), DispatcherPriority.Input);
     }
     private void FriendWhere_Checked(object sender, RoutedEventArgs e)
@@ -199,14 +202,16 @@ public partial class MainWindow
                 guide.Away is { } away ? FriendCopyField(away, L("Copier l’adresse", "Copy the address")) : null, null, false));
         }
         else steps.Add((FriendReach.GiveHome(guide.Name), guide.Home is null ? FriendReach.HomeUnknown : FriendReach.HomeLine,
-            guide.Home is { } home ? FriendCopyField(home, L("Copier l’adresse", "Copy the address")) : null, null, false));
+            guide.Home is { } home ? FriendCopyField(home, L("Copier l’adresse", "Copy the address")) : null, guide.Closed ? FriendDoor() : null, false));
         if (guide.Help)
             steps.Add((FriendReach.LetIn, FriendReach.LetInHelp, guide.Admin ? FriendButton(FriendReach.AllowDevice, "phone", (_, _) => _ = OpenFriendSettingsAsync(device: true), primary: false) : null, null, false));
         else
         {
             _friendCodeBox = null;
             steps.Add((FriendReach.LetIn, guide.Codes ? FriendReach.LetInCode(guide.Name) : FriendReach.LetInPassword(guide.Name),
-                guide.LetIn ? null : guide.Codes ? FriendCodeField(code) : FriendCopyField(made!.Value.Password, L("Copier son mot de passe", "Copy their password")), null, guide.LetIn));
+                guide.LetIn ? null : guide.Codes ? FriendCodeField(code) : FriendCopyField(made!.Value.Password, L("Copier son mot de passe", "Copy their password")),
+                // Still there once a device is in: the friend may have an iPhone and a PC.
+                !guide.Codes ? null : FriendComputer(guide.Name, made!.Value.Password), guide.LetIn));
         }
         var now = guide.Help ? -1 : steps.FindIndex(x => !x.Done);
         for (var i = 0; i < steps.Count; i++)
@@ -222,6 +227,7 @@ public partial class MainWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var lit = current && !done;
         var badge = new Border
         {
@@ -236,18 +242,64 @@ public partial class MainWindow
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
         words.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Get(done || lit ? "Text" : "TextBody") });
         words.Children.Add(new TextBlock { Text = text, Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0, 4, 0, 0) });
-        if (note is not null) words.Children.Add(note);
         Grid.SetColumn(words, 1); grid.Children.Add(words);
+        // Under the button too: beside it, a small window left a password or a second button too little width (Dell, 2026-12-27).
+        if (note is not null) { Grid.SetRow(note, 1); Grid.SetColumn(note, 1); Grid.SetColumnSpan(note, 2); grid.Children.Add(note); }
         if (action is not null) { action.Margin = new Thickness(16, 0, 0, 0); action.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(action, 2); grid.Children.Add(action); }
         return grid;
     }
-    private static StackPanel FriendNote(string icon, string text, string ink)
+    private static Grid FriendNote(string icon, string text, string ink)
     {
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        line.Children.Add(new Icon { Kind = icon, Width = 14, Height = 14, Foreground = Palette.Get(ink), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-        line.Children.Add(new TextBlock { Text = text, FontSize = 12, Foreground = Palette.Get(ink), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        // The words in the width left: in a row without one, a long note never wrapped and lost its end.
+        var line = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); line.ColumnDefinitions.Add(new ColumnDefinition());
+        line.Children.Add(new Icon { Kind = icon, Width = 14, Height = 14, Foreground = Palette.Get(ink), Margin = new Thickness(0, 1, 6, 0), VerticalAlignment = VerticalAlignment.Top });
+        var words = new TextBlock { Text = text, FontSize = 12, Foreground = Palette.Get(ink), TextWrapping = TextWrapping.Wrap };
+        Grid.SetColumn(words, 1); line.Children.Add(words);
         AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Polite);
         return line;
+    }
+    /// <summary>« Chez toi » behind a closed firewall: said under the address, with the way to the steps that open it.</summary>
+    private StackPanel FriendDoor()
+    {
+        var door = new StackPanel();
+        door.Children.Add(FriendNote("warning", FriendReach.HomeClosed, "Warning"));
+        var open = FriendButton(FriendReach.OpenPhone, "phone", (_, _) => OpenGuide(topic: "phone"), primary: false);
+        open.HorizontalAlignment = HorizontalAlignment.Left; open.Margin = new Thickness(0, 8, 0, 0);
+        door.Children.Add(open);
+        return door;
+    }
+    /// <summary>A friend on a computer: the name and the password, under the code only an iPhone shows.</summary>
+    private StackPanel FriendComputer(string name, string password)
+    {
+        var computer = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        computer.Children.Add(new TextBlock { Text = FriendReach.LetInComputer(name), Style = (Style)FindResource("SettingDescription"), Margin = new Thickness(0, 0, 0, 8) });
+        var field = FriendCopyField(password, L("Copier son mot de passe", "Copy their password"));
+        field.HorizontalAlignment = HorizontalAlignment.Left; computer.Children.Add(field);
+        return computer;
+    }
+    /// <summary>Whether this PC's firewall lets another device in, read again when the guide shows again (back from the steps that open it).</summary>
+    private async Task ReadFriendDoorAsync(FriendGuide guide, int port)
+    {
+        var closed = await Task.Run(() =>
+        {
+            var program = JellyfinAutostart.Program();
+            return PhoneSetup.Firewall(JellyfinAutostart.Phones(program, port), JellyfinAutostart.MiraRule(program, port)) != JellyfinFirewall.Verdict.Open;
+        });
+        if (!Current(guide)) return;
+        if (closed)
+        {
+            void Again(object sender, DependencyPropertyChangedEventArgs e)
+            {
+                if (Current(guide) && !guide.Steps.IsVisible) return;
+                guide.Steps.IsVisibleChanged -= Again;
+                if (Current(guide)) _ = ReadFriendDoorAsync(guide, port);
+            }
+            guide.Steps.IsVisibleChanged += Again;
+        }
+        if (guide.Closed == closed) return;
+        guide.Closed = closed;
+        if (!guide.Elsewhere) RenderFriendGuide(guide);
     }
     private Button FriendButton(string text, string icon, RoutedEventHandler click, bool primary)
     {
@@ -369,6 +421,7 @@ public partial class MainWindow
         HelpFriendElsewhere.IsChecked = true;
         HelpFriendWhere.Selected = 1;
         RenderFriendGuide(guide);
+        if (here) _ = ReadFriendDoorAsync(guide, uri!.Port);
         if (!_demo && _client is { } client) _ = HelpFriendAdminAsync(client, guide);
     }
     /// <summary>« Créer son compte » and « Autoriser un appareil » for an administrator, who has them in Réglages.</summary>
@@ -409,7 +462,7 @@ public partial class MainWindow
         try { party = await client.PartyAsync(ct: _connectionLifetime.Token); }
         catch (Exception ex) when (ex is RelayRefusedException || IsExpected(ex)) { }
         if (party is null || !ReferenceEquals(client, _client) || FriendDone.Visibility != Visibility.Visible) return;
-        FriendPartyText.Text = FriendReach.Party;
+        FriendPartyText.Text = FriendReach.PartyLine(party);
         FriendPartyButton.Content = FriendReach.CopyParty;
         FriendPartyButton.Tag = party.Link;
         FriendPartyLine.Visibility = Visibility.Visible;

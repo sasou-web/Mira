@@ -321,8 +321,8 @@ public partial class MainWindow
         title.Children.Add(heading);
         if (link.Name is not null && episodic && MagnetLinks.Badge(release) is { Length: > 0 } badge)
             title.Children.Add(new Border { CornerRadius = Palette.Small, Background = Palette.Get("Raised"), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = badge, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") } });
-        if (link.Name is not null)
-            title.Children.Add(new TextBlock { Text = MagnetLinks.KindName(link.Contents?.Kind ?? (episodic ? MediaKind.Series : MediaKind.Movie)), FontSize = 12, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center });
+        if (link.Name is not null && MagnetLinks.KindSaid(link.Contents, episodic, link.Stage) is { } kind)
+            title.Children.Add(new TextBlock { Text = kind, FontSize = 12, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center });
         words.Children.Add(title);
         var under = link.Name is null ? MagnetLinks.Short(link.Magnet, link.Hash) : ReleaseRanking.QualityLine(release);
         if (under.Length > 0) words.Children.Add(new TextBlock { Text = under, FontSize = 13, Foreground = Palette.Get("TextSecondary"), Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = link.Name });

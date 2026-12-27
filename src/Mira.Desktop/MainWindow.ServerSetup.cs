@@ -124,11 +124,15 @@ public partial class MainWindow
             Connection connection;
             using (var client = new JellyfinClient(new(server.AbsoluteUri, "", user, "", _profile.DeviceId))) connection = _profile.Continue(await client.LoginAsync(user, password));
             _profile.SaveConnection(connection); SetupPasswordBox.Clear();
-            _serverSetupBusy = false; ShowSignInForm();
+            // The installation's card stays until Mira opens: the sign-in form in between said « No Jellyfin found », its
+            // search from before the installation (seen by a newcomer, 2026-12-27).
+            _serverSetupBusy = false;
             await ActivateConnectionAsync(connection);
+            ShowSignInForm();
             // The previews the light way, before the first night: the care of Jellyfin looks only every 6 hours.
             if (OwnClient is { } admin) { try { await MakePreviewsAsync(admin, _connectionLifetime.Token); } catch (Exception ex) when (IsExpected(ex)) { } }
-            OpenGuide(L($"Jellyfin est prêt. Range tes vidéos dans {folders.Root}.", $"Jellyfin is ready. Put your videos in {folders.Root}."));
+            // On the page of the folders: what is left to do is to put a film in one (seen by a newcomer, 2026-12-27).
+            OpenGuide(L("Jellyfin est prêt. Range tes fichiers dans ces dossiers : ils apparaissent dans Mira en quelques minutes, avec leurs affiches.", "Jellyfin is ready. Put your files in these folders: they show up in Mira within a few minutes, with their posters."), topic: "videos");
             if (installer is { Running: true }) InstallerStillAsking(installer);
         }
         catch (Exception ex) when (ex is InstallException or UserInputException) { SetupFailed(ex.Message, installer); }

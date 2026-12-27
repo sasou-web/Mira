@@ -127,8 +127,8 @@ public sealed class FriendsSection
         Button? create = null;
         create = SettingAction(L("Créer son compte", "Create their account"), () => _ = CreateAsync(name, checks.Where(x => x.Box.IsChecked == true).Select(x => x.Id).ToList(), create!), "primary"); create.HorizontalAlignment = HorizontalAlignment.Left;
         name.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { e.Handled = true; _ = CreateAsync(name, checks.Where(x => x.Box.IsChecked == true).Select(x => x.Id).ToList(), create); } };
-        _body.Children.Add(Note(L("Un compte à lui sur ton Jellyfin : il ne voit que les bibliothèques choisies et ne télécharge rien. Son téléphone se connecte ensuite avec un code, sans mot de passe à lui envoyer.",
-            "An account of their own on your Jellyfin: they only see the libraries you choose and can’t download anything. Their phone then signs in with a code, no password to send them.")));
+        _body.Children.Add(Note(L("Un compte à lui sur ton Jellyfin : il ne voit que les bibliothèques choisies et ne télécharge rien. Son iPhone se connecte ensuite avec un code ; un PC ou un Mac, avec un mot de passe que Mira te donne.",
+            "An account of their own on your Jellyfin: they only see the libraries you choose and can’t download anything. Their iPhone then signs in with a code; a PC or a Mac, with a password Mira gives you.")));
         _body.Children.Add(name);
         _body.Children.Add(Ui.Column(6, new TextBlock { Text = L("BIBLIOTHÈQUES PARTAGÉES", "SHARED LIBRARIES"), Classes = { "label" } }, libraries));
         _body.Children.Add(create);
@@ -326,7 +326,9 @@ public sealed class FriendsSection
             steps.Add((FriendReach.LetIn, FriendReach.LetInHelp, guide.Admin ? Ui.Action(FriendReach.AllowDevice, "phone", "", () => guide.OpenSettings?.Invoke(true)) : null, null, false));
         else
             steps.Add((FriendReach.LetIn, guide.Codes ? FriendReach.LetInCode(name) : FriendReach.LetInPassword(name),
-                guide.LetIn ? null : guide.Codes ? CodeField(guide) : CopyField(guide, guide.Password, L("Copier son mot de passe", "Copy their password")), null, guide.LetIn));
+                guide.LetIn ? null : guide.Codes ? CodeField(guide) : CopyField(guide, guide.Password, L("Copier son mot de passe", "Copy their password")),
+                // Still there once a device is in: the friend may have an iPhone and a PC.
+                !guide.Codes ? null : Ui.Column(8, Note(FriendReach.LetInComputer(name)), CopyField(guide, guide.Password, L("Copier son mot de passe", "Copy their password"))), guide.LetIn));
         // Aide's guide marks none: nothing is done there.
         var now = guide.Help ? -1 : steps.FindIndex(x => !x.Done);
         for (var i = 0; i < steps.Count; i++)
@@ -337,7 +339,7 @@ public sealed class FriendsSection
     }
     private static Grid Step(int number, bool done, bool current, string title, string text, Control? action, Control? note)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 12) };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), Margin = new Thickness(0, 12) };
         var lit = current && !done;
         var badge = new Squircle
         {
@@ -349,16 +351,19 @@ public sealed class FriendsSection
         Avalonia.Automation.AutomationProperties.SetName(badge, done ? L($"Étape {number}, faite", $"Step {number}, done") : L($"Étape {number}", $"Step {number}"));
         grid.Children.Add(badge);
         var words = Ui.Column(4, new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = done || lit ? Ui.Ink : Ui.TextBody }, Note(text));
-        if (note is not null) words.Children.Add(note);
         Grid.SetColumn(words, 1); grid.Children.Add(words);
+        // Under the button too, as on Windows: beside it, a small window left a password too little width.
+        if (note is not null) { note.Margin = new Thickness(0, 8, 0, 0); Grid.SetRow(note, 1); Grid.SetColumn(note, 1); Grid.SetColumnSpan(note, 2); grid.Children.Add(note); }
         if (action is not null) { action.Margin = new Thickness(16, 0, 0, 0); action.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(action, 2); grid.Children.Add(action); }
         return grid;
     }
-    private static StackPanel Note(string icon, string text, IBrush ink)
+    private static Grid Note(string icon, string text, IBrush ink)
     {
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 4, 0, 0) };
-        line.Children.Add(new Icon(icon, 14) { Foreground = ink, VerticalAlignment = VerticalAlignment.Center });
-        line.Children.Add(new TextBlock { Text = text, FontSize = 12, Foreground = ink, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        // The words in the width left, as on Windows: in a row without one, a long note never wrapped and lost its end.
+        var line = new Grid { ColumnDefinitions = new("Auto,*"), Margin = new Thickness(0, 4, 0, 0) };
+        line.Children.Add(new Icon(icon, 14) { Foreground = ink, Margin = new Thickness(0, 1, 6, 0), VerticalAlignment = VerticalAlignment.Top });
+        var words = new TextBlock { Text = text, FontSize = 12, Foreground = ink, TextWrapping = TextWrapping.Wrap };
+        Grid.SetColumn(words, 1); line.Children.Add(words);
         Avalonia.Automation.AutomationProperties.SetLiveSetting(line, Avalonia.Automation.AutomationLiveSetting.Polite);
         return line;
     }
@@ -428,10 +433,10 @@ public sealed class FriendsSection
         _party.Children.Clear();
         var copy = Ui.Action(FriendReach.CopyParty, "link", "quiet", () => _ = CopyAsync(party.Link, _status));
         DockPanel.SetDock(copy, Dock.Right); copy.Margin = new Thickness(12, 0, 0, 0); copy.VerticalAlignment = VerticalAlignment.Center;
-        var icon = new Icon("users", 15) { Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 9, 0) };
+        var icon = new Icon("users", 15) { Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) };
         DockPanel.SetDock(icon, Dock.Left);
         _party.Children.Add(copy); _party.Children.Add(icon);
-        _party.Children.Add(new TextBlock { Text = FriendReach.Party, FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        _party.Children.Add(new TextBlock { Text = FriendReach.PartyLine(party), FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         _party.IsVisible = true;
     }
     // —— A friend's link (maquette A « Le lien ») ——

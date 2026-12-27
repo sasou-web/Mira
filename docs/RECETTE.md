@@ -12,12 +12,12 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Settings → Server → Security → “Your server”: on the Dell, “Your home and Tailscale only” and “Private networks only”; if a line says “Too open”, “Close it…” turns it green (public Wi-Fi: one Windows permission prompt), the phone still reaches Jellyfin at home and over 4G through Tailscale, a party by link still works
 - [ ] Update installed by the clock (from the version after 0.9.27): on the Dell, Mira by the clock when the next version comes out; within a few minutes of its download, with nothing playing, Mira runs the new version (Settings → General once opened), still by the clock, no Setup window and no Mira window appeared; qBittorrent's downloads went on
 - [ ] Mira without administrator rights (from the version after 0.9.29): on the Dell, once the next version has installed itself by the clock, Task Manager → Details → right-click a column → Select columns → “Elevated”: Mira says “No”; `data\updates\setup.log` of the next update says “User privileges: None”. Then right-click Mira → “Run as administrator”: a single Mira opens, again “No”.
-- [ ] Install Jellyfin on a new PC: “Install” greyed out under 10 characters, green gauge beyond
-- [ ] “Set everything up”: a single Windows permission prompt, then every step of the phone card ticked
+- [ ] Install Jellyfin on a new PC: “Install” greyed out under 10 characters, green gauge beyond, then “Add your videos” with your folders (seen on a clean Windows Server 2025 of GitHub on 2026-12-27, 42 s; left: Windows 10 or 11 at home, with its permission prompt)
+- [ ] “Set everything up”: a single Windows permission prompt, then every step of the phone card ticked (seen on the same clean Windows, without the prompt)
 - [ ] After “Set everything up”: the phone reaches Jellyfin at home (Wi-Fi) and over 4G through Tailscale
 - [ ] Notice “Jellyfin now converts with your …” (Intel card), then a conversion that doesn’t stutter
 - [ ] Jellyfin backup made on its own (Settings → Server → Jellyfin: date of the last one)
-- [ ] Jellyfin update in one click (when a version comes out): service back, Jellyfin answers
+- [ ] Jellyfin update in one click (when a version comes out): service back, Jellyfin answers (seen on the same clean Windows, 12.1 to 12.4 in 34 s; left: a real library)
 - [ ] Restart the PC (or after a Windows update) then sign in: Mira comes back on its own near the clock, no window in front nor in the taskbar; a download asked from the iPhone starts without opening Mira; click on the icon = window in its usual place (maximized if it was); Settings → Server → Jellyfin says “Ready”
 - [ ] Downloads: a public magnet through TorLink, sorted into the library
 - [ ] A two-season pack numbered end to end (“(Season 1-2) [Batch]”, “- 01” to “- 37”): first everything in season 1, then within the next 10 to 20 minutes (TheTVDB on) the season 2 episodes renamed into `Season 02`, and season 2 is no longer “missing”
@@ -174,6 +174,9 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] An anime with a “Signs & Songs” track before the full one (Windows, then Mac, from the version after 0.9.34): its first start shows the full subtitles, and no two lines of the audio and subtitles menu read the same
 - [ ] Subtitles of a converted movie (Windows, from 1.0.0): a large film from the server, a lower quality, then two languages picked quickly one after the other while they are still on their way: the last one picked is on screen, and each one of the menu shows its own language
 - [ ] A film still downloading, closed on the way (Mac, from 1.0.0): “Watch now”, watch two minutes, close, open it again from its card: it goes on from there; “Stop and delete”, then the same film again: it starts from the beginning
+- [ ] A show whose name says no season (Mac, from 1.0.0; Windows: the Dell): a link to an old series whose files say only “S05”, “S12”: its card is in Shows, Play asks which episode, and once sorted each is an episode of one show
+- [ ] A film on a slow connection (Mac, from 1.0.0; Windows: the Dell): “Watch now” on a short film held at 700 KB/s: once started, it goes to its end without a stop; if the picture waits, the player says “Not here yet · It arrives in order”
+- [ ] A deleted film downloaded again (Windows, from 1.0.0; tried on the Dell with qBittorrent, never with TorLink): download a film, let it reach Movies, delete it from its page, wait a minute: it doesn’t come back; download the same one again: it is back in Movies, once
 - [ ] Your own subtitle file (Windows, Mac, from 1.0.0): “Load a file…”, another quality, then the PC or the Mac put to sleep and woken: the same file still shows
 - [ ] Away from home, its sign-in expired (Windows, from 1.0.0): Built-in Tailscale signed out by Tailscale itself after its time: Settings → Away from home no longer says “Ready”
 - [ ] Files after a power cut (Windows, from 1.0.0; on a PC that may be cut, never the server in use): a setting changed, the power cut within the second: Mira opens with its settings and its account

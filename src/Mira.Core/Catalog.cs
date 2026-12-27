@@ -238,15 +238,29 @@ public sealed class Catalog
 
     /// <summary>How long a title sent to the Recycle Bin from Mira stays out of Jellyfin's answers (its scan takes it out for good).</summary>
     public static readonly TimeSpan TrashedFor = TimeSpan.FromMinutes(15);
-    private readonly Dictionary<string, DateTimeOffset> _trashed = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (DateTimeOffset Until, string? File)> _trashed = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The list without the titles (and their episodes) sent to the Recycle Bin a moment ago.</summary>
     public List<MediaItem> WithoutTrashed(List<MediaItem> items, DateTimeOffset? now = null)
     {
         if (_trashed.Count == 0) return items;
         var at = now ?? DateTimeOffset.UtcNow;
-        foreach (var gone in _trashed.Where(x => x.Value <= at).Select(x => x.Key).ToList()) _trashed.Remove(gone);
+        foreach (var gone in _trashed.Where(x => x.Value.Until <= at).Select(x => x.Key).ToList()) _trashed.Remove(gone);
         return _trashed.Count == 0 ? items : items.Where(x => !_trashed.ContainsKey(x.Id) && (x.SeriesId is null || !_trashed.ContainsKey(x.SeriesId))).ToList();
+    }
+    /// <summary>
+    /// The titles sent to the Recycle Bin whose file is there again (downloaded again, put back): no longer kept out of
+    /// Jellyfin's answers. Placed under the same name, a title keeps its id: Mira hid it for a quarter of an hour once
+    /// back, while Downloads said « available in Jellyfin » (Dell, 2026-12-27). The disk is read off the interface's
+    /// thread, and only while a title is kept out. True when one came back.
+    /// </summary>
+    public async Task<bool> ReturnedAsync()
+    {
+        var away = _trashed.Where(x => x.Value.File is not null).ToList();
+        if (away.Count == 0) return false;
+        var back = await Task.Run(() => away.Where(x => TitleFiles.HasVideo(x.Value.File!)).ToList());
+        // Deleted once more meanwhile: that one stays out.
+        return back.Count(x => _trashed.TryGetValue(x.Key, out var now) && now == x.Value && _trashed.Remove(x.Key)) > 0;
     }
     private CollectionShelf.Index WithoutTrashed(CollectionShelf.Index index) => _trashed.Count == 0 || index.Shelves.Count == 0 ? index
         : new(index.Shelves.Select(x => x with { Titles = WithoutTrashed([.. x.Titles]) }));
@@ -295,10 +309,11 @@ public sealed class Catalog
         if (item.Type == "Series") foreach (var episode in episodes.Concat(Resume).Where(x => x.SeriesId == item.Id)) { episode.UserData.Played = played; episode.UserData.PlaybackPositionTicks = 0; }
     }
     /// <summary>A film or series gone from Jellyfin (sent to the Recycle Bin from Mira): out of every list, its episodes with it.</summary>
-    public void Forget(string id, DateTimeOffset? now = null)
+    /// <param name="file">Its video, or the series' folder: there again, the title is back (<see cref="ReturnedAsync"/>).</param>
+    public void Forget(string id, DateTimeOffset? now = null, string? file = null)
     {
         // Jellyfin lists a title sent to its Recycle Bin until its next scan: kept out of what it sends meanwhile.
-        _trashed[id] = (now ?? DateTimeOffset.UtcNow) + TrashedFor;
+        _trashed[id] = ((now ?? DateTimeOffset.UtcNow) + TrashedFor, file);
         bool Of(MediaItem x) => x.Id == id || x.SeriesId == id;
         // Out of Jellyfin's list too: the next page starts one place earlier, or a title would be skipped.
         var removed = Items.RemoveAll(Of); (_total, _listed) = (_total - removed, _listed - removed); Fetched = Math.Max(0, Fetched - removed);
@@ -329,6 +344,8 @@ public sealed class Catalog
         var filtered = query.Genre is not null || query.Year is not null || query.Played is not null || query.MoreFilters > 0 || ParentId is not null && Saga is null || query.PersonId is not null || query.StudioId is not null;
         // Nothing at all in the library (not a search, a filter or the favourites): where videos go is what is missing.
         var emptyLibrary = !demo && search.Length == 0 && !filtered && !Favorites && View is "home" or "library" && Resume.Count == 0;
+        // A page of movies or of shows with nothing in it: the same question, where videos go.
+        var emptyKind = !demo && search.Length == 0 && !filtered && !Favorites && !AllCollections && Saga is null && View is "Movie" or "Series";
         var (icon, title, hint) = (search.Length, filtered) switch
         {
             _ when Silent => ("server", L("Jellyfin n’a pas donné cette liste", "Jellyfin didn’t send this list"), L("Elle s’affichera dès qu’il répondra : actualise pour réessayer.", "It will show up as soon as it answers: refresh to try again.")),
@@ -339,10 +356,12 @@ public sealed class Catalog
             _ when Favorites => ("heart", L("Aucun favori ici pour l’instant", "No favorites here yet"), L("Depuis la fiche d’un titre, choisis « Ajouter aux favoris » pour le retrouver ici.", "On a title’s page, choose “Add to favorites” to find it here.")),
             _ when emptyLibrary => ("folder", L("Ta bibliothèque est vide", "Your library is empty"), L("Range tes films et séries dans les dossiers de Jellyfin : ils apparaîtront ici.", "Put your movies and shows in Jellyfin’s folders: they’ll show up here.")),
             _ when Saga is not null => ("film", L("Aucun titre dans cette collection", "No titles in this collection"), L("Ajoute-y un film ou une série depuis son menu « Ajouter à une collection… ».", "Add a movie or show to it from its menu, “Add to collection…”.")),
+            // An episode dropped straight into Shows is in no series for Jellyfin, so on no page (seen on 12.1, 2026-12-27).
+            _ when emptyKind && View == "Series" => ("library", L("Aucune série pour l’instant", "No shows yet"), L("Donne à chaque série son propre dossier, dans Séries ou Animes : un épisode posé seul n’apparaît pas.", "Give each show its own folder, in Shows or Anime: an episode left on its own doesn’t show up.")),
             _ => ("library", L("Rien à afficher ici", "Nothing to show here"), L("Les titres ajoutés à ta bibliothèque Jellyfin apparaîtront ici.", "Titles added to your Jellyfin library will show up here."))
         };
         // A search alone has its own ×: « Réinitialiser les filtres » only when a filter or the favourites narrow the list.
-        return new(icon, title, hint, Reset: !AwaitsSearch(search) && (filtered || Favorites || search.Length > 0 && View != "search"), Guide: emptyLibrary && !Silent);
+        return new(icon, title, hint, Reset: !AwaitsSearch(search) && (filtered || Favorites || search.Length > 0 && View != "search"), Guide: (emptyLibrary || emptyKind) && !Silent);
     }
 
     /// <summary>The demo's list for this page, searched, filtered and sorted as Jellyfin would.</summary>

@@ -65,7 +65,7 @@ public partial class MainWindow
     private void ForgetStream()
     {
         if (_stream is { Converted: true } converted && _client is { } client) _ = StopEncodingAsync(client, converted.PlaySessionId);
-        _stream = null; _converted = null; _recoveryLoad = false; _starvedSince = null; _buffering = false; ShowPlayerStatus(null);
+        _stream = null; _converted = null; _recoveryLoad = false; _starvedSince = null; _buffering = _waitSaid = false; ShowPlayerStatus(null);
     }
     private static async Task StopEncodingAsync(JellyfinClient client, string playSessionId)
     {
@@ -201,7 +201,10 @@ public partial class MainWindow
         PlaybackFailed(StreamRecovery.StuckText, item, mini, RetryText, item is null ? null : () => PlayAsync(item, mini));
     }
 
-    /// <summary>mpv waiting for data (a slow connection, a seek far ahead): the spinner after a second, as at the opening.</summary>
+    /// <summary>
+    /// mpv waiting for data (a slow connection, a seek far ahead): the spinner after a second, as at the opening; a title still
+    /// arriving whose next minutes aren't here yet, and why it waits.
+    /// </summary>
     private void ShowBuffering()
     {
         if (_mpv is null) return;
@@ -209,7 +212,10 @@ public partial class MainWindow
         var buffering = _starvedSince is { } since && DateTimeOffset.UtcNow - since > BufferingShown;
         if (buffering == _buffering) return;
         _buffering = buffering; SetPlayerLoading(buffering);
+        if (buffering && LivePlaying is { } live && Core.TorLink.WatchNow.Waiting(live.State, _session.Position, _session.Duration) is { } why) { ShowPlayerStatus(why); _waitSaid = true; }
+        else if (_waitSaid) { _waitSaid = false; ShowPlayerStatus(null); }
     }
+    private bool _waitSaid;
     /// <summary>
     /// mpv waiting for data too long on a stream from Jellyfin: it may never end the file (Jellyfin gone with its PC, a
     /// connection that hangs), so the cut is handled as one: Jellyfin silent, waited for; answering, opened again once.

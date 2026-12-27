@@ -15,7 +15,7 @@ internal static class JellyfinCareTests
 {
     // GET Backup of Jellyfin 12.1 (container), as it answered.
     private const string Backups121 = """[{"ServerVersion":"12.1.0.0","BackupEngineVersion":"0.2.0","DateCreated":"2026-10-27T07:52:28.9433865+00:00","Path":"/config/data/backups/jellyfin-backup-20261027075228.zip","Options":{"Metadata":true,"Trickplay":true,"Subtitles":true,"Database":true}}]""";
-    // winget-pkgs, manifests/j/Jellyfin/Server/12.3 and 12.1, as published.
+    // winget-pkgs, manifests/j/Jellyfin/Server/12.3 and 12.4, as published.
     private const string Winget123 = """
         # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
         # Created with winmatsch
@@ -41,30 +41,29 @@ internal static class JellyfinCareTests
         ManifestType: installer
         ManifestVersion: 1.12.0
         """;
-    private const string Winget121 = """
-        # Created using wingetcreate 1.12.13.0
+    private const string Winget124 = """
         # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
 
         PackageIdentifier: Jellyfin.Server
-        PackageVersion: "12.1"
+        PackageVersion: "12.4"
         InstallerLocale: en-US
         InstallerType: nullsoft
         Scope: machine
-        ElevationRequirement: elevationRequired
         UpgradeBehavior: install
         ProductCode: JellyfinServer
+        ReleaseDate: 2026-10-26
         AppsAndFeaturesEntries:
-        - DisplayName: Jellyfin Server 12.1
+        - DisplayName: Jellyfin Server 12.4
           ProductCode: JellyfinServer
+        ElevationRequirement: elevationRequired
         InstallationMetadata:
-          DefaultInstallLocation: '%ProgramFiles%\Jellyfin\Server'
+          DefaultInstallLocation: "%ProgramFiles%\\Jellyfin\\Server"
         Installers:
         - Architecture: x64
-          InstallerUrl: https://repo.jellyfin.org/files/server/windows/stable/v12.1/amd64/jellyfin_12.1_windows-x64.exe
-          InstallerSha256: 28E11B817B3410C860733591FBB88B9248B8D0B31CF2793B65CE0588CFFE3DA3
+          InstallerUrl: https://repo.jellyfin.org/files/server/windows/stable/v12.4/amd64/jellyfin_12.4_windows-x64.exe
+          InstallerSha256: 52085AD1156450146FFDBDA16C783683218BFCF9A6FA70B8232C7B6A36B4A9C6
         ManifestType: installer
         ManifestVersion: 1.12.0
-        ReleaseDate: 2026-09-15
         """;
 
     public static async Task RunAsync(TestRun run)
@@ -200,7 +199,7 @@ internal static class JellyfinCareTests
             var latest = JellyfinReleases.ParseInstaller(Winget123, "12.3")!;
             Assert(latest.Version == "12.3" && latest.FileName == "jellyfin_12.3_windows-x64.exe" && latest.Sha256 == "A3721C57E00F2C03C9ADDC325290991D6236D981927D284ACDEF1EFCA282B3B1", latest.ToString());
             Assert(latest.Url.AbsoluteUri == "https://repo.jellyfin.org/files/server/windows/stable/v12.3/amd64/jellyfin_12.3_windows-x64.exe", latest.Url.AbsoluteUri);
-            Assert(JellyfinReleases.ParseInstaller(Winget121.Replace("\n", "\r\n", StringComparison.Ordinal), "12.1") == JellyfinServerPackage.Current, "12.1 = la version épinglée (CRLF)");
+            Assert(JellyfinReleases.ParseInstaller(Winget124.Replace("\n", "\r\n", StringComparison.Ordinal), "12.4") == JellyfinServerPackage.Current, "12.4 = la version épinglée (CRLF)");
             Assert(JellyfinReleases.ParseInstaller(Winget123, "12.2") is null, "autre version");
             Assert(JellyfinReleases.ParseInstaller(Winget123.Replace("Jellyfin.Server", "Jellyfin.Media", StringComparison.Ordinal), "12.3") is null, "autre paquet");
             foreach (var (from, to, why) in new[]

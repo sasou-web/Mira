@@ -154,6 +154,8 @@ public sealed partial class DiscoverPage
             }
             return grid;
         }
+        // As tall as the pick: the two cards' pictures (16:9) asked for more, and went over it by 13 px on each side.
+        grid.Height = Lead;
         blocks.Insert(0, "pick");
         grid.ColumnDefinitions.Add(new ColumnDefinition(3, GridUnitType.Star));
         grid.Children.Add(Feature(pick));
