@@ -186,3 +186,5 @@ foreach ($old in ($From -split '[,\s]+' | Where-Object { $_ })) {
 }
 Say "END $script:failed failed"
 if ($script:failed) { exit 1 }
+
+# Replayed on main ec3c76da.

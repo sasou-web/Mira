@@ -153,7 +153,7 @@ public static partial class RemoteLines
 
     /// <summary>
     /// Seconds a download still needs: TorLink's own guess, or what is left of its size at its speed (an agent of 0.7.9
-    /// sends neither); null when nothing comes or the size is unknown. While its pieces are checked, what the check needs,
+    /// sends neither); null when nothing comes, the size is unknown or it would take over a month. While its pieces are checked, what the check needs,
     /// null when the agent does not say how far it is (its <c>Eta</c> is then a guess of the download's).
     /// </summary>
     public static double? TimeLeft(RelayDownload download)
@@ -161,7 +161,8 @@ public static partial class RemoteLines
         if (download.Status != "downloading" || Checking(download) && download.Checked is null) return null;
         if (download.Eta is { } eta && eta > 0) return eta;
         if (download.Size <= 0 || download.Speed <= 0) return null;
-        return Math.Max(0, download.Size - Math.Max(0, download.Downloaded)) / (double)download.Speed;
+        // Over a month at a trickle (« 102 days left » at 1 KB/s): the speed says it, the guess would not hold an hour.
+        return Math.Max(0, download.Size - Math.Max(0, download.Downloaded)) / (double)download.Speed is var left && left <= RemoteDownloads.MaxEta ? left : null;
     }
 
     /// <summary>
