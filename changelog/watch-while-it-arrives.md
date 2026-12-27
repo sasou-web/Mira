@@ -1,0 +1,4 @@
+- **A short video plays as soon as it can (Windows, Mac, extension)**: played while it was downloading, a small file could stay at “99%” for good, though it had nearly all arrived. It now starts as soon as its beginning and its end are there.
+- **Fewer frozen pictures on a slow connection (Windows, Mac)**: a movie watched while it downloads now waits for enough of it before it starts, going by its real length. If the picture still has to wait, the player says why: “Not here yet · It arrives in order”.
+- **Shows page with a first show on its way (Windows)**: “Nothing to show here” no longer sits under the card of the show that is arriving.
+- **Words that fit what goes on (Windows, Mac, iPhone)**: cancelling a download no longer speaks of TorLink when qBittorrent has it, and a pasted link no longer says “Movie” before Mira has read what is inside.

@@ -321,7 +321,8 @@ public partial class MainWindow
         title.Children.Add(heading);
         if (link.Name is not null && episodic && MagnetLinks.Badge(release) is { Length: > 0 } badge)
             title.Children.Add(new Border { CornerRadius = Palette.Small, Background = Palette.Get("Raised"), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = badge, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Palette.Get("TextBody") } });
-        if (link.Name is not null)
+        // Being read, a name that says no episode isn't a film yet: the kind comes with what the link holds.
+        if (link.Name is not null && (episodic || link.Stage != "reading"))
             title.Children.Add(new TextBlock { Text = MagnetLinks.KindName(link.Contents?.Kind ?? (episodic ? MediaKind.Series : MediaKind.Movie)), FontSize = 12, Foreground = Palette.Get("Muted"), VerticalAlignment = VerticalAlignment.Center });
         words.Children.Add(title);
         var under = link.Name is null ? MagnetLinks.Short(link.Magnet, link.Hash) : ReleaseRanking.QualityLine(release);
