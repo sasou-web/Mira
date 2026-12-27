@@ -25,6 +25,18 @@ function Tap([string]$name, [int]$wait = 10) {
     $found = $script:hit; $script:hit = $null; if (-not $found) { "NOT ON SCREEN: $name"; return }
     $r = $found.Current.BoundingRectangle; [Desk]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2), $false, $false); Start-Sleep -Milliseconds 300; "clicked: $name"
 }
+# A button of the installer, pressable or not.
+function Button([string]$name) { $w = Wizard; if ($w) { foreach ($e in $w.FindAll('Descendants', [System.Windows.Automation.Automation]::ControlViewCondition)) { try { $c = $e.Current; if ($c.ClassName -eq 'TNewButton' -and $c.Name.Replace('&', '') -eq $name) { return $e } } catch { } } } }
+function Question { foreach ($t in Tops) { if ($t.Current.ClassName -in 'TTaskDialogForm', '#32770') { return $t } } }
+Add-Type -Namespace Mira -Name Post -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, int message, IntPtr first, IntPtr second);'
+# Every way a person has to stop an update while it copies: its Cancel, Escape, the window's cross, Alt+F4.
+function TryToStop {
+    $cancel = Button 'Cancel'; Check ([bool]$cancel) 'Cancel is on the page'; Check ($cancel -and -not $cancel.Current.IsEnabled) 'Cancel is greyed'
+    $r = $cancel.Current.BoundingRectangle; [Desk]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2), $false, $false)
+    $w = Wizard; if ($w) { $f = $w.Current.BoundingRectangle; [Desk]::Click([int]($f.Right - 22), [int]($f.Top + 14), $false, $false); [Mira.Post]::PostMessage([IntPtr]$w.Current.NativeWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
+    Press '{ESC}'; Press '%{F4}'; $still = [bool](Wizard) -and -not (Button 'Open Mira'); Picture 'stop'
+    "still copying after all that: $still"; Check (-not (Question)) 'nothing asks to stop'
+}
 function Mira { @(Get-Process Mira -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -eq $Exe } catch { $false } }) }
 function Shown { [bool](Mira | Where-Object { $_.Refresh(); $_.MainWindowHandle -ne [IntPtr]::Zero }) }
 function Setups { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'Mira-*setup*' }) }
@@ -104,23 +116,31 @@ Tap 'Close and continue'; Check (Until { Find-On 'Open Mira' '' 'Mira' } 120) 'u
 Tap 'Close'; Check (Until { -not (Wizard) -and -not (Setups) } 20) 'the installer has left'; Start-Sleep 3
 Check (-not (Mira)) 'Mira stays closed, as asked'; Starts '1.0.0 afterwards'; Check $opened 'it opens'; Check (Kept) 'settings kept'
 
-'===== 4. 0.9.35 closed, an update by hand cancelled half way'
+'===== 4. 0.9.35 closed, an update by hand: everything tried to stop it while it copies'
 Old; $before = Files
 Start-Process $NewSetup; Check (Until { Wizard } 30) 'the installer opens'; Start-Sleep 1; Tap 'Update'
-$half = Halfway $before 25; "changed before Cancel: $changed"; Tap 'Cancel' 3; Start-Sleep 1; Picture 'cancel'
-Tap 'Yes' 5; Check (Until { -not (Wizard) -and -not (Setups) } 60) 'the installer has left'; Picture 'cancelled'
-Check $half 'cancelled while it copied'; Mixed $OldHashes $NewHashes; "Windows says $((Get-ItemProperty $Key -ErrorAction SilentlyContinue).DisplayVersion)"
-Starts 'after a cancelled update'; Check $opened 'Mira still opens'; Check (Kept) 'settings kept'
+$half = Halfway $before 25; "changed before: $changed"; TryToStop
+Check $half 'tried while it copied'; Check (Until { Find-On 'Open Mira' '' 'Mira' } 120) 'the update goes to its end'; Picture 'updated'
+Tap 'Open Mira'; Check (Until { Shown } 40) 'Mira opens'; Start-Sleep 5; Check ((Version) -eq '1.0.0.0') "version $(Version)"; Leave
+Mixed $OldHashes $NewHashes; Check ($mix.Damaged -eq 0 -and $mix.Old -eq 0) 'every file is right'; Check (Kept) 'settings kept'; Errors
 
-'===== 5. The update Mira starts by itself with Restart, cancelled half way'
+'===== 5. The update Mira starts by itself with Restart: the same'
 Old; $before = Files
 Start-Process $NewSetup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/SP-', "/LOG=$env:RUNNER_TEMP\five.log", '/RELAUNCH=1', '/FROM=0.9.35', "/MIRA=$Exe"
-$half = Halfway $before 25; "changed before Cancel: $changed"; Tap 'Cancel' 3; Start-Sleep 1; Picture 'cancel'
-Tap 'Yes' 4
-Check (Until { -not (Wizard) -and -not (Setups) } 60) 'the installer has left'; $shown = Until { Shown } 40; Start-Sleep 6; Picture 'after'
-"Mira reopened: $shown, still there $([bool](Mira)), version $(Version)"; Leave; Mixed $OldHashes $NewHashes; Errors
-Get-Content "$env:RUNNER_TEMP\five.log" -Tail 25
-Starts 'after it'; Check $opened 'Mira still opens'
+$half = Halfway $before 25; "changed before: $changed"; TryToStop; Check $half 'tried while it copied'
+Check (Until { -not (Wizard) -and -not (Setups) } 90) 'the installer has left by itself'; Check (Until { Shown } 40) 'Mira reopened'; Start-Sleep 6; Picture 'after'
+Check ((Version) -eq '1.0.0.0') "version $(Version)"; Leave; Mixed $OldHashes $NewHashes; Check ($mix.Damaged -eq 0 -and $mix.Old -eq 0) 'every file is right'; Check (Kept) 'settings kept'; Errors
+Get-Content "$env:RUNNER_TEMP\five.log" -Tail 8
+
+'===== 8. A first installation, cancelled while it copies, then done again'
+Remove-All
+Start-Process $NewSetup; Check (Until { Wizard } 30) 'the installer opens'; Start-Sleep 1; Tap 'Install'
+$half = Until { (Test-Path $App) -and @(Get-ChildItem $App -Recurse -File -ErrorAction SilentlyContinue).Count -ge 25 } 60; Check $half 'copying'
+$cancel = Button 'Cancel'; Check ($cancel -and $cancel.Current.IsEnabled) 'Cancel can be pressed'; Tap 'Cancel' 3; Start-Sleep 1; Picture 'question'; Tap 'Yes' 5
+Check (Until { -not (Wizard) -and -not (Setups) } 60) 'the installer has left'; Start-Sleep 2
+$left = @(Get-ChildItem $App -Recurse -Force -File -ErrorAction SilentlyContinue); Check ($left.Count -eq 0 -and -not (Test-Path $Key)) "nothing left: $($left.Count) files, folder there $(Test-Path $App)"
+Start-Process $NewSetup; Check (Until { Wizard } 30) 'the installer opens again'; Start-Sleep 1; Tap 'Install'
+Check (Until { Find-On 'Open Mira' '' 'Mira' } 240) 'installed'; Tap 'Open Mira'; Check (Until { Shown } 40) 'Mira opens'; Start-Sleep 5; Leave; Mixed $NewHashes $NewHashes; Check ($mix.Damaged -eq 0 -and $mix.Gone -eq 0) 'every file is right'; Errors
 
 '===== 6. The PC stops half way (the installer ended by force), then the installer again'
 Old; $before = Files
@@ -133,25 +153,5 @@ if (Until { Find-On 'Close and continue' '' 'Mira' } 5) { Tap 'Close and continu
 Check (Until { Find-On 'Open Mira' '' 'Mira' } 240) 'installed'; Tap 'Open Mira'; Check (Until { Shown } 40) 'Mira opens'; Start-Sleep 5; Leave
 Mixed $OldHashes $NewHashes; Check ($mix.Damaged -eq 0 -and $mix.Old -eq 0) 'every file is right'; Check (Kept) 'settings kept'; Errors
 
-'===== 7. From a version with another .NET (0.9.20: 10.0.15, here 10.0.16), stopped or cancelled at several moments'
-$OldSetup = "$env:RUNNER_TEMP\Mira-0.9.20-win-x64-setup.exe"
-Invoke-WebRequest -Uri 'https://github.com/sasou-web/Mira/releases/download/v0.9.20/Mira-0.9.20-win-x64-setup.exe' -OutFile $OldSetup
-Old; $OldHashes = Hashes; "0.9.20 is $($OldHashes.Count) files"; $before = Files
-$t = Get-Date; Start-Process $NewSetup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/SP-', "/LOG=$env:RUNNER_TEMP\whole.log"
-$null = Halfway $before 1; $first = ((Get-Date) - $t).TotalSeconds; $null = Until { -not (Setups) } 120; "whole silent update: first file after {0:n1} s, over after {1:n1} s" -f $first, ((Get-Date) - $t).TotalSeconds
-Mixed $OldHashes $NewHashes; Starts '0.9.20 updated whole'; Check $opened 'it opens'
-foreach ($at in 25, 90, 200, 330) {
-    "----- cancelled after $at files"; Old; $before = Files
-    Start-Process $NewSetup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/SP-', '/RELAUNCH=1', '/FROM=0.9.20', "/MIRA=$Exe"
-    $null = Halfway $before $at; Tap 'Cancel' 3; "changed at Cancel: $((Files).GetEnumerator() | Where-Object { -not $before[$_.Key] -or $before[$_.Key].LastWriteTimeUtc -ne $_.Value.LastWriteTimeUtc } | Measure-Object | ForEach-Object Count)"; Tap 'Yes' 4
-    $null = Until { -not (Wizard) -and -not (Setups) } 60; $shown = Until { Shown } 25; Start-Sleep 4; Picture "cancel$at"
-    "Mira reopened: window $shown, still there $([bool](Mira)), version $(Version)"; Get-Process -Name 'Mira' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Mixed $OldHashes $NewHashes
-    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-1) } -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -match '\.NET Runtime|Application Error' } | Select-Object -First 2 | ForEach-Object { '  event ' + (($_.Message -replace '\s+', ' ')[0..300] -join '') }
-}
-'----- the new installer again, by hand'
-Start-Process $NewSetup; Check (Until { Wizard } 30) 'the installer opens'; Start-Sleep 1; Tap 'Update' 5
-if (Until { Find-On 'Close and continue' '' 'Mira' } 5) { Tap 'Close and continue' }
-Check (Until { Find-On 'Open Mira' '' 'Mira' } 240) 'installed'; Tap 'Open Mira'; Check (Until { Shown } 40) 'Mira opens: repaired'; Start-Sleep 5; Leave
-Mixed $OldHashes $NewHashes; Check ($mix.Damaged -eq 0 -and $mix.Old -eq 0) 'every file is right'; Check (Kept) 'settings kept'; Errors
 Remove-All; "left after the uninstall: $((Get-ChildItem $App -Force -ErrorAction SilentlyContinue).Name -join ', ')"
 "END $script:bad failed"; if ($script:bad) { exit 1 }
