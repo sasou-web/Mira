@@ -1,0 +1,1 @@
+- **The player’s menus with a controller (Windows)**: in couch mode, the Menu button (☰) opens audio and subtitles, LB and RB go on to the episodes, the quality and the sleep timer, A chooses and B closes. A controller could not reach any of them before. Its arrows now also work in “Which episode?”.

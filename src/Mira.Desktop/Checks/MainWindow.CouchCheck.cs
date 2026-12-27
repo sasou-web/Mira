@@ -154,12 +154,12 @@ public partial class MainWindow
         await Key(System.Windows.Input.Key.Back); await Gone();
         if (DetailOverlay.Visibility == Visibility.Visible) Fail("Backspace does not close the title.");
 
-        // A menu opened by the code is outside the window's tree: A chooses in it all the same, B closes it.
+        // A menu opened by the code is outside the window's tree: the arrows move in it, A chooses in it all the same, B closes it.
         RadioButton Choice(string text) => new() { Style = (Style)FindResource("PlayerSpeedChoice"), GroupName = "couch-check", Content = text };
         var (first, second) = (Choice("Watching"), Choice("Completed")); first.IsChecked = true;
         var menu = OpenAnimePopup(card, 320, new StackPanel { Children = { first, second } });
-        await Task.Delay(300); second.Focus();
-        if (Focused() != second) Fail("a menu's choice does not take the focus: " + Focused()?.GetType().Name);
+        await Task.Delay(300); first.Focus(); Do(Couch.Action.Down); await Task.Delay(250);
+        if (Focused() != second) Fail("a controller's ↓ does not go to a menu's next choice: " + Focused()?.GetType().Name);
         Do(Couch.Action.Select); await Task.Delay(250);
         if (second.IsChecked != true || first.IsChecked == true) Fail("A does not choose in a menu.");
         Do(Couch.Action.Back); await Task.Delay(400);

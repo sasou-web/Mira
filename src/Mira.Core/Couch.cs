@@ -14,6 +14,9 @@ public static class Couch
     /// <summary>The keys, said under the setting.</summary>
     public static string Keys => L("Flèches pour se déplacer, Entrée pour ouvrir, Échap ou Retour arrière pour revenir. Manette : A ouvre, B revient, Y cherche, LB et RB changent de page.",
         "Arrow keys to move, Enter to open, Esc or Backspace to go back. Controller: A opens, B goes back, Y searches, LB and RB change page.");
+    /// <summary>Said after <see cref="Keys"/> by an app whose ☰ opens the player's menus.</summary>
+    public static string MenuKeys => L("Dans le lecteur, Menu (☰) ouvre l’audio et les sous-titres, puis LB et RB passent aux épisodes et à la qualité.",
+        "In the player, Menu (☰) opens audio and subtitles, then LB and RB go on to episodes and quality.");
     public static string On => L("Mode canapé activé. Pour en sortir : Réglages → Général.", "Couch mode on. To leave it: Settings → General.");
     /// <summary>A controller came while couch mode is off: a notice with a button, said once per launch.</summary>
     public static string ControllerFound => L("Manette branchée. Passer en mode canapé, pour piloter Mira depuis le canapé ?", "Controller connected. Switch to couch mode, to drive Mira from the couch?");
@@ -146,13 +149,15 @@ public static class Couch
     }
 
     /// <summary>What a game controller's button does, in Mira's words (each app turns it into its keys).</summary>
-    public enum Action { Up, Down, Left, Right, Select, Back, PlayPause, Subtitles, Skip, Search, PreviousPage, NextPage, JumpBack, JumpForward }
+    public enum Action { Up, Down, Left, Right, Select, Back, PlayPause, Subtitles, Skip, Search, PreviousPage, NextPage, JumpBack, JumpForward, Menus }
     /// <summary>
     /// A controller's buttons, as a TV app reads them: the cross and the left stick move, A opens, B goes back. In the
     /// player A (or ☰) pauses, X turns the subtitles on and off, Y skips an opening, LB and RB jump a minute; in the library
-    /// Y searches, LB and RB go to the rail's previous or next page. Null: nothing there.
+    /// Y searches, LB and RB go to the rail's previous or next page. Null: nothing there. <paramref name="menu"/>: whether
+    /// one of the player's menus (audio and subtitles, episodes, ⋮) is open, for an app whose ☰ opens them; in one, A
+    /// chooses, LB and RB go to the previous or next menu, and the film is left alone. Null: ☰ pauses.
     /// </summary>
-    public static Action? For(Pad button, bool playing) => button switch
+    public static Action? For(Pad button, bool playing, bool? menu = null) => playing && menu is { } open && (open || button == Pad.Menu) ? InMenus(button) : button switch
     {
         Pad.Up => Action.Up,
         Pad.Down => Action.Down,
@@ -166,6 +171,12 @@ public static class Couch
         Pad.LeftShoulder => playing ? Action.JumpBack : Action.PreviousPage,
         Pad.RightShoulder => playing ? Action.JumpForward : Action.NextPage,
         _ => null,
+    };
+    private static Action? InMenus(Pad button) => button switch
+    {
+        Pad.Menu => Action.Menus,
+        Pad.X or Pad.Y => null,
+        _ => For(button, playing: false),
     };
 }
 

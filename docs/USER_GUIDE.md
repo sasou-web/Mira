@@ -58,7 +58,7 @@ Shortcuts: **Space** or **K** play / pause · **← / →** −10 / +10 s · **S
 
 ### Couch mode (Windows and Mac)
 
-For a PC or Mac plugged into the TV: **Settings → General → Couch mode**. Mira goes full screen, draws everything larger and always shows where you are. The arrow keys move, **Enter** opens, **Esc** or **Backspace** goes back. With a game controller: **A** opens, **B** goes back, **Y** searches, **LB** and **RB** change page. A TV remote works too through an HDMI-CEC adapter. When a controller is plugged in, Mira offers couch mode once.
+For a PC or Mac plugged into the TV: **Settings → General → Couch mode**. Mira goes full screen, draws everything larger and always shows where you are. The arrow keys move, **Enter** opens, **Esc** or **Backspace** goes back. With a game controller: **A** opens, **B** goes back, **Y** searches, **LB** and **RB** change page. In the player on Windows, **Menu** (☰) opens audio and subtitles, then **LB** and **RB** go to the episodes and **⋮** (quality, sleep timer). A TV remote works too through an HDMI-CEC adapter. When a controller is plugged in, Mira offers couch mode once.
 
 ## Subtitles
 
