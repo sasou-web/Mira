@@ -154,7 +154,14 @@ public partial class MainWindow
         await ReplaceDueAsync();
     }
 
-    private void RequestTorLinkImport(string id) { _torlink?.Request(id); _ = ProcessTorLinkAsync(); }
+    /// <summary>« Réessayer » and « Importer » of a line: with the program that downloaded it.</summary>
+    private void RequestTorLinkImport(string id)
+    {
+        if (_torlink is not { } torlink) return;
+        torlink.Importer.ReplaceAgain(id);
+        if (torlink.Importer.Find(id)?.Source == QBittorrentHistory.Source) { _ = PlaceQBittorrentAgainAsync(torlink, id); return; }
+        torlink.Request(id); _ = ProcessTorLinkAsync();
+    }
 
     private async Task CheckTorLinkAvailabilityAsync()
     {

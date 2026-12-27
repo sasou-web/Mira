@@ -85,9 +85,9 @@ public partial class MainWindow
         var generation = _playGeneration; var request = ++_reopenRequest;
         // Opened again before the tracks of the last time were chosen again (cut twice): those, not what mpv took meanwhile.
         var (aid, sid) = _loaded ? (_mpv.Get("aid"), _mpv.Get("sid")) : _trackIds;
-        var memory = _tracksDue ? _reopenTracks : _loaded ? CurrentTracks() : _playingTracks;
+        var memory = _tracksDue ? _reopenTracks : _loaded ? PlayingTracks() : _playingTracks;
         var tracks = _tracksDue ? _reloadTracks : (aid, _besideSubtitles.Shown(sid), _besideSubtitles.Shown(_subtitlesBeforeOff));
-        var showing = _tracksDue ? _reopenShown : _besideSubtitles.Shown(sid);
+        var showing = _tracksDue ? _reopenShown : _besideSubtitles.Shown(sid, _converted);
         // A file of text that shows (loaded from this PC, or beside the video): no pictures of the same language drawn in its place.
         var file = showing?.File is not null || showing?.Path is { } shownPath && before.Source.MediaStreams.Any(s => s.IsExternal && s.Path == shownPath && !ServerStreams.Picture(s));
         if (file) burn ??= -1;
@@ -131,13 +131,15 @@ public partial class MainWindow
         var sid = _mpv.Get("sid");
         return _converted is { } converted ? converted.Remember(sid) : SeriesTracks.Remember(_mpv.Get("track-list"), _mpv.Get("aid"), sid);
     }
+    /// <summary>The same for this title opened again (<see cref="ConvertedTracks.Playing"/>).</summary>
+    private TrackMemory? PlayingTracks() => _mpv is { } mpv && _converted is { } converted ? converted.Playing(mpv.Get("sid")) : CurrentTracks();
     /// <summary>Each tick: the tracks playing, read again only when mpv's choice changes.</summary>
     private void KeepTracks()
     {
         if (_mpv is null) return;
         var ids = (_mpv.Get("aid"), _mpv.Get("sid"));
         if (ids == _trackIds) { if (_keptDue) ApplyKeptSync(); return; }
-        _trackIds = ids; _playingTracks = CurrentTracks();
+        _trackIds = ids; _playingTracks = PlayingTracks();
         // The subtitles timed as « Sync the season » kept them (MainWindow.PlayerSubtitleSync.cs).
         ApplyKeptSync();
     }

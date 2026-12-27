@@ -15,7 +15,8 @@ public sealed class MediaCard : Button
     public const double PosterRadius = 11;
     /// <summary>A soft shadow under the corner badges: they stay legible on a light poster.</summary>
     private static System.Windows.Media.Effects.Effect? BadgeShadow => Palette.ShadowPill;
-    public MediaItem Item { get; }
+    /// <summary>Its title as the page knows it now: a card kept or put back (the same <see cref="RenderKey"/>) is given the page's own, the old one having changed since for some (marked watched, then not).</summary>
+    public MediaItem Item { get; internal set; }
     public string RenderKey { get; }
     public ImageSource? ImageSource => _image.Source;
     public Task ImageReady { get; private set; } = Task.CompletedTask;

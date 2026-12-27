@@ -277,7 +277,8 @@ internal static class UpgradeTests
                 var snapshot = new TitleSnapshot([], []);
                 var failed = await importer.ReplaceAsync(Hash(1), history, ImportMode.Share, (_, _) => Task.FromResult(new ReplacementCheck(snapshot)), (_, _) => Task.FromResult<TimeSpan?>(null), Recycle);
                 Assert(failed is { State: ReplacementState.Failed } && importer.Find(Hash(1))!.Message!.Contains("dans qBittorrent", StringComparison.Ordinal), "Where the download is: " + importer.Find(Hash(1))!.Message);
-                importer.ExpectReplacement(new() { Id = Hash(1), ItemId = ItemId, Title = "Dune (2021)", OldPath = old, Runtime = runtime.Ticks });
+                importer.ReplaceAgain(Hash(1));
+                Assert(importer.Due(history) is [{ Id: var due, Message: null }] && due == Hash(1), "« Try again »: due once more (Dell, 2026-12-27)");
                 var swapped = await importer.ReplaceAsync(Hash(1), history, ImportMode.Share, (_, _) => Task.FromResult(new ReplacementCheck(snapshot)), (_, _) => Task.FromResult<TimeSpan?>(runtime), Recycle);
                 Assert(swapped is { State: ReplacementState.Swapped } && new FileInfo(old).Length == 20, $"Replaced: {swapped}");
                 Assert(File.Exists(better) && importer.Find(Hash(1)) is { State: TorLinkImportState.Imported, MovedOut: false }, "qBittorrent keeps its file: it may still share it (a private one, 72 hours)");

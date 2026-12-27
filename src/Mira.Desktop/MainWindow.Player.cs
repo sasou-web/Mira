@@ -372,8 +372,11 @@ public partial class MainWindow
             if (!reopened || _reopenText is not null || !ShowFileAgain()) ShowConvertedText(reopened && _reopenText is { } chosen ? chosen >= 0 ? chosen : null : converted.StartText(reopened ? _reopenTracks : _startTracks, _settings.SubtitleLanguage));
         }
         else if (reopened && _reloadTracks is not null) RestoreTracks();
-        else if (reopened && _reopenTracks is { } tracks) { ChooseTracks(tracks); ShowFileAgain(); }
-        else ChooseSeriesTracks();
+        else
+        {
+            if (reopened && _reopenTracks is { } tracks) ChooseTracks(tracks); else ChooseSeriesTracks();
+            if (reopened) ShowFileAgain();
+        }
         if (reopened && _reopenChosen) RememberTracks();
         _reopenText = null; _reopenChosen = false; _reloadTracks = null; _tracksDue = false;
     }

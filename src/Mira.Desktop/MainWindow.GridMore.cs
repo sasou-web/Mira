@@ -125,7 +125,7 @@ public partial class MainWindow
         {
             var item = items[index]; var key = MediaCard.Key(item, _settings);
             if (!existing.Remove(key, out var card)) card = CardFor(item, key, false, _gridFound, index, ref made);
-            PosterGrid.SetIndex(card, index); wanted.Add(card);
+            card.Item = item; PosterGrid.SetIndex(card, index); wanted.Add(card);
         }
         if (kept >= 0 && kept < range.First) Want(kept);
         for (var i = range.First; i < range.End; i++) Want(i);

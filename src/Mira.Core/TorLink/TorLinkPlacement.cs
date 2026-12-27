@@ -1,4 +1,5 @@
 using System.Net;
+using Mira.Core.TorLink;
 namespace Mira.Core;
 
 /// <summary>
@@ -82,6 +83,18 @@ public sealed class TorLinkPlacement : IDisposable
 
     /// <summary>A download to place at the next round, even without automatic placement.</summary>
     public void Request(string id) => _requested.Add(id);
+    /// <summary>
+    /// « Réessayer » on a download of qBittorrent, which TorLink's history knows nothing of: placed again now, whatever became
+    /// of it. Null once tried (its line says how it went), otherwise why it couldn't be.
+    /// </summary>
+    public async Task<string?> PlaceAgainAsync(QBittorrentClient client, string id, CancellationToken token)
+    {
+        if (await client.TorrentAsync(id, token) is not { } torrent) return L("qBittorrent n’a plus ce téléchargement : Mira n’a rien à ranger de nouveau.", "qBittorrent no longer has this download, so Mira has nothing to sort again.");
+        if (!QBittorrentDownloads.Finished(torrent)) return L("Ce téléchargement n’est pas encore fini dans qBittorrent.", "This download isn’t finished in qBittorrent yet.");
+        var history = await QBittorrentHistory.ReadAsync([torrent], client.FilesAsync, new HashSet<string>(), token);
+        await Importer.ProcessAsync(history, Libraries, ImportMode.Share, automatic: false, [id], token);
+        return null;
+    }
     /// <summary>
     /// Places what TorLink finished, then <paramref name="placed"/>; again while a round was asked for meanwhile, never two
     /// at once. <paramref name="options"/> is read at each round: automatic placement, and whether files keep being shared.
