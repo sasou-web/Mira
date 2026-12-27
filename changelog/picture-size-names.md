@@ -1,0 +1,1 @@
+- **“1920x1080” is no longer a year (Windows, Mac, iPhone)**: a film whose file name gives its picture size could reach the library as a film from 1920, without a poster, and episodes named that way as separate films. The size is now read as the quality it is, 1080p, in search too.

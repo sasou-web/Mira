@@ -60,6 +60,8 @@ internal static class RemoteDownloadTests
                 var seen = (release.Title, release.Year, ReleaseRanking.EpisodeLabel(release), ReleaseRanking.QualityLine(release));
                 Assert(seen == (row[1].GetString()!, year, row[3].GetString()!, row[4].GetString()!), $"« {row[0]} » read as {seen}");
             }
+            foreach (var row in fixture.RootElement.GetProperty("sizes").EnumerateArray())
+                Assert(ReleaseName.SizeAsQuality(row[0].GetString()!) == row[1].GetString(), $"« {row[0]} » read as « {ReleaseName.SizeAsQuality(row[0].GetString()!)} »");
             foreach (var row in fixture.RootElement.GetProperty("readable").EnumerateArray())
             {
                 var shown = ReleaseRanking.Readable(row[0].GetString());

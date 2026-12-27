@@ -630,13 +630,31 @@ public static partial class ReleaseName
         return safe.Length == 0 ? L("Sans titre", "Untitled") : safe;
     }
 
+    /// <summary>
+    /// A picture's size, width by height (« 1920x1080 », « 1280 × 536 »), read as the quality it is (« 1080p »): its width was
+    /// taken for the year 1920 (« Sintel.2010.1920x1080 » sorted as « Sintel 2010 (1920) »). Never an episode (« 1x05 »,
+    /// « 12x105 ») nor a codec stuck to what comes before it (« 2012x264 »), and a name that starts with a size keeps it.
+    /// The same on the iPhone (Releases.sizeAsQuality), cases in tests/fixtures/releases.json.
+    /// </summary>
+    public static string SizeAsQuality(string name) => PictureSize().Replace(name, m =>
+    {
+        int width = Number(m, "w"), height = Number(m, "h");
+        if (height is < 200 or 264 or 265 or 266 || width < height || width > height * 3 || !name[..m.Index].Any(char.IsLetterOrDigit)) return m.Value;
+        // By width or height, as MediaQuality: a cropped film (1920 × 800) and an old 4:3 (1440 × 1080) are both 1080p.
+        var quality = width >= 3800 || height >= 2000 ? "2160p" : width >= 2500 || height >= 1400 ? "1440p" : width >= 1800 || height >= 1000 ? "1080p"
+            : width >= 1200 || height >= 700 ? "720p" : width >= 1000 || height >= 530 ? "576p" : "480p";
+        var end = m.Index + m.Length;
+        return (char.IsLetter(name[m.Index - 1]) ? " " : "") + quality + (end < name.Length && char.IsLetter(name[end]) ? " " : "");
+    });
+    [GeneratedRegex(@"(?<![0-9])(?<w>[0-9]{3,4})\s?[x×*]\s?(?<h>[0-9]{3,4})[pi]?(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex PictureSize();
+
     private static string StripExtension(string name)
     {
         var extension = Path.GetExtension(name);
         var bare = VideoExtensions.Contains(extension) || SubtitleExtensions.Contains(extension) || extension.Equals(".torrent", StringComparison.OrdinalIgnoreCase) ? name[..^extension.Length] : name;
         // « Show - 02.en.forced.ass »: its language and tags follow the number, never part of it.
         if (SubtitleExtensions.Contains(extension) && AfterNumber().Match(bare) is { Success: true } tags) bare = bare[..tags.Index];
-        return bare;
+        return SizeAsQuality(bare);
     }
     [GeneratedRegex(@"(?<=\s\d{1,4}(?:v\d{1,2})?)(?:\.(?:\p{L}{2,3}(?:-\w{2,4})?|forced|default))+$", RegexOptions.IgnoreCase)] private static partial Regex AfterNumber();
     private static bool IsTag(string token)
