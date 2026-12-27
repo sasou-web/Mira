@@ -565,7 +565,7 @@ public partial class MainWindow
         FamilyPinFace.Children.Clear();
         FamilyPinFace.Children.Add(ProfileFace(home, profile, 96, 42));
         FamilyPinHeading.Text = HomeText.PinOf(profile.Name);
-        FamilyPinForgot.Text = L($"Oublié ? Demande à l’administrateur de {home.Name}.", $"Forgot it? Ask {home.Name}’s administrator.");
+        FamilyPinForgot.Text = L($"Oublié ? Demande à l’administrateur {Elision.De(home.Name)}.", $"Forgot it? Ask {home.Name}’s administrator.");
         FamilyPinError.Text = error ?? "";
         FamilyPinBox.Clear(); RenderPin();
         if (FamilyPin.Visibility != Visibility.Visible || FamilyOverlay.Visibility != Visibility.Visible) ShowFamilyPage(FamilyPin);
@@ -784,7 +784,7 @@ public partial class MainWindow
         if (_home is not { } home || _familyBusy) return;
         CloseFamilyMenu();
         if (!await ConfirmAsync(HomeText.LeaveAsked, home.ThroughTailnet
-                ? L($"Pour revenir, il faudra le mot de passe du foyer et un nouveau lien de {home.Name}.", $"To come back, you’ll need the home’s password and a new link from {home.Name}.")
+                ? L($"Pour revenir, il faudra le mot de passe du foyer et un nouveau lien {Elision.De(home.Name)}.", $"To come back, you’ll need the home’s password and a new link from {home.Name}.")
                 : L("Pour revenir, il faudra le mot de passe du foyer.", "To come back, you’ll need the home’s password."), HomeText.Leave, L("Annuler", "Cancel"))) return;
         _familyBusy = true;
         try

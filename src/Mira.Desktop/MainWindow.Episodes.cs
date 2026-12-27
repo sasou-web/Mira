@@ -30,29 +30,16 @@ public partial class MainWindow
     {
         if (_demo || _closing || _client is not { } client || _episodesLooking || !_settings.EpisodeNotices) return;
         _episodesLooking = true;
-        var account = client.Connection.Account + " " + client.Connection.UserId;
+        var account = NewEpisodes.Account(client.Connection);
         try
         {
             // Read down to the mark: what came since, however much.
-            var since = _settings.EpisodesSeenFor == account ? _settings.EpisodesSeenUntil : null;
-            var (episodes, series, whole) = await client.RecentEpisodesAsync(since, _connectionLifetime.Token);
+            var (episodes, series, whole) = await client.RecentEpisodesAsync(NewEpisodes.MarkOf(_settings, account)?.Until, _connectionLifetime.Token);
             if (!ReferenceEquals(client, _client) || _closing || !_settings.EpisodeNotices) return;
-            // The first look for this account only sets the mark: what was already there is not news.
-            var seen = _settings.EpisodesSeenFor == account ? _settings.EpisodesSeenUntil : null;
-            if (_settings.EpisodesSeenFor == account && seen is { } mark)
-            {
-                var (notices, more) = NewEpisodes.Pick(episodes, series, mark, _settings.EpisodesKnown);
-                foreach (var notice in notices) await NotifyAsync(client, notice);
-                if (more is not null) Toasts.Show(L("Nouveaux épisodes", "New episodes"), more, null, () => Dispatcher.BeginInvoke(RestoreFromWindows));
-            }
-            // A library without an episode to watch yet: the next one is news.
-            var newest = NewEpisodes.Newest(episodes, seen) ?? DateTimeOffset.MinValue;
-            // And what was there: an episode dated before the mark, but not among them, came since.
-            var known = whole ? NewEpisodes.Known(episodes, newest) : null;
-            if (_settings.EpisodesSeenFor != account || newest != seen || !NewEpisodes.Same(known, _settings.EpisodesKnown))
-            {
-                _settings.EpisodesSeenFor = account; _settings.EpisodesSeenUntil = newest; _settings.EpisodesKnown = known; TrySaveSettings();
-            }
+            var (notices, more, moved) = NewEpisodes.Look(_settings, account, episodes, series, whole);
+            if (moved) TrySaveSettings();
+            foreach (var notice in notices) await NotifyAsync(client, notice);
+            if (more is not null) Toasts.Show(L("Nouveaux épisodes", "New episodes"), more, null, () => Dispatcher.BeginInvoke(RestoreFromWindows));
             ForgetOldNoticeImages();
         }
         // A server that does not answer now is asked again at the next change or on the clock.

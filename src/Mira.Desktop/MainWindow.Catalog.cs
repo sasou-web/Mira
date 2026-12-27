@@ -645,7 +645,7 @@ public partial class MainWindow
         StudioButtons.Children.Clear();
         foreach (var studio in studios)
         {
-            var button = new Button { Content = ActionLabel("film", studio.Name), Tag = studio.Id, Margin = new Thickness(0, 0, 10, 10), ToolTip = L($"Les titres de {studio.Name} dans ta bibliothèque", $"Titles from {studio.Name} in your library") };
+            var button = new Button { Content = ActionLabel("film", studio.Name), Tag = studio.Id, Margin = new Thickness(0, 0, 10, 10), ToolTip = L($"Les titres {Elision.De(studio.Name)} dans ta bibliothèque", $"Titles from {studio.Name} in your library") };
             button.Click += async (_, _) => await ShowStudioAsync(studio.Id, studio.Name, SearchBox.Text.Trim());
             StudioButtons.Children.Add(button);
         }

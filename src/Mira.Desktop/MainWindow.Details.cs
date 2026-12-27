@@ -306,7 +306,13 @@ public partial class MainWindow
         DetailTopShade.Opacity = TopShade;
         if (e.VerticalChange != 0 || e.ViewportHeightChange != 0 || e.ExtentHeightChange != 0) ScheduleStills();
     }
-    private void DetailHeroText_SizeChanged(object sender, SizeChangedEventArgs e) { if (e.HeightChanged) SizeDetailHero(); }
+    private void DetailHeroText_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.HeightChanged) return;
+        SizeDetailHero();
+        // A narrow film page: the shade under its summary goes with it.
+        if (FilmPage && !FilmColumn) MeasureShade();
+    }
     /// <summary>An episode's summary: three lines; a film's under its facts (a window too narrow for its right column), two.</summary>
     private double OverviewClamp => (FilmPage ? 2 : 3) * DetailOverview.LineHeight;
     /// <summary>A film's summary in its right column: four lines.</summary>
@@ -785,7 +791,7 @@ public partial class MainWindow
         ShowGenres(item); ShowCast(item);
         ShowPeople(DetailDirectors, item.DirectorPeople, true); DetailDirectorsBlock.Visibility = item.Directors.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         var studios = item.Studios.Where(x => x.Name.Trim().Length > 0).Take(3).ToList();
-        ShowLinks(DetailStudios, studios.Select(x => (x.Name, L($"Les titres de {x.Name} dans ta bibliothèque", $"Titles from {x.Name} in your library"),
+        ShowLinks(DetailStudios, studios.Select(x => (x.Name, L($"Les titres {Elision.De(x.Name)} dans ta bibliothèque", $"Titles from {x.Name} in your library"),
             x.Id is { Length: > 0 } id ? () => ShowStudioAsync(id, x.Name) : (Func<Task>?)null)).ToList());
         DetailStudiosBlock.Visibility = studios.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowDetailPlayLabel(item);
