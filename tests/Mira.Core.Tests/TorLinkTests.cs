@@ -1757,6 +1757,17 @@ internal static class TorLinkTests
             Assert(episodes is [var one, var two] && one.EndsWith("S05E01.mkv", StringComparison.Ordinal) && two.EndsWith("S05E02.mkv", StringComparison.Ordinal), "A pack's episodes keep their numbers: " + string.Join(", ", episodes));
             Assert(!File.ReadAllText(Path.Combine(profile, "torlink-imports.json")).Contains("magnet:"), "Mira stored a magnet link");
 
+            // A show whose numbers are in its files alone, chosen under another name: with the episodes that come after, never apart.
+            Written(Path.Combine("Sousou no Frieren", "Sousou no Frieren - S01E01.mkv"), Path.Combine("Sousou no Frieren", "Sousou no Frieren - S01E02.mkv"), Path.Combine("Sousou no Frieren S01E03 1080p", "Sousou no Frieren S01E03 1080p.mkv"));
+            // Several films in one download: each its own.
+            Written(Path.Combine("Blender", "Sintel (2010).mkv"), Path.Combine("Blender", "Cosmos Laundromat (2015).mkv"));
+            File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { Item('d', "Sousou no Frieren", "Beyond Journeys End (2023) 1080p"), Item('f', "Blender", "Open Movies (2015) 1080p") }));
+            await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
+            File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { Item('e', "Sousou no Frieren S01E03 1080p", "Sousou no Frieren S01E03 1080p") }));
+            await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
+            Assert(importer.Find(new string('d', 40)) is { Name: "Sousou no Frieren" } && Directory.EnumerateFiles(series, "*S01E0?.mkv", SearchOption.AllDirectories).Where(x => x.Contains("Frieren")).Select(x => Path.GetDirectoryName(x)).Distinct().Count() == 1, "A show numbered by its files alone, cut in two: " + string.Join(", ", Directory.EnumerateDirectories(series)));
+            Assert(Directory.Exists(Path.Combine(films, "Sintel (2010)")) && Directory.Exists(Path.Combine(films, "Cosmos Laundromat (2015)")), "Films of one download: " + string.Join(", ", Directory.EnumerateDirectories(films)));
+
             // Placed under the torrent's name by an older Mira, then a file more to place: it joins the film where it is.
             Written(Path.Combine("Old One", "old.mp4"), Path.Combine("Old One", "old.srt"));
             Directory.CreateDirectory(Path.Combine(films, "Old One")); File.WriteAllBytes(Path.Combine(films, "Old One", "Old One.mp4"), new byte[10]);
@@ -1765,9 +1776,9 @@ internal static class TorLinkTests
             {
                 Entries = [new() { Id = new string('c', 40), Name = "Old One", State = TorLinkImportState.Waiting, Files = [new(Path.Combine("Old One", "old.mp4"), Path.Combine(films, "Old One", "Old One.mp4"), "video")] }]
             }));
-            File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { Item('c', "Old One", "Sintel (2010) 1080p") }));
+            File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { Item('c', "Old One", "Elephants Dream (2006) 1080p") }));
             var older = new TorLinkImporter(journal); await older.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
-            Assert(File.Exists(Path.Combine(films, "Old One", "Old One.srt")) && !Directory.Exists(Path.Combine(films, "Sintel (2010)")), "The rest went to another folder: " + older.Entries[0]);
+            Assert(File.Exists(Path.Combine(films, "Old One", "Old One.srt")) && !Directory.Exists(Path.Combine(films, "Elephants Dream (2006)")), "The rest went to another folder: " + older.Entries[0]);
         });
         await Test("TorLink : une liste de lecture que TorLink écrit ne retient pas le dossier d’une série rangée", async () =>
         {
