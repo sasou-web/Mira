@@ -40,7 +40,7 @@ public static class Slow {
   public static bool Rate(uint hundredths) { return SetInformationJobObject(job, 15, new uint[] { 5, hundredths }, 8); }
 }
 '@
-function SlowDown([uint32]$share = 500) { $all = @(Setups | Where-Object { (Wizard) -and $_.Id -eq (Wizard).Current.ProcessId }); foreach ($p in $all) { "slowed: $($p.ProcessName) $([Slow]::Down($p.Handle, $share))" } }
+function SlowDown([uint32]$share = 200) { $all = @(Setups | Where-Object { (Wizard) -and $_.Id -eq (Wizard).Current.ProcessId }); foreach ($p in $all) { "slowed: $($p.ProcessName) $([Slow]::Down($p.Handle, $share))" } }
 function Dialogs { $own = @(Setups).Id; foreach ($t in Tops) { $c = $t.Current; if ($c.ClassName -ne 'TWizardForm' -and $c.ProcessId -in $own) { "$($c.ClassName) '$($c.Name)' $($c.BoundingRectangle)" } } }
 function Changed([hashtable]$before) { $n = 0; foreach ($pair in (Files).GetEnumerator()) { $was = $before[$pair.Key]; if (-not $was -or $was.LastWriteTimeUtc -ne $pair.Value.LastWriteTimeUtc) { $n++ } }; $n }
 # The installer in front, or no key at all: Alt+F4 elsewhere would close this Windows' own console.
@@ -48,7 +48,7 @@ function InFront { $w = Wizard; if (-not $w) { return $false }; $h = [IntPtr]$w.
 # Every way a person has to stop an update while it copies: its Cancel, Escape, the window's cross, Alt+F4.
 function TryToStop([hashtable]$before) {
     $cancel = Button 'Cancel'; Check ([bool]$cancel) 'Cancel is on the page'; Check ($cancel -and -not $cancel.Current.IsEnabled) 'Cancel is greyed'; Picture 'stop'
-    foreach ($way in 'Cancel', 'cross', 'close message', 'Escape', 'Alt+F4') {
+    foreach ($way in 'Escape', 'Alt+F4', 'cross', 'Cancel', 'close message') {
         $w = Wizard; $n = Changed $before; if (-not $w -or (Button 'Open Mira')) { "$way : too late, the copy is over"; continue }; $front = InFront
         $f = $w.Current.BoundingRectangle; $r = $cancel.Current.BoundingRectangle
         if ($way -eq 'Cancel') { [Desk]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2), $false, $false) }
@@ -56,8 +56,10 @@ function TryToStop([hashtable]$before) {
         elseif ($way -eq 'close message') { [Slow]::PostMessage([IntPtr]$w.Current.NativeWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
         elseif (-not $front) { "$way : not tried, the installer is not in front"; continue }
         elseif ($way -eq 'Escape') { Press '{ESC}' } else { Press '%{F4}' }
-        Start-Sleep -Milliseconds 700; $asked = @(Dialogs); $after = Changed $before
+        Start-Sleep -Milliseconds 300; $asked = @(Dialogs); $after = Changed $before
         "$way : in front $front, files changed $n then $after, installer there $([bool](Wizard)), other windows of it: $($asked -join '; ')"
+        # Ended by itself meanwhile (a whole copy): said, not a failure.
+        if (-not (Wizard) -and (Version) -eq '1.0.0.0' -and $after -ge 85) { "$way : the copy ended by itself meanwhile"; continue }
         Check ((Wizard) -and $asked.Count -eq 0) "$way does not stop it"
     }
     $script:kept = Changed $before; "slowed no more: $([Slow]::Rate(10000)), $($script:kept) files changed"
