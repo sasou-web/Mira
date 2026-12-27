@@ -69,7 +69,8 @@ public sealed partial class MainWindow
         // The controller is read 60 times a second while one is connected and Mira is in front; otherwise asked for every 2 s.
         _pad.Tick += (_, _) => ReadPad();
         Activated += (_, _) => { if (MacGamepad.Read() is { } state) _padReader.Reset(state); _pad.Start(); };
-        Deactivated += (_, _) => _pad.Stop();
+        // A GitHub Mac does not always give a check run the front back after another window: read there all the same.
+        Deactivated += (_, _) => { if (!IsCheckRun) _pad.Stop(); };
         Opened += (_, _) => { if (InCouchMode) ApplyCouch(); _pad.Start(); };
     }
 
