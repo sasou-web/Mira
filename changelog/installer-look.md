@@ -1,0 +1,2 @@
+- **A new installer (Windows)**: Mira's big m, one page instead of five, light or dark like your Windows. It speaks French or English like Windows too, without asking first.
+- **Updating by hand (Windows)**: the installer says that your accounts and settings stay, and if Mira is still open, one button closes it and carries on.
