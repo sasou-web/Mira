@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net.Http;
 using Mira.Core;
 using Mira.Core.TorLink;
@@ -309,6 +310,33 @@ internal static partial class ArrivingSeriesTests
             Assert(Files() == 2 && after[0].Episodes is [{ Episode: 1 }], "It came further, its second episode left out for good");
         });
 
+        await Test("Saisons en route : les épisodes d'une saison dans TorLink, par la liste de fichiers qu'il garde", () =>
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "mira-holds-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var state = new TorLinkState(folder, folder);
+                Directory.CreateDirectory(state.TorrentsDirectory);
+                var (hash, other, film) = (new string('a', 40), new string('b', 40), new string('c', 40));
+                void Save(string id, params string[] names) => File.WriteAllBytes(Path.Combine(state.TorrentsDirectory, id + ".torrent"), TorrentBytes("Pack", [.. names.Select(x => (new[] { x }, 1000L))]));
+                Save(hash, "Show.S02E02.mkv", "Show.S02E01.mkv", "Show.S02E03-E04.mkv", "Show.S02.NCOP.mkv", "Show.S02E01.srt");
+                Save(film, "Dune.2021.mkv");
+                var reader = new ListedEpisodes();
+                List<RelayDownload> coming = [Pack(hash, "Show.S02.1080p", 5), Pack(other, "Other.S01.1080p", 0), Pack(film, "Dune.2021.2160p.WEB-DL", 5)];
+                var read = reader.Add(state, coming);
+                Assert(read[0].Holds is [{ Season: 2, Episode: 1 }, { Episode: 2 }, { Episode: 3 }, { Episode: 4 }] && read[0].Episodes is null, "Its episodes, not how much of each is there");
+                Assert(read[1].Holds is null && read[2].Holds is null, "Nothing saved yet, and a film: nothing");
+                File.Delete(Path.Combine(state.TorrentsDirectory, hash + ".torrent"));
+                Save(other, "Other.S01E01.mkv");
+                read = reader.Add(state, coming);
+                Assert(read[0].Holds is { Count: 4 } && read[1].Holds is [{ Season: 1, Episode: 1 }], "Read once; what wasn't there yet, read again");
+                var season = ArrivingShows.Seasons([new(read[0], DownloadPlays.Of(read[0])!, false)], [], [])[2];
+                Assert(season.Total == 4 && season.Episodes.Count == 4 && season.Percent == 5 && season.Episodes.Values.All(x => x.Percent is null), $"Its page: {season.Total} episodes, {season.Percent}%");
+            }
+            finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+            return Task.CompletedTask;
+        });
+
         await Test("Saisons en route : le relais borne ce que l'agent dit de chaque épisode", () =>
         {
             var relay = new Mira.Jellyfin.TorLinkRelay(() => new DateTimeOffset(2026, 12, 24, 22, 0, 0, TimeSpan.Zero));
@@ -321,6 +349,13 @@ internal static partial class ArrivingSeriesTests
             Assert(Kept([new(3, 1, 250), new(-4, 2, -1), new(3, 0, 5), new(3, 200_000, 5)]) is [{ Season: 3, Episode: 1, Progress: 100 }, { Season: null, Episode: 2, Progress: 0 }], "Clamped, impossible numbers left out");
             Assert(Kept(null) is null && Kept([]) is null, "An older agent, or TorLink: nothing");
             Assert(Kept([.. Enumerable.Range(1, 2000).Select(x => new RelayEpisode(1, x, 0))]) is null, "Too many: the whole's progress only, never part of the list");
+            List<RelayNumber>? Held(List<RelayNumber>? holds)
+            {
+                relay.Exchange("pc-1", new AgentReport("PC-SALON", true, null, [Pack(hash, "Jujutsu.Kaisen.S03", 50) with { Holds = holds }], null, null, null, null));
+                return relay.Status().Downloads[0].Holds;
+            }
+            Assert(Held([new(3, 1), new(-4, 2), new(3, 0), new(3, 200_000)]) is [{ Season: 3, Episode: 1 }, { Season: null, Episode: 2 }], "TorLink's: impossible numbers left out");
+            Assert(Held(null) is null && Held([]) is null && Held([.. Enumerable.Range(1, 2000).Select(x => new RelayNumber(1, x))]) is null, "None, or too many: nothing");
             var json = System.Text.Json.JsonSerializer.Serialize(Pack(hash, "X.S01", 5, episodes: new RelayEpisode(1, 2, 3)), RemoteProtocol.Json);
             Assert(System.Text.Json.JsonSerializer.Deserialize<RelayDownload>(json, RemoteProtocol.Json)!.Episodes is [{ Season: 1, Episode: 2, Progress: 3 }], json);
             return Task.CompletedTask;

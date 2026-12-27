@@ -55,10 +55,11 @@ public static class DownloadPlays
         {
             var season = release.Season ?? (release.Absolute ? null : release.Seasons?.First ?? 1);
             (int, int?)? several = release.Season is null && !release.Absolute ? release.Seasons is { } range ? (range.First, range.Last) : (1, null) : null;
-            if (several is not null && download.Episodes is { Count: > 0 } known && known.Select(x => x.Season ?? season).Where(x => x > 0).Distinct().Order().ToList() is { Count: > 0 } there)
+            var held = ArrivingShows.Held(download);
+            if (several is not null && held.Select(x => x.Season ?? season).Where(x => x > 0).Distinct().Order().ToList() is { Count: > 0 } there)
                 (season, several) = (there[0], there.Count > 1 ? (there[0]!.Value, there[^1]) : null);
             // Its files, when Mira on the PC of Jellyfin lists them, say better than its name which episodes are in it.
-            var files = (download.Episodes ?? []).Where(x => (x.Season ?? season) == season).Select(x => x.Episode).Distinct().Order().ToList();
+            var files = held.Where(x => (x.Season ?? season) == season).Select(x => x.Episode).Distinct().Order().ToList();
             DownloadPlay Of(IReadOnlyList<int> episodes) => new(release.Title, release.Year, true, season, null, episodes, anime) { Several = several, Ranged = ranged && season is not null };
             if (files.Count > 0) return Of(files);
             var first = release.Episode is { } from and > 0 ? from : 1;
