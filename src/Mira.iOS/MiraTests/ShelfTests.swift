@@ -119,7 +119,8 @@ struct ShelfTests {
         box.providerIds = ["Tmdb": "10"]
         #expect(grouping.isGrouped(client, box))
         #expect(grouping.isGrouped(client, box, chosen: .init(grouped: nil, order: ["a", "b"])))
-        #expect(!grouping.isGrouped(client, box, chosen: .init(grouped: false, order: nil)))
+        let kept = grouping.isGrouped(client, box, chosen: .init(grouped: false, order: nil))
+        #expect(!kept)
     }
 
     @Test("Compte de la grille : les titres et les collections, une collection seule sans « 0 films » (comme Windows et Mac)")
