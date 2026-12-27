@@ -133,6 +133,8 @@ public partial class MainWindow
 
     /// <summary>The downloads under way when Mira closed were looked at since it opened (<see cref="ResumeLeftAsync"/>).</summary>
     private bool _torlinkLeftSeen;
+    /// <summary>How many times TorLink did not start for them (a PC still busy signing in): three at most.</summary>
+    private int _torlinkLeftTries;
     /// <summary>
     /// Shortly after Mira opens, once: the downloads it closed on go on, as they do when the Downloads page opens (they
     /// waited for that page, possibly for days). Never those the person paused, and TorLink does not start for nothing.
@@ -143,7 +145,7 @@ public partial class MainWindow
         _torlinkLeftSeen = true;
         if (!TorLinkActive() || _torlinkHeadless.Client is not null || _torlinkTerminal?.Running == true) return;
         var state = _torlinkState;
-        if (await Task.Run(() => TorLinkRemote.LeftUnderWay(state.ReadQueue()))) await ResumeHereAsync();
+        if (await Task.Run(() => TorLinkRemote.LeftUnderWay(state.ReadQueue())) && await ResumeHereAsync() is not null && ++_torlinkLeftTries < 3) _torlinkLeftSeen = false;
     }
 
     /// <summary>Library folders: manual choices first, otherwise the Jellyfin libraries this PC can reach.</summary>

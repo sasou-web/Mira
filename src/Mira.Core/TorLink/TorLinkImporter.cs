@@ -408,11 +408,21 @@ public sealed class TorLinkImporter
         }
         // The shows placed before: an episode named otherwise joins its show (« JoJo no Kimyou na Bouken - 05 » after « JoJos Bizarre Adventure S06E04 »).
         var known = Entries.Where(x => x.Id != completion.Id).ToList();
-        // What an earlier attempt placed stays under its name: the rest joins it.
-        if (tracked.Count == 0) entry = entry with { Name = await Task.Run(() => ChosenName.Of(completion.Name, completion.Chosen, (title, year) => MediaPlanner.Holds(libraries, MediaPlanner.KnownShows(known), title, year)), ct) };
         // « Classer comme… » another kind wins over the series it was sent for.
         if (entry.ForcedKind is { } forced && forced != target?.Kind) target = null;
-        var plan = await Task.Run(() => MediaPlanner.Plan(entry.Name, completion.Source, files, libraries, entry.ForcedKind, MediaPlanner.KnownShows(known), target, HintFor(completion.Id), tracked, x => LiveIndex.LengthOf(x.Path)), ct);
+        var shows = await Task.Run(() => MediaPlanner.KnownShows(known), ct);
+        ImportPlan Planned(string name) => MediaPlanner.Plan(name, completion.Source, files, libraries, entry.ForcedKind, shows, target, HintFor(completion.Id), tracked, x => LiveIndex.LengthOf(x.Path));
+        // What an earlier attempt placed stays under its name: the rest joins it.
+        if (tracked.Count == 0) entry = entry with { Name = completion.Name };
+        var plan = await Task.Run(() => Planned(entry.Name), ct);
+        // One film, its files read: the name chosen for it, if it says more. A show may have its numbers in its files alone,
+        // and several films their names: the torrent's stays.
+        if (tracked.Count == 0 && plan is { Kind: MediaKind.Movie, Ignored: null, Folders.Count: <= 1 }
+            && await Task.Run(() => ChosenName.Of(completion.Name, completion.Chosen, (title, year) => MediaPlanner.Holds(libraries, shows, title, year)), ct) is var chosen && chosen != completion.Name)
+        {
+            entry = entry with { Name = chosen };
+            plan = await Task.Run(() => Planned(chosen), ct);
+        }
         if (plan.Ignored is { } reason) { Update(entry with { State = TorLinkImportState.Ignored, Message = reason, UpdatedAt = DateTimeOffset.UtcNow }); return; }
         if (plan.Problem is not null || !Directory.Exists(plan.LibraryRoot))
         {
