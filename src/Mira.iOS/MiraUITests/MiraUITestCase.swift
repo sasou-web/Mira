@@ -341,6 +341,9 @@ class MiraUITestCase: XCTestCase {
     func openSettings(_ app: XCUIApplication) {
         let settings = app.buttons["tab.settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5), "No Settings tab")
+        // Mira just opened again: its opening covers the tabs until Home is drawn, longer when Jellyfin's address has
+        // changed, and takes the touch (testHome's first try, lost 3 times in 30 until 2026-12-27).
+        XCTAssertTrue(app.descendants(matching: .any)["opening"].waitForNonExistence(timeout: 20), "Mira's opening never left")
         settings.tap()
         guard !app.navigationBars["Settings"].waitForExistence(timeout: 10) else { return }
         capture("70-settings-missed")

@@ -364,7 +364,13 @@ final class MiraUITests: MiraUITestCase {
             XCTAssertTrue(movies.waitForExistence(timeout: 5), "No Movies tab")
             movies.tap()
             let card = app.buttons[name].firstMatch
-            XCTAssertTrue(card.waitForExistence(timeout: 15), "No card for \(name)")
+            // From the page of the film before: a touch that finds the bar folded only unfolds it, the next goes back to
+            // the grid. The capture says which it was (first try lost once in 30, 2026-12-27).
+            if !card.waitForExistence(timeout: 8) {
+                capture("60z-keep-tab-again")
+                movies.tap()
+            }
+            XCTAssertTrue(card.waitForExistence(timeout: 15), "No card for \(name). \(shown(app))")
             tapCard(app, card)
             let keep = app.buttons["title.keep"]
             XCTAssertTrue(keep.waitForExistence(timeout: 10), "\(name): no Keep on this iPhone")
@@ -508,7 +514,7 @@ final class MiraUITests: MiraUITestCase {
 
         // Its player, once the sheet is gone: up to the 14 s that have come, then it waits and says so.
         let button = app.buttons["player.play"]
-        XCTAssertTrue(button.waitForExistence(timeout: 20), "Its player never opened: \(log()). \(shown(app))")
+        XCTAssertTrue(button.waitForExistence(timeout: 20), "Its player never opened: \(log()). \(shown(app)) ### Asked: \(lastAsked())")
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(waitFor({ (self.seconds(app) ?? 0) >= 2 }, timeout: 30), "It never played; at \(seconds(app) ?? -1) s, asked: \(log())")
         let note = app.descendants(matching: .any)["player.note"]
