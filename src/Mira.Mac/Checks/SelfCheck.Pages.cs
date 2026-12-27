@@ -130,6 +130,16 @@ public static partial class SelfCheck
             await Task.Delay(300);
             var tops = beside.Select(x => Math.Round(x.Bounds.Y)).ToList(); foreach (var button in hidden) button.IsVisible = false;
             check(tops is { Count: 4 } && tops.Distinct().Count() == 1, "découvrir : les boutons de la une côte à côte dans une grande fenêtre", $"{tops.Count} boutons, à {string.Join(", ", tops)}");
+            // The two cards beside the pick, their pictures there, no taller than it: 466 px for its 440 (Windows, 2026-12-24).
+            var lead = more?.GetVisualAncestors().OfType<Grid>().FirstOrDefault(x => x.ColumnDefinitions.Count == 2);
+            if (lead?.Children is [{ } pick, Grid { Children: [{ } first, .., { } last] } cards])
+            {
+                await Until(() => cards.GetVisualDescendants().OfType<Image>().All(x => x.Source is not null), 10); await Task.Delay(300);
+                var (from, to) = (cards.Bounds.Y + first.Bounds.Y, cards.Bounds.Y + last.Bounds.Bottom);
+                check(cards.GetVisualDescendants().OfType<Image>().All(x => x.Source is not null) && Math.Abs(from - pick.Bounds.Y) < 1 && Math.Abs(to - pick.Bounds.Bottom) < 1, "découvrir : la une aussi haute que les deux cartes à côté",
+                    $"la une de {pick.Bounds.Y:0.#} à {pick.Bounds.Bottom:0.#}, les cartes de {from:0.#} à {to:0.#}");
+            }
+            else check(false, "découvrir : la une aussi haute que les deux cartes à côté", "deux cartes attendues");
         }
         finally { (window.Width, window.Height) = size; await Task.Delay(300); }
         await LongNameAsync(window, output, check, capture);
