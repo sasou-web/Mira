@@ -172,6 +172,7 @@ internal static class PlayerTests
             Assert(Said(Open("a", "Groupe de mira", "Mira")) == "M Ton groupe [Revenir]" && GroupChips.Home(Open("a", "Groupe de mira", "mira"), "mira").Name == "Revenir dans ton groupe", "alone in it: its own");
             Assert(Said(Open("a", "mira's group")) == "M Ton groupe [Revenir]" && Said(Open("a", "Sam's group")) == "S Regarder avec Sam [Rejoindre]", "no one named: the group's name says who");
             Assert(Said(Open("a", "Soirée film")) == "S Soirée film [Rejoindre]" && Said(Open("a", "Groupe de mira", "mira"), null) == "M Regarder avec mira [Rejoindre]", "a name Mira does not give, no account known");
+            Assert(GroupChips.Home(Open("a", "Sam's group", "Sam"), "mira").Name == "Rejoindre « Groupe de Sam »" && GroupChips.Home(Open("a", "Soirée film", "Sam"), "mira").Name == "Rejoindre « Soirée film »", "to a screen reader, a group another Mira named in its own language is named in this one's");
             Together.Group mine = Open("a", "Groupe de mira", "mira"), sams = Open("b", "Groupe de Sam", "Sam");
             Assert(Together.HomeGroup([mine, sams], null, "mira") == sams && Together.HomeGroup([mine], null, "mira") == mine && Together.HomeGroup([mine, sams], "a", "mira") is null, "someone else's before its own, none while in one");
             return Task.CompletedTask;

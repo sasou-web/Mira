@@ -223,6 +223,9 @@ public sealed partial class DetailPage
     }
     /// <summary>For the self-check: a narrow film page's facts, its summary and the shade under them.</summary>
     internal (Control Hero, Control Words, Control? Facts, Control? Summary, Border? Shade) FilmLeftForCheck => (_header, _top, _filmFacts, SummaryForCheck.Words, _leftShade);
+    /// <summary>For the self-check: a title's name in place of its logo, and the line over it.</summary>
+    internal TextBlock TitleShownForCheck => _title;
+    internal Control? TitleKickerForCheck => _top.Children.FirstOrDefault();
     internal void ShowBackdropForCheck(Bitmap picture) { _backdrop.Source = picture; _backdrop.Opacity = 1; MeasureShade(); }
     internal void ShowLogoForCheck(Bitmap logo) { _logo = logo; _logoPending = false; if (_titleShown is not null) { _titleShown.Children.Clear(); _titleShown.Children.Add(MakeTitle()); } SizeTitle(); }
 }

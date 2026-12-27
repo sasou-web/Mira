@@ -85,7 +85,8 @@ public sealed partial class DownloadsPage : Page
     private readonly Grid _searchView = new() { ColumnDefinitions = new ColumnDefinitions("*,36,428"), RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(0, 22, 0, 0), IsVisible = false };
     private readonly DockPanel _resultsColumn = new();
     private readonly ScrollViewer _queueScroll;
-    private readonly TextBlock _sideSummary = new() { FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 0, 2), TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly WrapPanel _sideHead = new();
+    private readonly TextBlock _sideSummary = new() { FontSize = 13, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 1, 0, 2), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _sideTitle = Title18(L("Sur le PC serveur", "On the server PC"));
     private readonly StackPanel _queueCompact = new(), _followsCompact = new();
     private readonly TextBlock _queueCompactEmpty = new() { Text = L("Rien en cours.", "Nothing in progress."), FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(13, 12) };
@@ -128,11 +129,18 @@ public sealed partial class DownloadsPage : Page
     public int ResultGroups => _results.Children.Count;
     /// <summary>For the self-check: the queue beside the results, how wide, the results' width and height, « Search » and « + » shown, what is said over the results of what is coming.</summary>
     public (bool Beside, double Side, double Across, double Results, bool Search, bool Add, string Queue) SearchLayout => (_searchView.IsVisible && _queueScroll is { IsVisible: true, Bounds.Width: > 0 }, _queueScroll.Bounds.Width, _resultsScroll.Bounds.Width, _resultsScroll.Bounds.Height, _search.IsVisible, _add.IsVisible, _searchQueue.IsVisible ? _searchQueueText.Text ?? "" : "");
-    /// <summary>For the self-check: the words of the queue cut short on the screen, among its summary and its shares.</summary>
-    internal List<string> QueueCutForCheck => [.. (_queueScroll.IsEffectivelyVisible ? [_sideSummary] : new[] { _summary }).Concat(_queue.GetVisualDescendants().OfType<TextBlock>().Where(x => x.Text?.EndsWith('%') == true))
+    /// <summary>For the self-check: the words of the queue cut short on the screen, its summary and what each line says of its state.</summary>
+    internal List<string> QueueCutForCheck => [.. (_queueScroll.IsEffectivelyVisible ? [_sideSummary] : new[] { _summary }).Concat(_rows.Values.SelectMany(x => x.Texts))
         .Where(x => x.IsEffectivelyVisible && x.TextLayout.TextLines.Any(line => line.HasCollapsed)).Select(x => x.Text ?? "")];
-    /// <summary>For the self-check: how wide each name of the queue is shown.</summary>
-    internal List<double> QueueNamesForCheck => [.. _queue.GetVisualDescendants().OfType<SlidingText>().Where(x => x.IsEffectivelyVisible).Select(x => x.Bounds.Width)];
+    /// <summary>For the self-check: the lines of the queue that name an episode or a season, and those where it is cut on the screen.</summary>
+    internal (int Lines, List<string> Cut) QueueEpisodesForCheck
+    {
+        get
+        {
+            var rows = new[] { _queue, _queueCompact }.SelectMany(x => x.GetVisualDescendants().OfType<NameRow>()).Where(x => x.IsEffectivelyVisible).ToList();
+            return (rows.Count, [.. rows.Where(x => x.Part.TextLayout.TextLines.Any(line => line.HasCollapsed)).Select(x => $"{x.Part.Text} ({x.Part.Bounds.Width:0} px)")]);
+        }
+    }
     public bool Ready => _ready;
     /// <summary>The page at rest shows its series followed and its titles placed (the self-check).</summary>
     public bool AtRest => !_searchShown && _rest.IsVisible && _follows.IsVisible && _placedSection.IsVisible;
@@ -146,16 +154,17 @@ public sealed partial class DownloadsPage : Page
     internal List<string> QueueSeenForCheck => [.. _queue.Children.Select(view => string.Join(" | ", view.GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible && x.Text?.Length > 0).Select(x => x.Text)))];
     /// <summary>The press on what is coming, over the results; the « Search name… » window of a series (the self-check).</summary>
     public void QueueBesideForCheck() => ShowQueueBeside();
-    /// <summary>For the self-check: the longest title and <paramref name="count"/> on the closed line of what was sorted; whether the count is whole, left of the chevron, and how wide the line is.</summary>
-    internal (bool Whole, double Wide) PlacedFoldForCheck(string count)
+    /// <summary>For the self-check: a title longer than any and <paramref name="count"/> on the closed line of what was sorted; whether the count is whole, left of the chevron, how wide the line is, and whether its own title is whole beside a count of three digits.</summary>
+    internal (bool Whole, double Wide, string Title, bool Named) PlacedFoldForCheck(string count)
     {
-        var name = ((Grid)_placedFoldCount.Parent!).Children.OfType<TextBlock>().First(); var (title, kept) = (name.Text, _placedFoldCount.Text);
-        name.Text = "Rangés dans ta bibliothèque"; _placedFoldCount.Text = count; UpdateLayout();
+        var name = PlacedFoldName; var (title, kept) = (name.Text, _placedFoldCount.Text);
+        _placedFoldCount.Text = "115"; UpdateLayout(); var named = !name.TextLayout.TextLines.Any(x => x.HasCollapsed);
+        name.Text = "Rangés dans ta bibliothèque, sur le PC serveur"; _placedFoldCount.Text = count; UpdateLayout();
         var number = new TextBlock { Text = count, FontSize = 14, FontWeight = FontWeight.SemiBold }; number.Measure(Size.Infinity);
         var end = _placedFoldCount.TranslatePoint(new Point(_placedFoldCount.Bounds.Width, 0), _placedFold)?.X ?? double.MaxValue; var chevron = _placedChevron.TranslatePoint(default, _placedFold)?.X ?? 0;
         var whole = _placedFold.IsVisible && _placedFoldCount.Bounds.Width > number.DesiredSize.Width - .6 && end <= chevron; var wide = _placedFold.Bounds.Width;
         name.Text = title; _placedFoldCount.Text = kept; UpdateLayout();
-        return (whole, wide);
+        return (whole, wide, title ?? "", named);
     }
     public void ClearForCheck() => _query.Text = "";
     internal void SearchNameForCheck(FollowCard card) => EditQuery(card.Card, card.Follow);
@@ -282,16 +291,16 @@ public sealed partial class DownloadsPage : Page
         _resultsScroll = new ScrollViewer { Content = _results };
         DockPanel.SetDock(resultsHead, Dock.Top); _resultsColumn.Children.Add(resultsHead); _resultsColumn.Children.Add(_resultsScroll);
         Grid.SetRowSpan(_resultsColumn, 2); _searchView.Children.Add(_resultsColumn);
-        // The summary beside the title, cut short (a StackPanel would not cut it); under it in the thinner column.
-        var sideHead = new DockPanel();
-        DockPanel.SetDock(_sideTitle, Dock.Left); sideHead.Children.Add(_sideTitle); sideHead.Children.Add(_sideSummary);
+        // The summary beside the title; under it in the thinner column, or as soon as both do not hold on one line.
+        _sideTitle.Margin = new Thickness(0, 0, 12, 0);
+        _sideHead.Children.Add(_sideTitle); _sideHead.Children.Add(_sideSummary);
         var compactCard = Card(new Panel { Children = { _queueCompact, _queueCompactEmpty } });
         compactCard.Margin = new Thickness(0, 10, 0, 0);
         _followsFold = Fold("calendar", L("Séries suivies", "Followed series"), _followsFoldCount, _followsFoldLine, _followsChevron, () => { _followsOpen = !_followsOpen; Redraw(); });
         _followsCompactCard = Card(_followsCompact);
         _followsCompactCard.Margin = new Thickness(0, 6, 0, 0); _followsCompactCard.IsVisible = false;
         _placedFold = Fold("library", L("Rangés dans ta bibliothèque", "Sorted into your library"), _placedFoldCount, _placedFoldLine, _placedChevron, () => { _placedOpen = !_placedOpen; Redraw(); });
-        var side = Ui.Column(0, sideHead, compactCard, _followsFold, _followsCompactCard, _placedFold, _placedCompact);
+        var side = Ui.Column(0, _sideHead, compactCard, _followsFold, _followsCompactCard, _placedFold, _placedCompact);
         side.Margin = new Thickness(0, 0, 0, 40);
         _queueScroll = new ScrollViewer { Content = side };
         Grid.SetColumn(_queueScroll, 2); Grid.SetRowSpan(_queueScroll, 2); _searchView.Children.Add(_queueScroll);
@@ -367,9 +376,9 @@ public sealed partial class DownloadsPage : Page
         }
         _narrow = narrow; _side = side;
         LaySide();
-        // The summary beside the title, cut short; under it in the thinner column.
-        DockPanel.SetDock(_sideTitle, narrow ? Dock.Top : Dock.Left);
-        _sideSummary.Margin = new Thickness(narrow ? 0 : 12, narrow ? 1 : 0, 0, narrow ? 0 : 2);
+        _sideHead.Orientation = narrow ? Orientation.Vertical : Orientation.Horizontal;
+        // Fewer words in the thin column, where « Rangés dans ta bibliothèque » was cut, as on Windows; the line keeps the whole of it for VoiceOver.
+        PlacedFoldName.Text = narrow ? L("Dans ta bibliothèque", "In your library") : L("Rangés dans ta bibliothèque", "Sorted into your library");
         foreach (var (fold, line) in new[] { (_followsFold, _followsFoldLine), (_placedFold, _placedFoldLine) })
         {
             fold.Height = narrow ? 44 : 52; fold.Padding = new Thickness(narrow ? 14 : 18, 0, narrow ? 12 : 16, 0); fold.Margin = new Thickness(0, narrow ? 8 : 10, 0, 0);
@@ -379,6 +388,8 @@ public sealed partial class DownloadsPage : Page
         foreach (var key in _rows.Keys.Where(x => x.StartsWith("w:", StringComparison.Ordinal)).ToList()) _rows.Remove(key);
         Redraw();
     }
+    /// <summary>The title of the closed line of what was sorted.</summary>
+    private TextBlock PlacedFoldName => ((Grid)_placedFoldCount.Parent!).Children.OfType<TextBlock>().First();
     /// <summary>The width of the page, 0 before it was laid out.</summary>
     private double _width;
 
@@ -659,15 +670,17 @@ public sealed partial class DownloadsPage : Page
     };
 
     /// <summary>« Suzume (2022) », « Blue Eye Samurai · S01E04 ».</summary>
-    private static SlidingText LineName(BoardLine line, double size)
+    private static Control LineName(BoardLine line, double size)
     {
-        var name = new TextBlock { FontSize = size, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        ToolTip.SetTip(name, line.Full ?? line.Title);
+        TextBlock Text() => new() { FontSize = size, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var name = Text();
         name.Inlines!.Add(new Run(line.Title));
         if (line.Year is { } year) name.Inlines.Add(new Run($" ({year})") { Foreground = Ui.Muted, FontWeight = FontWeight.SemiBold });
-        if (line.Episode.Length > 0) { name.Inlines.Add(new Run(" · ") { Foreground = Ui.Faint }); name.Inlines.Add(new Run(line.Episode)); }
-        // Cut short, it slides to show its end under the pointer.
-        return SlidingText.Wrap(name);
+        // Cut short, it slides to show its end under the pointer; its episode stays, a queue of one series said the same on every line.
+        Control said = SlidingText.Wrap(name);
+        if (line.Episode.Length > 0) said = new NameRow(said, line.Episode, line.EpisodeShort, Text);
+        ToolTip.SetTip(said, line.Full ?? line.Title);
+        return said;
     }
 
     /// <summary>A picture Jellyfin has (a poster), else a plain tile with the kind's icon.</summary>
@@ -783,14 +796,14 @@ public sealed partial class DownloadsPage : Page
         // The name before the bar, as on Windows: with as much room for each, « Play » in the row cut a series' name before its season (« Season 3 » in English is the longest).
         grid.ColumnDefinitions.Add(new ColumnDefinition(1.7, GridUnitType.Star) { MaxWidth = 290 + 18 });
         // Bar, share (« 100 % » whole, wider in French), size, speed, time left, peers; when narrow, the time left under the speed, the size and the peers left out.
-        foreach (var width in narrow ? new double[] { -1, 70, 0, 140, 0, 0 } : [-1, 70, 168, 140, 102, 86])
+        foreach (var width in narrow ? new double[] { -1, 70, 0, 140, 0, 0 } : [-1, 70, 164, 140, 116, 86])
             grid.ColumnDefinitions.Add(width < 0 ? new ColumnDefinition(1, GridUnitType.Star) : new ColumnDefinition(width, GridUnitType.Pixel));
         // Its buttons; « Play » before them when the server PC plays downloads while they come (every row as wide, the columns aligned).
         grid.ColumnDefinitions.Add(new ColumnDefinition(Shell.CanPlayDownloads ? 182 : 90, GridUnitType.Pixel));
         grid.Children.Add(Thumb(line.PosterId, line.Episodic, 36, 54));
         var text = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(LineName(line, 16));
-        var quality = new TextBlock { Text = line.Quality.Length > 0 ? line.Quality : line.Full ?? "", FontSize = 12, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
+        var quality = new ClampedText { WholeParts = true, Text = line.Quality.Length > 0 ? line.Quality : line.Full ?? "", FontSize = 12, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
         if (line.Full is not null) ToolTip.SetTip(quality, line.Full);
         text.Children.Add(quality);
         Grid.SetColumn(text, 1); grid.Children.Add(text);
@@ -844,7 +857,7 @@ public sealed partial class DownloadsPage : Page
         var download = line.Download;
         // Beside a search in a small window: the state without the size and the peers.
         var thin = _side < 428;
-        var said = RemoteBoard.Waiting(line, now) ?? (download is not null && status?.Controls.FirstOrDefault(x => x.Target == download.Id) is { } pending ? RemoteLines.ActionLine(pending.Action) : null) ?? (thin ? RemoteLines.Brief(download!) : RemoteLines.Download(download!));
+        var said = RemoteBoard.Waiting(line, now) ?? (download is not null && status?.Controls.FirstOrDefault(x => x.Target == download.Id) is { } pending ? RemoteLines.ActionLine(pending.Action) : null) ?? (thin ? RemoteLines.Brief(download!) : RemoteLines.Download(download!, column: true));
         var withBar = download is not null && download.Status is "downloading" or "queued" or "paused" or "stopped" or ArrivingShows.Away;
         var shape = $"{LineShape(line, status)}|{withBar}|{PosterShape(line.PosterId)}|{thin}|{Shell.CanPlayDownloads}";
         return new("c:" + line.Key, shape, line.Episode.Length > 0 ? $"{line.Title} · {line.Episode}" : line.Title, [said], withBar ? RemoteLines.Share(download!) : null, () => MakeCompactLine(line, withBar, status, thin));
@@ -852,9 +865,11 @@ public sealed partial class DownloadsPage : Page
 
     private QueueRow MakeCompactLine(BoardLine line, bool withBar, RelayStatus? status, bool thin)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(thin ? "30,*,Auto" : "36,*,Auto") };
-        grid.Children.Add(thin ? Thumb(line.PosterId, line.Episodic, 30, 45) : Thumb(line.PosterId, line.Episodic, 36, 54));
-        var text = new StackPanel { Margin = new Thickness(thin ? 11 : 13, 0, thin ? 2 : 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(thin ? "30,*,Auto" : "36,*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto") };
+        var thumb = thin ? Thumb(line.PosterId, line.Episodic, 30, 45) : Thumb(line.PosterId, line.Episodic, 36, 54);
+        Grid.SetRowSpan(thumb, 2); grid.Children.Add(thumb);
+        var left = thin ? 11 : 13;
+        var text = new StackPanel { Margin = new Thickness(left, 0, thin ? 2 : 6, 0), VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(LineName(line, thin ? 13 : 14));
         Border? bar = null;
         if (withBar)
@@ -863,12 +878,16 @@ public sealed partial class DownloadsPage : Page
             text.Children.Add(new Border { Height = 4, Margin = new Thickness(0, 8, 0, 6), Background = Line, CornerRadius = new CornerRadius(2), ClipToBounds = true, Child = bar });
         }
         var failed = line.Download?.Status == "failed" || line.Request?.State == "failed" || line.Pick?.State == "failed";
-        var said = new TextBlock { FontSize = 12, Foreground = failed ? WarningText : Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, withBar ? 0 : 3, 0, 0), Tag = "keep" };
-        text.Children.Add(said);
+        // Under a bar, its state runs under the buttons too, as on Windows: beside them, « 62 % · 11,4 Mo/s · reste 5 min » was
+        // cut. Without one (waiting, done, failed), it is a sentence: three lines at most, a failure with as much of its reason as they hold.
+        var said = new ClampedText { WholeParts = !failed, FontSize = 12, Foreground = failed ? WarningText : Ui.Muted, TextTrimming = TextTrimming.WordEllipsis, Margin = withBar ? new Thickness(left, 0, 6, 0) : new Thickness(0, 3, 0, 0), Tag = "keep" };
+        if (!withBar) { said.TextWrapping = TextWrapping.Wrap; said.MaxLines = 3; }
+        if (withBar) { Grid.SetRow(said, 1); Grid.SetColumn(said, 1); Grid.SetColumnSpan(said, 2); grid.Children.Add(said); } else text.Children.Add(said);
         Grid.SetColumn(text, 1); grid.Children.Add(text);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         foreach (var button in LineActions(line, status, thin)) { if (thin) button.Width = 28; actions.Children.Add(button); }
         Grid.SetColumn(actions, 2); grid.Children.Add(actions);
+        if (!withBar) { Grid.SetRowSpan(text, 2); Grid.SetRowSpan(actions, 2); }
         var (frame, rule) = RowFrame(grid, 0, thin ? new Thickness(9, 9, 2, 9) : new Thickness(12, 11, 8, 11));
         return new("", frame, [said], bar, rule);
     }

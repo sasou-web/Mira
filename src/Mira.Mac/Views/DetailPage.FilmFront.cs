@@ -104,6 +104,23 @@ public sealed partial class DetailPage
         MeasureShade();
     }
 
+    /// <summary>The name of a film or an episode without a logo, at its largest.</summary>
+    private double PlainNameMost => Film && _short ? 53 : 68;
+    /// <summary>
+    /// That name on two lines at most, as on Windows: smaller only when they cannot hold it at the text's width (48 letters at
+    /// 1280 × 800 took three). A series' follows its page (<see cref="SizeTitle"/>).
+    /// </summary>
+    private void SizePlainName()
+    {
+        if (_titleShown?.Children.FirstOrDefault() is not TextBlock name) return;
+        var wide = Math.Min(name.MaxWidth, Math.Max(1, PageWidth - _top.Margin.Left - _top.Margin.Right));
+        name.FontSize = SeriesFront.NameSize(double.PositiveInfinity, size =>
+        {
+            var copy = new TextBlock { Text = name.Text, FontFamily = _top.GetValue(TextElement.FontFamilyProperty), FontSize = size, FontWeight = name.FontWeight, TextWrapping = TextWrapping.Wrap };
+            copy.Measure(new Size(wide, double.PositiveInfinity)); return (copy.TextLayout.TextLines.Count, copy.DesiredSize.Height);
+        }, PlainNameMost);
+    }
+
     /// <summary>« A FILM BY MARTIN SCORSESE · 1976 »: 12 Bold, spaced 0.14 em; null without a director nor a year.</summary>
     private Control? FilmKicker() => FilmFront.Kicker(_item) is { } kicker
         ? new TextBlock { Text = kicker.ToUpper(Lang.Culture), FontSize = 12, FontWeight = FontWeight.Bold, LetterSpacing = 12 * .14, Foreground = Ui.Ink, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, _short ? 12 : 16) }

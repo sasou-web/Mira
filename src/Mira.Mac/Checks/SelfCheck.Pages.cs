@@ -27,11 +27,39 @@ public static partial class SelfCheck
         await SettingsKeptAsync(window, mock, check);
         await FileFiltersAsync(window, check);
         await NarrowHeadsAsync(window, output, check, capture);
+        await MarksHeldAsync(window, check);
         // « On this Mac »: a series' episodes under the same poster, each with its number and its name.
         var copy = Cards.Poster(new MediaItem { Id = "copy", Type = "Episode", SeriesName = "Dark", Name = "Part three", ParentIndexNumber = 2, IndexNumber = 3 }, null, _ => { });
         var said = AutomationProperties.GetName(copy) ?? "";
         check(said.Contains("Part three") && copy.GetLogicalDescendants().OfType<TextBlock>().Any(x => x.Text?.EndsWith("3 · Part three") == true), "cartes : un épisode montre son numéro et son nom", said);
         await LoginReachedAsync(window, mock, output, check, capture);
+    }
+
+    /// <summary>
+    /// In French, « ? », « : » or « » » never start a line alone, nor does « « » end one: every line of Settings in the
+    /// smallest window, and any text of <see cref="Lang.L"/>. Nothing to see in English.
+    /// </summary>
+    private static async Task MarksHeldAsync(MainWindow window, Action<bool, string, string> check)
+    {
+        var size = (window.Width, window.Height); var alone = new List<string>(); var read = 0;
+        window.Width = 960; window.Height = 600; window.OpenSheet(); await Until(() => window.Current is SettingsPage, 5);
+        if (window.Current is SettingsPage page)
+            foreach (var tab in SettingsList.Pages.Select(x => x.Tag))
+            {
+                page.Show(tab); await Task.Delay(300);
+                foreach (var text in page.GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible && x.TextLayout.TextLines.Count > 1))
+                {
+                    var whole = text.Inlines is { Count: > 0 } runs ? runs.Text ?? "" : text.Text ?? ""; read++;
+                    foreach (var line in text.TextLayout.TextLines)
+                    {
+                        var said = whole.Substring(Math.Min(whole.Length, line.FirstTextSourceIndex), Math.Clamp(whole.Length - line.FirstTextSourceIndex, 0, line.Length)).Trim(' ');
+                        if (said.Length > 0 && (said[0] is '?' or '!' or ':' or ';' or '»' or '%' || said[^1] == '«')) alone.Add($"{tab} : « {said[..Math.Min(40, said.Length)]} »");
+                    }
+                }
+            }
+        window.Back(); await Until(() => window.Current is not SettingsPage, 5); (window.Width, window.Height) = size; await Task.Delay(300);
+        var held = Lang.L("« Oui ? »", "");
+        check(read > 0 && alone.Count == 0 && !held.Contains(' '), "textes : en français, une ponctuation ne passe jamais seule à la ligne", $"{read} textes lus ; {string.Join(" ; ", alone)} ; « {held} »");
     }
 
     /// <summary>Jellyfin before 12 (the stand-in is a 10.10) does not see the files of a series' episodes: « Picture » and « Subtitles » filter the films' page alone.</summary>
@@ -91,9 +119,44 @@ public static partial class SelfCheck
                 if (line is null || line.TextLayout.TextLines.Any(x => x.HasCollapsed)) cut.Add($"{width} : {line?.Text ?? "absente"}");
             }
             check(cut.Count == 0, "découvrir : la phrase sous le titre entière dans une petite fenêtre", string.Join(" ; ", cut));
+            // What is said of the week's number one, whole in the smallest window; the pick's four buttons side by side in a wide one.
+            var side = window.Current!.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(x => x.IsEffectivelyVisible && x.Text == Mira.Core.Discover.Magazine.TrendingSide);
+            check(side is not null && !side.TextLayout.TextLines.Any(x => x.HasCollapsed), "découvrir : ce qui est dit sous un titre se lit en entier dans une petite fenêtre", side is null ? "absent" : $"{side.Bounds.Width:0} px, {side.TextLayout.TextLines.Count} ligne(s)");
+            window.Width = 1440; window.Height = 900; await Task.Delay(500); capture(window, output, "31-pages-discover-1440");
+            var more = window.Current!.GetVisualDescendants().OfType<Button>().FirstOrDefault(x => x.IsEffectivelyVisible && x.GetVisualDescendants().OfType<TextBlock>().Any(y => y.Text == Lang.L("Plus d’infos", "More info")));
+            // All four, « Watch now » too, which a server that does not hand over what comes hides.
+            var beside = more?.FindAncestorOfType<WrapPanel>()?.Children.ToList() ?? []; var hidden = beside.Where(x => !x.IsVisible).ToList();
+            foreach (var button in hidden) button.IsVisible = true;
+            await Task.Delay(300);
+            var tops = beside.Select(x => Math.Round(x.Bounds.Y)).ToList(); foreach (var button in hidden) button.IsVisible = false;
+            check(tops is { Count: 4 } && tops.Distinct().Count() == 1, "découvrir : les boutons de la une côte à côte dans une grande fenêtre", $"{tops.Count} boutons, à {string.Join(", ", tops)}");
         }
         finally { (window.Width, window.Height) = size; await Task.Delay(300); }
+        await LongNameAsync(window, output, check, capture);
         window.Go("home"); await Until(() => window.Current is HomePage, 5);
+    }
+
+    /// <summary>
+    /// A film without a logo whose name is long (48 letters): on two lines at most, whole, in every window, and what is over it
+    /// on the page. At its full size it took three and four lines (the Dell's second trial on Windows, 2026-12-27).
+    /// </summary>
+    private static async Task LongNameAsync(MainWindow window, string output, Action<bool, string, string> check, Action<Window, string, string> capture)
+    {
+        var size = (window.Width, window.Height); var wrong = new List<string>(); var seen = new List<string>();
+        try
+        {
+            window.Open(await window.Session!.Client.ItemAsync("long-film")); await Until(() => window.Current is DetailPage { TitleShownForCheck.Opacity: 1 }, 10);
+            foreach (var (width, height) in new[] { (1440, 900), (1280, 800), (1024, 768), (960, 600) })
+            {
+                window.Width = width; window.Height = height; await Task.Delay(700); capture(window, output, $"31-pages-long-name-{width}");
+                var page = (DetailPage)window.Current!; var name = page.TitleShownForCheck; var lines = name.TextLayout.TextLines;
+                var over = page.TitleKickerForCheck?.TranslatePoint(default, page)?.Y ?? 0;
+                seen.Add($"{width} : {name.FontSize:0} px, {lines.Count} ligne(s), au-dessus à {over:0}");
+                if (lines.Count > 2 || lines.Any(x => x.HasCollapsed) || lines.Sum(x => x.Length) < name.Text!.Length || over < 0) wrong.Add(seen[^1]);
+            }
+            check(wrong.Count == 0, "fiche : le long nom d’un film sans logo tient sur deux lignes, entier, dans chaque fenêtre", string.Join(" ; ", seen));
+        }
+        finally { (window.Width, window.Height) = size; await Task.Delay(300); }
     }
 
     /// <summary>A saga's card in Films, then its titles: deleted, renamed, one taken out and put back.</summary>

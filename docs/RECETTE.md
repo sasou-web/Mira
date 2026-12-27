@@ -251,6 +251,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 
 ## A friend’s Mac 🍎
 - [ ] The left bar in a low window (from 1.0.0): Mira's window made as low as it goes, with Downloads, a title kept on this Mac and a group open: no button over another, the last one whole
+- [ ] Lines too short (Mac, from 1.0.0): several episodes of one long-named series downloading, Mira's window as small as it gets, then a search: each line says its episode, its speed and the time left; Discover in that window: what is said under this week's number one reads to its end; in French, no “?” or “:” alone at the start of a line
 - [ ] A plain card in a film (from the version after 0.9.35): an anime with a white or colored title card held a few seconds: ⋮ → Info never says “Repaired”
 - [ ] The Tailscale app on the Mac (from the version after 0.9.34): app connected, Mira opened from the Dock and signed out: the sign-in page finds Jellyfin through Tailscale; signed in, “Away from home” says it is ready. On another network, “Try again” finds Jellyfin through Tailscale before saying it still isn't answering.
 - [ ] Lighter Settings on the Mac (from the version after 0.9.32): the same lines and cards as Windows; “Subtitle look” opens on its preview, Family → Home link → Send… opens a window whose link copies; VoiceOver reads a line's name, state and “Collapsed”; the list has the seven entries of Windows, Family & friends and Server open their pages under them, ⌘F “password” shows Server › Security and its name goes there.

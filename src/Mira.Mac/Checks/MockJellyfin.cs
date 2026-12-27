@@ -79,7 +79,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public const long FilmSeconds = 120;
     private readonly string _media, _short;
     private readonly List<object> _movies, _series;
-    private readonly object _cardFilm;
+    private readonly object _cardFilm, _longFilm;
     private readonly Dictionary<string, List<object>> _episodes = [];
     private readonly Dictionary<string, byte[]> _images = [];
     /// <summary>Every request, « GET Items/… ».</summary>
@@ -136,6 +136,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         ];
         // Two paragraphs, longer than its page shows (« Read more »).
         _cardFilm = Movie("card-film", "The Lanterns of the Northern Road", 2024, 0, "Decades after her party brought peace to the land, the last mage of the old kingdom sets out again on the road they once took together. On the way she meets the people her friends left behind, and learns what the years she never counted meant to them.\n\nA quiet journey to the north, one village at a time, with a student who has everything to learn and a promise made long ago to keep. Winter closes the passes behind them, and the lanterns that should have guided them home have not been lit for eighty years.");
+        // A name that does not hold on two lines at its full size, without a logo.
+        _longFilm = Movie("long-film", "Cedar Harbor and the Last Signal Station by Night", 2024, 0, "Un phare, une tempête, et le gardien qui n’avait jamais quitté son rocher.");
         _underWay = [.. Enumerable.Range(1, 8).Select(i => Movie($"way-{i}", $"Le voyage {i}", 2010 + i, .1 * i, ""))];
         object Series(string id, string name, int seasons) => new
         {
@@ -181,7 +183,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     }
 
     private IEnumerable<object> All => _movies.Concat(_series);
-    private object? Find(string id) => All.Concat(_episodes.Values.SelectMany(x => x)).Append(PartsTitle()).Append(PartTwo()).Append(_cardFilm).FirstOrDefault(x => Id(x) == id);
+    private object? Find(string id) => All.Concat(_episodes.Values.SelectMany(x => x)).Append(PartsTitle()).Append(PartTwo()).Append(_cardFilm).Append(_longFilm).FirstOrDefault(x => Id(x) == id);
 
     /// <summary>
     /// « Deux bobines », a film in two files (« cd1 », « cd2 ») as Jellyfin 12.1 gives it, out of the lists: the title
@@ -607,14 +609,19 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public string DownloadsState { get; set; } = "";
     private object ServerAtRest()
     {
-        var now = DateTimeOffset.UtcNow; var closed = DownloadsState == "closed"; var going = DownloadsState is "coming" or "checking";
+        var now = DateTimeOffset.UtcNow; var closed = DownloadsState == "closed"; var going = DownloadsState is "coming" or "checking" or "episodes";
         if (DownloadsState == "never") return new { agent = (object?)null, requests = Array.Empty<object>(), controls = Array.Empty<object>(), downloads = Array.Empty<object>(), placed = Array.Empty<object>(), follows = Array.Empty<object>() };
         return new
         {
             agent = new { name = "SALON-PC", online = !closed, seen = closed ? now.AddHours(-3) : now, accepting = !closed, problem = (string?)null, seasons = true, free = 54 * (1L << 40) / 10, looks = true, live = going, handover = going },
             requests = Array.Empty<object>(), controls = Array.Empty<object>(),
             // « coming »: two seasons about to be whole. « checking »: whole, the server PC reading their pieces back; the second from an agent that doesn't say how far.
-            downloads = !going ? Array.Empty<object>() : DownloadsState == "coming" ?
+            // « episodes »: a queue of one series, whose names only their end tells apart.
+            downloads = !going ? Array.Empty<object>() : DownloadsState == "episodes" ?
+            [
+                .. Enumerable.Range(4, 3).Select(i => (object)new { id = $"download-{i}", name = $"Une.Serie.Au.Nom.Assez.Long.S01E{i:00}.1080p.WEB-DL.MULTI.x265-GRP", status = "downloading", progress = 62, speed = 114L << 20, peers = 128, size = 5L << 30, downloaded = 3L << 30, eta = i == 4 ? 38100L : i == 5 ? 17L : 300L }),
+                new { id = "download-7", name = "Une.Serie.Au.Nom.Assez.Long.S03.1080p.WEB-DL.MULTI.x265-GRP", status = "queued", progress = 0, speed = 0L, peers = 0, size = 53L << 30, downloaded = 0L }
+            ] : DownloadsState == "coming" ?
             [
                 new { id = "download-1", name = "Longue.Serie.S03.1080p.BluRay.MULTI.x265-GRP", status = "downloading", progress = 99, speed = 60L << 20, peers = 14, size = 53L << 30, downloaded = 52L << 30, eta = 17L },
                 new { id = "download-2", name = "Longue.Serie.S02.1080p.BluRay.MULTI.x265-GRP", status = "downloading", progress = 99, speed = 60L << 20, peers = 9, size = 83L << 30, downloaded = 82L << 30, eta = 17L }

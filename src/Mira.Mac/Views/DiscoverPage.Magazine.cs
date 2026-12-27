@@ -210,7 +210,8 @@ public sealed partial class DiscoverPage
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(24, 0, 24, 20), IsHitTestVisible = false };
         if (kicker.Length > 0) words.Children.Add(Kicker(kicker));
         if (name.Length > 0) words.Children.Add(new TextBlock { Text = name, FontSize = nameSize, FontWeight = FontWeight.ExtraBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, Margin = new Thickness(0, kicker.Length > 0 ? 8 : 0, 0, 0) });
-        if (line is { Length: > 0 }) words.Children.Add(new TextBlock { Text = line, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, Margin = new Thickness(0, 4, 0, 0) });
+        // On two lines where one is too short (« No. 1 this week among titles you don’t have » in a small window), as on Windows.
+        if (line is { Length: > 0 }) words.Children.Add(new ClampedText { Text = line, FontSize = 13, LineHeight = 18, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextSecondary, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.WordEllipsis, MaxLines = 2, Margin = new Thickness(0, 4, 0, 0) });
         if (under is not null) words.Children.Add(under);
         var radius = Ui.RadiusCard.TopLeft + 6;
         var ring = Cards.Ring(radius);
@@ -236,7 +237,7 @@ public sealed partial class DiscoverPage
         var image = new Image { Stretch = Stretch.UniformToFill, IsHitTestVisible = false };
         var radius = new CornerRadius(Ui.RadiusCard.TopLeft + 6);
         var frame = new Border { CornerRadius = radius, ClipToBounds = true, Background = Ui.Raised, Child = new Grid { Children = { image, Shade() } } };
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 640, Margin = new Thickness(32, 0, 32, 32) };
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(32, 0, 32, 32) };
         var kicker = Ui.Row(8, new Icon { Kind = "compass", Width = 15, Height = 15, Foreground = Ui.TextSecondary, VerticalAlignment = VerticalAlignment.Center }, Kicker(Magazine.PickKicker + "  ·  " + pick.Why));
         words.Children.Add(kicker);
         words.Children.Add(new ClampedText { Text = title.Name, FontSize = 56, FontWeight = FontWeight.ExtraBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 12, 0, 12) });
@@ -258,6 +259,8 @@ public sealed partial class DiscoverPage
             var row = _page?.Rows.FirstOrDefault(r => r.Titles.Any(x => x.Key == title.Key));
             OpenFrom(title, row?.Title ?? pick.Why, row?.Why ?? "", row?.Titles ?? [title]);
         });
+        // The words in a column easy to read; the buttons have the whole picture (in French, « Plus d’infos » alone went on a second line, even at 1440).
+        foreach (var said in words.Children.OfType<Control>()) { said.MaxWidth = Math.Min(said.MaxWidth, 640); said.HorizontalAlignment = HorizontalAlignment.Left; }
         // On a second line where the card is too narrow for them all, as on Windows: a line of its own overflowed it.
         var actions = new WrapPanel { ItemSpacing = 12, LineSpacing = 12, Margin = new Thickness(0, 24, 0, 0), Children = { get, watch, trailer, more } };
         words.Children.Add(actions);

@@ -596,7 +596,7 @@ public static class Cards
     private static Control ArrivingFace(MediaItem item, Mira.Core.TorLink.RelayDownload? coming)
     {
         var face = new Grid { Margin = new Thickness(12), IsHitTestVisible = false };
-        if (coming is not null) face.Children.Add(new TextBlock { Text = Mira.Core.TorLink.ReleaseRanking.QualityLine(Mira.Core.TorLink.ReleaseRanking.Parse(coming.Name)), FontSize = 11, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 64, 0) });
+        if (coming is not null) face.Children.Add(new ClampedText { WholeParts = true, Text = Mira.Core.TorLink.ReleaseRanking.QualityLine(Mira.Core.TorLink.ReleaseRanking.Parse(coming.Name)), FontSize = 11, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 64, 0) });
         var bottom = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = coming is null ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 48, 8) };
         bottom.Children.Add(new ClampedText { Text = item.DisplayTitle, FontSize = 18, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap, LineHeight = 22, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis });
         if (item.ProductionYear is { } year) bottom.Children.Add(new TextBlock { Text = year.ToString(Lang.Culture), FontSize = 12, Foreground = Ui.TextSecondary, Margin = new Thickness(0, 4, 0, 0) });
