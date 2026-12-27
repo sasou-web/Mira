@@ -59,9 +59,9 @@ Nothing else to install: on a Mac, Finder talks to the iPhone, no iTunes or iClo
    https://miracinema.app/altstore.json
    ```
 2. Open the **Mira** source → **Mira** → **FREE**. AltStore downloads the app, signs it and installs it.
-3. Open Mira and sign in to Jellyfin. The first time on your home Wi-Fi, iOS asks for access to the **local network**: tap **Allow**, or Mira cannot see Jellyfin at home.
+3. Open Mira, type the address of the PC with Jellyfin, tap **Continue**, then sign in with your username and password. Rather not type the address? Scan the QR code below. The first time on your home Wi-Fi, iOS asks for access to the **local network**: tap **Allow**, or Mira cannot see Jellyfin at home.
 
-On Windows, the **Mira on your iPhone** card of the guide (and on Mac, **Settings → Account**) shows a **QR code**: scan it with the iPhone camera and Mira opens with your server already found; you only type your account. You can also sign in with a code: **Sign in with a code** shows six digits, which an administrator approves in Mira for Windows or Mac (**Settings → Family & friends → Friends → Allow a device with a code**) or in Jellyfin's web page. Quick Connect must be turned on in Jellyfin.
+In Mira for Windows, on the PC with Jellyfin, **Help → Mira on your iPhone** (and on Mac, **Settings → Account**) shows a **QR code**: scan it with the iPhone camera and Mira opens with your server already found; you only type your account. You can also sign in with a code: **Sign in with a code** shows six digits, which an administrator approves in Mira for Windows or Mac (**Settings → Family & friends → Friends → Allow a device with a code**) or in Jellyfin's web page. Quick Connect must be turned on in Jellyfin.
 
 ## Every day
 

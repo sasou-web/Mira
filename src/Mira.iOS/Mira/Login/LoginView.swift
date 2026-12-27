@@ -98,7 +98,7 @@ struct LoginView: View {
                 .onSubmit { Task { await findServer() } }
                 .modifier(FieldStyle(focused: focus == .address))
                 .accessibilityIdentifier("login.address")
-            Text("At home, the address of the PC with Jellyfin. Away from home, its Tailscale address, with Built-in Tailscale or the Tailscale app on.")
+            Text("At home, the address of the PC with Jellyfin: Mira on that PC shows it, with a QR code to scan, under Help. Away from home, its Tailscale address.")
                 .font(MiraFont.footnote)
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)

@@ -41,7 +41,7 @@ It only removes the "downloaded from the Internet" mark from Mira. It changes no
 
 ## First sign-in
 
-Type your server's address (`192.168.1.20`, `nas:8096`…), your username and password. Mira finds the right port and protocol. Away from home, use the server's Tailscale address, or let [Built-in Tailscale](away.md) reach it without the Tailscale app.
+At home, Mira looks for your Jellyfin and fills in its address. Otherwise, type it (`192.168.1.20`, `nas:8096`…). Then your username and password. Mira finds the right port and protocol. Away from home, use the server's Tailscale address, or let [Built-in Tailscale](away.md) reach it without the Tailscale app.
 
 Your password is never stored: Mira keeps only the session Jellyfin opens, in your Mac's keychain (item "Mira"). The rest is in `~/Library/Application Support/Mira`, readable by your macOS account only.
 
