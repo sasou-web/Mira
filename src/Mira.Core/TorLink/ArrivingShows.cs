@@ -7,7 +7,7 @@ namespace Mira.Core.TorLink;
 public sealed record ArrivingPart(RelayDownload Download, DownloadPlay Play, bool Ranged)
 {
     /// <summary>The seasons it brings, null for one whose number only counts from the show's beginning.</summary>
-    public IReadOnlyList<int?> Seasons => Download.Episodes is { Count: > 0 } files ? [.. files.Select(x => x.Season ?? Play.Season).Distinct().Order()]
+    public IReadOnlyList<int?> Seasons => ArrivingShows.Held(Download) is { Count: > 0 } files ? [.. files.Select(x => x.Season ?? Play.Season).Distinct().Order()]
         : Play.Several is (var first, { } last) ? [.. Enumerable.Range(first, last - first + 1).Select(x => (int?)x)] : [Play.Season];
 
     /// <summary>A few episodes said together (« S02E09-E10 »), not a season: counted, and shown, as episodes.</summary>
@@ -314,6 +314,10 @@ public static class ArrivingShows
 
     // ───────── each episode, by the files of qBittorrent
 
+    /// <summary>The episodes a download holds, by its files, with how much of each is there or without (TorLink); none when nothing lists them.</summary>
+    internal static IReadOnlyList<(int? Season, int Episode, int? Percent)> Held(RelayDownload download) =>
+        download.Episodes is { Count: > 0 } files ? [.. files.Select(x => (x.Season, x.Episode, (int?)x.Progress))] : [.. (download.Holds ?? []).Select(x => (x.Season, x.Episode, (int?)null))];
+
     /// <summary>
     /// What each episode of a torrent has, from its files: its videos, without samples, creditless openings and bonus, nor
     /// those left out of the download (priority 0), except those only set aside while another one is watched
@@ -356,9 +360,9 @@ public static class ArrivingShows
         foreach (var part in parts)
         {
             var play = part.Play;
-            var files = part.Download.Episodes is { Count: > 0 } known ? known : null;
+            var files = Held(part.Download);
             List<(int? Season, int Number, int? Percent)> brings;
-            if (files is not null) brings = [.. files.Select(x => (x.Season ?? play.Season, x.Episode, (int?)x.Progress))];
+            if (files.Count > 0) brings = [.. files.Select(x => (x.Season ?? play.Season, x.Episode, x.Percent))];
             else if (play.Episode is { } single) brings = [(play.Season, single, RemoteLines.Share(part.Download))];
             else if (part.Ranged || play.Season is null) brings = [.. play.Episodes.Select(x => (play.Season, x, (int?)null))];
             else brings = [.. Whole(play, held, virtuals, today).Select(x => ((int?)x.Season, x.Number, (int?)null))];
@@ -369,7 +373,7 @@ public static class ArrivingShows
                 if (owned.Contains(place)) continue;
                 if (!found.TryGetValue(place.Season, out var list)) found[place.Season] = list = [];
                 // What the server PC is asked: the season and the number the file has.
-                list.Add((new(place.Number, part.Download, play with { Season = season, Several = null, Ranged = false }, number, percent), part, files is not null || play.Episode is not null));
+                list.Add((new(place.Number, part.Download, play with { Season = season, Several = null, Ranged = false }, number, percent), part, files.Count > 0 || play.Episode is not null));
             }
         }
         var seasons = new SortedDictionary<int, ArrivingSeason>();
@@ -385,7 +389,7 @@ public static class ArrivingShows
             var stage = new[] { ArrivingStage.Downloading, ArrivingStage.Adding, ArrivingStage.Waiting, ArrivingStage.Paused, ArrivingStage.Away }.Where(stages.Contains).DefaultIfEmpty(ArrivingStage.Failed).First();
             // A download of several seasons: this one's own share, by its episodes.
             var shared = going.Any(x => found.Any(y => y.Key != season && y.Value.Any(z => z.Part.Download.Id == x.Part.Download.Id)));
-            var percent = shared && going.All(x => x.Known) ? (int)episodes.Values.Average(x => x.Percent ?? 0) : Share(downloads);
+            var percent = shared && going.All(x => x.Episode.Percent is not null) ? (int)episodes.Values.Average(x => x.Percent ?? 0) : Share(downloads);
             seasons[season] = new(season, stage, stage == ArrivingStage.Adding ? 100 : Math.Min(percent, 99), going.All(x => x.Known) ? episodes.Count : null, downloads, episodes) { Pack = going.Any(x => x.Part.Season) };
         }
         return seasons;
@@ -600,6 +604,33 @@ public sealed class TorrentEpisodes
         }
         foreach (var gone in _read.Keys.Except(downloads.Select(x => x.Id)).ToList()) _read.Remove(gone);
         return all;
+    }
+}
+
+/// <summary>
+/// The episodes of the seasons in TorLink, by the file list it saves as a download starts (its .torrent): TorLink says how
+/// far the whole is, never each of its files. Read once per download, on Jellyfin's PC.
+/// </summary>
+public sealed class ListedEpisodes
+{
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, List<RelayNumber>> _read = new(StringComparer.Ordinal);
+
+    public List<RelayDownload> Add(TorLinkState state, IReadOnlyList<RelayDownload> downloads)
+    {
+        lock (_gate)
+        {
+            foreach (var gone in _read.Keys.Except(downloads.Select(x => x.Id)).ToList()) _read.Remove(gone);
+            return [.. downloads.Select(x => DownloadPlays.Of(x) is { Pack: true } && Read(state, x.Id) is { Count: > 0 and <= RelayEpisode.Most } holds ? x with { Holds = holds } : x)];
+        }
+    }
+
+    private List<RelayNumber>? Read(TorLinkState state, string id)
+    {
+        if (_read.TryGetValue(id, out var known)) return known;
+        // Not saved yet (a magnet link whose files nobody told it): read again next time.
+        if (state.ReadTorrent(id) is not { } torrent) return null;
+        return _read[id] = [.. ArrivingShows.Files([.. torrent.Files.Select((x, i) => new TorrentLayout(i, x.RelativePath, x.Length, 0, 0, 1))], []).Select(x => new RelayNumber(x.Season, x.Episode))];
     }
 }
 

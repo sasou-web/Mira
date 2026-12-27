@@ -1,0 +1,1 @@
+- **“Which episode?” offers the episodes that are really coming (Windows, Mac)**: for a season TorLink was still downloading, it showed 24 numbers whatever the season had. It now lists the season’s own episodes, and its page says how many there are.
