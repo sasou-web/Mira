@@ -12,12 +12,12 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Settings → Server → Security → “Your server”: on the Dell, “Your home and Tailscale only” and “Private networks only”; if a line says “Too open”, “Close it…” turns it green (public Wi-Fi: one Windows permission prompt), the phone still reaches Jellyfin at home and over 4G through Tailscale, a party by link still works
 - [ ] Update installed by the clock (from the version after 0.9.27): on the Dell, Mira by the clock when the next version comes out; within a few minutes of its download, with nothing playing, Mira runs the new version (Settings → General once opened), still by the clock, no Setup window and no Mira window appeared; qBittorrent's downloads went on
 - [ ] Mira without administrator rights (from the version after 0.9.29): on the Dell, once the next version has installed itself by the clock, Task Manager → Details → right-click a column → Select columns → “Elevated”: Mira says “No”; `data\updates\setup.log` of the next update says “User privileges: None”. Then right-click Mira → “Run as administrator”: a single Mira opens, again “No”.
-- [ ] Install Jellyfin on a new PC: “Install” greyed out under 10 characters, green gauge beyond
-- [ ] “Set everything up”: a single Windows permission prompt, then every step of the phone card ticked
+- [ ] Install Jellyfin on a new PC: “Install” greyed out under 10 characters, green gauge beyond, then “Add your videos” with your folders (seen on a clean Windows Server 2025 of GitHub on 2026-12-27, 42 s; left: Windows 10 or 11 at home, with its permission prompt)
+- [ ] “Set everything up”: a single Windows permission prompt, then every step of the phone card ticked (seen on the same clean Windows, without the prompt)
 - [ ] After “Set everything up”: the phone reaches Jellyfin at home (Wi-Fi) and over 4G through Tailscale
 - [ ] Notice “Jellyfin now converts with your …” (Intel card), then a conversion that doesn’t stutter
 - [ ] Jellyfin backup made on its own (Settings → Server → Jellyfin: date of the last one)
-- [ ] Jellyfin update in one click (when a version comes out): service back, Jellyfin answers
+- [ ] Jellyfin update in one click (when a version comes out): service back, Jellyfin answers (seen on the same clean Windows, 12.1 to 12.4 in 34 s; left: a real library)
 - [ ] Restart the PC (or after a Windows update) then sign in: Mira comes back on its own near the clock, no window in front nor in the taskbar; a download asked from the iPhone starts without opening Mira; click on the icon = window in its usual place (maximized if it was); Settings → Server → Jellyfin says “Ready”
 - [ ] Downloads: a public magnet through TorLink, sorted into the library
 - [ ] A two-season pack numbered end to end (“(Season 1-2) [Batch]”, “- 01” to “- 37”): first everything in season 1, then within the next 10 to 20 minutes (TheTVDB on) the season 2 episodes renamed into `Season 02`, and season 2 is no longer “missing”
