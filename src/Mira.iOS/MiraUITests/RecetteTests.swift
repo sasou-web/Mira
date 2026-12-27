@@ -25,7 +25,7 @@ final class RecetteTests: MiraUITestCase {
         card.tap()
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(waitForReport("/Start", item: Self.sintel, timeout: 30, after: before), "Jellyfin never heard that Sintel started")
-        pause(app)
+        XCTAssertTrue(pause(app), "The player does not pause")
         // It played until the pause, which a busy simulator takes seconds to do: never further than the time that went by.
         let played = Date().timeIntervalSince(touched)
         let at = try XCTUnwrap(seconds(app), "The timeline says no time")
@@ -44,11 +44,11 @@ final class RecetteTests: MiraUITestCase {
         let app = home()
         openEpisode(app, 2)
         XCTAssertTrue(waitForReport("/Start", item: Self.manFromMars, timeout: 30), "Jellyfin never heard that episode 2 started")
-        pause(app)
+        XCTAssertTrue(pause(app), "The player does not pause")
         choose(app, "French", in: "audio")
         XCTAssertTrue(waitFor({ self.playbackAsks().contains { $0["item"] as? String == Self.manFromMars && $0["audio"] as? Int == 2 } }, timeout: 20),
                       "Choosing French did not ask Jellyfin for the French audio: \(playbackAsks())")
-        pause(app)
+        XCTAssertTrue(pause(app), "The player does not pause")
         choose(app, "French", in: "subtitles")
         settle()
         capture("I3-tracks")
@@ -66,7 +66,7 @@ final class RecetteTests: MiraUITestCase {
         XCTAssertEqual(next?["audio"] as? Int, 2, "Episode 3 did not keep the French audio: \(next ?? [:])")
         XCTAssertEqual(next?["subtitles"] as? Int, 3, "Episode 3 did not keep the French subtitles: \(next ?? [:])")
         XCTAssertTrue(waitForReport("/Start", item: Self.aloneInTheNight, timeout: 30), "Jellyfin never heard that episode 3 started")
-        pause(app)
+        XCTAssertTrue(pause(app), "The player does not pause")
         capture("I3-next-episode")
         closePlayer(app)
     }
@@ -77,7 +77,7 @@ final class RecetteTests: MiraUITestCase {
     func testI4Gestures() throws {
         let app = home()
         openSintel(app)
-        pause(app)
+        XCTAssertTrue(pause(app), "The player does not pause")
         let back = app.buttons["player.back10"], forward = app.buttons["player.forward10"]
         XCTAssertTrue(reveal(back, app), "The player has no Back 10 seconds")
         back.tap()
@@ -156,7 +156,7 @@ final class RecetteTests: MiraUITestCase {
         center(episode, app)
         episode.tap()
         XCUIDevice.shared.orientation = .landscapeLeft
-        pause(app)
+        XCTAssertTrue(pause(app), "The player does not pause")
         choose(app, "French", in: "subtitles")
         Thread.sleep(forTimeInterval: 2)
         let tracks = app.buttons["player.tracks"]
@@ -187,7 +187,7 @@ final class RecetteTests: MiraUITestCase {
         let line = app.staticTexts["Bonjour, tout le monde."]
         XCTAssertTrue(line.waitForExistence(timeout: 8), "The subtitle line never showed at its time")
         capture("I5-subtitles")
-        pause(app)
+        XCTAssertTrue(pause(app), "The player does not pause")
         closePlayer(app)
     }
 
@@ -315,7 +315,7 @@ final class RecetteTests: MiraUITestCase {
         app.buttons["title.play"].tap()
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(waitForReport("/Start", item: Self.tearsOfSteel, timeout: 30), "Jellyfin never heard that Tears of Steel started")
-        pause(app)
+        XCTAssertTrue(pause(app), "The player does not pause")
         audit(app, [.sufficientElementDescription], at: "Player", into: &found)
         capture("I13-player")
         closePlayer(app)
@@ -480,15 +480,6 @@ final class RecetteTests: MiraUITestCase {
         origin.withOffset(CGVector(dx: start, dy: y))
             .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: start + move, dy: y)), withVelocity: .slow, thenHoldForDuration: 0.3)
         Thread.sleep(forTimeInterval: 1)
-    }
-
-    /// Paused, the controls up.
-    @MainActor
-    private func pause(_ app: XCUIApplication) {
-        let play = app.buttons["player.play"]
-        XCTAssertTrue(reveal(play, app), "The player shows no Play button")
-        if play.label == "Pause" { play.tap() }
-        _ = waitForLabel(play, "Play", timeout: 5)
     }
 
     /// A track of the menu Audio and subtitles: `name` in its audio section, or in its subtitles' (the menu lists the
