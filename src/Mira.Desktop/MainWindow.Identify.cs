@@ -180,7 +180,8 @@ public partial class MainWindow
         finally { _identifyApplying = false; }
     }
 
-    private async void IdentifyClose_Click(object sender, RoutedEventArgs e) => await CloseIdentifyAsync();
+    /// <summary>Not while Jellyfin applies the choice: closed then, it was applied all the same, with nothing said (as on Mac).</summary>
+    private async void IdentifyClose_Click(object sender, RoutedEventArgs e) { if (!_identifyApplying) await CloseIdentifyAsync(); }
     private async Task CloseIdentifyAsync()
     {
         ++_identifyVersion;

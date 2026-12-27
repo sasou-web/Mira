@@ -45,14 +45,30 @@ public partial class MainWindow
         finally { _moveSearching = false; }
     }
 
+    /// <summary>When the home address was last asked for; never, when something playing kept it from being asked.</summary>
+    private DateTimeOffset _homeAsked = DateTimeOffset.MinValue;
+    private static readonly TimeSpan HomeAskedEvery = TimeSpan.FromMinutes(5);
     /// <summary>
-    /// Through Tailscale for now: back at the home address once it answers (full quality). Each change of network, and
-    /// once as the account opens; never while something plays.
+    /// Asked again while the account still goes through Tailscale: home again with a film open, or before Jellyfin
+    /// answered there, it stayed on Tailscale until the network changed. Only from Home itself, nothing over it: the
+    /// account opens afresh, and would close the page being read.
+    /// </summary>
+    private void ComeHomeWhenQuiet()
+    {
+        if (_client?.Connection.Home is null || DateTimeOffset.UtcNow - _homeAsked < HomeAskedEvery || OutOfSight) return;
+        if (_catalog.View != "home" || !LibraryShell.IsVisible || LibraryScroll.VerticalOffset > 1) return;
+        if (FullPages.Concat([CollectionOverlay, ConfirmOverlay, FamilyOverlay, GuideOverlay, IdentifyOverlay, InviteOverlay, LoginOverlay, PartyOverlay, SettingsOverlay, WatchNowOverlay, WelcomeOverlay, WhatsNewOverlay]).Any(x => x.IsVisible)) return;
+        _ = ComeHomeAsync();
+    }
+    /// <summary>
+    /// Through Tailscale for now: back at the home address once it answers (full quality). Each change of network, once as
+    /// the account opens, then now and then from Home (<see cref="ComeHomeWhenQuiet"/>); never while something plays.
     /// </summary>
     private async Task ComeHomeAsync()
     {
+        if (_playing) _homeAsked = DateTimeOffset.MinValue;
         if (_demo || InParty || _playing || _moveSearching || _client is not { Connection.Home: not null } client) return;
-        _moveSearching = true;
+        _moveSearching = true; _homeAsked = DateTimeOffset.UtcNow;
         try
         {
             var back = await ServerMove.HomeAgainAsync(client.Connection, ct: _connectionLifetime.Token);
@@ -158,6 +174,24 @@ public partial class MainWindow
             // Only over the same session: another account signed in meanwhile keeps its own.
             if (_profile.LoadConnection() is { } saved && saved.Server == client.Connection.Server && saved.UserId == client.Connection.UserId && saved.Token == client.Connection.Token)
                 _profile.SaveConnection(saved with { ServerId = client.Connection.ServerId, ServerProof = key ?? saved.ServerProof });
+        }
+        catch (Exception ex) when (IsExpected(ex) || ex is OperationCanceledException) { }
+    }
+
+    /// <summary>
+    /// Renamed on Jellyfin since it signed in here: its new name in the rail and in Réglages, and kept with the session.
+    /// « Watch together » looks for this account by its name among the group's, and never found itself under the old one.
+    /// </summary>
+    private async Task LearnNameAsync(JellyfinClient client)
+    {
+        if (_demo || InParty) return;
+        try
+        {
+            if (await client.RenamedAsync(_connectionLifetime.Token) is not { } name || !ReferenceEquals(client, _client)) return;
+            if (_profile.LoadConnection() is { } saved && saved.Server == client.Connection.Server && saved.UserId == client.Connection.UserId && saved.Token == client.Connection.Token)
+                _profile.SaveConnection(saved with { UserName = name });
+            AccountLine.Title = name; AvatarLetter.Text = PhotoLetter.Text = name[..1].ToUpperInvariant();
+            if (SettingsOverlay.Visibility == System.Windows.Visibility.Visible) ShowAccount();
         }
         catch (Exception ex) when (IsExpected(ex) || ex is OperationCanceledException) { }
     }

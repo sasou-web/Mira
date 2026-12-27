@@ -13,7 +13,7 @@ namespace Mira.Core;
 /// <param name="verified">This Mira's release checked on GitHub (<see cref="MiraWebRelease"/>): the repository Jellyfin may use.</param>
 public sealed class ExtensionUpkeep(PlayerSettings settings, Action save, Func<Task<string>> verified)
 {
-    /// <summary>Jellyfin not answering yet: 1, 2 and 5 minutes, then every quarter of an hour.</summary>
+    /// <summary>Jellyfin or GitHub not answering yet: 1, 2 and 5 minutes, then every quarter of an hour.</summary>
     public static TimeSpan Retry(int attempt) => TimeSpan.FromMinutes(attempt switch { 0 => 1, 1 => 2, 2 => 5, _ => 15 });
     /// <summary>How long before each new try (the tests').</summary>
     public Func<int, TimeSpan> Wait { get; init; } = Retry;
@@ -27,8 +27,8 @@ public sealed class ExtensionUpkeep(PlayerSettings settings, Action save, Func<T
     /// Where Jellyfin has Mira's repository and this account manages its plugins: the repository moves forward to this
     /// version's checked one, never back (<see cref="JellyfinClient.KeepWebAppCurrentAsync"/>), then the new version is
     /// brought the same day (<see cref="BringAsync"/>). Silent, and once per version and server: any other account, a
-    /// friend's Jellyfin included, changes nothing and leaves it to the administrator's. Not published or not checked, it
-    /// is tried again at the next opening; Jellyfin not answering, a little later (<see cref="Retry"/>): on Jellyfin's PC,
+    /// friend's Jellyfin included, changes nothing and leaves it to the administrator's. Not published or not signed, it
+    /// is tried again at the next opening; Jellyfin or GitHub not answering, a little later (<see cref="Retry"/>): on Jellyfin's PC,
     /// Mira starts at sign-in before Jellyfin's service does (the Dell, 2026-11-26: Mira at 13:24, Jellyfin at 13:25), and
     /// that PC's Mira rarely starts again, so Jellyfin kept 0.9.16 of the extension under Mira 0.9.17 for days.
     /// </summary>
@@ -51,7 +51,9 @@ public sealed class ExtensionUpkeep(PlayerSettings settings, Action save, Func<T
                 _seen.Add(key);
                 return;
             }
-            catch (UpdateException) { return; }
+            catch (UpdateException ex) when (!ex.Passing) { return; }
+            // GitHub out of reach (this PC signs in before its Internet is there), limiting requests or down: as Jellyfin's silence.
+            catch (UpdateException) { }
             // Another account opened meanwhile, this one's client closed under it.
             catch (Exception ex) when (ct.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) { return; }
             catch (Exception ex) when (ExpectedErrors.Are(ex)) { }

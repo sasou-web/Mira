@@ -372,6 +372,9 @@ public partial class MainWindow
         {
             _catalog.Forget(item.Id); RenderLibrary();
             _detailTrail.Forget(item.Id);
+            // Out of its collection too: its page, under the title's, and the card that counts its titles.
+            if (_shelfTitles.RemoveAll(x => x.Id == item.Id) > 0 && ShelfOverlay.Visibility == Visibility.Visible) RenderShelf(loading: false);
+            if (_catalog.Items.Any(x => x.Shelf?.Any(t => t.Id == item.Id) == true)) { ForgetGrouping(); _ = RefreshAsync(quiet: true); }
             if (_detail?.Id == item.Id && DetailOverlay.Visibility == Visibility.Visible) await BackFromDetailsAsync();
             return;
         }

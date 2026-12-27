@@ -12,6 +12,8 @@ public sealed class UpdateException(string message, HttpStatusCode? status = nul
     public HttpStatusCode? Status { get; } = status;
     /// <summary>GitHub could not be reached, or did not answer in time: nothing it sent was refused.</summary>
     public bool Network { get; } = network;
+    /// <summary>GitHub out of reach, limiting requests or down: what a later try may get past. A release that is not there, or not Mira's, never.</summary>
+    public bool Passing => Network || Status is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError;
 }
 
 /// <summary>One release file: "installer", "portable" or "zip" (Windows), "mac" or "jellyfin" (the other platforms),

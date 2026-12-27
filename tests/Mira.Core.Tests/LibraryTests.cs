@@ -2911,6 +2911,12 @@ internal static class LibraryTests
             // Episodes of a season sent from Mira: out of the series' page Jellyfin sends meanwhile, the others kept.
             catalog.Forget("s1e1"); catalog.Forget("s1e2");
             Assert(catalog.WithoutTrashed([new() { Id = "s1e1", SeriesId = "j" }, new() { Id = "s1e2", SeriesId = "j" }, new() { Id = "s6e1", SeriesId = "j" }]).Single().Id == "s6e1", "A season sent to the Recycle Bin: not back on the series' page");
+            // From a collection's page: its card no longer counts the film, nor does Jellyfin's next answer bring it back there.
+            CollectionShelf.Index Sagas() => new([new(new MediaItem { Id = "dune", Name = "Dune", Type = "BoxSet" }, [.. new[] { "d1", "d2", "d3" }.Select(x => new MediaItem { Id = x, Type = "Movie" })])]);
+            catalog.Grouping = Sagas(); catalog.Forget("d2");
+            Assert(catalog.Grouping.Shelves.Single().Titles.Count == 2 && catalog.Grouping.Of("d2") is null, "Sent to the Recycle Bin from its collection: still counted in it");
+            catalog.Grouping = Sagas();
+            Assert(catalog.Grouping.Shelves.Single().Titles.Count == 2 && catalog.Grouping.Of("d1") is not null, "Back in its collection with Jellyfin's next answer");
             // 61 titles, a page of 60, one of them sent to the Recycle Bin, then the first page asked again (Jellyfin still lists it):
             // the 61st is still to come, never out of reach (GPT-C02).
             List<MediaItem> Titles(int from, int count) => [.. Enumerable.Range(from, count).Select(i => new MediaItem { Id = $"t{i}" })];

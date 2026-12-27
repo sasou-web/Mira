@@ -179,6 +179,10 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Mira closed on Jellyfin's PC while it downloads (Windows, elsewhere than that PC, from 1.0.0): the Downloads page says the PC is away, without a speed or a time left, its bar where it stopped; Mira opened there again: the speed comes back
 - [ ] A film watched while it is checked (Windows, from 1.0.0): a download at 100 % that says “Checking…” still has Play, and the film opens from what is already checked
 - [ ] A kept title without its file (Windows, from 1.0.0): “Keep on this PC” on a USB drive, unplug it, Jellyfin stopped, Play: the message speaks of the drive, not of the server
+- [ ] Home again with a film open (Windows laptop, from 1.0.0): away, through Tailscale, a film paused and the lid closed; opened at home, the film closed, Home on screen: within five minutes Settings → Account shows the home address again
+- [ ] A title's page opened too early (Windows, from 1.0.0): Jellyfin stopped, a film then a show opened from Home; Jellyfin started again: the cast, the picture and the similar titles come without leaving the page
+- [ ] The party link after Jellyfin moved (Windows, on Jellyfin's PC, a test Jellyfin only, never the one friends use): its port or its base address changed, Mira started again: the link opens the party again
+- [ ] Tailscale that waits for an approval (Windows, from 1.0.0; on a tailnet with device approval): sign in from Mira, close it, approve the device, open Mira: Built-in Tailscale is on
 
 ## iPhone 📱
 - [ ] Small fixes of the bug hunt (from the version after 0.9.35; never tried on a real iPhone): Search, long press on a result → Mark as watched: its tick shows at once; a collection and Settings → Family scrolled to the end: the last row is clear of the tabs; a show opened with Jellyfin’s PC asleep, then awake → Try again: its episodes come too; a friend’s party over, their new link opened: Join; in a home, a profile open → I have my own account: the sign-in screen, never the profile’s library

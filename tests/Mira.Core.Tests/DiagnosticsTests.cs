@@ -52,6 +52,19 @@ internal static class DiagnosticsTests
             return Task.CompletedTask;
         });
 
+        await Test("Rapport de diagnostic : un nom de compte en deux mots part en entier du chemin", () =>
+        {
+            foreach (var (line, expected) in new[]
+            {
+                (@"Cannot open file 'C:\Users\Jean Dupont\Videos\x.mkv': Permission denied", @"Cannot open file 'C:\Users\…\Videos\x.mkv': Permission denied"),
+                (@"C:\Users\Shaun O'Hara Smith\Videos and C:\Users\Alex", @"C:\Users\…\Videos and C:\Users\…"),
+                ("/Users/Jean Dupont/Library/Mira", "/Users/…/Library/Mira"),
+                ("'/home/alex' opened, '/mnt/films/x.mkv' not", "'/home/…' opened, '/mnt/films/x.mkv' not"),
+            })
+                Assert(DiagnosticReport.Redact(line) == expected, $"{line} → {DiagnosticReport.Redact(line)}");
+            return Task.CompletedTask;
+        });
+
         await Test("Rapport de diagnostic : versions, faits de l'app, dernières lectures sans nom ni chemin, fin du journal", () =>
         {
             RecentPlaybacks.Clear();

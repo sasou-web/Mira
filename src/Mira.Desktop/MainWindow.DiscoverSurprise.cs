@@ -63,7 +63,7 @@ public partial class MainWindow
         if (_surpriseRefused is null && _client is { } client)
         {
             try { _surpriseRefused = await client.NotMyKindAsync(_connectionLifetime.Token); }
-            catch (Exception ex) when (ex is OperationCanceledException || IsExpected(ex) || ex is System.Text.Json.JsonException) { _surpriseRefused = []; }
+            catch (Exception ex) when (ex is OperationCanceledException || IsExpected(ex) || ex is System.Text.Json.JsonException) { /* Asked again the next time: kept empty, the titles refused came back for the whole session. */ }
             if (!ReferenceEquals(client, _client) || !SurpriseOpen || !ReferenceEquals(known.Page, _discover?.Page)) return;
         }
         await DrawSurpriseAsync();

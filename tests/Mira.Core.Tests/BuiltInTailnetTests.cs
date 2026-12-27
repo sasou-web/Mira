@@ -116,6 +116,10 @@ internal static class BuiltInTailnetTests
                 Assert(await waiting.SignInAsync() is null && waiting.SigningIn, "Waiting for the console, something else is said");
                 lock (opened) Assert(opened.Count == 0, "Waiting for the console, the login page opened");
                 Assert(waiting.Line() == TailnetText.WaitingApproval + "." && BuiltInTailnet.Remedy(TailnetCodes.MachineAuth) == TailnetRemedy.Console, "Waiting for the console, not said so");
+                // Kept already: approved while Mira is closed, the device is on the tailnet, and Mira said « Not signed in ».
+                var news = waiting.Update(DateTimeOffset.UtcNow);
+                Assert(news is { Waiting: true, SignedIn: false } && waiting is { SignedIn: true, SigningIn: true, Reaches: false }, $"Waiting for approval, not kept for the next start: {news}");
+                Assert(!waiting.Update(DateTimeOffset.UtcNow).Waiting, "Said twice");
             }
 
             var (missing, _, _, located) = Make("builtin-missing", [], locate: () => (null, "Il manque."));

@@ -54,7 +54,7 @@ public sealed class Catalog
     /// <summary>Titles sent that a collection's card took the place of.</summary>
     public int Absorbed { get; private set; }
     /// <summary>The collections grouped in this account's library, once Jellyfin said (none until then: titles show one by one).</summary>
-    public CollectionShelf.Index Grouping { get; set; } = CollectionShelf.Index.None;
+    public CollectionShelf.Index Grouping { get; set => field = WithoutTrashed(value); } = CollectionShelf.Index.None;
     /// <summary>
     /// Movies, Shows and Your library, without a search, a person's, a studio's or a collection's titles: a place of the
     /// library, asked for every title (never Jellyfin's own « Group movies into collections »). Home and the search show
@@ -248,6 +248,8 @@ public sealed class Catalog
         foreach (var gone in _trashed.Where(x => x.Value <= at).Select(x => x.Key).ToList()) _trashed.Remove(gone);
         return _trashed.Count == 0 ? items : items.Where(x => !_trashed.ContainsKey(x.Id) && (x.SeriesId is null || !_trashed.ContainsKey(x.SeriesId))).ToList();
     }
+    private CollectionShelf.Index WithoutTrashed(CollectionShelf.Index index) => _trashed.Count == 0 || index.Shelves.Count == 0 ? index
+        : new(index.Shelves.Select(x => x with { Titles = WithoutTrashed([.. x.Titles]) }));
     /// <summary>The titles of the banner on Windows (<see cref="Banner"/>): the row given, then the latest titles of the grid.</summary>
     public List<MediaItem> HeroCandidates(IEnumerable<MediaItem> row) => Banner(row, Items);
     /// <summary>The titles of the banner, at most, and how many of them come from Continue watching while there are enough others.</summary>
@@ -302,6 +304,7 @@ public sealed class Catalog
         var removed = Items.RemoveAll(Of); (_total, _listed) = (_total - removed, _listed - removed); Fetched = Math.Max(0, Fetched - removed);
         Resume.RemoveAll(Of); NextUp.RemoveAll(Of); RecentPlayback.RemoveAll(Of); Episodes.RemoveAll(Of);
         foreach (var shelf in Shelves.Values) shelf.RemoveAll(Of);
+        Grouping = WithoutTrashed(Grouping);
     }
     /// <summary>A favourite or not, in every list holding a copy; out of the list when only favourites show. True when it left the list.</summary>
     public bool MarkFavorite(MediaItem item, bool favorite, IEnumerable<MediaItem> others)

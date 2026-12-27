@@ -19,7 +19,8 @@ public enum TailnetRemedy
 /// <param name="Lost">Signed in before and no longer (<see cref="TailnetCodes.Expired"/> or <see cref="TailnetCodes.NeedsLogin"/>): a notice with « Se connecter à Tailscale ».</param>
 /// <param name="Expiry">Its key expires soon (<see cref="TailnetText.Expiry"/>).</param>
 /// <param name="Joined">It joined the tailnet (started, back from no network): what waited for it may go now.</param>
-public sealed record TailnetNews(bool SignedIn = false, string? Lost = null, string? Expiry = null, bool Joined = false)
+/// <param name="Waiting">Signed in, an administrator still to approve it: <see cref="BuiltInTailnet.SignedIn"/> is now true, to keep in the settings already.</param>
+public sealed record TailnetNews(bool SignedIn = false, string? Lost = null, string? Expiry = null, bool Joined = false, bool Waiting = false)
 {
     public static TailnetNews None { get; } = new();
 }
@@ -219,6 +220,9 @@ public sealed class BuiltInTailnet : IAsyncDisposable
         var status = node.Status; var state = node.Helper == TailnetHelper.Running ? status?.State : null;
         var news = TailnetNews.None;
         if (state == TailnetStates.Running && SigningIn) { SigningIn = false; Page = null; SignedIn = true; news = news with { SignedIn = true }; }
+        // Signed in, an administrator still to approve it: kept already. Approved while the app is closed, the device is on
+        // the tailnet, and the next start said « Not signed in » and never started the node.
+        else if (state == TailnetStates.MachineAuth && SigningIn && !SignedIn) { SignedIn = true; news = news with { Waiting = true }; }
         // Signed in before, then no longer (its key expired, the device removed from the console).
         else if (SignedIn && !SigningIn && state is TailnetStates.NeedsLogin or TailnetStates.Expired && state != _lastState)
             news = news with { Lost = state == TailnetStates.Expired ? TailnetCodes.Expired : TailnetCodes.NeedsLogin };

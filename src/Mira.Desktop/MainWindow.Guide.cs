@@ -382,7 +382,8 @@ public partial class MainWindow
         bool? web = null, allowed = null, admin = null;
         if (answering)
         {
-            try { web = await client.WebAppAvailableAsync(); } catch (Exception ex) when (IsExpected(ex)) { }
+            // Null while Jellyfin still starts (its 503): « to install » then, the extension was installed over itself.
+            try { web = await client.HasExtensionAsync(); } catch (Exception ex) when (IsExpected(ex)) { }
             try { admin = await client.IsAdministratorAsync(); } catch (Exception ex) when (IsExpected(ex)) { }
             try { allowed = await client.TailnetAllowedAsync(); } catch (Exception ex) when (IsExpected(ex)) { }
         }
@@ -410,7 +411,7 @@ public partial class MainWindow
         _phone = new(server, local, web, home, admin, tailnet, allowed, firewall, rule, boot, Program: program is not null, Answering: answering,
             NetworkKept: firewall?.Public is { } counted && counted == _keptPublic, Down: down, Node: node, Power: power, UnattendedKept: _unattendedKept, SleepKept: _sleepKept);
         ShowPhone(_phone);
-        if (!answering) _ = WaitForJellyfinAsync(client, version);
+        if (!answering || web is null) _ = WaitForJellyfinAsync(client, version, extension: answering);
     }
     /// <summary>
     /// At start, for a Jellyfin on this PC: Mira's firewall rule not as Mira writes it now (an older version's, which lets
@@ -438,14 +439,15 @@ public partial class MainWindow
             SetReminder(warning, TailscaleNode.OpenMachines, () => OpenWebPage(TailscaleNode.Machines));
     }
     /// <summary>A Jellyfin restarting (after Mira web's installation) or stopped: the card reads again once it answers.</summary>
-    private async Task WaitForJellyfinAsync(JellyfinClient client, int version)
+    /// <param name="extension">It answers already, its extension not yet: waited for too.</param>
+    private async Task WaitForJellyfinAsync(JellyfinClient client, int version, bool extension)
     {
         while (true)
         {
             await Task.Delay(TimeSpan.FromSeconds(3));
             if (version != _phoneVersion || _client != client || GuideOverlay.Visibility != Visibility.Visible) return;
             if (_preparing) continue;
-            try { if (await client.PingAsync() && version == _phoneVersion && !_preparing) { await DescribePhoneAsync(); return; } }
+            try { if (await client.PingAsync() && (!extension || await client.HasExtensionAsync() is not null) && version == _phoneVersion && !_preparing) { await DescribePhoneAsync(); return; } }
             catch (Exception ex) when (IsExpected(ex)) { }
         }
     }
@@ -699,7 +701,7 @@ public partial class MainWindow
         catch (Exception ex) when (IsExpected(ex)) { libraries = null; failure = ex; }
         if (version != _guideVersion) return;
         // Jellyfin out of reach is not a question of rights: only a refusal (null) means an account that is not an administrator.
-        if (failure is not null) { ShowGuideFoldersHint(Friendly(failure) + L(" Tes dossiers s’afficheront ici dès qu’il répondra.", " Your folders will show here as soon as it answers.")); return; }
+        if (failure is not null) { ShowGuideFoldersHint(Friendly(failure) + L(" Tes dossiers s’afficheront ici dès qu’il répondra.", " Your folders will show here as soon as it answers.")); _ = WaitForGuideFoldersAsync(client, version); return; }
         if (libraries is null) { ShowGuideFoldersHint(L("Seul un administrateur de Jellyfin voit ces dossiers : demande-les à la personne qui gère le serveur.", "Only a Jellyfin administrator sees these folders: ask the person who runs the server.")); return; }
         if (libraries.Count == 0) { ShowGuideFoldersHint(L("Aucune bibliothèque : ajoutes-en une dans Jellyfin (Tableau de bord → Bibliothèques).", "No libraries yet: add one in Jellyfin (Dashboard → Libraries).")); return; }
         var reachable = await Task.Run(() => libraries.SelectMany(x => x.Locations).Distinct().ToDictionary(x => x, Exists));
@@ -709,6 +711,17 @@ public partial class MainWindow
                 GuideFolders.Children.Add(FolderRow(library.Name, location, location.Length > 0 && reachable.GetValueOrDefault(location)));
         if (!reachable.Values.Any(x => x))
             ShowGuideFoldersHint(L("Ces dossiers sont sur l’ordinateur où tourne Jellyfin.", "These folders are on the computer where Jellyfin runs."));
+    }
+    /// <summary>The folders read again once Jellyfin serves its pages, while Help stays open.</summary>
+    private async Task WaitForGuideFoldersAsync(JellyfinClient client, int version)
+    {
+        while (true)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            if (version != _guideVersion || _client != client || GuideOverlay.Visibility != Visibility.Visible) return;
+            try { if (await client.ReadyAsync() && version == _guideVersion) { await ShowGuideFoldersAsync(version); return; } }
+            catch (Exception ex) when (IsExpected(ex) || ex is ObjectDisposedException) { }
+        }
     }
     private void ShowGuideFoldersHint(string text) { GuideFoldersHint.Text = text; GuideFoldersHint.Visibility = Visibility.Visible; }
     private UIElement FolderRow(string library, string location, bool here)

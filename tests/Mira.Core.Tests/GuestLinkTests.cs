@@ -12,6 +12,24 @@ internal static class GuestLinkTests
     public static async Task RunAsync(TestRun run)
     {
         var Test = run.Test;
+        await Test("Inviter par lien : Funnel suit le port et l’adresse de base de Jellyfin ; une autre cible que Mira n’a pas faite est laissée", () =>
+        {
+            Assert(GuestLinks.FunnelTarget("http://127.0.0.1:8096/") == "http://127.0.0.1:8096/Mira" && GuestLinks.FunnelTarget("http://192.168.1.42:8097/jellyfin/") == "http://127.0.0.1:8097/jellyfin/Mira", "The address Jellyfin answers at");
+            Assert(GuestLinks.FunnelTarget("https://films.example.com/") == "http://127.0.0.1:8096/Mira" && GuestLinks.FunnelTarget(null) == "http://127.0.0.1:8096/Mira", "Another way in says nothing of its port");
+            Assert(GuestLinks.FunnelArguments("http://127.0.0.1:8097/jellyfin/").EndsWith(" --set-path=/Mira http://127.0.0.1:8097/jellyfin/Mira", StringComparison.Ordinal) && GuestLinks.FunnelCommand("http://127.0.0.1:8097/").EndsWith(" http://127.0.0.1:8097/Mira", StringComparison.Ordinal), "The commands");
+            static string Open(string proxy) => """{"Web":{"pc.tail1234.ts.net:443":{"Handlers":{"/hub":{"Proxy":"http://127.0.0.1:7000"},"/Mira":{"Proxy":"PROXY"}}}},"AllowFunnel":{"pc.tail1234.ts.net:443":true}}""".Replace("PROXY", proxy, StringComparison.Ordinal);
+            // Opened for the port or the base address before: to look at again, and to open anew if nothing of Mira answers there.
+            Assert(GuestLinks.FunnelElsewhere(Open("http://127.0.0.1:8096/Mira"), "http://127.0.0.1:8097/") == "http://127.0.0.1:8096/Mira", "Jellyfin's port changed");
+            Assert(GuestLinks.FunnelElsewhere(Open("http://127.0.0.1:8096/Mira"), "http://127.0.0.1:8096/jellyfin/") == "http://127.0.0.1:8096/Mira", "A base address given to Jellyfin");
+            foreach (var (proxy, server) in new[]
+            {
+                ("http://127.0.0.1:8096/Mira", "http://192.168.1.42:8096/"), ("http://localhost:8096/Mira/", "http://127.0.0.1:8096/"), ("http://127.0.0.1:8096/Mira", "https://films.example.com/"),
+                ("https+insecure://127.0.0.1:8920/Mira", "http://127.0.0.1:8096/"), ("http://192.168.1.50:8096/Mira", "http://127.0.0.1:8096/"), ("", "http://127.0.0.1:8096/"),
+            })
+                Assert(GuestLinks.FunnelElsewhere(Open(proxy), server) is null, $"« {proxy} » for {server}");
+            Assert(GuestLinks.FunnelElsewhere("""{"Web":{}}""", "http://127.0.0.1:8096/") is null && GuestLinks.FunnelElsewhere(null, "http://127.0.0.1:8096/") is null, "Not open");
+            return Task.CompletedTask;
+        });
         await Test("Inviter par lien : l’adresse de Funnel et son état lus dans Tailscale", () =>
         {
             Assert(GuestLinks.FunnelAddress("""{"Self":{"DNSName":"maison-pc.tail1234.ts.net.","HostName":"DESKTOP"}}""") == "https://maison-pc.tail1234.ts.net", "adresse");
