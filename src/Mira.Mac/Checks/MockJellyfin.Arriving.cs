@@ -20,6 +20,9 @@ public sealed partial class MockJellyfin
     /// <summary>« Harbour Lights » came into the library.</summary>
     public bool HarbourPlaced { get; set; }
 
+    /// <summary>A library without a single title.</summary>
+    public static HttpResponseMessage Nothing() => Json(new { Items = Array.Empty<object>(), TotalRecordCount = 0 });
+
     private static object LanternEpisode(string series, string name, int season, int number, bool here) => new
     {
         Id = $"{series}-s{season}e{number}", Name = $"Part {number}", Type = "Episode", LocationType = here ? "FileSystem" : "Virtual", SeriesId = series, SeriesName = name, ParentIndexNumber = season, IndexNumber = number,

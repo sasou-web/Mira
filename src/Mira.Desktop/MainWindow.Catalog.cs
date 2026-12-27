@@ -611,11 +611,10 @@ public partial class MainWindow
         ResizePosters();
         // A title still coming is a title: a library that holds nothing else isn't empty (its card had « Nothing to show here » under it).
         var empty = grid && !found && !_catalog.Loading && _catalog.Items.Count == 0 && (_catalog.Silent || titles.Count == 0);
-        if (empty) DescribeEmptyState(search);
         RandomButton.IsEnabled = !_randomBusy && _catalog.Items.Count > 0;
         // A search that found nothing says so once, in the middle of the page: no « Résultats pour … » and « 0 titre » above it.
         if (empty && _catalog.View == "search" && search.Length > 0) GridHeader.Visibility = Visibility.Collapsed;
-        if (empty && EmptyState.Visibility != Visibility.Visible) Motion.Reveal(EmptyState, Motion.Slow, 8); else if (!empty) EmptyState.Visibility = Visibility.Collapsed;
+        ShowEmptyState(empty, search);
         ShowSkeleton(grid && _catalog.Loading);
         if (_catalog.Loading) ItemCount.Text = L("Chargement…", "Loading…");
         // The panel's count follows the list it filters, never the one before it (ShowFilters ran before this list came).
@@ -684,6 +683,12 @@ public partial class MainWindow
         card.Children.Add(new Border { Height = 12, Width = width * .72, HorizontalAlignment = HorizontalAlignment.Left, Background = Palette.Get("Raised"), CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 16, 0, 0) });
         card.Children.Add(new Border { Height = 9, Width = width * .42, HorizontalAlignment = HorizontalAlignment.Left, Background = Palette.Get("Surface"), CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 12, 0, 20) });
         return card;
+    }
+    /// <summary>« Nothing to show here », there or gone: with the page, and as the last title still coming leaves it.</summary>
+    private void ShowEmptyState(bool empty, string search)
+    {
+        if (empty) DescribeEmptyState(search);
+        if (empty && EmptyState.Visibility != Visibility.Visible) Motion.Reveal(EmptyState, Motion.Slow, 8); else if (!empty) EmptyState.Visibility = Visibility.Collapsed;
     }
     private void DescribeEmptyState(string search)
     {

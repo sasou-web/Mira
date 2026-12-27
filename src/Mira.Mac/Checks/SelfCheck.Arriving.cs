@@ -44,6 +44,23 @@ public static partial class SelfCheck
             if (!Words(grid).Contains(ArrivingShows.CountLine(window.Arrivals.Shows), StringComparison.Ordinal)) wrong.Add("le nombre de titres ne le dit pas");
             capture(window, output, "33-arriving-grid"); check(wrong.Count == 0, what + "une affiche par série", string.Join(" ; ", wrong));
 
+            // A library with nothing but a title on its way isn't empty; it is once that one is gone, and says so (2026-12-27).
+            wrong = []; mock.Coming = [unseen]; mock.Instead = (path, query) => path == "Items" && query["includeItemTypes"] == "Series" && query["fields"] != "ProviderIds,OriginalTitle" ? MockJellyfin.Nothing() : null;
+            window.Session.Forget(); window.Arrivals.Clear(); window.Go("home"); await Until(() => window.Current is HomePage, 5); window.Go("Series");
+            if (!await Until(() => window.Current is BrowsePage { Items.Count: 0, Empty.IsVisible: true }, 10) || window.Current is not BrowsePage lone) wrong.Add("la bibliothèque n’est pas vide : " + string.Join(", ", (window.Current as BrowsePage)?.Items.Select(x => x.Name) ?? []));
+            else
+            {
+                await lone.ArrivingForCheck();
+                if (lone.Items is not [{ Name: "Harbour Lights" }]) wrong.Add("sa carte n’est pas seule : " + string.Join(", ", lone.Items.Select(x => x.Name)));
+                if (lone.Empty.IsVisible) wrong.Add("« rien à afficher » sous la carte de ce qui arrive");
+                mock.Coming = []; window.Arrivals.Forget(New); await lone.ArrivingForCheck();
+                if (lone.Items.Count > 0 || !lone.Empty.IsVisible || string.IsNullOrEmpty(lone.Empty.Title)) wrong.Add($"annulé, la page reste muette ({lone.Items.Count} titres, « {lone.Empty.Title} »)");
+                capture(window, output, "33-arriving-none");
+                mock.Coming = [unseen]; await lone.ArrivingForCheck();
+                if (lone.Items.Count != 1 || lone.Empty.IsVisible) wrong.Add("repris, le message reste sous sa carte");
+            }
+            mock.Instead = null; check(wrong.Count == 0, what + "une bibliothèque où rien d’autre n’arrive", string.Join(" ; ", wrong));
+
             foreach (var (width, height, name) in new[] { (1347d, 851d, "his"), (960d, 600d, "small") })
             {
                 var at = $" ({width:0} × {height:0})"; wrong = [];
