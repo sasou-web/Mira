@@ -1,19 +1,37 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using Mira.Core;
 
 namespace Mira.Desktop.Views;
 
-/// <summary>A name and what tells it apart (« · S01E04 ») side by side on one line: too short for both, the name is cut first (<see cref="NameFit"/>).</summary>
+/// <summary>
+/// A name and what tells it apart (« · S01E04 ») side by side on one line: too short for both, the name is cut first
+/// (<see cref="NameFit"/>); where even « Season 3, complete » does not hold then, « S03 ».
+/// </summary>
 public sealed class NameRow : Panel
 {
+    private readonly Run _said;
+    private readonly string _whole, _shorter;
     private double _name, _part;
-    public NameRow(UIElement name, UIElement part) { Children.Add(name); Children.Add(part); }
+    /// <param name="name">The name, cut or sliding.</param>
+    /// <param name="part">What tells it apart, with <paramref name="said"/> in it.</param>
+    /// <param name="shorter">What <paramref name="said"/> says where it does not hold.</param>
+    public NameRow(UIElement name, TextBlock part, Run said, string shorter) { (_said, _whole, _shorter) = (said, said.Text, shorter); Children.Add(name); Children.Add(part); }
+    /// <summary>What tells it apart is cut, even at its shortest.</summary>
+    public bool PartCut { get; private set; }
 
     protected override Size MeasureOverride(Size room)
     {
+        if (_said.Text != _whole) _said.Text = _whole;
         foreach (UIElement child in Children) child.Measure(new Size(double.PositiveInfinity, room.Height));
         (_name, _part) = Widths(room.Width);
+        if (_part < Children[1].DesiredSize.Width && _shorter != _whole)
+        {
+            _said.Text = _shorter; Children[1].Measure(new Size(double.PositiveInfinity, room.Height));
+            (_name, _part) = Widths(room.Width);
+        }
+        PartCut = _part < Children[1].DesiredSize.Width;
         Children[0].Measure(new Size(_name, room.Height)); Children[1].Measure(new Size(_part, room.Height));
         return new Size(_name + _part, Math.Max(Children[0].DesiredSize.Height, Children[1].DesiredSize.Height));
     }

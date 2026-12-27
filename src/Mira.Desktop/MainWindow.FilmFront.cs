@@ -115,7 +115,7 @@ public partial class MainWindow
         var width = Math.Min(DetailTitle.MaxWidth, DetailPageWidth - DetailHeroText.Margin.Left - DetailHeroText.Margin.Right) - 1;
         if (width <= 0 || string.IsNullOrEmpty(DetailTitle.Text)) return;
         var copy = Copy(DetailTitle, DetailTitle.Text); copy.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; copy.Measure(new Size(width, double.PositiveInfinity));
-        if (copy.DesiredSize.Height > DetailTitle.MaxHeight) SizeName(DetailTitle, DetailTitle.MaxHeight, width, DetailTitle.FontSize);
+        if (copy.DesiredSize.Height > DetailTitle.MaxHeight) SizeName(DetailTitle, DetailTitle.MaxHeight, width, DetailTitle.FontSize, SeriesFront.FilmLeast);
     }
 
     /// <summary>

@@ -42,6 +42,9 @@ internal static class BoardTests
             var season = ReleaseRanking.Parse("The.Bear.S03.COMPLETE.1080p.WEB.h264-ETHEL"); string label;
             Lang.Use("en"); try { label = ReleaseRanking.EpisodeLabel(season); } finally { Lang.Use("fr"); }
             Assert(label == "Season 3, complete", "A whole season says its number first, a narrow row cuts the end: " + label);
+            string Short(string name) { var line = RemoteBoard.Queue(status with { Requests = [], Follows = [], Downloads = [queue[2].Download! with { Name = name }] })[0]; return $"{line.Episode} → {line.EpisodeShort}"; }
+            var pack = Short("The.Bear.S03.COMPLETE.1080p.WEB.h264-ETHEL"); var one = Short("The.Bear.S03E02.1080p.WEB.h264-ETHEL");
+            Assert(pack == "Saison 3 complète → S03" && one == "S03E02 → S03E02", $"A line too narrow for « Season 3, complete » says « S03 », an episode stays as it is: {pack} ; {one}");
             return Task.CompletedTask;
         });
         await Test("Téléchargements « Régie » : colonnes d’un téléchargement, ligne de ce qui attend", () =>

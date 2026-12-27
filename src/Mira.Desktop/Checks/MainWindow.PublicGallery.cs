@@ -76,9 +76,13 @@ public partial class MainWindow
             {
                 foreach (var (width, height) in new[] { (1440, 960), (1280, 800), (1024, 768), (960, 600) })
                 {
-                    Width = width; Height = height; DetailTitle.Text = "Cedar Harbor and the Last Signal Station by Night"; await CaptureAsync(output, $"06-film-longer-name-{width}"); PlaceFilmFront(); UpdateLayout();
-                    var whole = Copy(DetailTitle, DetailTitle.Text); whole.Measure(new Size(Math.Min(DetailTitle.MaxWidth, DetailHeroText.ActualWidth), double.PositiveInfinity));
-                    if (DetailTitle.IsVisible && whole.DesiredSize.Height > DetailTitle.ActualHeight + 1) throw new InvalidOperationException($"A film's name of {DetailTitle.Text.Length} letters at {width} × {height}: {whole.DesiredSize.Height:0} px at {DetailTitle.FontSize:0} px a letter, {DetailTitle.ActualHeight:0} shown.");
+                    Width = width; Height = height;
+                    foreach (var title in new[] { "Cedar Harbor and the Last Signal Station by Night", "A Quiet Winter Among the Lighthouse Keepers of Cedar Harbor and the Northern Coast" })
+                    {
+                        DetailTitle.Text = title; PlaceFilmFront(); await CaptureAsync(output, $"06-film-name-{title.Length}-{width}"); UpdateLayout();
+                        var whole = Copy(DetailTitle, title); whole.Measure(new Size(Math.Min(DetailTitle.MaxWidth, DetailHeroText.ActualWidth), double.PositiveInfinity));
+                        if (DetailTitle.IsVisible && whole.DesiredSize.Height > DetailTitle.ActualHeight + 1) throw new InvalidOperationException($"A film's name of {title.Length} letters at {width} × {height}: {whole.DesiredSize.Height:0} px at {DetailTitle.FontSize:0} px a letter, {DetailTitle.ActualHeight:0} shown.");
+                    }
                 }
             });
             DetailTitle.Text = named; PlaceFilmFront(); Width = 1440; Height = 960; UpdateLayout();
@@ -317,6 +321,8 @@ public partial class MainWindow
                 if (ServerPlacedFold.IsVisible && (ServerPlacedFoldCount.ActualWidth < number.DesiredSize.Width - .6 || ServerPlacedFoldCount.TransformToAncestor(ServerPlacedFold).Transform(new Point(ServerPlacedFoldCount.ActualWidth, 0)).X > ServerPlacedChevron.TransformToAncestor(ServerPlacedFold).Transform(new Point()).X))
                     throw new InvalidOperationException($"The search at {size.Name}: the count of « {ServerPlacedFoldTitle.Text} » is cut at {ServerPlacedFoldCount.ActualWidth:0.#} of {number.DesiredSize.Width:0.#} px.");
                 ServerPlacedFoldTitle.Text = title; ServerPlacedFoldCount.Text = count; UpdateLayout();
+                // A whole season says at least its number, and why a download stopped reads to its end (Dell, 2026-12-27).
+                ShowServerDownloadsSample(seasons: true); AssertQueueWhole(ServerQueueCompact, $"beside a search at {size.Name}"); ShowServerDownloadsSample();
                 drawn.Add($"20b-downloads-search-{size.Name}: page {page:0} px, results {ServerResultsScroll.ActualHeight:0} × {ServerResultsScroll.ActualWidth:0} px, queue {ServerQueueScroll.ActualWidth:0} px wide");
             }
             _playsForCheck = false; ServerQueryBox.Clear();
@@ -410,6 +416,7 @@ public partial class MainWindow
             {
                 ShowServerDownloadsSample(queue: false); await Rest("20-downloads-rest", size, queue: false, searches: true);
                 ShowServerDownloadsSample(); await Rest("20-downloads-server", size, queue: true, searches: true);
+                ShowServerDownloadsSample(seasons: true); AssertQueueWhole(ServerQueue, $"at {size.Item3}");
             }
             // The arrows never stop on a series' « ⋮ »: → the next series, ↓ and ↑ leave the row, from « ⋮ » too (Dell, 2026-12-24).
             ShowServerDownloadsSample(queue: false); await at(sizes[1], "20-downloads-keys", null, null);
@@ -458,7 +465,20 @@ public partial class MainWindow
 
     /// <param name="queue">Something coming, or the page at rest.</param>
     /// <param name="closed">Mira closed on the server PC.</param>
-    private void ShowServerDownloadsSample(bool queue = true, bool closed = false)
+    /// <summary>Of each row, what tells it apart (« S03 ») and why it stopped, read to their end.</summary>
+    private void AssertQueueWhole(Panel rows, string when)
+    {
+        UpdateLayout();
+        var names = Descendants<NameRow>(rows).Where(x => x.IsVisible).ToList();
+        if (names.Count < 2) throw new InvalidOperationException($"The queue {when}: {names.Count} rows with an episode or a season.");
+        if (names.FirstOrDefault(x => x.PartCut) is { } lost) throw new InvalidOperationException($"The queue {when}: the season of « {lost.ToolTip} » is cut.");
+        foreach (var said in Descendants<TextBlock>(rows).Where(x => x.IsVisible && x.TextWrapping == TextWrapping.Wrap && x.Text.Length > 0))
+        {
+            var whole = Copy(said, said.Text); whole.Measure(new Size(said.ActualWidth, double.PositiveInfinity));
+            if (whole.DesiredSize.Height > said.ActualHeight + 1) throw new InvalidOperationException($"The queue {when}: « {said.Text} » is cut, {said.ActualHeight:0} of {whole.DesiredSize.Height:0} px.");
+        }
+    }
+    private void ShowServerDownloadsSample(bool queue = true, bool closed = false, bool seasons = false)
     {
         const long GiB = 1L << 30, MiB = 1L << 20, TiB = 1L << 40;
         var now = DateTimeOffset.UtcNow;
@@ -486,6 +506,14 @@ public partial class MainWindow
              new(Hash('h'), "Brume · S02E08", L("disponible dans Jellyfin", "available in Jellyfin"), null, true),
              new(Hash('i'), "Le Col", L("disponible dans Jellyfin", "available in Jellyfin"), null, true),
              .. "jklmnop".Select((x, i) => new RelayPlaced(Hash(x), L($"Film rangé {i + 1}", $"Sorted movie {i + 1}"), L("disponible dans Jellyfin", "available in Jellyfin"), null, true))], follows);
+        if (seasons) status = status with
+        {
+            Downloads =
+            [
+                new(Hash('a'), "The.Cartographer.of.the.Northern.Sea.S03.COMPLETE.1080p.WEB.h264-NOTAG", "downloading", 41, 9 * MiB, 34, 29 * GiB, 12 * GiB, 190),
+                new(Hash('c'), "The.Cartographer.of.the.Northern.Sea.S04.COMPLETE.1080p.WEB.h264-NOTAG", "failed", 12, 0, 0, 29 * GiB, 3 * GiB, null, "ENOSPC: no space left on device"),
+            ]
+        };
         ShowServerBoardForCheck(queue ? status : status with { Requests = [], Downloads = [] }, now);
     }
 

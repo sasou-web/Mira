@@ -22,6 +22,8 @@ public static class SeriesFront
     public const double FactsLine = 19;
     /// <summary>The title's name in place of a logo: its largest and least size.</summary>
     public const double NameMost = 68, NameLeast = 34;
+    /// <summary>A film's or an episode's name goes smaller before its end is cut: beside the right column, its text is narrower.</summary>
+    public const double FilmLeast = 28;
 
     /// <summary>
     /// Where things are, from the page's top: <paramref name="Still"/> a tile's picture, <paramref name="Logo"/> the logo's
@@ -59,11 +61,11 @@ public static class SeriesFront
     /// The largest size at which the title's name fits the logo's room (<paramref name="room"/>) on two lines, from what
     /// <paramref name="measured"/> says it takes at a size (its lines, its height); the least one when none does: it is then cut.
     /// </summary>
-    public static double NameSize(double room, Func<double, (int Lines, double Height)> measured, double most = NameMost)
+    public static double NameSize(double room, Func<double, (int Lines, double Height)> measured, double most = NameMost, double least = NameLeast)
     {
-        for (var size = most; size > NameLeast; size -= 2)
+        for (var size = most; size > least; size -= 2)
             if (measured(size) is { Lines: <= 2, Height: var height } && height <= room + .5) return size;
-        return NameLeast;
+        return least;
     }
     public static double NameLine(double size) => Math.Round(size * 70 / 68);
 

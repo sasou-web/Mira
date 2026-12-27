@@ -112,6 +112,8 @@ public partial class MainWindow
     {
         PersonFilter.Visibility = _catalog.Person is null && _catalog.Studio is null && _catalog.Saga is null && !_catalog.AllCollections ? Visibility.Collapsed : Visibility.Visible;
         PersonFilterText.Text = _catalog.Person is { } person ? Catalog.PersonText(person.Name, person.Directed) : _catalog.Studio is { } studio ? studio.Name : _catalog.Saga is { } saga ? saga.Name : _catalog.AllCollections ? L("Collections", "Collections") : "";
+        // Said by its name, as the other chips are: a studio's was « Remove the person filter » for a screen reader.
+        System.Windows.Automation.AutomationProperties.SetName(PersonFilter, L($"Retirer le filtre {PersonFilterText.Text}", $"Remove the {PersonFilterText.Text} filter"));
         // « Random » draws a title, never a collection: not on the page of every collection.
         RandomButton.Visibility = _catalog.AllCollections ? Visibility.Collapsed : Visibility.Visible;
         // A row with no room left says it takes none before and after: the chips would keep the place they had until the window changes.
