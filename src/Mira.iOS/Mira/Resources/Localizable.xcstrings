@@ -6051,16 +6051,6 @@
         }
       }
     },
-    "Complete season %lld": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saison %lld complète"
-          }
-        }
-      }
-    },
     "Done · adding to your library…": {
       "localizations": {
         "fr": {
@@ -6347,6 +6337,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recherche de « %@ » dans les films, les séries et les animes sur le PC serveur…"
+          }
+        }
+      }
+    },
+    "Season %lld, complete": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saison %lld complète"
           }
         }
       }

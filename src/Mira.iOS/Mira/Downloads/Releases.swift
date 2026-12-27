@@ -468,7 +468,7 @@ enum Releases {
 
     private static func two(_ n: Int) -> String { n < 10 ? "0\(n)" : "\(n)" }
 
-    /// « S06E05 », « S01E01-E03 », « Episode 5 », « S03E12.5 », « Complete season 2 », « All seasons », « Episodes 1–12 »; empty
+    /// « S06E05 », « S01E01-E03 », « Episode 5 », « S03E12.5 », « Season 2, complete », « All seasons », « Episodes 1–12 »; empty
     /// for a film.
     static func episodeLabel(_ release: Release) -> String {
         if let half = release.half {
@@ -480,7 +480,7 @@ enum Releases {
                 if let season = release.season { return String(localized: "Season \(season), episodes \(first)–\(last)") }
                 return String(localized: "Episodes \(first)–\(last)")
             }
-            if let season = release.season { return String(localized: "Complete season \(season)") }
+            if let season = release.season { return String(localized: "Season \(season), complete") }
             return String(localized: "All seasons")
         }
         guard let episode = release.episode else { return "" }
