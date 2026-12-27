@@ -14,7 +14,7 @@ Optional: [TorLink](#torlink), which Mira installs when you turn it on, and the 
 
 The [latest release](https://github.com/sasou-web/Mira/releases) offers three files, where `<version>` is its number; you only need one.
 
-- **`Mira-<version>-win-x64-setup.exe`, recommended.** The installer puts Mira in `%LOCALAPPDATA%\Programs\Mira`, for your account only and without administrator rights. It adds the Start menu shortcut, a desktop shortcut if you tick it, and an uninstall entry in **Settings → Apps**.
+- **`Mira-<version>-win-x64-setup.exe`, recommended.** The installer puts Mira in `%LOCALAPPDATA%\Programs\Mira`, for your account only and without administrator rights. Its one page of choices offers the video engine (ticked), a desktop shortcut and another folder; then **Open Mira**. It adds the Start menu shortcut and an uninstall entry in **Settings → Apps**.
 - **`Mira-<version>-win-x64-portable.exe`.** Mira in a single file, with nothing to install. Put it in a folder of its own that your account can write to, for example `Documents\Mira`: it creates its `data` folder there. On first launch, .NET extracts a few native libraries to `%TEMP%\.net`.
 - **`Mira-<version>-win-x64.zip`.** The app’s full folder. Extract the **whole** `Mira` folder to a place you can write to; don’t run the executable from inside the archive, and don’t copy `Mira.exe` alone.
 

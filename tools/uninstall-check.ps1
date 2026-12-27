@@ -69,11 +69,13 @@ public static IntPtr[] Parts(IntPtr window, string kind) {
     EnumChildWindows(window, (part, state) => { if (kind == null || Class(part) == kind) found.Add(part); return true; }, IntPtr.Zero);
     return found.ToArray();
 }
-// WM_COMMAND, as the button says it: BM_CLICK may be lost on a box that is not the active one.
-public static void Press(IntPtr box, IntPtr button) { PostMessage(box, 0x0111, (IntPtr)GetDlgCtrlID(button), button); }
+// WM_COMMAND, as the button says it: BM_CLICK may be lost on a box that is not the active one. The low word only: Inno
+// Setup's own buttons have their handle for a number, and the high word would say something else than a click.
+public static void Press(IntPtr box, IntPtr button) { PostMessage(box, 0x0111, (IntPtr)(GetDlgCtrlID(button) & 0xFFFF), button); }
 '@
 # The uninstaller as a person goes through it: each message box read, then answered by the first answer whose key is in its
-# text (a box is answered once). What it said, in order; it ends when the uninstaller does.
+# text (a box is answered once). What it said, in order; it ends when the uninstaller does. With the installer's light and
+# dark style, Inno Setup draws the boxes itself (TTaskDialogForm); they are Windows' own (#32770) with a contrast theme.
 function Uninstallers { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like '_iu*' -or $_.ProcessName -like '_unins*' -or $_.ProcessName -like 'unins0*' }) }
 # What the uninstaller shows, whole: for a failure only.
 function Seen {
@@ -95,11 +97,11 @@ function Uninstall([string]$exe, [System.Collections.Specialized.OrderedDictiona
         if ($ids.Count -eq 0) { $gone++; continue }
         $gone = 0
         foreach ($handle in [Mira.Windows]::Of($ids)) {
-            if ([Mira.Windows]::Class($handle) -ne '#32770' -or $done.ContainsKey($handle)) { continue }
-            $text = ([Mira.Windows]::Parts($handle, 'Static') | ForEach-Object { [Mira.Windows]::Text($_) } | Where-Object { $_ }) -join "`n"
+            if ([Mira.Windows]::Class($handle) -notin '#32770', 'TTaskDialogForm' -or $done.ContainsKey($handle)) { continue }
+            $text = ('Static', 'TNewStaticText' | ForEach-Object { [Mira.Windows]::Parts($handle, $_) } | ForEach-Object { [Mira.Windows]::Text($_) } | Where-Object { $_ }) -join "`n"
             $answer = $answers.Keys | Where-Object { $text.Contains($_) } | Select-Object -First 1
             if (-not $answer) { if ($text) { Seen | Out-Host; throw "FAIL an unexpected message: $text" }; continue }
-            $button = [Mira.Windows]::Parts($handle, 'Button') | Where-Object { [Mira.Windows]::Text($_).Replace('&', '') -eq $answers[$answer] } | Select-Object -First 1
+            $button = 'Button', 'TNewButton' | ForEach-Object { [Mira.Windows]::Parts($handle, $_) } | Where-Object { [Mira.Windows]::Text($_).Replace('&', '') -eq $answers[$answer] } | Select-Object -First 1
             if (-not $button) { continue }
             $done[$handle] = $true; $said += $text
             # The log's console does not know every character: said by their numbers.

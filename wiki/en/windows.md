@@ -17,6 +17,8 @@ The [latest release](https://github.com/sasou-web/Mira/releases/latest) has thre
 
 The .NET runtime is included: there is nothing else to install.
 
+The installer has one page: tick a desktop shortcut if you want one, or **Change…** the folder, then **Install** and **Open Mira**. {since 1.0.0}
+
 ## If Edge holds the download
 
 Microsoft Edge may hold the file: "Mira-…-setup.exe isn't commonly downloaded". That comes from the missing signature too, not from what the file contains. Chrome and Firefox don't ask anything.

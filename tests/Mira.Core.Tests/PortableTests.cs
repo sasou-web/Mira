@@ -80,6 +80,7 @@ internal static class PortableTests
         await TrayMenuTests.RunAsync(run.Test);
         await SignInStartTests.RunAsync(run.Test);
         await LeavingTests.RunAsync(run.Test);
+        await InstallerTests.RunAsync(run.Test);
         await UnelevatedTests.RunAsync(run.Test);
         await SupplyChainTests.RunAsync(run.Test, run.Root);
     }
