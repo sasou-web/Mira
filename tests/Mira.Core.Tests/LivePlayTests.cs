@@ -94,6 +94,14 @@ internal static class LivePlayTests
             Assert(Length(Info(Element(0x4489, whole))) is { TotalSeconds: > 734.1 and < 734.2 }, "Without its scale: milliseconds");
             Assert(Length(Matroska([0, 2000], cues: true)) is null && Length(Clock(0, 0, 0, 0, 734_000, 0)) is null && Length(Clock(0, 0, 0, 1000, 0, 0)) is null && Length(new byte[4096]) is null, "One that doesn't say");
             Assert(Length(Clock(0, 0, 0, 1000, 734_000, 0), 30) is null, "Not here yet");
+            // A broken file whose header says a hundred thousand empty fields: let go, not read to its end each second.
+            var endless = Info([.. Enumerable.Repeat(Element(0xEC, []), 100_000)]);
+            var reads = 0;
+            LiveIndex.Reader counted = (offset, count) => { reads++; return All(endless)(offset, count); };
+            Assert(LiveIndex.Length(counted, endless.Length) is null && reads < 5000, $"{reads} reads");
+            endless = [.. Element(0x1A45DFA3, new byte[20]), .. Element(0x18538067, [.. Element(0x114D9B74, [.. Enumerable.Repeat(Element(0x4DBB, [.. Element(0xEC, []), .. Element(0xEC, [])]), 50_000).SelectMany(x => x)]), .. Element(0x1F43B675, new byte[900])])];
+            reads = 0;
+            Assert(LiveIndex.Start(counted, endless.Length) is null && reads < 5000, $"{reads} reads of its table of contents");
             var random = new Random(12);
             foreach (var file in new[] { Clock(0, 0, 0, 1000, 734_000, 0), Info(Element(0x4489, whole)) })
                 for (var i = 0; i < 2000; i++)

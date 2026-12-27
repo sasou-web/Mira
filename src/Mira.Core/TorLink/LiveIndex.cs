@@ -11,6 +11,9 @@ namespace Mira.Core.TorLink;
 /// </summary>
 public static class LiveIndex
 {
+    /// <summary>Fields read of one element at most: a real one has about twenty, a broken file could say millions.</summary>
+    private const int Most = 512;
+
     /// <summary>Reads some bytes of the file (fewer at its end); null when they haven't arrived.</summary>
     public delegate byte[]? Reader(long offset, int count);
 
@@ -103,9 +106,10 @@ public static class LiveIndex
             if (element.Length < 0) return null;
             if (element.Id != 0x1549A966) { at = checked(element.Start + element.Length); continue; }
             double ticks = 0, scale = 1_000_000;
+            var fields = 0;
             for (var part = element.Start; part < element.Start + element.Length;)
             {
-                if (Element(read, part) is not { Length: >= 0 } field) return null;
+                if (++fields > Most || Element(read, part) is not { Length: >= 0 } field) return null;
                 if (field.Id is 0x4489 or 0x2AD7B1 && field.Length is > 0 and <= 8 && read(field.Start, (int)field.Length) is { } value)
                 {
                     if (field.Id == 0x2AD7B1) scale = value.Aggregate(0UL, (all, x) => all << 8 | x);
@@ -149,6 +153,7 @@ public static class LiveIndex
         }
         if (inside < 0) return null;
         var places = new List<long>();
+        var fields = 0;
         at = inside;
         for (var i = 0; i < 64 && at < size; i++)
         {
@@ -158,10 +163,10 @@ public static class LiveIndex
             if (element.Id == 0x114D9B74)
                 for (var entry = element.Start; entry < element.Start + element.Length;)
                 {
-                    if (Element(read, entry) is not { Length: >= 0 } seek) return null;
+                    if (++fields > Most || Element(read, entry) is not { Length: >= 0 } seek) return null;
                     for (var part = seek.Start; seek.Id == 0x4DBB && part < seek.Start + seek.Length;)
                     {
-                        if (Element(read, part) is not { Length: >= 0 } field) return null;
+                        if (++fields > Most || Element(read, part) is not { Length: >= 0 } field) return null;
                         if (field.Id == 0x53AC && field.Length is > 0 and <= 8 && read(field.Start, (int)field.Length) is { } place)
                             places.Add(checked(inside + (long)place.Aggregate(0UL, (value, x) => value << 8 | x)));
                         part = field.Start + field.Length;
