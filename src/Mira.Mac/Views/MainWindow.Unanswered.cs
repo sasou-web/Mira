@@ -100,6 +100,7 @@ public sealed partial class MainWindow
         PumpOffline();
         AskMissed(session);
         if (session.Connection.ServerId is null || session.Connection.ServerProof is null) _ = LearnServerIdAsync(session);
+        _ = LearnNameAsync(session);
         SyncChanged();
     }
     /// <summary>

@@ -93,7 +93,6 @@ public sealed partial class BrowsePage
             var status = await session.Client.TorLinkStatusAsync(session.Lifetime);
             if (!ReferenceEquals(session, Shell.Session)) return;
             _arrivingRead = DateTime.UtcNow;
-            if (status.Agent is { } agent) Shell.LiveAgent = agent;
             if (_kind == BrowseKind.Series)
             {
                 await Shell.Arrivals.ReadAsync(session.Client, status, session.Lifetime);

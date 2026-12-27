@@ -3,8 +3,8 @@
 - **Home again, full quality (Windows)**: back home with a movie still open, Mira kept going through Tailscale until the next restart. It returns to your home network by itself, once you are on Home.
 - **Your party link follows Jellyfin (Windows)**: with Jellyfin on another port, or at an address like `…/jellyfin`, the link that works everywhere opened an empty page. Mira sets it right on its own.
 - **A new account starts empty (Windows, Mac)**: on older versions of Jellyfin, “Continue watching” of someone who had never watched anything was full of first episodes.
-- **Your new name on Jellyfin (Windows)**: renamed there, an account kept its old name in Mira, and “Watch together” no longer recognized it.
-- **Tailscale approved while Mira is closed (Windows)**: when your network asks an administrator to approve each device, Mira forgot that you had signed in.
+- **Your new name on Jellyfin (Windows, Mac)**: renamed there, an account kept its old name in Mira, and “Watch together” no longer recognized it.
+- **Tailscale approved while Mira is closed (Windows, Mac)**: when your network asks an administrator to approve each device, Mira forgot that you had signed in.
 - **The extension keeps up (Windows, Mac)**: after an update, a short Internet or GitHub outage left the extension on Jellyfin one version behind until the next start. Mira tries again.
 - **“Your search” only for a search (Windows)**: opened from the player or from a group, a show's page put this tag on an episode nobody had looked for.
 - **What Settings and Help say is so (Windows)**: a switch of the automatic subtitles goes back when Jellyfin didn't take the change, “Check again” says when it couldn't, the “Away from home” guide moves on even while Jellyfin is silent, and Help shows your folders once it answers, without asking to install an extension that is already there.

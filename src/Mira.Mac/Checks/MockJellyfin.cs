@@ -42,6 +42,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     private int _pinLeft = 5;
     /// <summary>The profile this device last opened, as the extension says it in Mira/home/profiles.</summary>
     private string? _homeCurrent;
+    /// <summary>Asked by a profile of the home, which signs in as the home's own device: the stand-in has one account for all.</summary>
+    private static bool Profiled(HttpRequestMessage request) => request.Headers.TryGetValues("Authorization", out var said) && said.Any(x => x.Contains("DeviceId=\"mira-home-", StringComparison.Ordinal));
     /// <summary>Marc's device at the door (« Laisser entrer »): until the check lets it in.</summary>
     public bool FriendKnocking { get; set; } = true;
     /// <summary>What the extension says of the group this Mac is in (GET Mira/group).</summary>
@@ -187,6 +189,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     /// </summary>
     /// <summary>Jellyfin does not answer (its PC off, the network gone): every request of this server fails, as a refused connection does.</summary>
     public bool Unreachable { get; set; }
+    /// <summary>The name an administrator gave the account since it signed in.</summary>
+    public string? Renamed { get; set; }
     public bool PartsWatched { get; set; }
     /// <summary>Where the second part of « Deux bobines » was left, in ticks (0: never started).</summary>
     public long PartTwoTicks { get; set; }
@@ -242,7 +246,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
         if (path.StartsWith("Videos/") && path.EndsWith("/stream")) return await FileAsync(request, Short(path.Split('/')[1]) ? _short : _media, cancellationToken);
         if (path == "Videos/parts-1/AdditionalParts") return Items([PartTwo()]);
         // An administrator, whose PC of Jellyfin runs Mira for Windows: « Téléchargements » through the relay of the extension.
-        if (path == "Users/Me") return Json(new { Id = UserId, Name = "Contrôle", Policy = new { IsAdministrator = true } });
+        if (path == "Users/Me") return Json(new { Id = UserId, Name = Renamed ?? (Profiled(request) ? _homeCurrent == "user-alex" ? "Alex" : "Sam" : "Contrôle"), Policy = new { IsAdministrator = true } });
         // « Ajouter un ami »: two libraries to share, an account made and limited, codes allowed.
         if (path == "Library/VirtualFolders") return Json(new object[] { new { Name = "Films", CollectionType = "movies", Locations = new[] { "/media/films" }, ItemId = "view-movies" }, new { Name = "Séries", CollectionType = "tvshows", Locations = new[] { "/media/series" }, ItemId = "view-series" } });
         // « Sécurité »: an administrator, an account without a password (the extension's word), the devices.
@@ -355,6 +359,12 @@ public sealed partial class MockJellyfin : HttpMessageHandler
             if (SubtitlesBeside[number].StartsWith("/read-only/", StringComparison.Ordinal)) return new HttpResponseMessage(HttpStatusCode.InternalServerError);
             SubtitlesBeside.RemoveAt(number); return new HttpResponseMessage(HttpStatusCode.NoContent);
         }
+        // « Garder sur Jellyfin »: the file kept beside the film, listed before the others, which all change number.
+        if (request.Method == HttpMethod.Post && path.StartsWith("Videos/") && path.EndsWith("/Subtitles"))
+        {
+            StreamSubtitles = [(KeptSubtitle, "fre"), .. StreamSubtitles.Where(x => x.File != KeptSubtitle)]; SubtitlesBeside.Remove(KeptSubtitle); SubtitlesBeside.Insert(0, KeptSubtitle);
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        }
         // « Identifier… »: what Jellyfin's metadata sources propose; « Ajouter à une collection »: a new one made.
         if (request.Method == HttpMethod.Post && path is "Items/RemoteSearch/Movie" or "Items/RemoteSearch/Series")
             return Json(new object[] { new { Name = "Les Heures bleues", ProductionYear = 2025, SearchProviderName = "TheMovieDb", Overview = "Une ville, une nuit, deux inconnus.", ProviderIds = new { Tmdb = "101" } }, new { Name = "Les Heures bleues", ProductionYear = 1998, SearchProviderName = "TheMovieDb", ProviderIds = new { Tmdb = "202" } } });
@@ -372,7 +382,7 @@ public sealed partial class MockJellyfin : HttpMessageHandler
             if (Type(item) is not ("Movie" or "Episode")) return Json(item);
             var node = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(Placed(item)))!.AsObject();
             var file = Id(item).StartsWith("series") ? _short : _media;
-            node["MediaSources"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["Id"] = "source-" + Id(item), ["Container"] = Path.GetExtension(file).TrimStart('.'), ["Size"] = new FileInfo(file).Length, ["Protocol"] = "File", ["Path"] = file, ["MediaStreams"] = new System.Text.Json.Nodes.JsonArray([.. SubtitlesBeside.Select((x, i) => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["Index"] = i, ["Type"] = "Subtitle", ["Codec"] = "subrip", ["Language"] = "fre", ["IsExternal"] = true, ["Path"] = x })]) });
+            node["MediaSources"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["Id"] = "source-" + Id(item), ["Container"] = Path.GetExtension(file).TrimStart('.'), ["Size"] = new FileInfo(file).Length, ["Protocol"] = "File", ["Path"] = file, ["MediaStreams"] = new System.Text.Json.Nodes.JsonArray([.. SubtitlesBeside.Select((x, i) => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["Index"] = i, ["Type"] = "Subtitle", ["Codec"] = "subrip", ["Language"] = StreamSubtitles.FirstOrDefault(s => s.File == x).Language ?? "fre", ["IsExternal"] = true, ["Path"] = x })]) });
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(node.ToJsonString(), Encoding.UTF8, "application/json") };
         }
         if (path.StartsWith("Items/") && path.EndsWith("/Download")) return await FileAsync(request, path.Split('/')[1].StartsWith("series") ? _short : _media, cancellationToken);
@@ -498,6 +508,8 @@ public sealed partial class MockJellyfin : HttpMessageHandler
     public bool StreamConverted { get; set; }
     /// <summary>The subtitle files beside a film over the network: their path on the server and their language.</summary>
     public IReadOnlyList<(string File, string Language)> StreamSubtitles { get; set; } = [];
+    /// <summary>Where a subtitle file sent to this Jellyfin is kept.</summary>
+    public const string KeptSubtitle = "/media/Film.0.fre.srt";
     private int _sessions;
     /// <summary>« Get season 2 » of « Longue série » finds three packs while true, nothing of it otherwise.</summary>
     public bool MissingPacks { get; set; } = true;
