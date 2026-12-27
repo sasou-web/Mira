@@ -321,25 +321,33 @@ public static class ArrivingShows
     /// <summary>
     /// What each episode of a torrent has, from its files: its videos, without samples, creditless openings and bonus, nor
     /// those left out of the download (priority 0), except those only set aside while another one is watched
-    /// (<paramref name="held"/>: their indexes). 99 at most until a file is whole.
+    /// (<paramref name="held"/>: their indexes). 99 at most until a file is whole. None that says its episode by itself
+    /// (« 01.mkv », « S05.mp4 »), or a torrent whose <paramref name="name"/> says nothing of a series
+    /// (<paramref name="series"/> false): as they will be placed, nothing for films.
     /// </summary>
-    public static List<RelayEpisode> Files(IReadOnlyList<TorrentLayout> files, IReadOnlyCollection<int> held)
+    public static List<RelayEpisode> Files(IReadOnlyList<TorrentLayout> files, IReadOnlyCollection<int> held, string name = "", bool series = true)
     {
         var episodes = new SortedDictionary<(int Season, int Episode), RelayEpisode>();
-        foreach (var file in files.OrderBy(x => x.Size))
+        void Add(int? season, int first, int last, double share)
         {
-            if (file.Priority == 0 && file.Progress <= 0 && !held.Contains(file.Index)) continue;
-            var name = Path.GetFileName(file.Path.Replace('\\', '/'));
-            if (!ReleaseName.IsVideo(name) || ReleaseName.IsSample(file.Path) || ReleaseName.InExtrasFolder(file.Path) || ReleaseName.CreditlessLabel(name, bare: false) is not null) continue;
-            var release = ReleaseRanking.Parse(Path.GetFileNameWithoutExtension(name));
-            if (release.Half is not null || release.Episode is not ({ } first and > 0)) continue;
-            var season = ReleaseRanking.SeasonOf(release, file.Path);
-            var last = release.LastEpisode is { } to && to > first && to - first < 10 ? to : first;
-            var progress = file.Progress >= 1 ? 100 : (int)Math.Clamp(Math.Floor(file.Progress * 100), 0, 99);
-            // Two files of one episode: the bigger one, as it is placed (MediaPlanner).
+            var progress = share >= 1 ? 100 : (int)Math.Clamp(Math.Floor(share * 100), 0, 99);
             for (var n = first; n <= last; n++) episodes[(season ?? -1, n)] = new(season, n, progress);
         }
+        // Two files of one episode: the bigger one, as it is placed (MediaPlanner).
+        var videos = files.OrderBy(x => x.Size).Where(file =>
+            (file.Priority != 0 || file.Progress > 0 || held.Contains(file.Index))
+            && ReleaseName.IsVideo(file.Path) && !ReleaseName.IsSample(file.Path) && !ReleaseName.InExtrasFolder(file.Path) && ReleaseName.CreditlessLabel(FileName(file), bare: false) is null).ToList();
+        foreach (var file in series ? videos : [])
+        {
+            var release = ReleaseRanking.Parse(Path.GetFileNameWithoutExtension(FileName(file)));
+            if (release.Half is not null || release.Episode is not ({ } first and > 0)) continue;
+            Add(ReleaseRanking.SeasonOf(release, file.Path), first, release.LastEpisode is { } to && to > first && to - first < 10 ? to : first, file.Progress);
+        }
+        if (episodes.Count > 0 || videos.Count == 0) return [.. episodes.Values];
+        foreach (var episode in MagnetLinks.Read(name, [.. videos.Select(x => new LinkFile(x.Index, x.Path.Replace('\\', '/'), x.Size))]).Episodes)
+            if (episode.Number > 0 && videos.FirstOrDefault(x => x.Index == episode.Files[0]) is { } file) Add(episode.Season, episode.Number, episode.Last ?? episode.Number, file.Progress);
         return [.. episodes.Values];
+        static string FileName(TorrentLayout file) => Path.GetFileName(file.Path.Replace('\\', '/'));
     }
 
     // ───────── the series' page
@@ -577,7 +585,7 @@ public sealed class ArrivingMemory
 /// </summary>
 public sealed class TorrentEpisodes
 {
-    private readonly Dictionary<string, (string State, List<RelayEpisode>? Episodes)> _read = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string State, List<RelayEpisode>? Episodes, bool Film)> _read = new(StringComparer.Ordinal);
 
     /// <param name="held">The files set aside while another episode is watched (<see cref="LiveAgent.Held"/>), by their indexes.</param>
     public async Task<List<RelayDownload>> AddAsync(QBittorrentClient client, IReadOnlyList<RelayDownload> downloads, Func<string, IReadOnlyCollection<int>> held, CancellationToken ct)
@@ -585,16 +593,17 @@ public sealed class TorrentEpisodes
         var all = new List<RelayDownload>();
         foreach (var download in downloads)
         {
-            if (DownloadPlays.Of(download) is not { Pack: true }) { all.Add(download); continue; }
+            if (!DownloadPlays.MayHoldEpisodes(download, out var series)) { all.Add(download); continue; }
             var aside = held(download.Id);
             var state = $"{download.Downloaded}|{download.Size}|{string.Join(',', aside.Order())}";
-            if (!_read.TryGetValue(download.Id, out var known) || known.State != state || RemoteLines.Checking(download))
+            if (!_read.TryGetValue(download.Id, out var known) || !known.Film && (known.State != state || RemoteLines.Checking(download)))
             {
                 try
                 {
-                    var episodes = ArrivingShows.Files(await client.LayoutAsync(download.Id, ct), aside);
-                    // No files yet (a magnet link without its metadata): asked again next time.
-                    known = (episodes.Count == 0 ? "" : state, episodes.Count is 0 or > RelayEpisode.Most ? null : episodes);
+                    var files = await client.LayoutAsync(download.Id, ct);
+                    var episodes = ArrivingShows.Files(files, aside, download.Name, series);
+                    // No files yet (a magnet link without its metadata): asked again next time. A film's never say more.
+                    known = (episodes.Count == 0 ? "" : state, episodes.Count is 0 or > RelayEpisode.Most ? null : episodes, !series && files.Count > 0 && episodes.Count == 0);
                     _read[download.Id] = known;
                 }
                 // Too slow to answer, or busy: what was known of it stays.
@@ -621,16 +630,16 @@ public sealed class ListedEpisodes
         lock (_gate)
         {
             foreach (var gone in _read.Keys.Except(downloads.Select(x => x.Id)).ToList()) _read.Remove(gone);
-            return [.. downloads.Select(x => DownloadPlays.Of(x) is { Pack: true } && Read(state, x.Id) is { Count: > 0 and <= RelayEpisode.Most } holds ? x with { Holds = holds } : x)];
+            return [.. downloads.Select(x => DownloadPlays.MayHoldEpisodes(x, out var series) && Read(state, x, series) is { Count: > 0 and <= RelayEpisode.Most } holds ? x with { Holds = holds } : x)];
         }
     }
 
-    private List<RelayNumber>? Read(TorLinkState state, string id)
+    private List<RelayNumber>? Read(TorLinkState state, RelayDownload download, bool series)
     {
-        if (_read.TryGetValue(id, out var known)) return known;
+        if (_read.TryGetValue(download.Id, out var known)) return known;
         // Not saved yet (a magnet link whose files nobody told it): read again next time.
-        if (state.ReadTorrent(id) is not { } torrent) return null;
-        return _read[id] = [.. ArrivingShows.Files([.. torrent.Files.Select((x, i) => new TorrentLayout(i, x.RelativePath, x.Length, 0, 0, 1))], []).Select(x => new RelayNumber(x.Season, x.Episode))];
+        if (state.ReadTorrent(download.Id) is not { } torrent) return null;
+        return _read[download.Id] = [.. ArrivingShows.Files([.. torrent.Files.Select((x, i) => new TorrentLayout(i, x.RelativePath, x.Length, 0, 0, 1))], [], download.Name, series).Select(x => new RelayNumber(x.Season, x.Episode))];
     }
 }
 

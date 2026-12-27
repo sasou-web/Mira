@@ -119,6 +119,9 @@ public static partial class ReleaseName
     // "01 - Title", "01. Title", "E01 - Title", "01-02 - Title": the number a file starts with.
     [GeneratedRegex(@"^(?:E|Ep\.?\s*)?(?<e>\d{1,3})(?![.,]\d)(?:\s*[-~]\s*E?(?<e2>\d{1,3}))?(?=$|[\s._-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LeadingNumber();
+    // « S05 », the whole name: an episode when each file of the torrent has another number (archive.org's « SherlockHolmes1954-55 »).
+    [GeneratedRegex(@"^S(?<e>\d{1,3})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LetteredNumber();
     [GeneratedRegex(@"(?<![a-z0-9])S(?<s>\d{1,2})(?![0-9a-z])(?![\s._-]*E\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SeasonMarker();
     [GeneratedRegex(@"\b(?:Season|Saison|Temporada|Staffel)\s*(?<s>\d{1,2})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -347,6 +350,20 @@ public static partial class ReleaseName
         var text = AfterTitle(Readable(fileName, out _), show);
         var m = LeadingNumber().Match(text);
         return m.Success ? new(1, Number(m, "e"), Ending(m, text), Absolute: true) : null;
+    }
+
+    /// <summary>
+    /// What a file whose name says neither a season nor an episode gives for one: its number (« 01 », « E01 », « S05 » and
+    /// nothing else, « 01 - Pilot », « Show 01 »), as it writes it, what follows it and whether the show's title comes before.
+    /// Only the torrent's other files tell whether it is an episode's (<see cref="MediaPlanner"/>). Null without a number there.
+    /// </summary>
+    internal static (int Number, int Digits, string After, bool Titled)? NumberAlone(string fileName, string show)
+    {
+        var text = Readable(fileName, out _);
+        if (LetteredNumber().Match(text) is { Success: true } lettered) return (Number(lettered, "e"), lettered.Groups["e"].Length, "", false);
+        var after = AfterTitle(text, show);
+        var m = LeadingNumber().Match(after);
+        return m.Success ? (Number(m, "e"), m.Groups["e"].Length, after[(m.Index + m.Length)..].Trim(' ', '-', '–'), after.Length < text.Length) : null;
     }
 
     /// <summary>

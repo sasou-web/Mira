@@ -189,13 +189,15 @@ internal static partial class WatchNowTests
                     foreach (var one in x.GetProperty("downloads").EnumerateArray())
                     {
                         var name = one.GetProperty("name").GetString()!;
-                        var download = new RelayDownload("a", name, one.GetProperty("status").GetString()!, (int)Math.Round(one.GetProperty("progress").GetDouble(), MidpointRounding.AwayFromZero), 0, 0);
+                        var download = new RelayDownload("a", name, one.GetProperty("status").GetString()!, (int)Math.Round(one.GetProperty("progress").GetDouble(), MidpointRounding.AwayFromZero), 0, 0,
+                            Episodes: one.TryGetProperty("files", out var files) ? [.. files.EnumerateArray().Select(f => new RelayEpisode(f[0].GetInt32(), f[1].GetInt32(), 0))] : null);
                         Assert(DownloadPlays.Playable(download) == one.GetProperty("playable").GetBoolean(), $"Playable: {name}, {download.Status}");
                         if (!one.TryGetProperty("play", out var expected)) continue;
                         var play = DownloadPlays.Of(download)!;
                         var episodes = expected.TryGetProperty("episodes", out var range) ? Enumerable.Range(range[0].GetInt32(), range[1].GetInt32() - range[0].GetInt32() + 1).ToList() : [];
                         Assert(play.Title == expected.GetProperty("title").GetString() && play.Year == Number(expected, "year") && play.Series == expected.GetProperty("series").GetBoolean()
                             && play.Season == Number(expected, "season") && play.Episode == Number(expected, "episode") && play.Episodes.SequenceEqual(episodes)
+                            && play.Several == (expected.TryGetProperty("several", out var seasons) ? (seasons[0].GetInt32(), (int?)seasons[1].GetInt32()) : ((int, int?)?)null)
                             && play.Anime == expected.TryGetProperty("anime", out _), $"{name}: {play}");
                         foreach (var (said, wanted) in new[] { (DownloadPlays.Pill(download), "pill"), (DownloadPlays.Under(download, play), "under"), (DownloadPlays.Whole(play), "whole") })
                             Assert(said == one.GetProperty(wanted)[at].GetString(), $"{name}: {wanted}, {said}");
