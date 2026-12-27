@@ -276,7 +276,7 @@ public partial class MainWindow
         if (_mpv is not { } mpv || _session.Item is null) return;
         var generation = _playGeneration; var load = mpv.Loads;
         var reopened = _wake == WakeState.Reloading; _wake = WakeState.None; _recoveryLoad = false; EndGroupCatchup();
-        _starvedSince = null; _buffering = false; ShowPlayerStatus(_qualityLowered, 6); _qualityLowered = null;
+        _starvedSince = null; _buffering = _waitSaid = false; ShowPlayerStatus(_qualityLowered, 6); _qualityLowered = null;
         _loaded = true; SeekBar.IsEnabled = true; SetPlayerLoading(false); if (!_videoWaits) ShowPlayerControls();
         // The pause at once, as Mira asked it (mpv's own until the file loaded: MpvClient.PauseAsked), where it was read
         // before; never from a late answer, which the tick would take for a press, sent to the group (GroupPauseChanged).

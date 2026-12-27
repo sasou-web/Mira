@@ -418,6 +418,17 @@ public static partial class WatchNow
         wait is { } w ? L($"{About(w)} · ça arrive dans l’ordre", $"{About(w)} · it arrives in order") : L("Ça arrive dans l’ordre", "It arrives in order"));
 
     /// <summary>
+    /// The picture waits for data at <paramref name="position"/> of a title still arriving: what to say of it when what comes
+    /// next hasn't arrived, null when it has (the connection to Jellyfin is slow, as for any title).
+    /// </summary>
+    public static string? Waiting(LiveState? state, double position, double duration)
+    {
+        if (state is null || state.Phase == LivePhase.Done || state.Size <= 0 || duration <= 0 || duration * state.Edge / state.Size - position > 30) return null;
+        var (title, detail) = NotHereYet(null);
+        return $"{title} · {detail}";
+    }
+
+    /// <summary>
     /// The curtain cancelled on a title that has played already: closed once (<paramref name="closes"/>) then asked again, or
     /// its source silent since it started (<see cref="LivePhase.Stalled"/> only comes then, even when another device of the
     /// account watched it). It downloads on, as when its player closes: only « Stop and delete » deletes it.

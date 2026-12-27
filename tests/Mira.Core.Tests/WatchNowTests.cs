@@ -235,6 +235,10 @@ internal static partial class WatchNowTests
                 Assert(title == "Nobody is sharing it right now" && detail == "Mira tried 3 versions.", detail);
                 Assert(WatchNow.About(TimeSpan.FromMinutes(70)) == "about 1 hr 10 min", WatchNow.About(TimeSpan.FromMinutes(70)));
                 Assert(WatchNow.NotHereYet(TimeSpan.FromMinutes(4)).Detail == "about 4 min · it arrives in order", "Not here yet");
+                // The picture waits: said when what comes next hasn't arrived, not when it has (the connection to Jellyfin is slow).
+                var playing = state with { Phase = LivePhase.Ready, Size = 1000 * Mb, Edge = 500 * Mb };
+                Assert(WatchNow.Waiting(playing, 298, 600) == "Not here yet · It arrives in order" && WatchNow.Waiting(playing with { Phase = LivePhase.Stalled }, 299.5, 600) is not null, "At the edge: " + WatchNow.Waiting(playing, 298, 600));
+                Assert(WatchNow.Waiting(playing, 200, 600) is null && WatchNow.Waiting(playing with { Phase = LivePhase.Done }, 298, 600) is null && WatchNow.Waiting(null, 298, 600) is null && WatchNow.Waiting(playing, 0, 0) is null, "It has arrived, or it isn't a title on its way");
             }
             finally { Lang.Use("fr"); }
             return Task.CompletedTask;
