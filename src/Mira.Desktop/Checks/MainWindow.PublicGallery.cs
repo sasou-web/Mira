@@ -511,6 +511,7 @@ public partial class MainWindow
             Downloads =
             [
                 new(Hash('a'), "The.Cartographer.of.the.Northern.Sea.S03.COMPLETE.1080p.WEB.h264-NOTAG", "downloading", 41, 9 * MiB, 34, 29 * GiB, 12 * GiB, 190),
+                new(Hash('e'), "[NoTag] Cartographer of the Northern Sea - 1071 (1080p) [ABCD1234].mkv", "paused", 63, 0, 0, 2 * GiB, GiB),
                 new(Hash('c'), "The.Cartographer.of.the.Northern.Sea.S04.COMPLETE.1080p.WEB.h264-NOTAG", "failed", 12, 0, 0, 29 * GiB, 3 * GiB, null, "ENOSPC: no space left on device"),
             ]
         };

@@ -7,14 +7,14 @@ namespace Mira.Core;
 /// </summary>
 public static class NameFit
 {
-    /// <summary>What the name keeps of a line too short, however long the rest is.</summary>
-    private const double Least = 0.4;
+    /// <summary>What the name keeps of a line too short, however long the rest is; less beside what is already said as short as can be (« S01E01-02 »).</summary>
+    private const double Least = 0.4, LeastBesideShortest = 0.25;
 
     /// <summary>The width of each in <paramref name="room"/>, from the ones they would take whole.</summary>
-    public static (double Name, double Part) Widths(double room, double name, double part)
+    public static (double Name, double Part) Widths(double room, double name, double part, bool shortest = false)
     {
         if (name + part <= room) return (name, part);
-        part = Math.Min(part, room - Math.Min(name, room * Least));
+        part = Math.Min(part, room - Math.Min(name, room * (shortest ? LeastBesideShortest : Least)));
         return (room - part, part);
     }
 }

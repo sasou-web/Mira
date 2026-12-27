@@ -1,1 +1,1 @@
-- **Words shown whole (Windows)**: in Downloads, what waits is no longer cut beside a search, nor the season or the episode at the end of a long name. In French, “Annuler” stays inside the next episode's card, and “100 %” is no longer cut.
+- **Words shown whole (Windows)**: in Downloads, what waits is no longer cut beside a search, nor the season or the episode at the end of a long name: where “Episode 1071” doesn't fit, it is “E1071”. In French, “Annuler” stays inside the next episode's card, and “100 %” is no longer cut.

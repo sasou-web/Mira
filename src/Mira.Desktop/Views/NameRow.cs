@@ -7,7 +7,7 @@ namespace Mira.Desktop.Views;
 
 /// <summary>
 /// A name and what tells it apart (« · S01E04 ») side by side on one line: too short for both, the name is cut first
-/// (<see cref="NameFit"/>); where even « Season 3, complete » does not hold then, « S03 ».
+/// (<see cref="NameFit"/>); where « Season 3, complete » or « Episode 1071 » does not hold then, « S03 », « E1071 ».
 /// </summary>
 public sealed class NameRow : Panel
 {
@@ -26,10 +26,10 @@ public sealed class NameRow : Panel
         if (_said.Text != _whole) _said.Text = _whole;
         foreach (UIElement child in Children) child.Measure(new Size(double.PositiveInfinity, room.Height));
         (_name, _part) = Widths(room.Width);
-        if (_part < Children[1].DesiredSize.Width && _shorter != _whole)
+        if (_part < Children[1].DesiredSize.Width)
         {
-            _said.Text = _shorter; Children[1].Measure(new Size(double.PositiveInfinity, room.Height));
-            (_name, _part) = Widths(room.Width);
+            if (_shorter != _whole) { _said.Text = _shorter; Children[1].Measure(new Size(double.PositiveInfinity, room.Height)); }
+            (_name, _part) = Widths(room.Width, shortest: true);
         }
         PartCut = _part < Children[1].DesiredSize.Width;
         Children[0].Measure(new Size(_name, room.Height)); Children[1].Measure(new Size(_part, room.Height));
@@ -45,5 +45,5 @@ public sealed class NameRow : Panel
 
     // A pixel to spare each: at 125 or 150 % the width a text says it takes is rounded, sometimes under what it needs, and
     // given exactly that « S04E07 » read « S04E… » with all the room beside it (Dell, 2026-12-27).
-    private (double Name, double Part) Widths(double room) => NameFit.Widths(room, Children[0].DesiredSize.Width + 1, Children[1].DesiredSize.Width + 1);
+    private (double Name, double Part) Widths(double room, bool shortest = false) => NameFit.Widths(room, Children[0].DesiredSize.Width + 1, Children[1].DesiredSize.Width + 1, shortest);
 }
