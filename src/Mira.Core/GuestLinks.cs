@@ -228,13 +228,15 @@ public sealed record PartyLink(
     public string Reaches => Everywhere ? "" : Reach switch
     {
         null => "",
-        "home" => L("À la maison seulement", "At home only"),
-        "tailnet" => L("Sur ton Tailscale seulement", "On your Tailscale only"),
+        "home" => L("Chez toi seulement", "At home only"),
+        "tailnet" => L("Tailscale seulement", "Tailscale only"),
         _ => L("Ne répond pas", "Not answering"),
     };
 
     /// <summary>Once copied: whom to send it to, or that it does not open everywhere, before a friend finds out (a newcomer, 2026-12-27).</summary>
-    [JsonIgnore] public string Copied => Reaches.Length == 0 || string.IsNullOrWhiteSpace(Said) ? L("Lien copié : envoie-le à qui tu veux.", "Link copied: send it to whoever you like.") : L("Lien copié. ", "Link copied. ") + Said;
+    /// <param name="unfolded">Its line is open, where <see cref="Said"/> is read already.</param>
+    public string Copied(bool unfolded = false) => Reaches.Length == 0 || string.IsNullOrWhiteSpace(Said) ? L("Lien copié : envoie-le à qui tu veux.", "Link copied: send it to whoever you like.")
+        : L("Lien copié.", "Link copied.") + (unfolded ? "" : " " + Said);
 }
 
 /// <summary>

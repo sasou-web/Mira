@@ -58,7 +58,7 @@ public partial class MainWindow
     {
         PartyPanel.Visibility = PartyButtons.Visibility = party is null ? Visibility.Collapsed : Visibility.Visible;
         // « Link copied. This link only works at home » goes once it no longer does.
-        if (_partyLink is { } before && before.Copied != party?.Copied && GuestStatus.Text == before.Copied) GuestStatus.Text = "";
+        if (_partyLink is { } before && before.Copied() != party?.Copied() && GuestStatus.Text == before.Copied()) GuestStatus.Text = "";
         _partyLink = party; GuestRow.Dot = null; GuestRow.State = "";
         if (party is null) return;
         GuestRow.State = party.Reaches; GuestRow.Dot = party.Reaches.Length == 0 ? null : Palette.Get("Warning");
@@ -116,7 +116,7 @@ public partial class MainWindow
 
     private void PartyCopy_Click(object sender, RoutedEventArgs e)
     {
-        try { Clipboard.SetText(GuestLinks.Message(PartyLinkBox.Text)); GuestStatus.Text = _partyLink?.Copied ?? ""; }
+        try { Clipboard.SetText(GuestLinks.Message(PartyLinkBox.Text)); GuestStatus.Text = _partyLink?.Copied(GuestRow.IsExpanded) ?? ""; }
         catch (System.Runtime.InteropServices.ExternalException) { GuestStatus.Text = L("Le presse-papiers est occupé : réessaie.", "The clipboard is busy: try again."); }
     }
 

@@ -52,7 +52,7 @@ public sealed class GuestLinksSection
             _failure = "";
             if (party is null && list is null) { _party.IsVisible = _away.IsVisible = false; return; }
             // « Link copied. This link only works at home » goes once it no longer does.
-            if (_link is { } before && before.Copied != party?.Copied && _status.Text == before.Copied) _status.Text = "";
+            if (_link is { } before && before.Copied() != party?.Copied() && _status.Text == before.Copied()) _status.Text = "";
             _link = party;
             Render(list);
             _party.IsVisible = true;
@@ -166,7 +166,7 @@ public sealed class GuestLinksSection
     {
         if (TopLevel.GetTopLevel(_shell)?.Clipboard is not { } clipboard) { _status.Text = L("Copie impossible ici : sélectionne le lien.", "Can’t copy here: select the link."); return; }
         await clipboard.SetTextAsync(GuestLinks.Message(party.Link));
-        _status.Text = party.Copied;
+        _status.Text = party.Copied(_party.IsExpanded);
     }
 
     private async Task RemoveAsync(GuestLink invite)
