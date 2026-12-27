@@ -53,8 +53,9 @@ jobs:
     # Apple Silicon, Xcode 26 (iOS 26 SDK, Swift 6.2 or later).
     runs-on: macos-26
     # Every step ended in 59 min on 2026-12-20 (the simulator took 9 of them to boot) and the job was cancelled while
-    # completing: room for a slow runner.
-    timeout-minutes: 75
+    # completing; at 75, on 2026-12-27, a Mac a third slower than the others passed every test and was cancelled while
+    # packaging: room for a slow runner.
+    timeout-minutes: 100
     steps:
       # A release's draft and commit, checked before anything uses them; they reach scripts through env only.
       - name: Release inputs
@@ -390,7 +391,8 @@ jobs:
     # (breaks, groups, a party left) with it, which the build has no time left for.
     if: ${{ !inputs.quick && inputs.release == '' && !github.event.pull_request.draft }}
     runs-on: macos-26
-    timeout-minutes: 60
+    # 39 min on an ordinary Mac: the same room as above.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

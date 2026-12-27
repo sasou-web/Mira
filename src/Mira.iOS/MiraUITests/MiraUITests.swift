@@ -399,7 +399,7 @@ final class MiraUITests: MiraUITestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let play = app.buttons["player.play"]
         XCTAssertTrue(reveal(play, app), "The copy opened no player")
-        XCTAssertTrue(waitForLabel(play, "Pause", timeout: 15), "The copy does not play without Jellyfin: \(play.label)")
+        XCTAssertTrue(plays(app), "The copy does not play without Jellyfin")
         Thread.sleep(forTimeInterval: 1.5)
         capture("64-kept-player")
         closePlayer(app)
@@ -411,7 +411,7 @@ final class MiraUITests: MiraUITestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let second = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Part 2 of 2'")).firstMatch
         XCTAssertTrue(second.waitForExistence(timeout: 45), "The film's second file did not play after its first without Jellyfin")
-        XCTAssertTrue(reveal(play, app) && waitForLabel(play, "Pause", timeout: 15), "The second file kept does not play: \(play.label)")
+        XCTAssertTrue(plays(app), "The second file kept does not play")
         capture("64b-kept-parts")
         closePlayer(app)
 
