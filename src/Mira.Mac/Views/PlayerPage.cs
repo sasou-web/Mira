@@ -698,7 +698,7 @@ public sealed partial class PlayerPage : UserControl
     {
         if (_mpv is not { } mpv || _session.Item is null || _shell.Session is not { } session) return;
         var generation = _generation;
-        var reopened = _reloading; _reloading = false; _recoveryLoad = false; EndGroupCatchup(); _starvedSince = null; _buffering = false; ShowStatus(_qualityLowered, 6); _qualityLowered = null;
+        var reopened = _reloading; _reloading = false; _recoveryLoad = false; EndGroupCatchup(); _starvedSince = null; _buffering = _waitSaid = false; ShowStatus(_qualityLowered, 6); _qualityLowered = null;
         _loaded = true; _spinner.IsVisible = false;
         // A file opened again may be in a new engine: what « Sync the season » kept, applied again.
         _keptApplied = null; _keptDue = true;
