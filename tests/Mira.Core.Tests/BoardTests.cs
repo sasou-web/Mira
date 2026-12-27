@@ -50,6 +50,18 @@ internal static class BoardTests
             Assert(pack == "Saison 3 complète → S03" && one == "S03E02 → S03E02", $"A line too narrow for « Season 3, complete » says « S03 », an episode stays as it is: {pack} ; {one}");
             return Task.CompletedTask;
         });
+        await Test("Téléchargements « Régie » : une ligne est refaite quand le vrai nom arrive, pas quand elle avance", () =>
+        {
+            // A link pasted without a name is called by its code until qBittorrent reads its content: nothing else changes when the name comes (Dell, 2026-12-27).
+            string Shape(RelayDownload download) { var of = status with { Requests = [], Follows = [], Downloads = [download] }; return RemoteBoard.Shape(RemoteBoard.Queue(of)[0], of); }
+            var unnamed = new RelayDownload(new string('f', 40), new string('f', 40), "downloading", 0, 0, 0, 0, 0);
+            Assert(Shape(unnamed) != Shape(unnamed with { Name = "La.Maison.du.Lac.2023.1080p.BluRay.x265.10bit-NOTAG" }), "The real name of a pasted link: its line drawn again, " + Shape(unnamed));
+            Assert(Shape(unnamed with { Name = "Papier Lune 2020 720p" }) != Shape(unnamed with { Name = "Papier Lune 2020 1080p" }), "Its quality too, read from the same name.");
+            Assert(Shape(unnamed) == Shape(unnamed with { Progress = 12, Speed = 9 * MiB, Peers = 4 }), "Only its progress: the line stays, its figures change in place.");
+            Assert(Shape(unnamed) != Shape(unnamed with { Status = "paused" }) && Shape(unnamed) != Shape(unnamed with { Progress = 100 }), "Paused, or whole and being checked: other buttons.");
+            return Task.CompletedTask;
+        });
+
         await Test("Téléchargements « Régie » : colonnes d’un téléchargement, ligne de ce qui attend", () =>
         {
             var queue = RemoteBoard.Queue(status);
