@@ -3,6 +3,46 @@ import XCTest
 /// Throwaway: a long session of Mira for iPhone on the simulator, against the stand-in Jellyfin. Each round is marked with
 /// the time, so that the memory measured beside it (soak.sh) can be read round by round. Not for main.
 final class SoakTests: MiraUITestCase {
+    /// A kept title opened 12 times with Jellyfin away, the picture never touched: it must play by itself. Twice on 2026-12-27
+    /// a test found one paused at 1 s, after `reveal` had touched the middle of a picture whose controls were late.
+    @MainActor
+    func testSoak0Kept() throws {
+        mock("/Mock/Up?whole=1")
+        let app = signedIn()
+        openPage(app, "tab.movies", "Tears of Steel, 2012")
+        let keep = app.buttons["title.keep"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 10), "No Keep on this iPhone")
+        keep.tap()
+        XCTAssertTrue(waitForLabel(keep, "On this iPhone", timeout: 90), "Never kept: \(keep.label)")
+        back(app)
+        openSettings(app)
+        let kept = app.buttons["settings.kept"]
+        for _ in 0..<10 where !(kept.exists && kept.isHittable && kept.frame.minY > 150) { app.swipeDown() }
+        settle()
+        kept.tap()
+        let row = app.buttons.matching(identifier: "kept.row").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "The kept title is not listed")
+        mock("/Mock/Down")
+        var still = 0
+        for round in 1...12 {
+            row.tap()
+            if round % 2 == 1 { XCUIDevice.shared.orientation = .landscapeLeft }
+            let play = app.buttons["player.play"], off = app.buttons["player.back10"], since = Date()
+            let shown = play.waitForExistence(timeout: 40), took = Int(Date().timeIntervalSince(since))
+            let plays = shown && waitForLabel(play, "Pause", timeout: 20), at = seconds(app) ?? -1
+            let on = plays && waitFor({ (self.seconds(app) ?? -1) > max(at, 0) + 1 }, timeout: 20)
+            if !on { still += 1; capture("soak-kept-\(round)") }
+            mark("kept \(round): \(on ? "plays" : "STILL"), controls after \(took) s, at \(at) → \(seconds(app) ?? -1), button \(play.exists ? play.label : "none")")
+            for _ in 0..<6 where (seconds(app) ?? 0) > 4 && off.exists { off.tap() }
+            closePlayer(app)
+            XCUIDevice.shared.orientation = .portrait
+            XCTAssertTrue(row.waitForExistence(timeout: 15), "Round \(round): back to the kept titles")
+            settle()
+        }
+        mock("/Mock/Up")
+        XCTAssertEqual(still, 0, "\(still) openings of 12 did not play by themselves")
+    }
+
     /// Tabs, titles opened and left, a person's page, a search: 30 rounds.
     @MainActor
     func testSoak1Pages() throws {

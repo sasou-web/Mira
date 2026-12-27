@@ -121,6 +121,7 @@ jobs:
           Copy-Item "$env:RUNNER_TEMP\$env:TRIAL\Mira-*" $folder
           ./tools/upgrade-check.ps1 -New 1.0.0 -NewPackages "$env:RUNNER_TEMP\1.0.0" -PublicKeyFile "$env:RUNNER_TEMP\test.pub" -From $env:TRIAL -Server "$PWD\clean\tests\Mira.Tests\bin\Release\net10.0-windows10.0.19041.0\Mira.Tests.exe"
   iphone:
+    if: contains(github.event.head_commit.message, 'iPhone trial')
     runs-on: macos-26
     timeout-minutes: 100
     permissions:

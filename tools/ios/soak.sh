@@ -24,7 +24,7 @@ status=0
 xcodebuild test -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -destination "id=$1" -resultBundlePath "$out/soak.xcresult" \
   -only-testing:MiraUITests/SoakTests > "$log" 2>&1 || status=$?
 kill $sampler 2>/dev/null
-grep -aE "error:|Test Case .* (passed|failed|skipped)|\*\* TEST|MIRA-SOAK .*(outage|heap)" "$log" | cut -c1-400 | tail -150
+grep -aE "error:|Test Case .* (passed|failed|skipped)|\*\* TEST|MIRA-SOAK .*(outage|heap|kept)" "$log" | cut -c1-400 | tail -150
 echo "== memory, round by round (phys footprint and resident, MB)"
 python3 - "$out" <<'PY'
 import re, sys, statistics as s
