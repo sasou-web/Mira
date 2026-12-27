@@ -283,10 +283,30 @@ enum Releases {
         return read
     }
 
+    /// A picture's size, width by height (« 1920x1080 », « 1280 × 536 »), read as the quality it is (« 1080p »): its width was
+    /// taken for the year 1920, or its size left in the title. Never an episode (« 1x05 », « 12x105 ») nor a codec stuck to
+    /// what comes before it (« 2012x264 »), and a name that starts with a size keeps it. ReleaseName.SizeAsQuality on Windows and Mac.
+    static func sizeAsQuality(_ name: String) -> String {
+        Regex.replace(#"(?<![0-9])([0-9]{3,4})\s?[x×*]\s?([0-9]{3,4})[pi]?(?![0-9])"#, in: name) { m in
+            let whole = m.text(0) ?? "", before = m.before, after = m.after
+            guard let width = m.int(1), let height = m.int(2), height >= 200, !(264...266).contains(height), width >= height, width <= height * 3,
+                  before.contains(where: { $0.isLetter || $0.isNumber }) else { return whole }
+            let quality: String
+            if width >= 3800 || height >= 2000 { quality = "2160p" }
+            else if width >= 2500 || height >= 1400 { quality = "1440p" }
+            else if width >= 1800 || height >= 1000 { quality = "1080p" }
+            else if width >= 1200 || height >= 700 { quality = "720p" }
+            else if width >= 1000 || height >= 530 { quality = "576p" }
+            else { quality = "480p" }
+            let glued = before.last?.isLetter == true, goesOn = after.first?.isLetter == true
+            return "\(glued ? " " : "")\(quality)\(goesOn ? " " : "")"
+        }
+    }
+
     /// What a release name says.
     static func parse(_ name: String?) -> Release {
         var text = Regex.replace("[\u{0000}-\u{001f}\u{007f}-\u{009f}]", in: name ?? "", with: " ", options: []).trimmingCharacters(in: .whitespacesAndNewlines)
-        text = Regex.replace(#"\.(?:mkv|mp4|m4v|avi|webm|ts|torrent)$"#, in: text, with: "")
+        text = sizeAsQuality(Regex.replace(#"\.(?:mkv|mp4|m4v|avi|webm|ts|torrent)$"#, in: text, with: ""))
         text = Regex.replace(#"^\s*\[?\s*(?:www\.)?[\w-]+\.(?:com|org|net|to|se|cc|tv|xyz|io|me|info|ws|mx|lol|nz|ch|la|in|is|am|li|pw|site|club|top|rs|ru|eu|co|uk|fr)\s*\]?\s*[-–—:|]+\s*"#, in: text, with: "")
         var group: String?
         var fansub = false

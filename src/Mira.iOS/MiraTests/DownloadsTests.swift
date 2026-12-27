@@ -34,6 +34,13 @@ struct DownloadsTests {
         }
     }
 
+    @Test("La taille de l'image dans un nom, lue comme sa qualité")
+    func sizes() throws {
+        let cases = rows(try fixture("releases"), "sizes")
+        #expect(!cases.isEmpty)
+        for row in cases { #expect(Releases.sizeAsQuality(row[0] as? String ?? "") == row[1] as? String, "\(row[0])") }
+    }
+
     @Test("Nom lisible d'un téléchargement")
     func readable() throws {
         for row in rows(try fixture("releases"), "readable") {

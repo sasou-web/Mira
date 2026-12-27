@@ -90,6 +90,12 @@ internal static class TorLinkTests
             Movie("1917 (2019) [1080p] [WEBRip]", "1917", 2019);
             Movie("Call.Me.By.Your.Name.2017.1080p", "Call Me By Your Name", 2017);
             Movie("Kite.1998.DVDRip.x264", "Kite", 1998);
+            // A picture's size is no year (« Sintel 2010 (1920) » in the library, a real torrent, 2026-12-27), a codec stuck to one is no size.
+            foreach (var size in new[] { "Sintel.2010.1920x1080.H264", "Sintel (2010) 1920 x 816", "Sintel (2010) [1920×1080]", "Sintel_2010_1998x1080p", "Sintel.2010.1920x1080x264" }) Movie(size, "Sintel", 2010);
+            Movie("Sintel.1920x1080.H264", "Sintel", null);
+            Movie("Movie.2012x264", "Movie", 2012); Movie("Movie.2012.x265.1080p", "Movie", 2012); Movie("1917.2019.1920x800.BluRay", "1917", 2019); Movie("1920 (2020) 1920x1080", "1920", 2020);
+            Assert(ReleaseName.Show("Some Show - 01 1920x1080") == ("Some Show", null) && ReleaseName.Episode("Some Show - 01 1920x1080.mkv", true) is { Season: 1, Episode: 1, Absolute: true } && ReleaseName.Episode("Show 12x105.mkv", false)?.Label == "S12E105"
+                && ReleaseName.Episode("Show.1x05.1280x720.mkv", false)?.Label == "S01E05" && ReleaseName.AlternateTitles("[Group] Show - 01 (1920x1080 HEVC)").Count == 0, "Episodes beside a picture's size");
             var jojo = "JoJos.Bizarre.Adventure.S06E02.The.Sheriffs.Request.to.Mountain.Tim.1080p.NF.WEB-DL.DUAL.AAC2.0.H.264.MSubs-ToonsHub.mkv";
             Assert(ReleaseName.Show(jojo).Title == "JoJos Bizarre Adventure" && ReleaseName.Episode(jojo, false)?.Label == "S06E02", "SxxEyy episode misread");
             Assert(ReleaseName.Show("Doctor.Who.2005.S13E01.1080p") == ("Doctor Who", 2005), "Series year lost");
@@ -1779,6 +1785,22 @@ internal static class TorLinkTests
             File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { Item('c', "Old One", "Elephants Dream (2006) 1080p") }));
             var older = new TorLinkImporter(journal); await older.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true);
             Assert(File.Exists(Path.Combine(films, "Old One", "Old One.srt")) && !Directory.Exists(Path.Combine(films, "Elephants Dream (2006)")), "The rest went to another folder: " + older.Entries[0]);
+        });
+        await Test("TorLink et qBittorrent : la taille de l’image dans un nom (« 1920x1080 ») n’est jamais l’année d’un film ni ne coupe une série en films", () =>
+        {
+            var dir = Path.Combine(testRoot, "torlink-sizes"); var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            SourceFile F(string path) => new(Path.Combine(dir, "downloads", path), path, 1_400_000_000);
+            void Placed(string torrent, string[] files, params string[] expected)
+            {
+                var plan = MediaPlanner.Plan(torrent, null, [.. files.Select(F)], libraries);
+                var targets = plan.Operations.Select(x => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/')).Order(StringComparer.Ordinal).ToList();
+                Assert(targets.SequenceEqual(expected), $"{torrent}: {string.Join(" | ", targets)}");
+            }
+            Placed("Sintel.2010.1920x1080.H264", ["Sintel.2010.1920x1080.H264/Sintel.2010.1920x1080.H264.mkv"], "FILMS/Sintel (2010)/Sintel (2010).mkv");
+            Placed("Sintel.1920x1080.H264", ["Sintel.1920x1080.H264/Sintel.1920x1080.H264.mkv"], "FILMS/Sintel/Sintel.mkv");
+            foreach (var show in new[] { "Some Show 1920x1080", "[Group] Some Show (1920x1080)" })
+                Placed(show, [$"{show}/Some Show - 01 1920x1080.mkv", $"{show}/Some Show - 02 1920x1080.mkv"], "ANIME/Some Show/Season 01/Some Show - S01E01.mkv", "ANIME/Some Show/Season 01/Some Show - S01E02.mkv");
+            return Task.CompletedTask;
         });
         await Test("TorLink : une liste de lecture que TorLink écrit ne retient pas le dossier d’une série rangée", async () =>
         {
