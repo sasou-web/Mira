@@ -53,15 +53,16 @@ public partial class MainWindow
         GuestRow.Visibility = Visibility.Visible;
     }
 
+    private PartyLink? _partyLink;
     private void ShowParty(PartyLink? party)
     {
         PartyPanel.Visibility = PartyButtons.Visibility = party is null ? Visibility.Collapsed : Visibility.Visible;
-        GuestRow.Dot = null;
+        _partyLink = party; GuestRow.Dot = null; GuestRow.State = "";
         if (party is null) return;
-        GuestRow.Dot = party.Everywhere || party.Reach is null ? null : Palette.Get("Warning");
+        GuestRow.State = party.Reaches; GuestRow.Dot = party.Reaches.Length == 0 ? null : Palette.Get("Warning");
         PartyLinkBox.Text = party.Link;
         PartyReach.Text = party.Said ?? "";
-        PartyReach.Foreground = Palette.Get(party.Everywhere || party.Reach is null ? "Muted" : "Warning");
+        PartyReach.Foreground = Palette.Get(party.Reaches.Length == 0 ? "Muted" : "Warning");
         PartyReach.Visibility = string.IsNullOrWhiteSpace(party.Said) ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -97,7 +98,7 @@ public partial class MainWindow
         GuestList.Children.Clear();
         // Only the party's guests: the older one-device links went with Mira web, swept by the extension after 7 days unused.
         var guests = (list.Invites ?? []).Where(x => x.Party).ToList();
-        GuestRow.State = guests.Count == 0 ? "" : Lang.Count(guests.Count, "invité", "invités", "guest", "guests");
+        if (guests.Count > 0) GuestRow.State = Lang.Count(guests.Count, "invité", "invités", "guest", "guests");
         if (guests.Count == 0)
             GuestList.Children.Add(SettingBody(SettingNote(L("Personne pour l’instant. Chaque appareil qui ouvre ton lien sans compte ici y apparaît, avec le prénom donné.", "Nobody yet. Each device that opens your link without an account here shows up, with the first name given."))));
         foreach (var invite in guests) GuestList.Children.Add(GuestLine(invite));
@@ -113,7 +114,7 @@ public partial class MainWindow
 
     private void PartyCopy_Click(object sender, RoutedEventArgs e)
     {
-        try { Clipboard.SetText(GuestLinks.Message(PartyLinkBox.Text)); GuestStatus.Text = L("Lien copié : envoie-le à qui tu veux.", "Link copied: send it to whoever you like."); }
+        try { Clipboard.SetText(GuestLinks.Message(PartyLinkBox.Text)); GuestStatus.Text = _partyLink?.Copied ?? ""; }
         catch (System.Runtime.InteropServices.ExternalException) { GuestStatus.Text = L("Le presse-papiers est occupé : réessaie.", "The clipboard is busy: try again."); }
     }
 

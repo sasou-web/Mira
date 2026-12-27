@@ -890,6 +890,10 @@ internal static class ConnectionTests
             // « Juste pour ce soir ? » says when the link given stops at home: a friend somewhere else would open nothing.
             var party = new PartyLink("abc", "http://192.168.1.42:8096/Mira/party/abc", null, "home", "Ce lien ne marche qu’à la maison.");
             Assert(FriendReach.PartyLine(party) == FriendReach.Party + " Ce lien ne marche qu’à la maison." && FriendReach.PartyLine(party with { Reach = "internet" }) == FriendReach.Party, "Party line");
+            // Settings says the same on the link's own line, and once it is copied; nothing from an extension that says no reach.
+            Assert(party.Reaches == "À la maison seulement" && party.Copied == "Lien copié. Ce lien ne marche qu’à la maison.", "Home link: " + party.Reaches + " / " + party.Copied);
+            Assert(new[] { party with { Reach = "internet" }, party with { Reach = null } }.All(x => x.Reaches == "" && x.Copied == "Lien copié : envoie-le à qui tu veux."), "Link for everyone");
+            Assert((party with { Reach = "internet", Tunnel = new("unreachable", "Le tunnel ne répond pas.") }) is { Reaches: "Ne répond pas", Copied: "Lien copié. Le tunnel ne répond pas." }, "Tunnel down");
             Assert(FriendReach.Capital(FriendReach.AFriend) == "Ton ami" && FriendReach.Capital("Sam") == "Sam" && FriendReach.Capital("") == "", "Capital");
             return Task.CompletedTask;
         });

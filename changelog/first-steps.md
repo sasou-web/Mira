@@ -1,5 +1,6 @@
 - **Your first minutes (Windows)**: once Mira has installed Jellyfin, it opens right on the folders to put your videos in. It installs the latest Jellyfin, 12.4, instead of offering an update as soon as it's done. Jellyfin already on this PC but never set up? Mira now says that "Install Jellyfin" finishes it for you.
 - **Away from home (Windows, Mac)**: on the computer that runs Jellyfin, the page now starts with what it needs first, the Tailscale app, instead of sending you to a sign-in that led nowhere.
 - **Inviting a friend (Windows, Mac)**: the guide now says how a friend on a PC or a Mac signs in, with their name and the password Mira gives you, next to the code for an iPhone. On Windows, it also tells you when this PC doesn't let other devices in yet.
+- **Your party link (Windows, Mac)**: Settings now says when it only works at home, and so does "Copy": you know before a friend elsewhere finds out.
 - **Shows that don't show up (Windows, Mac)**: an empty Shows page now says why: each show needs its own folder, an episode left on its own isn't found.
 - **Party guests from anywhere (Windows)**: on Jellyfin's PC, one button does it all. The PowerShell command only shows if you ask for it, or if Tailscale refuses.
