@@ -120,6 +120,8 @@ Jellyfin sometimes takes a film for another. In the title's menu, **Identify…*
 
 On the PC that runs Jellyfin, with the administrator account, the menu of a film, a show, a season or an episode has **Move to the Recycle Bin…**: its files go to Windows' Recycle Bin, never deleted for good, so you can bring them back. Mira refuses on a drive that has no Recycle Bin. **Show in File Explorer** opens the folder.
 
+A title that came through qBittorrent keeps its space on the disk, even with the Recycle Bin emptied, as long as qBittorrent has its own file. To get the space back, open qBittorrent from its icon near the clock, right-click the title, choose **Remove**, tick **Also remove the content files**, then **Remove torrent and content**.
+
 ## Watch without a connection
 
 On Windows and Mac, **Keep on this PC** (or **Keep on this Mac**) on a title's page (for a season, in the series' **⋮**) downloads the original file from Jellyfin, with its subtitles, to watch it on a train or a plane. Kept titles are in **On this PC** in the left rail. Mira plays them before asking Jellyfin, and the next episode follows if you kept it too. Your Jellyfin account needs the right to download.
