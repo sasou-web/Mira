@@ -11,3 +11,4 @@
 - **Dark logos you can read (iPhone)**: a title whose logo is nearly black vanished on Home and on its page. Its dark parts are now lightened, their color kept, as on Windows and Mac.
 - **The right number of seasons (iPhone)**: a show with one season and its Specials said “2 seasons” on its page. Specials no longer count.
 - **One way to write a length (iPhone)**: “1h 05m”, “1 hr 5 min” and “1 h 30” were all used in English. Mira now always writes “1 hr 5 min”.
+- **A player menu that keeps still (iPhone)**: while a film with named chapters played, the player's options menu was redrawn several times a second and could miss your touch. It now stays still.
