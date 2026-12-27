@@ -42,6 +42,8 @@ public partial class MainWindow
     private bool _serverLocal;
     /// <summary>Why this PC's TorLink cannot download now, in words; null when it can.</summary>
     private string? _localProblem;
+    /// <summary>TorLink's first download on this PC: Windows may ask about Node.js, the page says what it is until then (<see cref="RemoteLines.NodeAsks"/>).</summary>
+    private DateTime _nodeAsksUntil = DateTime.MinValue;
     /// <summary>Shown again: what TorLink had under way goes on without a window, as it would have in its terminal.</summary>
     private bool _localResume;
     /// <summary>The magnets of the last search on this PC, by search id / result id: never shown.</summary>
@@ -314,7 +316,7 @@ public partial class MainWindow
         ServerQueryPlaceholder.Text = head.Placeholder; ServerQueryPlaceholder.Foreground = Palette.Get(head.Searches ? "Faint" : "Muted");
         AutomationProperties.SetHelpText(ServerQueryBox, head.Placeholder);
         if (head.Searches) ServerQueryBox.ClearValue(BackgroundProperty); else ServerQueryBox.Background = Brushes.Transparent;
-        TorLinkSubtitle.Text = head.Problem ?? ""; ShowTorLinkSubtitle();
+        TorLinkSubtitle.Text = head.Problem ?? (_serverLocal && DateTime.UtcNow < _nodeAsksUntil ? RemoteLines.NodeAsks : ""); ShowTorLinkSubtitle();
         // Said when where it stands changes, not at each read of the space left.
         if (_serverHeadSaid == head.Said) return;
         AutomationProperties.SetName(ServerPlaceState, head.Said);
@@ -517,9 +519,10 @@ public partial class MainWindow
             List<MediaItem> items, episodes = [];
             try
             {
-                items = await OwnedTitles.FindAsync(lookup.Title, [.. mine.Select(x => x.Group)], async text => (await client.OwnedAsync(text, ct)).Items);
+                // Without what was just sent to the Recycle Bin: Jellyfin lists it until its next scan, and it can be downloaded again.
+                items = _catalog.WithoutTrashed(await OwnedTitles.FindAsync(lookup.Title, [.. mine.Select(x => x.Group)], async text => (await client.OwnedAsync(text, ct)).Items));
                 if (!lookup.Film && OwnedTitles.Line(mine[0].Group, items)?.ItemId is { } series && mine.Any(x => !x.Group.Release.Absolute))
-                    episodes = (await client.OwnedEpisodesAsync(series, ct)).Items;
+                    episodes = _catalog.WithoutTrashed((await client.OwnedEpisodesAsync(series, ct)).Items);
             }
             catch (Exception ex) when (IsExpected(ex)) { return; } // Nothing said rather than a guess.
             foreach (var (group, view) in mine)

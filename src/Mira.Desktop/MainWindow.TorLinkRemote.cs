@@ -142,9 +142,8 @@ public partial class MainWindow
             try
             {
                 var live = TorLinkRemote.ParseDownloads(await serve.DownloadsAsync(ct));
-                if (!live.Any(x => x is { Status: "failed", Error: null })) return live;
                 var known = _torlinkState;
-                return TorLinkRemote.WithErrors(live, await Task.Run(() => known.ReadQueue()));
+                return TorLinkRemote.WithQueue(live, await Task.Run(() => known.ReadQueue()));
             }
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException && !ct.IsCancellationRequested) { }
         }
@@ -311,6 +310,8 @@ public partial class MainWindow
             return TorLinkRemote.Problem(true, true, true, false);
         }
         installation = await TakePreparedTorLinkAsync(installation);
+        // Never used here yet: Windows asks about Node.js as soon as it listens. Once TorLink has a queue, it has asked already.
+        if (!File.Exists(_torlinkState.QueueFile) && !File.Exists(_torlinkState.HistoryFile)) _nodeAsksUntil = DateTime.UtcNow + TimeSpan.FromMinutes(10);
         PrepareTorLinkStart();
         if (!await _torlinkHeadless.StartAsync(installation, _torlinkLifetime.Token)) { await HeadlessStoppedAsync(); return _torlinkHeadless.Problem ?? L("TorLink n’a pas pu démarrer sur le PC serveur.", "TorLink couldn’t start on the server PC."); }
         _headlessIdleSince = null; UpdateTorLinkState();

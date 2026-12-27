@@ -112,6 +112,12 @@ public static partial class RemoteLines
     /// <summary>The same on the PC of Jellyfin, with this PC's TorLink: <paramref name="problem"/> why it can't download now.</summary>
     public static ServerHead HeadHere(string name, long? free, string? problem) => string.IsNullOrEmpty(problem)
         ? Head(new RelayAgent(name, true, default, true, null, Free: free), default) : Head(new RelayAgent(name, true, default, false, problem), default);
+    /// <summary>
+    /// Under the title at TorLink's first download: Windows asks whether Node.js may communicate, a name nobody asked for.
+    /// Refusing only keeps other computers from calling TorLink first (tried, 2026-12-27): no firewall rule is Mira's to add.
+    /// </summary>
+    public static string NodeAsks => L("Windows demande si « Node.js JavaScript Runtime » peut communiquer sur le réseau ? C’est TorLink. Choisis « Annuler » : les téléchargements marchent quand même.",
+        "Windows asks whether “Node.js JavaScript Runtime” can use the network? That’s TorLink. Choose “Cancel”: downloads work all the same.");
     /// <summary>The page could not be read at all (Jellyfin does not answer, an account that may not, an extension too old).</summary>
     public static ServerHead HeadUnread => Head(null, default, read: false) with { Tone = ServerTone.Problem, Name = L("PC serveur", "Server PC"), Text = L("indisponible", "unavailable") };
     private static string BusyWord => L("Occupé", "Busy");

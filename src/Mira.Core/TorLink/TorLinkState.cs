@@ -6,7 +6,8 @@ namespace Mira.Core;
 
 /// <summary>A download that TorLink recorded as finished in its history.</summary>
 /// <param name="AddedAt">When the downloader was given it, when it says (qBittorrent).</param>
-public sealed record TorLinkCompletion(string Id, string Name, string? Source, long SizeBytes, string Directory, DateTimeOffset CompletedAt, DateTimeOffset? AddedAt = null);
+/// <param name="Chosen">The name its link gave it, as chosen in the search; <paramref name="Name"/> is its torrent's, which its files are found by.</param>
+public sealed record TorLinkCompletion(string Id, string Name, string? Source, long SizeBytes, string Directory, DateTimeOffset CompletedAt, DateTimeOffset? AddedAt = null, string? Chosen = null);
 
 /// <summary>
 /// View of TorLink's own state files, at the places TorLink itself uses (env-paths "torlink":
@@ -37,6 +38,8 @@ public sealed partial class TorLinkState : IDownloadSource
     public string QueueFile => Path.Combine(DataDirectory, "queue.json");
     public string SeedsFile => Path.Combine(DataDirectory, "seeds.json");
     public string TorrentsDirectory => Path.Combine(DataDirectory, "torrents");
+    /// <summary>The list TorLink writes in each folder it downloads several videos to: nothing once they are in the library.</summary>
+    internal const string Playlist = "playlist.m3u";
     public static string DefaultDownloadDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "torlink");
     [GeneratedRegex("^[0-9a-fA-F]{40}$")] private static partial Regex InfoHash();
     public static bool IsInfoHash(string value) => InfoHash().IsMatch(value);
@@ -202,12 +205,12 @@ public sealed partial class TorLinkState : IDownloadSource
             foreach (var item in doc.RootElement.EnumerateArray())
             {
                 if (item.ValueKind != JsonValueKind.Object) continue;
-                // The magnet link is deliberately never read: Mira has no use for it.
+                // Of the magnet link, only the name it gives (ChosenName): the link itself is never kept nor sent anywhere.
                 if (Text(item, "id") is not { } id || !IsInfoHash(id) || Text(item, "name") is not { Length: > 0 } name || Text(item, "dir") is not { Length: > 0 } dir) continue;
                 var completed = item.TryGetProperty("completedAt", out var at) && at.ValueKind == JsonValueKind.Number && at.TryGetInt64(out var ms)
                     ? DateTimeOffset.FromUnixTimeMilliseconds(Math.Clamp(ms, 0, 253_402_300_799_999)) : DateTimeOffset.MinValue;
                 var size = item.TryGetProperty("sizeBytes", out var s) && s.ValueKind == JsonValueKind.Number && s.TryGetInt64(out var bytes) ? Math.Max(0, bytes) : 0;
-                list.Add(new(id.ToLowerInvariant(), name, Text(item, "source"), size, dir, completed));
+                list.Add(new(id.ToLowerInvariant(), name, Text(item, "source"), size, dir, completed, Chosen: TorLink.RemoteDownloads.DisplayName(Text(item, "magnet"))));
             }
             return list.DistinctBy(x => x.Id).OrderByDescending(x => x.CompletedAt).ToList();
         }

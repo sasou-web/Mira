@@ -1,0 +1,7 @@
+- **A film keeps the title you chose (Windows)**: a film picked in Downloads could reach the library under its file's odd name, without a poster or its year. It now takes the title you chose when the file's own doesn't say which film it is.
+- **Size and time left with TorLink (Windows)**: its downloads only showed a percentage and a speed. They now also say how much has arrived, the total size and the time left.
+- **Downloads go on by themselves (Windows)**: close Mira during a TorLink download, and it only went on once you opened Downloads. It now goes on shortly after Mira opens. What you paused stays paused.
+- **What “Node.js” is (Windows)**: at the first TorLink download, Windows asks about “Node.js JavaScript Runtime”. Downloads now says that it is TorLink and that “Cancel” is enough.
+- **A deleted title, asked for again (Windows)**: search said “Already in your library” for a minute after you deleted a title, and nothing told you once it was back. Both are fixed.
+- **No empty folder left behind (Windows)**: after a season came through TorLink, its folder stayed among the downloads with a lone “playlist.m3u” in it. It now goes too.
+- **An update can't be cut in the middle (Windows)**: pressing Cancel while the installer replaced Mira's files could leave two versions mixed. The button is now greyed for those few seconds.

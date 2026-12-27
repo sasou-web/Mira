@@ -385,7 +385,7 @@ public sealed class TorLinkImporter
 
     private async Task ImportAsync(TorLinkCompletion completion, TorLinkImportEntry? previous, IDownloadSource state, MediaLibraries libraries, ImportMode mode, ImportTarget? target, CancellationToken ct)
     {
-        var entry = previous ?? new TorLinkImportEntry { Id = completion.Id, Name = completion.Name, Source = completion.Source, CompletedAt = completion.CompletedAt };
+        var entry = previous ?? new TorLinkImportEntry { Id = completion.Id, Name = ChosenName.Of(completion.Name, completion.Chosen), Source = completion.Source, CompletedAt = completion.CompletedAt };
         // Deleted since, then asked for again: what comes of it is said, not that it left the library.
         entry = entry with { State = TorLinkImportState.Importing, Message = null, RetryAt = null, Gone = false, UpdatedAt = DateTimeOffset.UtcNow };
         Update(entry);
@@ -408,9 +408,11 @@ public sealed class TorLinkImporter
         }
         // The shows placed before: an episode named otherwise joins its show (« JoJo no Kimyou na Bouken - 05 » after « JoJos Bizarre Adventure S06E04 »).
         var known = Entries.Where(x => x.Id != completion.Id).ToList();
+        // What an earlier attempt placed stays under its name: the rest joins it.
+        if (tracked.Count == 0) entry = entry with { Name = await Task.Run(() => ChosenName.Of(completion.Name, completion.Chosen, (title, year) => MediaPlanner.Holds(libraries, MediaPlanner.KnownShows(known), title, year)), ct) };
         // « Classer comme… » another kind wins over the series it was sent for.
         if (entry.ForcedKind is { } forced && forced != target?.Kind) target = null;
-        var plan = await Task.Run(() => MediaPlanner.Plan(completion.Name, completion.Source, files, libraries, entry.ForcedKind, MediaPlanner.KnownShows(known), target, HintFor(completion.Id), tracked, x => LiveIndex.LengthOf(x.Path)), ct);
+        var plan = await Task.Run(() => MediaPlanner.Plan(entry.Name, completion.Source, files, libraries, entry.ForcedKind, MediaPlanner.KnownShows(known), target, HintFor(completion.Id), tracked, x => LiveIndex.LengthOf(x.Path)), ct);
         if (plan.Ignored is { } reason) { Update(entry with { State = TorLinkImportState.Ignored, Message = reason, UpdatedAt = DateTimeOffset.UtcNow }); return; }
         if (plan.Problem is not null || !Directory.Exists(plan.LibraryRoot))
         {
@@ -430,7 +432,7 @@ public sealed class TorLinkImporter
         // A few extras at once: Jellyfin analyses every new extra of a title together (ExtrasBatches).
         var result = await MediaImporter.ExecuteAsync(plan, mode, ct, ExtrasBatches.Size);
         // The download's folders in TorLink's, once emptied by the move, go too; TorLink's own folder stays.
-        if (result.Moved) MediaImporter.PruneEmptyFolders(result.Placed.Select(x => Path.GetDirectoryName(x.Source)), [completion.Directory]);
+        if (result.Moved) MediaImporter.PruneEmptyFolders(result.Placed.Select(x => Path.GetDirectoryName(x.Source)), [completion.Directory], TorLinkState.Playlist);
         // Episodes added to a pack already sorted: their numbers are looked at in their turn (RenumberAsync, B7-8).
         var outcome = Outcome(entry, plan, result, tracked, mode) with { NumbersChecked = entry.NumbersChecked && !result.Placed.Any(x => x.Role == "video") };
         // Only for a download leaving TorLink: a reclassified file crossing drives says nothing about TorLink's folder.
@@ -517,7 +519,7 @@ public sealed class TorLinkImporter
                 return replacement.Attempts + 1 >= MaxBusy ? Failed(replacement, completion, L("L’ancien fichier est resté ouvert pendant plus d’une heure.", "The old file stayed open for over an hour."))
                     : Later(replacement with { State = ReplacementState.Waiting }, result.Problem ?? "", counted: true);
             if (result.NewPath is not { } placed) return Failed(replacement, completion, result.Problem ?? "", kept: !result.Recycled);
-            if (result.Moved) MediaImporter.PruneEmptyFolders([Path.GetDirectoryName(video.Path)], [completion.Directory]);
+            if (result.Moved) MediaImporter.PruneEmptyFolders([Path.GetDirectoryName(video.Path)], [completion.Directory], TorLinkState.Playlist);
             return Swapped(replacement, completion, placed, result.Moved, result.Subtitles, video.RelativePath);
         }
         finally { _gate.Release(); }
