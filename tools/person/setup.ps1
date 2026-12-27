@@ -47,15 +47,16 @@ function Kept { try { $s = Get-Content "$Data\settings.json" -Raw | ConvertFrom-
 function Errors { if (Test-Path "$Data\errors.log") { '--- errors.log'; Get-Content "$Data\errors.log" -Tail 12 } }
 # What is in the folder, against the two whole versions.
 function Mixed([hashtable]$old, [hashtable]$new) {
-    $here = Hashes; $o = $n = $same = $other = 0; $gone = @(); $names = @()
+    $here = Hashes; $o = $n = $same = $other = $left = 0; $gone = @(); $names = @()
     foreach ($name in @($old.Keys + $new.Keys | Select-Object -Unique)) {
         $h = $here[$name]
         if ($old[$name] -eq $new[$name]) { if ($h -eq $old[$name]) { $same++ } else { $other++; $names += $name } }
         elseif ($null -eq $h) { if ($old[$name]) { $gone += $name } }
+        elseif (-not $new[$name] -and $h -eq $old[$name]) { $left++ } # a file the new version no longer has: Setup leaves it
         elseif ($h -eq $old[$name]) { $o++ } elseif ($h -eq $new[$name]) { $n++ } else { $other++; $names += $name }
     }
     $script:mix = [pscustomobject]@{ Old = $o; New = $n; Same = $same; Damaged = $other; Gone = $gone.Count }
-    "folder: $o files of 0.9.35, $n of 1.0.0, $same the same in both, $other damaged ($($names -join ', ')), $($gone.Count) of 0.9.35 missing ($(($gone | Select-Object -First 8) -join ', '))"
+    "folder: $o files of the old one ($left more it alone has), $n of 1.0.0, $same the same in both, $other damaged ($($names -join ', ')), $($gone.Count) of the old one missing ($(($gone | Select-Object -First 8) -join ', '))"
 }
 # Mira started as from the Start menu: does it open, does it stay?
 function Starts([string]$what) {
@@ -73,7 +74,53 @@ $Zip = "$env:RUNNER_TEMP\whole"; Expand-Archive "$New\Mira-1.0.0-win-x64.zip" $Z
 Get-ChildItem "$Zip\Mira" -Recurse -File | ForEach-Object { $NewHashes[$_.FullName.Substring("$Zip\Mira".Length + 1)] = (Get-FileHash $_.FullName).Hash }
 "1.0.0 is $($NewHashes.Count) files"
 
+'===== 1. A new PC: the shortcut asked, the engine left ticked, Install, Open Mira'
+Start-Process $NewSetup; Check (Until { Wizard } 30) 'the installer opens'; Start-Sleep 1; Picture 'first'
+Tap 'Create a desktop shortcut'; Tap 'Install'
+Check (Until { Find-On 'Open Mira' '' 'Mira' } 240) 'installed, engine included'; Picture 'done'
+Check (-not (Mira)) 'Mira waits for the button'
+Tap 'Open Mira'; Check (Until { Shown } 40) 'Open Mira opens it'; Start-Sleep 8; Picture 'mira'
+Check ((Version) -eq '1.0.0.0') "version $(Version)"; Check (Until { -not (Wizard) -and -not (Setups) } 20) 'the installer has left'
+Check (Test-Path ([Environment]::GetFolderPath('Desktop') + '\Mira.lnk')) 'the shortcut is on the Desktop'
+Check ([bool](Get-ChildItem "$Data\mpv" -Recurse -Filter '*mpv*.dll' -ErrorAction SilentlyContinue)) 'the video engine is there'
+Leave; Mixed $NewHashes $NewHashes; Check ($mix.Damaged -eq 0 -and $mix.Gone -eq 0) 'every file is right'; Errors
+
+'===== 2. 0.9.35 open, the new installer by hand: Update, Close and continue, Open Mira'
 Old; $OldHashes = Hashes; "0.9.35 is $($OldHashes.Count) files"
+Start-Process $Exe -WorkingDirectory $App; Check (Until { Shown } 40) '0.9.35 is open'; Start-Sleep 8
+Start-Process $NewSetup; Check (Until { Wizard } 30) 'the installer opens'; Start-Sleep 1; Picture 'update'
+Tap 'Update'; Check (Until { Find-On 'Close and continue' '' 'Mira' } 40) 'it says Mira is open'; Picture 'open'
+Tap 'Close and continue'; Check (Until { Find-On 'Open Mira' '' 'Mira' } 120) 'updated'; Picture 'updated'
+Check (-not (Mira)) 'the old one was closed'
+Tap 'Open Mira'; Check (Until { Shown } 40) 'the new one opens'; Start-Sleep 8; Picture 'mira'
+Check ((Version) -eq '1.0.0.0') "version $(Version)"; Check (Kept) 'settings kept'; Leave
+Mixed $OldHashes $NewHashes; Check ($mix.Damaged -eq 0 -and $mix.Old -eq 0) 'every file is right'; Errors
+
+'===== 3. 1.0.0 put away by the clock, the installer again: Update, then Close'
+Start-Process $Exe -ArgumentList '--at-sign-in' -WorkingDirectory $App; Check (Until { Mira } 20) 'Mira runs by the clock'; Start-Sleep 10; "window shown: $(Shown)"
+Start-Process $NewSetup; Check (Until { Wizard } 30) 'the installer opens'; Start-Sleep 1
+Tap 'Update'; Check (Until { Find-On 'Close and continue' '' 'Mira' } 40) 'it says Mira is open'; Picture 'clock'
+Tap 'Close and continue'; Check (Until { Find-On 'Open Mira' '' 'Mira' } 120) 'updated'; Picture 'clockdone'
+Tap 'Close'; Check (Until { -not (Wizard) -and -not (Setups) } 20) 'the installer has left'; Start-Sleep 3
+Check (-not (Mira)) 'Mira stays closed, as asked'; Starts '1.0.0 afterwards'; Check $opened 'it opens'; Check (Kept) 'settings kept'
+
+'===== 4. 0.9.35 closed, an update by hand cancelled half way'
+Old; $before = Files
+Start-Process $NewSetup; Check (Until { Wizard } 30) 'the installer opens'; Start-Sleep 1; Tap 'Update'
+$half = Halfway $before 25; "changed before Cancel: $changed"; Tap 'Cancel' 3; Start-Sleep 1; Picture 'cancel'
+Tap 'Yes' 5; Check (Until { -not (Wizard) -and -not (Setups) } 60) 'the installer has left'; Picture 'cancelled'
+Check $half 'cancelled while it copied'; Mixed $OldHashes $NewHashes; "Windows says $((Get-ItemProperty $Key -ErrorAction SilentlyContinue).DisplayVersion)"
+Starts 'after a cancelled update'; Check $opened 'Mira still opens'; Check (Kept) 'settings kept'
+
+'===== 5. The update Mira starts by itself with Restart, cancelled half way'
+Old; $before = Files
+Start-Process $NewSetup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/SP-', "/LOG=$env:RUNNER_TEMP\five.log", '/RELAUNCH=1', '/FROM=0.9.35', "/MIRA=$Exe"
+$half = Halfway $before 25; "changed before Cancel: $changed"; Tap 'Cancel' 3; Start-Sleep 1; Picture 'cancel'
+Tap 'Yes' 4
+Check (Until { -not (Wizard) -and -not (Setups) } 60) 'the installer has left'; $shown = Until { Shown } 40; Start-Sleep 6; Picture 'after'
+"Mira reopened: $shown, still there $([bool](Mira)), version $(Version)"; Leave; Mixed $OldHashes $NewHashes; Errors
+Get-Content "$env:RUNNER_TEMP\five.log" -Tail 25
+Starts 'after it'; Check $opened 'Mira still opens'
 
 '===== 6. The PC stops half way (the installer ended by force), then the installer again'
 Old; $before = Files
