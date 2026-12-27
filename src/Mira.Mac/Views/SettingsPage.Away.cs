@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Mira.Core;
 using Mira.Core.Family;
+using Mira.Mac.Services;
 using static Mira.Core.Lang;
 using static Mira.Mac.Views.SettingUi;
 
@@ -19,14 +20,17 @@ public sealed partial class SettingsPage
 {
     private SettingLine? _awaySummary;
     private Control? _awayStart;
+    private Button? _awayInstall;
 
     /// <summary>The state on top of « Loin de chez toi » with « Vérifier à nouveau »; before anything is set up, what it brings and its one button instead.</summary>
     private Control AwaySummary()
     {
+        _awayInstall = SettingAction(AwayFromHome.Install, () => Updates.Open(new Uri(TailscaleNode.DownloadMac)));
+        _awayInstall.IsVisible = false;
         _awaySummary = new()
         {
             Least = 69, IsVisible = false, SearchWords = "tailscale",
-            Control = SettingAction(L("Vérifier à nouveau", "Check again"), () => _ = Shell.ReadAwayAsync(again: true)),
+            Control = Ui.Row(8, _awayInstall, SettingAction(L("Vérifier à nouveau", "Check again"), () => { _ = Shell.Tailnet.ReadAppAsync(); _ = Shell.ReadAwayAsync(again: true); })),
         };
         _awayStart = SettingEmpty("globe", L("Regarder quand tu n’es pas chez toi", "Watch when you’re not at home"), L("Mira te guide, une seule fois. Il faut un compte Tailscale gratuit.", "Mira guides you, once. You need a free Tailscale account."), Mira.Core.Family.HomeGuide.SetUp, () => { Family.StartGuide(); ShowAway(); });
         _awayStart.IsVisible = false;
@@ -46,6 +50,7 @@ public sealed partial class SettingsPage
             _awayStart.IsVisible = start;
             _awaySummary.IsVisible = !start && away.Level != AwayLevel.Unknown;
             _awaySummary.Title = away.Title; _awaySummary.About = away.Text;
+            if (_awayInstall is not null) _awayInstall.IsVisible = away.Title == AwayFromHome.InstallTitle;
             _awaySummary.Lead = new Icon(away.Level == AwayLevel.Ready ? "check" : "info", 20) { Foreground = Dot(away) ?? Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
             Family.ShowAwayCard(!start);
         }
