@@ -50,7 +50,11 @@ enum DownloadPlays {
         guard !release.title.isEmpty else { return nil }
         let anime = release.fansub || release.absolute
         guard release.pack || release.episode != nil || release.season != nil || release.absolute else {
-            return DownloadPlay(title: release.title, year: release.year, series: false)
+            // A name that says nothing of a series (« pioneer-one »): its files do, once the server PC lists them.
+            let seasons = Dictionary(grouping: download.files) { $0.season ?? 1 }.filter { $0.key > 0 }
+            guard let first = seasons.keys.min(), let last = seasons.keys.max() else { return DownloadPlay(title: release.title, year: release.year, series: false) }
+            return DownloadPlay(title: release.title, year: release.year, series: true, season: first, episodes: Set(seasons[first, default: []].map(\.episode)).sorted(),
+                                several: last > first ? Releases.Seasons(first: first, last: last) : nil)
         }
         // « S02E09-E10 » has two: one is chosen, as in a whole season.
         let ranged = (release.lastEpisode ?? 0) > (release.episode ?? .max)

@@ -150,8 +150,9 @@ public static partial class MediaPlanner
         var everyPart = ReleaseName.IsCompletePack(torrentName);
         var several = everyPart || Collection(torrentName);
         var collection = forced is null && target is null && context.PackSeason is null && everyPart && mains.Count > 1 && Films(mains, several);
+        context.Numbers = target is null && !franchise && forced is not MediaKind.Movie && hint is not MediaKind.Movie && context.PackSeason is null && NumbersAlone(mains, several && !everyPart, context.Show);
         // A pack of every episode ("Complete Series") numbers them "Show - 01" as often as an anime does.
-        context.AbsoluteAllowed = context.AnimeSource || context.Grouped || context.PackSeason is not null || forced is MediaKind.Anime or MediaKind.Series || hint is MediaKind.Anime or MediaKind.Series || everyPart && !collection
+        context.AbsoluteAllowed = context.Numbers || context.AnimeSource || context.Grouped || context.PackSeason is not null || forced is MediaKind.Anime or MediaKind.Series || hint is MediaKind.Anime or MediaKind.Series || everyPart && !collection
             // « Fullmetal Alchemist Brotherhood 1-64 », or files numbered one after the other (« Show - 01 », « Show - 02 »): episodes, never
             // one film in several versions. A pack of films with their years stays films.
             || forced is null && (ReleaseName.HasEpisodeSpan(torrentName) && !(mains.Count > 1 && Films(mains, several)) || Sequence(mains, several)
@@ -219,6 +220,8 @@ public static partial class MediaPlanner
         public bool Franchise, Compact;
         /// <summary>Its files are episodes numbered by their parts (« Part 1 », « Part 2 »).</summary>
         public bool Parts;
+        /// <summary>Its files are episodes that only have a number (« 01 », « S05 », « 01 - Title »), no season said anywhere.</summary>
+        public bool Numbers;
     }
 
     /// <summary>
@@ -383,7 +386,8 @@ public static partial class MediaPlanner
         var season = SeasonAround(file, folder, context);
         if (season is { } dashed && context.Dashed.Contains(dashed) && ReleaseName.DashedNumbers(name, context.Show) is { } two && two.First == dashed) return new(dashed, two.Second);
         // The season known, a number alone is the episode's: "Show - 05", or the number the file starts with ("05 - Title").
-        var episode = (season is not null ? ReleaseName.EpisodeAlone(name, context.Show) : ReleaseName.Episode(name, context.AbsoluteAllowed))
+        var episode = (season is not null || context.Numbers ? ReleaseName.EpisodeAlone(name, context.Show) : ReleaseName.Episode(name, context.AbsoluteAllowed))
+            ?? (context.Numbers && ReleaseName.NumberAlone(name, context.Show) is { } alone ? new EpisodeNumber(1, alone.Number, Absolute: true) : null)
             ?? (single ? ReleaseName.Episode(context.TorrentName, context.AbsoluteAllowed) : null)
             // « Saison 02 (Kizumonogatari)/Kizumonogatari Part 1 »: the films of a show's season, numbered by their part.
             // « The.Night.Manager.2016.Part.1 »: a miniseries' episodes too.
@@ -458,6 +462,24 @@ public static partial class MediaPlanner
             shape = key; numbers.Add(number.Episode);
         }
         return numbers.Distinct().Count() == numbers.Count;
+    }
+
+    /// <summary>
+    /// Videos that only have a number, each another one or two of them at least (« 01 », « 02 »; « S05 », « S09 »;
+    /// « 01 - Pilot », « 02 - The Rest »; « Show 01 », « Show 02 »): a show's episodes, whatever its name leaves out. Never
+    /// films: told apart by their years or by the pack's name, the same title after each number (« 21 Jump Street »,
+    /// « 22 Jump Street »), or a single digit beside a title (« Toy Story 2 », « 2 - The Empire Strikes Back »).
+    /// </summary>
+    private static bool NumbersAlone(List<SourceFile> mains, bool collection, string show)
+    {
+        if (mains.Count < 2 || collection || Films(mains, collection)) return false;
+        var numbers = mains.Select(v => ReleaseName.NumberAlone(Path.GetFileName(v.RelativePath), show)).OfType<(int Number, int Digits, string After, bool Titled)>().ToList();
+        if (numbers.Count < mains.Count || numbers.Select(x => x.Number).Distinct().Count() < 2) return false;
+        var named = numbers.Select(x => ReleaseName.Movie(x.After)).ToList();
+        if (named.Count(x => x.Year is not null) * 2 >= named.Count) return false;
+        var titles = named.Select(x => ReleaseName.Key(x.Title)).ToList();
+        if (titles[0].Length > 0 && titles.Distinct().Count() == 1) return false;
+        return numbers.Any(x => x.Digits > 1) || numbers.All(x => !x.Titled) && titles.All(x => x.Length == 0);
     }
 
     // « Show - 07.5 », « Show S3 - Episode 12.5 »: an episode between two (a recap, a special), numbered as none of the

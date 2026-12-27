@@ -42,14 +42,32 @@ public static class DownloadPlays
         download.Status is "downloading" or "queued" or "paused" or "stopped" or "checking" or "metadata"
         && (download.Progress < 100 || RemoteLines.Checking(download)) && Of(download) is not null;
 
+    private static bool SaysSeries(ReleaseInfo release) => release.Pack || release.Episode is not null || release.Season is not null || release.Absolute;
+
+    /// <summary>
+    /// Whether the files of a download are worth reading for its episodes: a pack, or a name that says nothing of a series
+    /// (<paramref name="series"/> false: a film, or a series only its files tell). Never one episode.
+    /// </summary>
+    internal static bool MayHoldEpisodes(RelayDownload download, out bool series)
+    {
+        var play = Of(download with { Episodes = null, Holds = null });
+        series = play is { Series: true };
+        return play is { Pack: true } or { Series: false };
+    }
+
     /// <summary>What « Play » plays for this download; null when its name says nothing of a title.</summary>
     public static DownloadPlay? Of(RelayDownload download)
     {
         var release = ReleaseRanking.Parse(download.Name);
         if (release.Title.Length == 0) return null;
         var anime = release.Fansub || release.Absolute;
-        var series = release.Pack || release.Episode is not null || release.Season is not null || release.Absolute;
-        if (!series) return new(release.Title, release.Year, false, null, null, [], false);
+        // A name that says nothing of a series (« pioneer-one »): its files do, once Mira on the PC of Jellyfin lists them.
+        if (!SaysSeries(release))
+        {
+            var seasons = ArrivingShows.Held(download).GroupBy(x => x.Season ?? 1).Where(x => x.Key > 0).OrderBy(x => x.Key).ToList();
+            if (seasons.Count == 0) return new(release.Title, release.Year, false, null, null, [], false);
+            return new(release.Title, release.Year, true, seasons[0].Key, null, [.. seasons[0].Select(x => x.Episode).Distinct().Order()], false) { Several = seasons.Count > 1 ? (seasons[0].Key, seasons[^1].Key) : null };
+        }
         var ranged = release.LastEpisode > release.Episode;
         if (release.Pack || ranged)
         {
