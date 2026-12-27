@@ -492,6 +492,8 @@ public partial class MainWindow
             case "webview":
                 ShowTorLinkPanel("info", L("Terminal intégré indisponible", "Built-in terminal unavailable"), (_torlinkTerminal?.Problem ?? "") + L(" TorLink peut s’ouvrir dans sa propre fenêtre ; ses téléchargements terminés seront quand même rangés.", " TorLink can open in its own window; its finished downloads will still be filed."), L("Ouvrir dans une fenêtre", "Open in a window"), "window"); return;
         }
+        // Off, the downloaders' list covers the terminal: no « Opening TorLink… » left behind it for a screen reader.
+        if (!TorLinkActive()) { TorLinkStatePanel.Visibility = Visibility.Collapsed; return; }
         switch (state)
         {
             case TerminalState.Running: TorLinkStatePanel.Visibility = Visibility.Collapsed; break;
