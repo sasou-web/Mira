@@ -58,7 +58,7 @@ if (Array.IndexOf(args, "--update-server") is var serverArg and >= 0)
     while (!lifetime.IsCancellationRequested)
     {
         System.Net.Sockets.TcpClient connection;
-        try { connection = await listener.AcceptTcpClientAsync(lifetime.Token); } catch (OperationCanceledException) { break; }
+        try { connection = await listener.AcceptTcpClientAsync(lifetime.Token); } catch (Exception ex) when (ex is OperationCanceledException or System.Net.Sockets.SocketException && lifetime.IsCancellationRequested) { break; }
         _ = Task.Run(async () =>
         {
             using var client = connection; using var stream = client.GetStream();
