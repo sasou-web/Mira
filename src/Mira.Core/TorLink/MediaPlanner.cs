@@ -89,19 +89,20 @@ public static partial class MediaPlanner
     /// an episode of a series followed, placed in that series' folder under its number there. <paramref name="hint"/>: what
     /// the search that found it said it is (<see cref="RemoteDownloads.KindOf"/>): it decides where the release's name alone
     /// cannot, never against a show already in a library. <paramref name="placed"/>: the files of this download already in the
-    /// library, from an earlier pass: each keeps its number there, and the others follow it.
+    /// library, from an earlier pass: each keeps its number there, and the others follow it. <paramref name="lasts"/>: how long
+    /// a video lasts (<see cref="LiveIndex.LengthOf(string)"/>), asked only when names leave a show and films alike.
     /// </summary>
     public static ImportPlan Plan(string torrentName, string? source, IReadOnlyList<SourceFile> files, MediaLibraries libraries, MediaKind? forced = null, IReadOnlyList<KnownShow>? known = null, ImportTarget? target = null,
-        MediaKind? hint = null, IReadOnlyList<TorLinkImportedFile>? placed = null)
+        MediaKind? hint = null, IReadOnlyList<TorLinkImportedFile>? placed = null, Func<SourceFile, TimeSpan?>? lasts = null)
     {
         if (forced is not null || target is not null) hint = null;
         // A franchise in one pack (« 01. Bakemonogatari », « 02. Nisemonogatari », a film's folder among them): each folder
         // is a title of its own, as Jellyfin and its metadata know it, never one film whose episodes would be extras.
         if (target is null && forced is not MediaKind.Movie && Franchise(files) is { } titles) return PlanFranchise(torrentName, source, files, titles, libraries, forced, known, hint, placed ?? []);
-        return Plan(torrentName, source, files, libraries, forced, known, target, franchise: false, hint, placed ?? []);
+        return Plan(torrentName, source, files, libraries, forced, known, target, franchise: false, hint, placed ?? [], lasts);
     }
 
-    private static ImportPlan Plan(string torrentName, string? source, IReadOnlyList<SourceFile> files, MediaLibraries libraries, MediaKind? forced, IReadOnlyList<KnownShow>? known, ImportTarget? target, bool franchise, MediaKind? hint, IReadOnlyList<TorLinkImportedFile> placed)
+    private static ImportPlan Plan(string torrentName, string? source, IReadOnlyList<SourceFile> files, MediaLibraries libraries, MediaKind? forced, IReadOnlyList<KnownShow>? known, ImportTarget? target, bool franchise, MediaKind? hint, IReadOnlyList<TorLinkImportedFile> placed, Func<SourceFile, TimeSpan?>? lasts = null)
     {
         if (target is not null) forced = target.Kind;
         if (string.Equals(source, "fitgirl", StringComparison.OrdinalIgnoreCase))
@@ -150,7 +151,7 @@ public static partial class MediaPlanner
         var everyPart = ReleaseName.IsCompletePack(torrentName);
         var several = everyPart || Collection(torrentName);
         var collection = forced is null && target is null && context.PackSeason is null && everyPart && mains.Count > 1 && Films(mains, several);
-        context.Numbers = target is null && !franchise && forced is not MediaKind.Movie && hint is not MediaKind.Movie && context.PackSeason is null && NumbersAlone(mains, several && !everyPart, context.Show);
+        context.Numbers = target is null && !franchise && forced is not MediaKind.Movie && hint is not MediaKind.Movie && context.PackSeason is null && NumbersAlone(mains, several && !everyPart, context.Show, forced ?? hint, lasts);
         // A pack of every episode ("Complete Series") numbers them "Show - 01" as often as an anime does.
         context.AbsoluteAllowed = context.Numbers || context.AnimeSource || context.Grouped || context.PackSeason is not null || forced is MediaKind.Anime or MediaKind.Series || hint is MediaKind.Anime or MediaKind.Series || everyPart && !collection
             // « Fullmetal Alchemist Brotherhood 1-64 », or files numbered one after the other (« Show - 01 », « Show - 02 »): episodes, never
@@ -468,9 +469,11 @@ public static partial class MediaPlanner
     /// Videos that only have a number, each another one or two of them at least (« 01 », « 02 »; « S05 », « S09 »;
     /// « 01 - Pilot », « 02 - The Rest »; « Show 01 », « Show 02 »): a show's episodes, whatever its name leaves out. Never
     /// films: told apart by their years or by the pack's name, the same title after each number (« 21 Jump Street »,
-    /// « 22 Jump Street »), or a single digit beside a title (« Toy Story 2 », « 2 - The Empire Strikes Back »).
+    /// « 22 Jump Street »), or a single digit beside a title (« Toy Story 2 », « 2 - The Empire Strikes Back »). Films in a row
+    /// are named as episodes are (« 01 - Dr No », « Rocky 01 »): with any title, a show was <paramref name="asked"/> for, or
+    /// most of them last less than an hour.
     /// </summary>
-    private static bool NumbersAlone(List<SourceFile> mains, bool collection, string show)
+    private static bool NumbersAlone(List<SourceFile> mains, bool collection, string show, MediaKind? asked, Func<SourceFile, TimeSpan?>? lasts)
     {
         if (mains.Count < 2 || collection || Films(mains, collection)) return false;
         var numbers = mains.Select(v => ReleaseName.NumberAlone(Path.GetFileName(v.RelativePath), show)).OfType<(int Number, int Digits, string After, bool Titled)>().ToList();
@@ -479,7 +482,9 @@ public static partial class MediaPlanner
         if (named.Count(x => x.Year is not null) * 2 >= named.Count) return false;
         var titles = named.Select(x => ReleaseName.Key(x.Title)).ToList();
         if (titles[0].Length > 0 && titles.Distinct().Count() == 1) return false;
-        return numbers.Any(x => x.Digits > 1) || numbers.All(x => !x.Titled) && titles.All(x => x.Length == 0);
+        if (numbers.All(x => !x.Titled) && titles.All(x => x.Length == 0)) return true;
+        if (numbers.All(x => x.Digits < 2)) return false;
+        return asked is not null || lasts is not null && mains.Count(x => lasts(x) is { } time && time < TimeSpan.FromHours(1)) * 2 > mains.Count;
     }
 
     // « Show - 07.5 », « Show S3 - Episode 12.5 »: an episode between two (a recap, a special), numbered as none of the

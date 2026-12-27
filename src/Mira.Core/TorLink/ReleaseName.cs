@@ -354,7 +354,8 @@ public static partial class ReleaseName
 
     /// <summary>
     /// What a file whose name says neither a season nor an episode gives for one: its number (« 01 », « E01 », « S05 » and
-    /// nothing else, « 01 - Pilot », « Show 01 »), as it writes it, what follows it and whether the show's title comes before.
+    /// nothing else, « 01 - Pilot », « Show 01 »), as it writes it, what follows it (nothing when it's only its quality) and
+    /// whether the show's title comes before.
     /// Only the torrent's other files tell whether it is an episode's (<see cref="MediaPlanner"/>). Null without a number there.
     /// </summary>
     internal static (int Number, int Digits, string After, bool Titled)? NumberAlone(string fileName, string show)
@@ -363,7 +364,10 @@ public static partial class ReleaseName
         if (LetteredNumber().Match(text) is { Success: true } lettered) return (Number(lettered, "e"), lettered.Groups["e"].Length, "", false);
         var after = AfterTitle(text, show);
         var m = LeadingNumber().Match(after);
-        return m.Success ? (Number(m, "e"), m.Groups["e"].Length, after[(m.Index + m.Length)..].Trim(' ', '-', '–'), after.Length < text.Length) : null;
+        if (!m.Success) return null;
+        var rest = after[(m.Index + m.Length)..].Trim(' ', '-', '–');
+        if (rest.Length > 0 && EndsTitle(rest.Split(' ', StringSplitOptions.RemoveEmptyEntries), 0, followed: false)) rest = "";
+        return (Number(m, "e"), m.Groups["e"].Length, rest, after.Length < text.Length);
     }
 
     /// <summary>
