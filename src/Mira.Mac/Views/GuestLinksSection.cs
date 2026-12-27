@@ -51,6 +51,8 @@ public sealed class GuestLinksSection
             if (Failed && _status.Text == _failure) _status.Text = "";
             _failure = "";
             if (party is null && list is null) { _party.IsVisible = _away.IsVisible = false; return; }
+            // « Link copied. This link only works at home » goes once it no longer does.
+            if (_link is { } before && before.Copied != party?.Copied && _status.Text == before.Copied) _status.Text = "";
             _link = party;
             Render(list);
             _party.IsVisible = true;
