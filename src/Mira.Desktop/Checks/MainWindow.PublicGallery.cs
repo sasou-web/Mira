@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Mira.Core;
 using Mira.Core.TorLink;
@@ -42,6 +43,20 @@ public partial class MainWindow
             if (GenreFilter.SelectedIndex > 0 && GenreChipsScroll.Visibility != Visibility.Visible && ActiveFilters.Children.Count != 1) throw new InvalidOperationException("The genre chosen has no chip beside « Trier par »");
             if (CatalogFilters.Visibility != Visibility.Visible || GenreFilter.SelectedIndex > 0 != FiltersText.Text.Contains('1')) throw new InvalidOperationException("« Filtrer » does not show or count its filters: " + FiltersText.Text);
             _filtersOpen = false;
+            // Three filters: every chip whole, its ✕ with it, never under the page's buttons, down to Mira's smallest window.
+            _filterBusy = true; foreach (var box in new[] { YearFilter, WatchedFilter }) box.SelectedIndex = Math.Min(1, box.Items.Count - 1); _filterBusy = false; RenderDemo();
+            foreach (var (width, height) in new[] { (1440, 960), (1180, 800), (960, 600) })
+            {
+                Width = width; Height = height; await CaptureAsync(output, width == 960 ? "02-library-filters-minimum" : "02-library-filters-" + width); UpdateLayout();
+                var chips = ActiveFilters.Children.OfType<Button>().ToList(); var edge = RandomButton.TranslatePoint(new Point(), CatalogTools).X;
+                if (chips.Count < 2) throw new InvalidOperationException($"{chips.Count} chips for three filters.");
+                foreach (var chip in chips)
+                    if (chip.TranslatePoint(new Point(chip.ActualWidth, chip.ActualHeight), CatalogTools) is var end && (end.X > edge + 0.5 || end.Y > CatalogTools.ActualHeight + 0.5)
+                        || Descendants<FrameworkElement>(chip).Append(chip).Any(x => LayoutInformation.GetLayoutClip(x) is not null))
+                        throw new InvalidOperationException($"The chip « {Accessible.ContentText(chip.Content)} » is cut off in a window {width} wide.");
+                if (RefreshButton.TranslatePoint(new Point(RefreshButton.ActualWidth, 0), CatalogTools).X > CatalogTools.ActualWidth + 0.5) throw new InvalidOperationException($"« Actualiser » is cut off in a window {width} wide.");
+            }
+            Width = 1440; Height = 960;
             await Page("Movie", "03-films");
             await Page("Series", "04-series");
             await Page("library", "05-favorites", favorites: true);

@@ -50,6 +50,14 @@ internal static class LanguageTests
             Assert(Lang.Day(evening) == "3 November" && Lang.Time(evening) == "22:14", $"British date: {Lang.Day(evening)} {Lang.Time(evening)}");
             return Task.CompletedTask;
         });
+        await Test("Langue : un pourcentage a son espace en français seulement (volume, touches 1 à 9 du lecteur)", () =>
+        {
+            Lang.Use("fr", France);
+            Assert(VolumeBoost.Text(60) == "60 %" && PlayerKeyboard.Action("D4", PlayerKeyboard.Layout.PcAzerty) == "40 %", $"In French: {VolumeBoost.Text(60)}, {PlayerKeyboard.Action("D4", PlayerKeyboard.Layout.PcAzerty)}");
+            Lang.Use("en", Us);
+            Assert(VolumeBoost.Text(60) == "60%" && PlayerKeyboard.Action("D4", PlayerKeyboard.Layout.PcQwerty) == "40%", $"In English: {VolumeBoost.Text(60)}, {PlayerKeyboard.Action("D4", PlayerKeyboard.Layout.PcQwerty)}");
+            return Task.CompletedTask;
+        });
         await Test("Langue : pluriels de chaque langue (0 au singulier en français, au pluriel en anglais)", () =>
         {
             string Episodes(long n) => Lang.Count(n, "épisode", "épisodes", "episode", "episodes");
@@ -138,7 +146,7 @@ internal static class LanguageTests
         await Test("Langue : un groupe de Regarder ensemble se retrouve d’une langue à l’autre (« Groupe de Marc », “Marc’s group”)", () =>
         {
             Lang.Use("en", Us);
-            Assert(Together.GroupName("Marc") == "Marc's group", "English name: " + Together.GroupName("Marc"));
+            Assert(Together.GroupName("Marc") == "Marc’s group", "English name: " + Together.GroupName("Marc"));
             Lang.Use("fr", France);
             Assert(Together.GroupName("Marc") == "Groupe de Marc", "French name: " + Together.GroupName("Marc"));
             Assert(Together.GroupHost("Groupe de Marc") == "Marc" && Together.GroupHost("Marc's group") == "Marc" && Together.GroupHost("Marc’s group") == "Marc"

@@ -124,8 +124,8 @@ public static class Together
         data.ValueKind == JsonValueKind.Object && Text(data, "GroupId") is { } id
             ? new(id, Text(data, "GroupName") ?? L("Groupe", "Group"), data.TryGetProperty("Participants", out var p) && p.ValueKind == JsonValueKind.Array ? p.EnumerateArray().Select(x => x.GetString()).OfType<string>().ToList() : [], Text(data, "State") ?? "")
             : null;
-    /// <summary>« Groupe de mira », "mira's group".</summary>
-    public static string GroupName(string user) => L("Groupe de " + user, user + "'s group");
+    /// <summary>« Groupe de mira », "mira’s group".</summary>
+    public static string GroupName(string user) => L("Groupe de " + user, user + "’s group");
     /// <summary>
     /// Who made a group of Mira, from its name in either language (« Groupe de mira », "mira's group" → mira): devices
     /// of both languages share one Jellyfin. Null for a name Mira does not give.

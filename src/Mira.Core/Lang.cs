@@ -52,6 +52,8 @@ public static class Lang
     public static string Date(DateTimeOffset at) => Date(at.DateTime);
     /// <summary>A number with the language's decimal separator: "0,5" or "0.5".</summary>
     public static string Number(double value, string format = "0.#") => value.ToString(format, Culture);
+    /// <summary>A percentage as the language writes it: « 60 % », "60%".</summary>
+    public static string Percent(int value) => L($"{value} %", $"{value}%");
 
     /// <summary>
     /// The language to use: the one chosen in Mira's settings, else the one chosen at installation ("french" or
