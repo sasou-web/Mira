@@ -1533,7 +1533,7 @@ public static partial class SelfCheck
                     window.Settings.AudioLanguage = audio; window.Settings.SubtitleLanguage = subtitles;
                     // A name cut short slides to show its end while the pointer rests on its row, and comes back once it has left.
                     MacMotion.Override(reduced: false);
-                    var slider = downloads.GetVisualDescendants().OfType<SlidingText>().Where(x => x.IsCut).MaxBy(x => x.Overflow);
+                    var slider = downloads.GetVisualDescendants().OfType<SlidingText>().Where(x => x.IsCut && x.IsEffectivelyVisible).MaxBy(x => x.Overflow); // not one of the search's queue, kept hidden: it never slides
                     var unmoved = downloads.GetVisualDescendants().OfType<SlidingText>().Where(x => !x.IsCut && x.IsEffectivelyVisible).ToList();
                     slider?.HoverForCheck(true); foreach (var other in unmoved) other.HoverForCheck(true);
                     await Task.Delay(300);
