@@ -1,0 +1,2 @@
+- **“Try again” that tries (Windows)**: on Jellyfin's PC, for a download made by qBittorrent or a better version that couldn't take its title's place, the button did nothing. The download is now sorted again, or Mira says why it can't be.
+- **A poster's menu that is up to date (Windows)**: marked watched, then not, or taken out of your favourites, a title still offered “Mark as unwatched” on a right click when you came back to its page.

@@ -709,6 +709,7 @@ public partial class MainWindow
                 // Page navigation already animates the page. Refreshing progress must not animate it again per card.
             }
             else if (panel.Children.IndexOf(card) != i) { panel.Children.Remove(card); panel.Children.Insert(i, card); }
+            card.Item = item;
             // A row's images come at once, also those of a row of Accueil coming back (put away meanwhile: RenderShelves);
             // the grid's wait until they come near the visible part of the page (LoadVisibleArtwork).
             if (!card.ImageRequested) { if (panel == ResumeCards) card.Resize(HomeFront.Cards(HomeWidth - HomeFront.Sides).Width); _ = card.LoadImageAsync(_images, wide); }
@@ -732,7 +733,7 @@ public partial class MainWindow
         if (item.Coming is { Series: null } unseen) _ = ArrivingPosterAsync(card, unseen.Parts[0].Play);
         card.Click += async (_, _) =>
         {
-            ClosePreview();
+            ClosePreview(); var item = card.Item;
             if (item.Arriving is not null) await OpenArrivingAsync(card);
             else if (item.Type == "BoxSet") await ShowShelfAsync(item);
             else if (found && item.Type == "Episode") await ShowPageOfAsync(item, item, found: true);

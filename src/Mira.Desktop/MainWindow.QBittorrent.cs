@@ -181,6 +181,26 @@ public partial class MainWindow
         catch (OperationCanceledException) { }
     }
 
+    /// <summary>« Réessayer » on a download of qBittorrent: its line says how it went, a message why nothing could be tried.</summary>
+    private async Task PlaceQBittorrentAgainAsync(TorLinkPlacement torlink, string id)
+    {
+        var ct = _torlinkLifetime.Token;
+        try
+        {
+            var (client, problem) = await QBittorrentAsync(ct, adding: false);
+            if (client is not null) problem = await torlink.PlaceAgainAsync(client, id, ct);
+            // A better version of a title: at the next look at qBittorrent, now rather than in 15 seconds.
+            _qbPlacedAt = default;
+            RenderTorLinkImports();
+            if (problem is not null) SetNotice(problem);
+            else if (_client is { } jellyfin && !_demo) await torlink.NotifyAsync(jellyfin, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (QBittorrentException ex) { SetNotice(ex.Message); }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { QbHost.Lost(); SetNotice(L("qBittorrent ne répond pas à Mira.", "qBittorrent isn’t answering Mira.")); }
+        catch (IOException) { RenderTorLinkImports(); }
+    }
+
     /// <summary>A magnet link or a .torrent into qBittorrent: null once it has it, otherwise why not.</summary>
     private async Task<string?> AddToQBittorrentAsync(string? magnet, byte[]? torrent)
     {

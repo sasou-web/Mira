@@ -21,8 +21,8 @@ public partial class MainWindow
 
     private void KeepSignInStart(bool jellyfinHere)
     {
-        // Checks, the demo and other profiles (--data) never touch the person's registry.
-        if (_demo || App.ShellValidation || IsCheckRun || Environment.ProcessPath is not { } executable) return;
+        // Checks, the demo and other profiles (--data, which Windows would start without its profile) never touch the person's registry.
+        if (_demo || App.ShellValidation || IsCheckRun || _args.Contains("--data") || Environment.ProcessPath is not { } executable) return;
         var current = SignInLaunch.Current();
         var step = SignInStart.Plan(jellyfinHere, _settings.OpenAtSignIn, current, executable);
         if (step != SignInStart.Step.Keep) current = SignInLaunch.Apply(step, executable);

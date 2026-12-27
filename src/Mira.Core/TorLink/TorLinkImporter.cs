@@ -279,6 +279,13 @@ public sealed class TorLinkImporter
         Save();
     }
 
+    /// <summary>« Réessayer » on a better version that couldn't take its title's place: checked again, the old file being still there.</summary>
+    public void ReplaceAgain(string id)
+    {
+        if (Replacement(id) is { State: ReplacementState.Failed } failed && File.Exists(failed.OldPath))
+            UpdateReplacement(failed with { State = ReplacementState.Waiting, Message = null, Attempts = 0, RetryAt = null });
+    }
+
     /// <summary>
     /// A download placed before has a new file coming (another episode of its pack, asked for later): placed again once
     /// finished, what is already in the library staying as it is.

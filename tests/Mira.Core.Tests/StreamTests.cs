@@ -387,6 +387,29 @@ internal static class StreamTests
             Assert(StreamQuality.Describe(stream) == "Converti par Jellyfin · jusqu’à 3 Mb/s · débit au-dessus de la qualité choisie" && StreamQuality.Describe(stream with { Converted = false }) == "Fichier tel quel", StreamQuality.Describe(stream));
             return Task.CompletedTask;
         });
+        await Test("Qualité : le fichier de sous-titres affiché revient avec la qualité d'origine, gardé sur Jellyfin ou non (Dell, 2026-12-27)", () =>
+        {
+            MediaStream[] streams = [.. Source().MediaStreams, new() { Index = 9, Type = "Subtitle", Codec = "subrip", Language = "eng", IsExternal = true, IsTextSubtitleStream = true, Path = "/media/Film.mine.srt" }];
+            var stream = new ServerStream(Source() with { MediaStreams = [.. streams] }, "session-2", "http://jellyfin.example/videos/item-1/master.m3u8", "auth", true, 2, null, 3_000_000, []);
+            // Back on the file itself: its English track first, then the files beside it.
+            string List(string file) => $$"""[{"id":1,"type":"audio","lang":"eng"},{"id":2,"type":"audio","lang":"fre"},{"id":1,"type":"sub","lang":"eng"},{"id":2,"type":"sub","external":true,"external-filename":"{{file}}"}]""";
+            var tracks = new ConvertedTracks(stream); tracks.Added(4, "1");
+            // Loaded from this PC, in no list of Jellyfin's: the audio stays the one chosen, and the file shows again.
+            var mine = new BesideSubtitles(); mine.Loaded("2", @"D:\Subs\mine.srt");
+            var shown = mine.Shown("2", tracks); var memory = tracks.Playing("2");
+            Assert(memory is { Audio: "fre", Subtitles: true, Subtitle: null } && tracks.Remember("2") is null, $"The audio playing, nothing kept for the series: {memory}");
+            mine.Opened(List("D:/Subs/mine.srt"), []);
+            Assert(SeriesTracks.Choose(List("D:/Subs/mine.srt"), memory!) == ("2", null) && mine.Again(List("D:/Subs/mine.srt"), shown, null) == "2", "This PC's file");
+            // Kept on Jellyfin: one of the conversion's tracks, found again by its path, never the first of its language.
+            var kept = new BesideSubtitles(); tracks.Added(9, "3"); shown = kept.Shown("3", tracks);
+            Assert(shown.Path == "/media/Film.mine.srt", $"Its path on the server: {shown}");
+            const string address = "http://jellyfin.example/Videos/item-1/source-1/Subtitles/9/0/Stream.srt";
+            kept.Opened(List(address), [(address, streams[^1])]);
+            Assert(kept.Again(List(address), shown, null) == "2", "Jellyfin's file");
+            // A track of the video, pictures drawn in or none: as before.
+            Assert(kept.Shown("1", tracks) is { Path: null, File: null } && tracks.Beside("no") is null && new ConvertedTracks(stream with { Burned = 9 }).Beside("no") is null && tracks.Playing("no") is { Audio: "fre", Subtitles: false }, "The others");
+            return Task.CompletedTask;
+        });
         await Test("Coupure : un flux arrêté avant la fin est attendu puis rouvert une fois, jamais « vu »", () =>
         {
             Assert(StreamRecovery.CutShort(27.4, 40) && !StreamRecovery.CutShort(39.2, 40) && !StreamRecovery.CutShort(10, 0), "Before 90 % of the title: a cut");

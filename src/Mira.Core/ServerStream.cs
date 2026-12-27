@@ -342,6 +342,17 @@ public sealed partial class ConvertedTracks(ServerStream stream)
     public TrackMemory? Remember(string? sid) => ShowsOther(sid) ? null
         : SeriesTracks.Remember(ServerStreams.TrackList(stream.Source), stream.Audio?.ToString(CultureInfo.InvariantCulture), Shown(sid)?.ToString(CultureInfo.InvariantCulture));
     /// <summary>
+    /// What this title opened again starts with (another quality, the connection back): what the series keeps, and while a
+    /// file of the person's shows, the audio all the same; its subtitles are that file (<see cref="BesideSubtitles.Again"/>).
+    /// </summary>
+    public TrackMemory? Playing(string? sid) => Remember(sid) ?? (SeriesTracks.Remember(ServerStreams.TrackList(stream.Source), stream.Audio?.ToString(CultureInfo.InvariantCulture), null) is { } memory ? memory with { Subtitles = true } : null);
+    /// <summary>
+    /// The file beside the video whose text mpv shows, by its path on the server: the same file on a stream opened again,
+    /// where its number and its name in mpv are others. Null for a track of the video, pictures drawn in, or none.
+    /// </summary>
+    public string? Beside(string? sid) => stream.Burned is null && Shown(sid) is { } index
+        && stream.Source.MediaStreams.FirstOrDefault(s => s.Index == index) is { IsExternal: true, Path: { Length: > 0 } path } ? path : null;
+    /// <summary>
     /// The text subtitles a conversion starts with: the series' when they are text (none when it turned them off or chose
     /// pictures, drawn in already or not), else by the settings' languages (<see cref="ServerStreams.SubtitleFor"/>). None
     /// over pictures drawn in.
