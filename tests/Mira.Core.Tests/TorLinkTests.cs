@@ -1429,6 +1429,67 @@ internal static class TorLinkTests
             importer.Reopen(id);
             Assert(!Now().Gone && TorLinkImporter.RetryDue(Now(), DateTimeOffset.UtcNow), "Asked for: " + Now());
         });
+        await Test("TorLink : un titre supprimé puis téléchargé de nouveau, ou redemandé, est rangé ; le même téléchargement vérifié ne le ramène jamais", async () =>
+        {
+            // Seen on a real PC, 2026-12-27: a film deleted, its link pasted again; it downloaded, and never came to the library.
+            var dir = Path.Combine(testRoot, "torlink-back"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));
+            var downloads = Path.Combine(dir, "downloads"); var films = Path.Combine(dir, "FILMS"); var series = Path.Combine(dir, "SERIES"); var libraries = new MediaLibraries(films, series, null);
+            foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, downloads, films, series }) Directory.CreateDirectory(folder);
+            File.WriteAllText(state.ConfigFile, JsonSerializer.Serialize(new { downloadDir = downloads }));
+            var importer = new TorLinkImporter(Path.Combine(dir, "profile")); using var torlink = new TorLinkPlacement(state, importer);
+            var start = DateTimeOffset.UtcNow.AddHours(-3).ToUnixTimeSeconds();
+            QBittorrentTorrent Torrent(char c, string name, int added, int done) => new(new string(c, 40), name, "stoppedUP", 1, 0, 0, 10, 10, 0, downloads, Path.Combine(downloads, name), QBittorrentSettings.Category, start + done, 0, Private: false, AddedOn: start + added);
+            async Task Round(QBittorrentTorrent torrent, params string[] files)
+            {
+                foreach (var file in files) { Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(downloads, file))!); if (!File.Exists(Path.Combine(downloads, file))) File.WriteAllBytes(Path.Combine(downloads, file), new byte[10]); }
+                var history = await QBittorrentHistory.ReadAsync([torrent], (_, _) => Task.FromResult(files.Select(x => new TorrentFileEntry(x, 10)).ToList()), importer, libraries, CancellationToken.None);
+                await importer.ProcessAsync(history, libraries, ImportMode.Share, automatic: false, history.ReadHistory()!.Select(x => x.Id).Where(x => importer.Find(x) is null).ToList());
+                await torlink.CheckPresentAsync(CancellationToken.None);
+            }
+            const string film = "Big.Film.2005.1080p.mkv"; var title = Path.Combine(films, "Big Film (2005)"); TorLinkImportEntry Of(char c) => importer.Find(new string(c, 40))!;
+            await Round(Torrent('a', film, 0, 60), film);
+            Assert(Directory.Exists(title) && Of('a').State == TorLinkImportState.Imported, "First time: " + Of('a'));
+            importer.MarkAvailable(Of('a').Id, "old-id");
+            // Deleted: qBittorrent still has it, checks it, says it finished later. Nobody asked for it.
+            Directory.Delete(title, true);
+            foreach (var done in new[] { 60, 600 }) { await Round(Torrent('a', film, 0, done), film); Assert(!Directory.Exists(title) && Of('a').Gone, $"A deleted film came back by itself ({done})"); }
+            // Its link downloaded again: in the library as the first time, and known to Jellyfin anew.
+            await Round(Torrent('a', film, 1200, 1260), film);
+            Assert(Directory.Exists(title) && Of('a') is { State: TorLinkImportState.Imported, Gone: false, JellyfinId: null }, "Downloaded again, never sorted: " + Of('a'));
+            // Deleted once more, that same download doesn't bring it back either.
+            Directory.Delete(title, true); await Round(Torrent('a', film, 1200, 1260), film); await Round(Torrent('a', film, 1200, 1300), film);
+            Assert(!Directory.Exists(title) && Of('a').Gone, "It came back by itself after the second time");
+            // Its link pasted again while qBittorrent still has all of it: nothing to download, only to sort.
+            importer.AskedAgain(Of('a').Id, libraries); await Round(Torrent('a', film, 1200, 1300), film);
+            Assert(Directory.Exists(title) && Of('a') is { State: TorLinkImportState.Imported, Gone: false }, "Asked for again, never sorted: " + Of('a'));
+            // Still in the library: asked for or downloaded again, nothing moves.
+            var before = Of('a'); importer.AskedAgain(before.Id, libraries); await Round(Torrent('a', film, 2000, 2060), film);
+            Assert(Of('a') == before, "Still there, yet sorted again: " + Of('a'));
+            // The library's drive unplugged: nothing says it was deleted.
+            var away = films + "-away"; Directory.Move(films, away); importer.AskedAgain(before.Id, libraries); await Round(Torrent('a', film, 3000, 3060), film);
+            Assert(Of('a') == before, "Drive unplugged, yet sorted again: " + Of('a')); Directory.Move(away, films);
+
+            // An episode of a season deleted, the season downloaded again: that one comes back, the others stay as they are.
+            string[] pack = [Path.Combine("Frieren.S01", "Frieren.S01E01.mkv"), Path.Combine("Frieren.S01", "Frieren.S01E02.mkv")];
+            await Round(Torrent('b', "Frieren.S01", 0, 60), pack);
+            string Episodes() => string.Join(",", Directory.EnumerateFiles(series, "*.mkv", SearchOption.AllDirectories).Select(x => Path.GetFileNameWithoutExtension(x)[^6..]).Order());
+            Assert(Episodes() == "S01E01,S01E02", "The season: " + Episodes());
+            File.Delete(Directory.EnumerateFiles(series, "*E02.mkv", SearchOption.AllDirectories).Single()); await Round(Torrent('b', "Frieren.S01", 0, 90), pack);
+            Assert(Episodes() == "S01E01", "An episode deleted came back by itself: " + Episodes());
+            await Round(Torrent('b', "Frieren.S01", 1200, 1260), pack);
+            Assert(Episodes() == "S01E01,S01E02", "The season downloaded again: " + Episodes());
+
+            // TorLink's: it writes a new end each time it downloads one, and only then.
+            void History(int done) => File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { new { id = new string('c', 40), name = "Other.Film.2010.1080p.mkv", source = "yts", sizeBytes = 10, dir = downloads, completedAt = importer.Baseline.AddSeconds(done).ToUnixTimeMilliseconds() } }));
+            var other = Path.Combine(films, "Other Film (2010)");
+            // Moved into the library: each download writes its file anew.
+            void Written() => File.WriteAllBytes(Path.Combine(downloads, "Other.Film.2010.1080p.mkv"), new byte[10]);
+            Written(); History(5); await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true); Assert(Directory.Exists(other), "TorLink's first time");
+            Directory.Delete(other, true); await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true); Assert(!Directory.Exists(other), "TorLink's came back by itself");
+            Written(); History(900); await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: false); Assert(!Directory.Exists(other), "Sorted although Mira doesn't sort by itself");
+            await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true); Assert(Directory.Exists(other), "TorLink's downloaded again, never sorted: " + Of('c'));
+            Directory.Delete(other, true); await importer.ProcessAsync(state, libraries, ImportMode.KeepSeeding, automatic: true); Assert(!Directory.Exists(other), "TorLink's came back by itself after the second time");
+        });
         await Test("TorLink : le journal des titres rangés tenu par un autre programme au démarrage : rien d’oublié, rien d’écrit, repris dès qu’il se lit (B4-10)", async () =>
         {
             var dir = Path.Combine(testRoot, "torlink-journal-held"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));

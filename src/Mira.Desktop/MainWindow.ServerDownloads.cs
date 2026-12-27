@@ -711,6 +711,8 @@ public partial class MainWindow
         if (replacing) SetNotice(L("Demandé : la nouvelle version prendra la place de l’ancienne une fois téléchargée et vérifiée.", "Requested: the new version will take the old one’s place once downloaded and checked."));
         else if (!_serverLocal && !_serverReady) SetNotice(L("Demande gardée : le PC serveur la fera dès que Mira y sera ouvert.", "Request kept: the server PC will do it as soon as Mira is open there."));
         SmoothScroll.Jump(_serverSearchShown ? ServerQueueScroll : ServerRestScroll);
+        // Jellyfin told of it at once: « Play » on its row was refused until the next visit, up to 8 seconds later.
+        if (_serverLocal) VisitRelaySoon();
         await LoadServerDownloadsAsync();
     }
 

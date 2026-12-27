@@ -53,6 +53,10 @@ internal static class MagnetLinkTests
             Assert(MagnetLinks.Title(LinkOption.Film, contents, None()) == "Le film et ses 2 fichiers de sous-titres", MagnetLinks.Title(LinkOption.Film, contents, None()));
             var single = MagnetLinks.Read("Millennium.Actress.2001.1080p.BluRay.x264", files[..2]);
             Assert(MagnetLinks.Title(LinkOption.Film, single, None()) == "Le film et son fichier de sous-titres", MagnetLinks.Title(LinkOption.Film, single, None()));
+            // Nothing read yet, or nobody answered: a name that says no episode isn't a film for all that (seen on a real PC, 2026-12-27).
+            foreach (var stage in new[] { "reading", "silent", "failed" })
+                Assert(MagnetLinks.KindSaid(null, false, stage) is null && MagnetLinks.KindSaid(null, true, stage) == "Série" && MagnetLinks.KindSaid(contents, false, stage) == "Film", "What it is said to be, " + stage + ": " + MagnetLinks.KindSaid(null, false, stage));
+            Assert(MagnetLinks.KindSaid(null, false, "name") == "Film", "Its name is all there will be: it tells");
             var nothing = MagnetLinks.Read("notes", Files(("notes/readme.txt", 10)));
             Assert(!nothing.Episodic && nothing.Films.Count == 0, "No video");
             Assert(MagnetLinks.Nothing(LinkOption.Film, nothing, None(), None()) && !MagnetLinks.Nothing(LinkOption.Film, contents, None(), None()) && !MagnetLinks.Nothing(LinkOption.Film, null, None(), None()), "« Download » only with something to take");

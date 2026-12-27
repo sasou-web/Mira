@@ -5,7 +5,8 @@ using System.Text.RegularExpressions;
 namespace Mira.Core;
 
 /// <summary>A download that TorLink recorded as finished in its history.</summary>
-public sealed record TorLinkCompletion(string Id, string Name, string? Source, long SizeBytes, string Directory, DateTimeOffset CompletedAt);
+/// <param name="AddedAt">When the downloader was given it, when it says (qBittorrent).</param>
+public sealed record TorLinkCompletion(string Id, string Name, string? Source, long SizeBytes, string Directory, DateTimeOffset CompletedAt, DateTimeOffset? AddedAt = null);
 
 /// <summary>
 /// View of TorLink's own state files, at the places TorLink itself uses (env-paths "torlink":

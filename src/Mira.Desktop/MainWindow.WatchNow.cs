@@ -48,7 +48,7 @@ public partial class MainWindow
             if (work is not null) _liveExchanged = DateTime.UtcNow;
             return work;
         }, QBittorrentFolder, adding: LiveAddingAsync, handover: HandOverAsync, handedBack: HandedBackAsync,
-            ledger: new LiveLedger(_demo ? null : Path.Combine(_profile.DirectoryPath, "live-torrents.json")), again: hash => _torlink?.Importer.Reopen(hash));
+            ledger: new LiveLedger(_demo ? null : Path.Combine(_profile.DirectoryPath, "live-torrents.json")), again: hash => _torlink?.Importer.Reopen(hash), asked: hash => _ = SortAgainAsync(hash));
         _liveTimer.Tick += async (_, _) => await LiveStepAsync();
         _liveTimer.Start();
     }

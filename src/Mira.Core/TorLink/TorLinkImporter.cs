@@ -299,11 +299,32 @@ public sealed class TorLinkImporter
     /// A download placed before has a new file coming (another episode of its pack, asked for later): placed again once
     /// finished, what is already in the library staying as it is.
     /// </summary>
-    public void Reopen(string id)
+    public void Reopen(string id) => Reopen(id, null, L("Un autre épisode arrive.", "Another episode is on its way."));
+    private void Reopen(string id, DateTimeOffset? completed, string message)
     {
         if (Find(id) is { State: not TorLinkImportState.Importing } entry && Replacement(id) is null)
-            Update(entry with { State = TorLinkImportState.Waiting, Attempts = 0, RetryAt = null, SeedPaused = false, Notified = false, NumbersChecked = false, Gone = false, Message = L("Un autre épisode arrive.", "Another episode is on its way."), UpdatedAt = DateTimeOffset.UtcNow });
+            Update(entry with { State = TorLinkImportState.Waiting, CompletedAt = completed ?? entry.CompletedAt, MovedOut = completed is null && entry.MovedOut, Attempts = 0, RetryAt = null, SeedPaused = false, Notified = false, NumbersChecked = false, Gone = false, Message = message, UpdatedAt = DateTimeOffset.UtcNow });
     }
+
+    /// <summary>
+    /// The downloads of <paramref name="history"/> started again since they were sorted, their title deleted meanwhile (or
+    /// never sorted): sorted as the first time. The same download finished once more (checked, its client restarted) is not
+    /// one of them: a deleted title never comes back unless someone asks for it.
+    /// </summary>
+    public void TakeBack(IEnumerable<TorLinkCompletion> history, MediaLibraries? libraries)
+    {
+        foreach (var completion in history)
+            if (Find(completion.Id) is { } entry && (completion.AddedAt ?? completion.CompletedAt) > entry.CompletedAt && Lacks(entry, libraries))
+                Reopen(entry.Id, completion.CompletedAt, L("Téléchargé de nouveau, bientôt rangé.", "Downloaded again, sorted in a moment."));
+    }
+    /// <summary>A download asked for again that its client still has (its link pasted again, « Watch now »): what left the library since is sorted again, once it is finished.</summary>
+    public void AskedAgain(string id, MediaLibraries? libraries)
+    {
+        if (Find(id) is { } entry && Lacks(entry, libraries)) Reopen(id, null, L("Demandé de nouveau, bientôt rangé.", "Asked for again, sorted in a moment."));
+    }
+    /// <summary>The library doesn't have all of what it sorted: given up, or a video deleted since. False when nothing tells (<see cref="Present"/>).</summary>
+    private static bool Lacks(TorLinkImportEntry entry, MediaLibraries? libraries) => entry.State is TorLinkImportState.Failed || entry.Gone
+        || Present(entry, libraries) is { } there && (!there || entry.Files.Any(x => x.Role == "video" && !File.Exists(x.Destination)));
 
     /// <summary>Automatic imports restart from now (used when the option is switched back on).</summary>
     public void RestartBaseline() { lock (_sync) { _log.Baseline = DateTimeOffset.UtcNow; _restarted = true; } Save(); }
@@ -321,6 +342,7 @@ public sealed class TorLinkImporter
             var history = await Task.Run(state.ReadHistory, ct);
             if (history is null) return 0;
             var baseline = Baseline; var processed = 0;
+            if (automatic) await Task.Run(() => TakeBack(history, libraries), ct);
             foreach (var completion in history.OrderBy(x => x.CompletedAt))
             {
                 ct.ThrowIfCancellationRequested();

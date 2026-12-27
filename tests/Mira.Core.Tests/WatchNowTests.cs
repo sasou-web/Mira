@@ -540,6 +540,25 @@ internal static partial class WatchNowTests
             finally { Directory.Delete(folder, recursive: true); }
         });
 
+        await Test("Regarder maintenant : le pourcentage avant l'image n'avance que vers elle, même quand le débit tombe", async () =>
+        {
+            // Seen on a real PC, 2026-12-27: 6 %, 45 %, 9 %. The slower it comes, the more it takes before the film can start.
+            var now = DateTimeOffset.Parse("2026-12-27T21:00:00Z"); var qb = new FakeQBittorrent(); using var client = new QBittorrentClient(18411, "secret", qb);
+            const string id = "fedcba9876543210fedcba9876543211"; var hash = new string('d', 40); const long piece = 4 * Mb;
+            qb.Torrents[hash] = new FakeTorrent { Files = [("Film.2001.mkv", 1600 * Mb)], PieceSize = piece, Speed = 20 * Mb };
+            var starts = new Queue<LiveWork>([new(id, [new($"magnet:?xt=urn:btih:{hash}&dn=Film", "Film.2001.1080p.WEB-DL-X", 1600 * Mb, 40, "knaben")], null, null, TimeSpan.FromMinutes(40).Ticks, null)]);
+            var agent = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(client), (_, _) => Task.FromResult<LiveAgentWork?>(new([.. starts.TryDequeue(out var one) ? new[] { one } : []], [], [id], 1)), () => "/data", () => now, _ => 100_000 * Mb);
+            var said = new List<int>(); var judged = new List<int>();
+            async Task Step(int pieces, long speed)
+            {
+                qb.Arrive(hash, 0, pieces); qb.Torrents[hash].Speed = speed; now += TimeSpan.FromSeconds(1); await agent.StepAsync(CancellationToken.None);
+                var report = agent.Reports.Single(); Assert(report.State.Phase is LivePhase.Loading or LivePhase.Slow, "Before the picture: " + report.State);
+                said.Add(report.State.Percent); judged.Add(WatchNow.Judge(LivePieces.FromBits(report.PieceSize, report.FileOffset, 1600 * Mb, report.Bits)!, speed, TimeSpan.FromMinutes(40)).Percent);
+            }
+            await Step(1, 20 * Mb); await Step(2, 20 * Mb); await Step(2, Mb / 5); await Step(3, Mb / 5);
+            Assert(judged[2] < judged[1], "The slower speed asks for more: " + string.Join(", ", judged));
+            Assert(said.Order().SequenceEqual(said) && said[^1] > 0, "It went back: " + string.Join(", ", said));
+        });
         await Test("Regarder maintenant : l'agent laisse un téléchargement déjà là, fini = Done, oublié = téléchargement ordinaire", async () =>
         {
             var now = DateTimeOffset.Parse("2026-12-04T21:00:00Z");
@@ -550,16 +569,23 @@ internal static partial class WatchNowTests
             qb.Torrents[hash] = new FakeTorrent { Files = [("Film.2001.mkv", 64 * Mb)], PieceSize = 4 * Mb };
             var read = true; var orders = new List<LiveControl>();
             var sent = new List<LiveAgentReport>();
-            var asked = false;
+            var asked = false; var again = new List<string>();
             var agent = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(client), (report, _) =>
             {
                 sent.Add(report);
                 LiveWork[] starts = asked ? [] : [new(id, [new($"magnet:?xt=urn:btih:{hash}&dn=Film", "Film.2001.1080p.WEB-DL-X", 64 * Mb, 40, "knaben")], null, null, null, null)];
                 asked = true;
                 return Task.FromResult<LiveAgentWork?>(new([.. starts], [], read ? [id] : [], 1));
-            }, () => "/data", () => now, _ => 100_000 * Mb);
+            }, () => "/data", () => now, _ => 100_000 * Mb, asked: again.Add);
             await agent.StepAsync(CancellationToken.None);
             Assert(qb.Added.Count == 0 && qb.Torrents[hash].Sequential, "Already on the PC: put in order, not added again");
+            // Deleted from the library since, and asked for again: whoever sorts it is told. Never for an episode: its whole pack would come back.
+            Assert(again.SequenceEqual([hash]), "Not told it is asked for again: " + string.Join(", ", again));
+            const string idEpisode = "00000000000000000000000000000005";
+            var episode = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(client), (_, _) => Task.FromResult<LiveAgentWork?>(new(
+                [new(idEpisode, [new($"magnet:?xt=urn:btih:{hash}&dn=S", "Series.S01.1080p-X", 64 * Mb, 40, "knaben")], 1, 2, null, null)], [], [idEpisode], 1)), () => "/data", () => now, _ => 100_000 * Mb, asked: again.Add);
+            await episode.StepAsync(CancellationToken.None);
+            Assert(again.Count == 1, "Told of an episode");
             qb.Arrive(hash, 0, 16);
             await agent.StepAsync(CancellationToken.None);
             Assert(agent.Reports.Single().State.Phase == LivePhase.Done && !agent.Busy, "Whole: " + agent.Reports.Single().State);

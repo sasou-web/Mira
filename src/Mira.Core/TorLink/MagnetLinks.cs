@@ -187,6 +187,13 @@ public static class MagnetLinks
     /// <summary>The kind beside the badge: Movie, Show, Anime.</summary>
     public static string KindName(MediaKind kind) => kind switch { MediaKind.Movie => L("Film", "Movie"), MediaKind.Anime => L("Anime", "Anime"), _ => L("Série", "Show") };
 
+    /// <summary>
+    /// What a link's window says it is (<paramref name="stage"/>: reading, silent, failed…). Null while its files aren't read, or when nobody
+    /// gave them: a name that says no episode (<paramref name="episodic"/> false) isn't a film for all that.
+    /// </summary>
+    public static string? KindSaid(LinkContents? contents, bool episodic, string stage) => !episodic && contents is null && stage is "reading" or "silent" or "failed" ? null
+        : KindName(contents?.Kind ?? (episodic ? MediaKind.Series : MediaKind.Movie));
+
     /// <summary>« Unnamed link » for a link without a name, and the link itself shortened under it.</summary>
     public static string Unnamed => L("Lien sans nom", "Unnamed link");
     public static string Short(string magnet, string hash) => $"magnet:?xt=urn:btih:{hash[..10]}…{hash[^4..]}";

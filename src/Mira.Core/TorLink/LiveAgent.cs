@@ -19,11 +19,13 @@ namespace Mira.Core.TorLink;
 /// cancelled before, false (the other downloader takes it up again, as if nothing happened).
 /// <paramref name="ledger"/>: what is still to put back, kept through a restart of Mira. <paramref name="again"/>: told of a
 /// download placed in the library before that has a new file coming (another episode of its pack): it is sorted again.
+/// <paramref name="asked"/>: told of a film qBittorrent has already, watched from there: deleted from the library since, it
+/// goes back to it. Not of an episode: its whole pack would come back with it.
 /// </summary>
 public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> qbittorrent, Func<LiveAgentReport, CancellationToken, Task<LiveAgentWork?>> exchange,
     Func<string?> savePath, Func<DateTimeOffset>? clock = null, Func<string, long?>? freeSpace = null, Func<LiveWork, string, CancellationToken, Task>? adding = null,
     Func<string, CancellationToken, Task<LiveHandover?>>? handover = null, Func<string, bool, CancellationToken, Task>? handedBack = null,
-    LiveLedger? ledger = null, Action<string>? again = null)
+    LiveLedger? ledger = null, Action<string>? again = null, Action<string>? asked = null)
 {
     private readonly Func<DateTimeOffset> _now = clock ?? (() => DateTimeOffset.UtcNow);
     private readonly Func<string, long?> _free = freeSpace ?? Free;
@@ -172,6 +174,7 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
             // Already on this PC (downloading, or there before): watched from there, never removed by « Watch now ».
             session.Seen = true;
             if (!known) (torrent.Ours, torrent.Whole) = (false, true);
+            if (session.Work.Episode is null) asked?.Invoke(hash);
             // Paused (by hand, or a pasted link read and stopped): started, or nobody would ever send it. Paused again if
             // given up before it played.
             if (QBittorrentDownloads.Status(there.State) == "paused" && there.Progress < 1) { await qb.ControlAsync(hash, "resume", ct); torrent.Resumed = true; Save(); }
@@ -560,7 +563,8 @@ public sealed class LiveAgent(Func<CancellationToken, Task<QBittorrentClient?>> 
         }
         if (verdict.Phase == LivePhase.Ready) Played(session, download, now);
         session.Phase = silent ? LivePhase.Stalled : session.Played ? LivePhase.Ready : verdict.Phase;
-        session.Percent = session.Played ? 100 : verdict.Percent;
+        // Slower, it takes more before it can start: said by the time left, never by going back.
+        session.Percent = session.Played ? 100 : Math.Max(session.Percent, verdict.Percent);
         session.Eta = verdict.Eta;
         session.Refresh();
     }
