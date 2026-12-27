@@ -296,7 +296,7 @@ public partial class MainWindow
         // A wider or narrower page (the window, couch mode's zoom): the summary may now fit, or no longer; a film's
         // right column may come or go, its shade measured again.
         if (e.WidthChanged) ShowOverviewMore();
-        if (FilmPage) ShapeDetailFront();
+        if (FilmPage) ShapeDetailFront(); else if (e.WidthChanged) SizePlainName();
         ScaleBackdrop(); MeasureShade(); LaySummary();
     }
     /// <summary>The shade under the window's buttons: none on the picture at the top, whole once the page has gone 160 px down.</summary>

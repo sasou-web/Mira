@@ -63,7 +63,6 @@ public partial class MainWindow
         DetailLogo.Margin = film ? new Thickness(0) : plain.Logo;
         DetailLogo.MaxHeight = !film ? plain.LogoHeight : small ? 92 : 112;
         DetailLogo.MaxWidth = !film ? plain.LogoWidth : small ? 520 : 640;
-        DetailTitle.FontSize = small ? 53 : 68; DetailTitle.LineHeight = small ? 56 : 70; DetailTitle.MaxHeight = small ? 115 : 145;
         // The tagline: 24/32 in Text over three lines at most (18/25 over two on a short window); an episode's as it was.
         DetailTagline.FontSize = !film ? plain.Tagline : small ? 18 : 24;
         DetailTagline.LineHeight = !film ? plain.TaglineLine : small ? 25 : 32;
@@ -96,10 +95,27 @@ public partial class MainWindow
     {
         // A series' places come all together from the page's size (LaySeries).
         if (_plainFront is not { } plain || SeriesPage) return;
-        if (!FilmPage) { DetailHeroText.Margin = plain.Text; return; }
+        if (!FilmPage) { DetailHeroText.Margin = plain.Text; SizePlainName(); return; }
         var progress = DetailProgress.Visibility == Visibility.Collapsed ? 0 : DetailProgress.Margin.Top + DetailProgress.Height;
         var right = FilmColumn ? FilmFront.AsideMargin + FilmFront.AsideWidth + 40 : plain.Text.Right;
         DetailHeroText.Margin = new Thickness(plain.Text.Left, 0, right, Math.Max(0, FilmFront.AsideMargin - progress));
+        SizePlainName();
+    }
+
+    /// <summary>
+    /// The name of a film or an episode without a logo: 68/70 (53/56 on a short window), smaller only when two lines cannot
+    /// hold it at the text's width, where its end was cut (48 letters at 1280 × 800: Dell, 2026-12-27). A series' follows its page.
+    /// </summary>
+    private void SizePlainName()
+    {
+        if (SeriesPage) return;
+        var small = FilmPage && DetailPageHeight < FilmFront.ShortHeight;
+        DetailTitle.FontSize = small ? 53 : 68; DetailTitle.LineHeight = small ? 56 : 70; DetailTitle.MaxHeight = small ? 115 : 145;
+        // A pixel to spare: at 125 or 150 % the page gives its texts a rounded width.
+        var width = Math.Min(DetailTitle.MaxWidth, DetailPageWidth - DetailHeroText.Margin.Left - DetailHeroText.Margin.Right) - 1;
+        if (width <= 0 || string.IsNullOrEmpty(DetailTitle.Text)) return;
+        var copy = Copy(DetailTitle, DetailTitle.Text); copy.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; copy.Measure(new Size(width, double.PositiveInfinity));
+        if (copy.DesiredSize.Height > DetailTitle.MaxHeight) SizeName(DetailTitle, DetailTitle.MaxHeight, width, DetailTitle.FontSize);
     }
 
     /// <summary>

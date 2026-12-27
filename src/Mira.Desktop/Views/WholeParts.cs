@@ -10,6 +10,7 @@ namespace Mira.Desktop.Views;
 public sealed class WholeParts : Decorator
 {
     private const string Between = " · ";
+    private const double Spare = 1;
     private readonly string[] _parts;
     private readonly TextBlock _line;
     public WholeParts(TextBlock line) { _line = line; _parts = line.Text.Split(Between); line.TextTrimming = TextTrimming.CharacterEllipsis; Child = line; }
@@ -22,10 +23,12 @@ public sealed class WholeParts : Decorator
         {
             var text = string.Join(Between, _parts, 0, count); if (_line.Text != text) _line.Text = text;
             _line.Measure(new Size(double.PositiveInfinity, room.Height));
-            if (_line.DesiredSize.Width <= room.Width) break;
+            if (_line.DesiredSize.Width + Spare <= room.Width) break;
         }
-        // The first part alone, wider than the room, is cut as any text.
-        _line.Measure(room);
-        return _line.DesiredSize;
+        // The first part alone, wider than the room, is cut as any text. A pixel to spare, as NameRow gives its own: at 125 or
+        // 150 % a text given exactly the width it says it takes may lose its end.
+        var width = Math.Min(room.Width, _line.DesiredSize.Width + Spare);
+        _line.Measure(new Size(width, room.Height));
+        return new Size(width, _line.DesiredSize.Height);
     }
 }
