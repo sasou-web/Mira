@@ -123,7 +123,9 @@ enum Magazine {
         return pool[week % pool.count].pick
     }
 
-    /// The page for one tab: each block keeps what belongs to it, a block too thin to stand is left out.
+    /// The page for one tab: each block keeps what belongs to it, a block too thin to stand is left out. A title shows once:
+    /// the rows skip what the page has above them, and leave to « Coming soon » what it shows. The Top 10 stays whole (a
+    /// ranking), the sagas' row too (it says what is missing), and a row that would be too thin without them keeps its own.
     static func issue(_ page: DiscoverPage, kind: DiscoverKind, today: String) -> DiscoverIssue {
         var pick = pick(page.picks, kind: kind, today: today)
         if pick == nil, kind == .all, let first = page.trending.first(where: { $0.backdrop != nil && !($0.overview ?? "").isEmpty && !$0.coming(today) }) {
@@ -134,23 +136,27 @@ enum Magazine {
         if top.count < minTop { top = [] }
         let number1 = page.trending.first { matches($0, kind) && $0.key != pick?.title.key && $0.backdrop != nil && !$0.coming(today) }
         let trending = number1.map { DiscoverPick(title: $0, why: trendingSide) }
+        var coming = Array(page.coming.filter { matches($0.title, kind) }.prefix(maxComing))
+        if coming.count < minComing { coming = [] }
+        var placed = Set(top.map(\.key))
+        placed.formUnion(coming.map(\.title.key))
+        placed.formUnion([pick?.title.key, saga?.next.key, trending?.title.key].compactMap { $0 })
         var focus: DiscoverFocus?
         var rows: [DiscoverRow] = []
         for row in page.rows where row.reason != .coming {
             let titles = row.titles.filter { matches($0, kind) }
+            guard titles.count >= minRow else { continue }
+            var left = row.reason == .collection ? titles : titles.filter { !placed.contains($0.key) }
+            if left.count < minRow { left = titles }
             // The first person with enough films left becomes the page's « in focus », the others stay rows.
-            if focus == nil, row.reason == .person, let person = row.person, titles.count >= minRow {
-                focus = DiscoverFocus(person: person, titles: Array(titles.prefix(focusSize)), left: titles.filter { !$0.coming(today) }.count)
-                continue
-            }
-            if titles.count >= minRow {
+            if focus == nil, row.reason == .person, let person = row.person {
+                focus = DiscoverFocus(person: person, titles: Array(left.prefix(focusSize)), left: titles.filter { !$0.coming(today) }.count)
+            } else {
                 var kept = row
-                kept.titles = titles
+                kept.titles = left
                 rows.append(kept)
             }
         }
-        var coming = Array(page.coming.filter { matches($0.title, kind) }.prefix(maxComing))
-        if coming.count < minComing { coming = [] }
         var moods = kind == .all || kind == .movies ? page.moods.filter { $0.titles.count >= minMood } : []
         // Each mood's picture: one the page above does not already show (the pick, the saga, the week's number one, what
         // comes out) nor another mood (Dell, 2026-12-11: « Mind-bending » showed the pick's picture again).

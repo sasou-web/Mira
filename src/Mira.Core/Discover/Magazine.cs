@@ -75,7 +75,12 @@ public static class Magazine
         return pool[week % pool.Count].Pick;
     }
 
-    /// <summary>The page for one tab: each block keeps what belongs to it, a block too thin to stand is left out.</summary>
+    /// <summary>
+    /// The page for one tab: each block keeps what belongs to it, a block too thin to stand is left out. A title shows once
+    /// (the pick came back in its director's row, on ogsas's PC, 2026-12-24): the rows skip what the page has above them, and
+    /// leave to « Coming soon » what it shows. The Top 10 stays whole (a ranking), the sagas' row too (it says what is missing),
+    /// and a row that would be too thin without them keeps its own.
+    /// </summary>
     public static DiscoverIssue Issue(DiscoverPage page, DiscoverKind kind, DateOnly today)
     {
         var pick = Pick(page.Picks, kind, today);
@@ -86,22 +91,24 @@ public static class Magazine
         if (top.Count < MinTop) top = [];
         var number1 = page.Trending.FirstOrDefault(x => Matches(x, kind) && x.Key != pick?.Title.Key && x.Backdrop is not null && !x.Coming(today));
         var trending = number1 is null ? null : new DiscoverPick(number1, TrendingSide);
+        var coming = page.Coming.Where(x => Matches(x.Title, kind)).Take(MaxComing).ToList();
+        if (coming.Count < MinComing) coming = [];
+        var placed = top.Concat(coming.Select(x => x.Title)).Select(x => x.Key).ToHashSet();
+        foreach (var title in new[] { pick?.Title, saga?.Next, trending?.Title }) if (title is not null) placed.Add(title.Key);
         DiscoverFocus? focus = null;
         var rows = new List<DiscoverRow>();
         foreach (var row in page.Rows)
         {
             if (row.Reason == DiscoverReason.Coming) continue;
             var titles = row.Titles.Where(x => Matches(x, kind)).ToList();
+            if (titles.Count < MinRow) continue;
+            var left = row.Reason == DiscoverReason.Collection ? titles : titles.Where(x => !placed.Contains(x.Key)).ToList();
+            if (left.Count < MinRow) left = titles;
             // The first person with enough films left becomes the page's « in focus », the others stay rows.
-            if (focus is null && row is { Reason: DiscoverReason.Person, Person: { } person } && titles.Count >= MinRow)
-            {
-                focus = new DiscoverFocus(person, titles.Take(FocusSize).ToList(), titles.Count(x => !x.Coming(today)));
-                continue;
-            }
-            if (titles.Count >= MinRow) rows.Add(row with { Titles = titles });
+            if (focus is null && row is { Reason: DiscoverReason.Person, Person: { } person })
+                focus = new DiscoverFocus(person, left.Take(FocusSize).ToList(), titles.Count(x => !x.Coming(today)));
+            else rows.Add(row with { Titles = left });
         }
-        var coming = page.Coming.Where(x => Matches(x.Title, kind)).Take(MaxComing).ToList();
-        if (coming.Count < MinComing) coming = [];
         var moods = kind is DiscoverKind.All or DiscoverKind.Movies ? page.Moods.Where(x => x.Titles.Count >= MinMood).ToList() : [];
         // Each mood's picture: one the page above does not already show (the pick, the saga, the week's number one, what
         // comes out) nor another mood (Dell, 2026-12-11: « Mind-bending » showed the pick's picture again).
