@@ -1,5 +1,5 @@
 {
-  "about": "Chapter titles and the passages Mira finds in them. Read by tests/Mira.Core.Tests (PlaybackMarkers) and the iPhone (Timeline.swift, TimelineTests): both must agree. An episode's optional server = Jellyfin's segments, passages = what is offered once merged. stories = titles whose words a story uses too (« Ed Gets a Job »).",
+  "about": "Chapter titles and the passages Mira finds in them. Read by tests/Mira.Core.Tests (PlaybackMarkers) and the iPhone (Timeline.swift, TimelineTests): both must agree. An episode's optional server = Jellyfin's segments, passages = what is offered once merged. stories = titles whose words a story uses too (« Ed Gets a Job »); the iPhone does not read them yet.",
   "titles": [
     ["Opening", "Intro"],
     ["OP", "Intro"],
