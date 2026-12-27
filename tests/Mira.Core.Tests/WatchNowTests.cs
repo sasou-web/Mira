@@ -58,6 +58,32 @@ internal static partial class WatchNowTests
             return Task.CompletedTask;
         });
 
+        await Test("Regarder maintenant : une petite vidéo part dès que qBittorrent a pris sa fin, le peu qu'en tient son dernier morceau", () =>
+        {
+            // What qBittorrent fetches first at each end is counted in pieces (1 % of the file, at least one), and the last one
+            // holds only what is left of the file: one piece more was waited for, which comes with the rest, in order (Dell,
+            // 2026-12-27: a film of 10 minutes stayed at 99 % for 4 min 34 s, until nearly all of it was there).
+            var runtime = TimeSpan.FromMinutes(10);
+            LivePieces File(long size, long piece, long offset, long start, int last)
+            {
+                var (first, count) = ((int)(offset / piece), (int)((offset + size - 1) / piece) + 1);
+                return LivePieces.Of(Enumerable.Range(0, count).Select(i => (long)(i - first) * piece < start || i >= count - last ? 2 : 0).ToArray(), piece, offset, size);
+            }
+            foreach (var (size, piece, offset, last) in new[] { (276 * Mb + 34_567, Mb / 4, 0L, 12), (276 * Mb + 34_567, 4 * Mb, 0L, 1), (350 * Mb - 1, 2 * Mb, 5 * Mb + 3, 2), (700 * Mb + 1, 8 * Mb, 0L, 1), (90 * Mb + 5, 16 * Mb, 0L, 1) })
+            {
+                var ready = WatchNow.Judge(File(size, piece, offset, 40 * Mb, last), speed: 2 * Mb, runtime);
+                Assert(ready.Phase == LivePhase.Ready, $"{size / Mb} MB in pieces of {piece / (double)Mb} MB: {ready}");
+                var pieces = File(size, piece, offset, 40 * Mb, last - 1);
+                Assert(WatchNow.Judge(pieces, speed: 2 * Mb, runtime) is { Phase: LivePhase.Loading } && WatchNow.EndForgotten(pieces), $"{size / Mb} MB, a piece of its end missing");
+            }
+            // A big one: its last 4 MB, never the whole 1 % (qBittorrent takes 40 MB there).
+            Assert(WatchNow.Ended(File(4000 * Mb + 7, 2 * Mb, 0, 40 * Mb, 3)) && !WatchNow.Ended(File(4000 * Mb + 7, 2 * Mb, 0, 40 * Mb, 2)), "At most 4 MB");
+            // Its end comes with the rest: said as such, never « about 5 s » for minutes.
+            var rest = WatchNow.Judge(File(276 * Mb + 34_567, Mb / 4, 0, 40 * Mb, 0), speed: Mb, runtime);
+            Assert(rest is { Phase: LivePhase.Loading, Percent: 99 } && rest.Eta is { TotalSeconds: > 230 and < 240 }, $"The rest at 1 MB/s: {rest}");
+            return Task.CompletedTask;
+        });
+
         await Test("Regarder maintenant : les versions essayées, jamais filmées en salle, mortes, trop peu partagées ou trop lourdes", () =>
         {
             RelayHit Hit(string name, long size, int seeders, string source = "knaben") => new(name, name, size, seeders, 0, source, null, "tv");
@@ -420,6 +446,44 @@ internal static partial class WatchNowTests
             Assert(qb.Deleted.SequenceEqual([dead, pack]) && Last().State is { Phase: LivePhase.Failed, Failure: LiveFailure.Cancelled } && Last().Path is null && !agent.Busy, "Stopped: " + Last().State);
         });
 
+        await Test("Regarder maintenant : un petit MP4 dont l'index dépasse son dernier morceau n'est pas ouvert avant de l'avoir", async () =>
+        {
+            var folder = Directory.CreateTempSubdirectory("mira-index-").FullName;
+            try
+            {
+                var now = DateTimeOffset.Parse("2026-12-27T13:00:00Z");
+                var qb = new FakeQBittorrent { Folder = folder };
+                using var client = new QBittorrentClient(18411, "secret", qb);
+                const string id = "0123456789abcdef0123456789abcdef"; const long piece = 4 * Mb;
+                var hash = new string('c', 40);
+                var starts = new Queue<LiveWork>([new(id, [new($"magnet:?xt=urn:btih:{hash}&dn=Short", "Short.Film.2008.1080p.WEB-DL-X", 200 * Mb, 40, "knaben")], null, null, TimeSpan.FromMinutes(10).Ticks, null)]);
+                var agent = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(client), (_, _) => Task.FromResult<LiveAgentWork?>(new([.. starts.TryDequeue(out var one) ? new[] { one } : []], [], [id], 1)),
+                    () => folder, () => now, _ => 100_000 * Mb);
+                await agent.StepAsync(CancellationToken.None);
+                // 200 MB and 100 KB: the last piece holds 100 KB, the index (« moov ») is the last 900 KB.
+                const long size = 200 * Mb + 100 * 1024, index = size - 900 * 1024;
+                using (var film = File.Create(Path.Combine(folder, "Short.Film.mp4")))
+                {
+                    void Box(long at, string type, long length)
+                    {
+                        var head = new byte[8];
+                        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(head, (uint)length);
+                        System.Text.Encoding.ASCII.GetBytes(type, head.AsSpan(4));
+                        film.Position = at;
+                        film.Write(head);
+                    }
+                    film.SetLength(size);
+                    Box(0, "ftyp", 24); Box(24, "mdat", index - 24); Box(index, "moov", size - index);
+                }
+                qb.Torrents[hash].Files = [("Short.Film.mp4", size)];
+                (qb.Torrents[hash].PieceSize, qb.Torrents[hash].Speed) = (piece, 2 * Mb);
+                async Task<LivePhase> Next(int from, int count) { qb.Arrive(hash, from, count); now += TimeSpan.FromSeconds(1); await agent.StepAsync(CancellationToken.None); return agent.Reports.Single().State.Phase; }
+                Assert(await Next(0, 10) == LivePhase.Loading && await Next(50, 1) == LivePhase.Loading, "Its last piece is there, not its index: " + agent.Reports.Single().State);
+                Assert(await Next(49, 1) == LivePhase.Ready, "The index whole: " + agent.Reports.Single().State);
+            }
+            finally { Directory.Delete(folder, recursive: true); }
+        });
+
         await Test("Regarder maintenant : l'agent laisse un téléchargement déjà là, fini = Done, oublié = téléchargement ordinaire", async () =>
         {
             var now = DateTimeOffset.Parse("2026-12-04T21:00:00Z");
@@ -753,9 +817,10 @@ internal static partial class WatchNowTests
             var pc = await clients.StartAsync("pc", ct);
             await seeder.Client.SetPreferencesAsync(new Dictionary<string, object> { ["up_limit"] = 6 << 20 }, ct);
 
-            // A 48 MB « film » in pieces of 256 KB, shared from a folder (a public .torrent: its metadata goes to the other).
+            // A « film » of 48 MB and a bit in pieces of 256 KB, shared from a folder (a public .torrent: its metadata goes to the
+            // other): its last piece isn't full, like any film's, and that is all qBittorrent takes of its end before the rest.
             const int piece = 256 << 10;
-            var content = System.Security.Cryptography.RandomNumberGenerator.GetBytes(48 << 20);
+            var content = System.Security.Cryptography.RandomNumberGenerator.GetBytes((48 << 20) + 12_345);
             var shared = Directory.CreateDirectory(Path.Combine(root, "seeder", "shared")).FullName;
             File.WriteAllBytes(Path.Combine(shared, "Night.Train.2021.1080p.WEB-DL-X.mkv"), content);
             var info = new Dictionary<string, object>
@@ -781,13 +846,14 @@ internal static partial class WatchNowTests
 
             var agent = new LiveAgent(_ => Task.FromResult<QBittorrentClient?>(pc.Client), (report, _) => Task.FromResult<LiveAgentWork?>(relay.LiveExchange("pc-1", report)), () => pc.Downloads);
             var phases = new List<LivePhase>();
-            var peered = false; var served = 0L;
+            var peered = false; long served = 0, readyWith = 0;
             while (true)
             {
                 await agent.StepAsync(ct);
                 if (!peered && await pc.Client.TorrentAsync(hash, ct) is not null) { await pc.Client.AddPeersAsync(hash, [$"127.0.0.1:{seeder.Peers}"], ct); peered = true; }
                 var state = relay.LiveStateOf(id!, me, administrator: false)!;
                 if (phases.Count == 0 || phases[^1] != state.Phase) phases.Add(state.Phase);
+                if (state.Phase == LivePhase.Ready && readyWith == 0) readyWith = relay.LiveFile(id!, me, false)!.Value.Pieces.Bytes;
                 Assert(state.Phase is not (LivePhase.Failed or LivePhase.Stalled), $"{state} — {output}");
                 // What the extension serves: only bytes that arrived, and they are the film's.
                 if (relay.LiveFile(id!, me, false) is { } file)
@@ -805,6 +871,7 @@ internal static partial class WatchNowTests
                 await Task.Delay(500, ct);
             }
             Assert(phases.Contains(LivePhase.Ready) && phases.IndexOf(LivePhase.Ready) < phases.IndexOf(LivePhase.Done), "Ready before done: " + string.Join(" → ", phases));
+            Assert(readyWith < 36L << 20, $"Ready with its first 16 MB and its end: {readyWith >> 20} MB had come");
             Assert(served == content.Length, $"All served: {served}");
             var torrent = (await pc.Client.TorrentAsync(hash, ct))!;
             Assert(torrent.Category == QBittorrentSettings.Category && torrent.Sequential == true, $"In Mira's category, sorted like any download: {torrent}");

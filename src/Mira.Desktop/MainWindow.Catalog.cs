@@ -609,7 +609,8 @@ public partial class MainWindow
         ItemCount.Text += ArrivingCount(titles.Count - _catalog.Items.Count);
         WatchArriving();
         ResizePosters();
-        var empty = grid && !found && !_catalog.Loading && _catalog.Items.Count == 0;
+        // A title still coming is a title: a library that holds nothing else isn't empty (its card had « Nothing to show here » under it).
+        var empty = grid && !found && !_catalog.Loading && _catalog.Items.Count == 0 && (_catalog.Silent || titles.Count == 0);
         if (empty) DescribeEmptyState(search);
         RandomButton.IsEnabled = !_randomBusy && _catalog.Items.Count > 0;
         // A search that found nothing says so once, in the middle of the page: no « Résultats pour … » and « 0 titre » above it.
