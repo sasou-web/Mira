@@ -208,6 +208,7 @@ jobs:
             -retry-tests-on-failure -test-iterations 2 -skip-testing:MiraUITests/RecetteTests -skip-testing:MiraUITests/BreaksTests \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$VERSION" > .artifacts/tests.log 2>&1 || status=$?
           grep -E "error:|Test Case .* (passed|failed|skipped)|✔|✘|Executed|\*\* TEST|MIRA-OPENING" .artifacts/tests.log | tail -120 || true
+          tools/ios/failed-steps.sh .artifacts/tests.log
           [ $status -eq 0 ] || tail -60 .artifacts/tests.log
           xcrun xcresulttool get test-results summary --path .artifacts/tests.xcresult --compact 2>/dev/null | head -c 4000 || true
           exit $status
@@ -464,8 +465,8 @@ jobs:
           xcodebuild test -project src/Mira.iOS/Mira.xcodeproj -scheme Mira -destination "id=$UDID" -resultBundlePath .artifacts/recette.xcresult \
             -retry-tests-on-failure -test-iterations 2 "$@" > .artifacts/recette.log 2>&1 || status=$?
           grep -E "error:|Test Case .* (passed|failed|skipped)|\*\* TEST|MIRA-RECETTE" .artifacts/recette.log | tail -120 || true
-          # The steps of the tests that failed, each with its time: the end of the log is only the last test's.
-          [ $status -eq 0 ] || { awk '/^Test Case .* started/ { n = 0 } { step[n++] = $0 } /^Test Case .* failed/ { for (i = (n > 250 ? n - 250 : 0); i < n; i++) print step[i]; n = 0 }' .artifacts/recette.log
+          tools/ios/failed-steps.sh .artifacts/recette.log
+          [ $status -eq 0 ] || {
             tail -20 .artifacts/recette.log; tools/ios/build-errors.sh .artifacts/recette.xcresult .artifacts/recette.log; }
           exit $status
       - name: Captures
