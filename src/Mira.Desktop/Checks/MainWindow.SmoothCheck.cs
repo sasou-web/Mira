@@ -91,6 +91,8 @@ public partial class MainWindow
             await ActivateConnectionAsync(new Connection(StandInJellyfin.Server, StandInJellyfin.UserId, StandInJellyfin.UserName, StandInJellyfin.Token, _profile.DeviceId));
             await Until("Accueil loaded", () => !_catalog.Loading && PosterCards.Children.Count > 0 && ResumeCards.Children.Count > 0, 40);
             await ArtworkAsync(); await Shot("accueil");
+            lines.Add($"Ouverture du compte : {standIn.Asked.Values.Sum()} demandes hors images ; plusieurs fois la même : "
+                + (standIn.Asked.Where(x => x.Value > 1).OrderByDescending(x => x.Value).Select(x => $"{x.Key} ×{x.Value}").ToList() is { Count: > 0 } twice ? string.Join(" | ", twice) : "aucune"));
             // Frames that wait for WPF's own timer again (another .NET): nothing else says it, it only shows on a fast screen.
             if (Environment.GetEnvironmentVariable("MIRA_FRAME_PACE") != "off" && FramePace.Current is not { Running: true }) throw new InvalidOperationException("WPF's wait for a vsync not found (Services/FramePace.cs).");
             if (_args.Contains("--smooth-navigation")) { await MeasureNavigationAsync(Measure, text => note += text); return; }
