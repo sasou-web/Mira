@@ -45,7 +45,8 @@
 // answered only then, as the extension does; /Mock/ArrivingLog, what was asked. The film is media/live.mp4, made of the
 // player's film by tools/ios/live.sh; without it, no stream (422).
 // Elephants Dream is in two files, as Jellyfin puts « cd1 » and « cd2 » together: one title (PartCount) and its second
-// file, an item of its own hidden from the library (Videos/{id}/AdditionalParts); both play media/clip.mp4.
+// file, an item of its own hidden from the library (Videos/{id}/AdditionalParts); both play media/clip.mp4 (kept on the
+// iPhone, the second is media/film.mp4 when there is one).
 //   node tools/ios/mock-jellyfin.mjs [port]   (18097 by default, on 127.0.0.1)
 import http from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
@@ -891,14 +892,16 @@ const server = http.createServer(async (req, res) => {
   const download = /^\/Items\/([0-9a-f]+)\/Download$/.exec(path);
   if (download) {
     if (!known.some((x) => x.Id === download[1] && x.MediaSources)) return send(res, 404, undefined);
+    // The second file lasts longer than the clip: on a slow Mac its 10 s were over before the test had looked at them.
+    const file = download[1] === secondPart.Id ? filmData ?? clip : clip;
     const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
     if (!range) {
-      res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': clip.length, 'Accept-Ranges': 'bytes' });
-      return res.end(clip);
+      res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': file.length, 'Accept-Ranges': 'bytes' });
+      return res.end(file);
     }
-    const start = Number(range[1]), end = Math.min(clip.length - 1, range[2] ? Number(range[2]) : clip.length - 1);
-    res.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${clip.length}`, 'Accept-Ranges': 'bytes' });
-    return res.end(clip.subarray(start, end + 1));
+    const start = Number(range[1]), end = Math.min(file.length - 1, range[2] ? Number(range[2]) : file.length - 1);
+    res.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${file.length}`, 'Accept-Ranges': 'bytes' });
+    return res.end(file.subarray(start, end + 1));
   }
   if (path === `/videos/${converted.Id}/master.m3u8`) {
     res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
