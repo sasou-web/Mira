@@ -123,6 +123,9 @@ internal static class LivePlayTests
             Assert(drawn.Contains("-ss 6.5 -i") && drawn.Contains("[0:0]scale=1920:1080,tonemapx=") && drawn.Contains("[0:5]scale,") && drawn.Contains("-map [o] -map 0:1 -c:v libx264") && drawn.Contains("-force_key_frames 6.5,13 "), drawn);
             var hardware = Line(new(phone with { Hdr = false }), 0, new("h264_qsv", null));
             Assert(hardware.Contains("-vf scale=1920:1080,format=yuv420p -c:v h264_qsv") && hardware.Contains("-forced_idr 1") && hardware.Contains("-force_key_frames 0,6.5,13") && hardware.Contains("-b:v "), hardware);
+            // A graphics card that gives nothing: the processor in its place, but never in the middle of a film (Dell, 2026-12-27).
+            var card = new LiveTools("h264_qsv", "tonemapx", true);
+            Assert(card.Instead(false, false) == new LiveTools("libx264", "tonemapx", true) && card.Instead(false, true) is null && card.Instead(true, false) is null && new LiveTools().Instead(false, false) is null, "Another encoder");
             // A picture with a hole: at a fixed rate from where the conversion starts, the same clock either way.
             var steady = Line(new(phone with { Hdr = false }), 1, new("libx264", null, true));
             Assert(steady.Contains("-vf scale=1920:1080,fps=23.976024:start_time=6.5,format=yuv420p -c:v libx264") && steady.Contains("-video_track_timescale 120000") && hardware.Contains("-video_track_timescale 120000")

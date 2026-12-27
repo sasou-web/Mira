@@ -300,7 +300,7 @@ public sealed class LiveStream : IDisposable
             {
                 _works.Log?.LogWarning("Mira: the conversion of a video still arriving stopped: {Error}", errors.Trim());
                 if (run.Gave) _failures = 0;
-                else if (_tools.Encoder != "libx264" && !_works.Plan.CopiesVideo) _tools = _tools with { Encoder = "libx264" };
+                else if (_tools.Instead(_works.Plan.CopiesVideo, _start is not null) is { } other) _tools = other;
                 else _failures++;
             }
 
@@ -324,9 +324,9 @@ public sealed class LiveStream : IDisposable
                 }
 
                 // A graphics card's encoder that doesn't cut where it is told (Intel's, before « -forced_idr »).
-                if (!_works.Plan.CopiesVideo && tools.Encoder != "libx264" && _start is null)
+                if (tools.Instead(_works.Plan.CopiesVideo, _start is not null) is { } other)
                 {
-                    _tools = _tools with { Encoder = "libx264" };
+                    _tools = other;
                     return true;
                 }
 
