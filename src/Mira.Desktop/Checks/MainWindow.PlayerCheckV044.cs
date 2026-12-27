@@ -152,6 +152,8 @@ public partial class MainWindow
             require(NextCard.IsVisible && !SkipButton.IsVisible && !SkipCancel.IsVisible && NextCardCount.Text.StartsWith("Épisode suivant dans", StringComparison.Ordinal)
                 && nextTitle.Contains(_skips.Next.Name, StringComparison.Ordinal) && NextCardRing.Data is not null,
                 $"credits show the next episode's card (« {NextCardCount.Text} », « {nextTitle} », ring {NextCardRing.Data is not null}, pills {SkipButton.IsVisible}/{SkipCancel.IsVisible})");
+            var cancel = NextCardCancel.TransformToAncestor(NextCard).Transform(new Point(NextCardCancel.ActualWidth, 0)).X;
+            require(cancel <= NextCard.ActualWidth - NextCard.Padding.Right, $"the card holds both its buttons (« Annuler » ends at {cancel:0.#} of {NextCard.ActualWidth:0})");
             CaptureElement(output, "next-episode-card", PlayerSurface);
             SkipCancel_Click(this, new()); UpdateSkip(); await Task.Delay(260);
             require(_skips.Stay && SkipText.Text == "Épisode suivant" && _skips.CountdownEnd is null && SkipButton.IsVisible && !NextCard.IsHitTestVisible, "cancelling keeps the episode and stops the countdown: the pill alone");

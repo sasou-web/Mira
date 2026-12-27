@@ -69,7 +69,7 @@ public partial class MainWindow
     /// <summary>Over the results when they have the whole page: what is coming since, in a few words.</summary>
     private void ShowServerSearchQueue()
     {
-        var summary = _serverSideShown ? "" : ServerSideSummary.Text;
+        var summary = _serverSideShown ? "" : ServerQueueSummary.Text;
         ServerSearchQueueText.Text = summary; ServerSearchQueue.Visibility = summary.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetName(ServerSearchQueue, L($"Voir la file : {summary}", $"Show the queue: {summary}"));
     }
@@ -219,8 +219,9 @@ public partial class MainWindow
         var queue = RemoteBoard.Queue(status);
         var follows = RemoteBoard.Follows(status, now);
         var placed = PlacedOf(status);
-        var summary = RemoteBoard.Summary(queue);
-        ServerQueueSummary.Text = ServerSideSummary.Text = summary;
+        ServerQueueSummary.Text = RemoteBoard.Summary(queue);
+        // Beside a search, the speed is on each row: with it, the count of what waits was cut.
+        ServerSideSummary.Text = RemoteBoard.Summary(queue, rate: false);
         ShowServerSearchQueue();
         // The rows of the page shown are kept up to date; those of the other are made when it shows.
         if (_serverSearchShown)
@@ -451,10 +452,11 @@ public partial class MainWindow
     {
         var grid = new Grid();
         void Column(GridLength width) => grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-        Column(new GridLength(36)); Column(new GridLength(1, GridUnitType.Star)); grid.ColumnDefinitions[1].MaxWidth = 290 + 18;
+        // The name before the bar: with as much room for each, « Play » in the row cut a series' name before its season.
+        Column(new GridLength(36)); Column(new GridLength(1.7, GridUnitType.Star)); grid.ColumnDefinitions[1].MaxWidth = 290 + 18;
         var narrow = _serverNarrow;
         // Bar, share, size, speed, time left, peers; when narrow, the time left under the speed, the size and the peers left out.
-        foreach (var width in narrow ? new double[] { -1, 64, 0, 140, 0, 0 } : [-1, 64, 168, 140, 102, 86]) Column(width < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width));
+        foreach (var width in narrow ? new double[] { -1, 70, 0, 140, 0, 0 } : [-1, 70, 168, 140, 102, 86]) Column(width < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width));
         // Its buttons; « Play » before them when the server PC plays downloads while they come (every row as wide, the columns aligned).
         Column(new GridLength(CanPlayDownloads ? 182 : 90));
         grid.Children.Add(Thumb(line.PosterId, line.Episodic, 36, 54));

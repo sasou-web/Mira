@@ -95,7 +95,7 @@ public static class GuestLinks
     {
         HttpStatusCode.Forbidden => L("Seuls les comptes administrateurs de Jellyfin peuvent faire des liens d’invités.", "Only Jellyfin administrator accounts can make guest links."),
         HttpStatusCode.NotFound => L("L’extension Mira de ton serveur ne fait pas encore de liens d’invités : mets à jour Mira sur le PC serveur, puis redémarre Jellyfin.",
-            "Your server’s Mira plugin can’t make guest links yet: update Mira on the server PC, then restart Jellyfin."),
+            "Your server’s Mira extension can’t make guest links yet: update Mira on the server PC, then restart Jellyfin."),
         _ => null
     };
 

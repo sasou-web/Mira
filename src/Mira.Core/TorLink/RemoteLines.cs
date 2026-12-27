@@ -54,7 +54,7 @@ public static partial class RemoteLines
     {
         HttpStatusCode.Forbidden => L("Ton compte ne peut pas télécharger sur le PC serveur : demande à un administrateur de cocher « Can download » pour toi dans Réglages → Famille & amis → Famille.", "Your account can’t download on the server PC: ask an administrator to turn on Can download for you in Settings → Family & friends → Family."),
         HttpStatusCode.NotFound => L("L’extension Mira de ton serveur ne connaît pas encore cet écran : mets à jour Mira sur le PC serveur, puis redémarre Jellyfin.",
-            "Your server’s Mira plugin doesn’t know this screen yet: update Mira on the server PC, then restart Jellyfin."),
+            "Your server’s Mira extension doesn’t know this screen yet: update Mira on the server PC, then restart Jellyfin."),
         _ => null
     };
 

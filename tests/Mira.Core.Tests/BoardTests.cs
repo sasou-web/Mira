@@ -37,6 +37,7 @@ internal static class BoardTests
             Assert(queue[2] is { Followed: true, Episode: "S01E04" } && queue[2].PosterId == follow.SeriesId, "Le téléchargement de l’épisode pris par une série suivie (même nom) : « Suivie ».");
             Assert(queue[3] is { Followed: false, PosterId: null, Year: 2023 } && queue[3].Quality.Length > 0, "Un film sans titre de Jellyfin : aucune image, sa qualité lue : " + queue[3].Quality);
             Assert(RemoteBoard.Summary(queue) == "1 en cours · 9,0 Mo/s · 1 en pause · 2 en attente · 1 en échec", "Résumé : " + RemoteBoard.Summary(queue));
+            Assert(RemoteBoard.Summary(queue, rate: false) == "1 en cours · 1 en pause · 2 en attente · 1 en échec", "Beside a search: no speed, " + RemoteBoard.Summary(queue, rate: false));
             Assert(RemoteBoard.Summary([]) == "", "Rien en cours : rien à résumer.");
             return Task.CompletedTask;
         });

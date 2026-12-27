@@ -5,7 +5,7 @@ namespace Mira.Core.Family;
 /// <summary>What Mira says of « Le foyer », the same words in every app.</summary>
 public static class HomeText
 {
-    public static string NoExtension => L("Ce Jellyfin n’a pas de foyer : son extension Mira doit être à jour.", "This Jellyfin has no home: its Mira plugin needs updating.");
+    public static string NoExtension => L("Ce Jellyfin n’a pas de foyer : son extension Mira doit être à jour.", "This Jellyfin has no home: its Mira extension needs updating.");
     public static string WhoIsWatching => L("Qui regarde ?", "Who’s watching?");
     public static string HomeOf(string name) => L($"Foyer {name}", $"{name}’s home");
     public static string Join(string name) => L($"Rejoindre le foyer {name}", $"Join {name}’s home");
@@ -18,7 +18,7 @@ public static class HomeText
     public static string Leave => L("Quitter ce foyer", "Leave this home");
     public static string LeaveAsked => L("Quitter ce foyer ?", "Leave this home?");
     public static string PinOf(string name) => L($"Code {Elision.De(name)}", $"{name}’s PIN");
-    public static string PinNote => L("Vérifié par l’extension Mira de Jellyfin, pas par cet appareil. 5 erreurs bloquent le profil 5 minutes, une heure pour un administrateur.", "Checked by Jellyfin’s Mira plugin, not by this device. 5 wrong tries lock the profile for 5 minutes, an hour for an administrator.");
+    public static string PinNote => L("Vérifié par l’extension Mira de Jellyfin, pas par cet appareil. 5 erreurs bloquent le profil 5 minutes, une heure pour un administrateur.", "Checked by Jellyfin’s Mira extension, not by this device. 5 wrong tries lock the profile for 5 minutes, an hour for an administrator.");
     public static string PinLeft(int left) => left <= 0 ? L("Ce n’est pas le bon code.", "That’s not the right PIN.")
         : L($"Ce n’est pas le bon code. Encore {Lang.Count(left, "essai", "essais", "try", "tries")}.", $"That’s not the right PIN. {Lang.Count(left, "essai", "essais", "try", "tries")} left.");
     public static string PinWait(int seconds) => L($"Trop d’essais : réessaie dans {Math.Max(1, (seconds + 59) / 60)} min.", $"Too many tries: try again in {Math.Max(1, (seconds + 59) / 60)} min.");

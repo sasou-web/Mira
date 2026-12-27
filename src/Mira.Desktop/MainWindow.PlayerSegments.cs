@@ -222,6 +222,8 @@ public partial class MainWindow
     private void FillNextCard(MediaItem next)
     {
         _nextCardFor = next.Id;
+        // « Lire maintenant » and « Annuler » side by side need more than « Play now » and « Cancel » do.
+        NextCard.Width = Lang.IsFrench ? 480 : 452;
         NextCardTitle.Inlines.Clear();
         if (next.IndexNumber is { } number) { NextCardTitle.Inlines.Add(new System.Windows.Documents.Run(number.ToString(Lang.Culture)) { Foreground = Palette.Get("Faint") }); NextCardTitle.Inlines.Add(new System.Windows.Documents.Run("  ")); }
         NextCardTitle.Inlines.Add(new System.Windows.Documents.Run(next.Name));
