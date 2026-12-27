@@ -2,6 +2,6 @@
 - **Fewer frozen pictures on a slow connection (Windows, Mac)**: a movie watched while it downloads now waits for enough of it before it starts, going by its real length. If the picture still has to wait, the player says why: “Not here yet · It arrives in order”.
 - **Movies or Shows with only one title on its way (Windows, Mac)**: “Nothing to show here” no longer sits under its card on Windows, and comes back on both if you cancel it.
 - **Words that fit what goes on (Windows, Mac, iPhone)**: cancelling a download no longer speaks of TorLink when qBittorrent has it, and a pasted link no longer says “Movie” when Mira doesn’t know yet what is inside.
-- **A deleted title you download again (Windows, Mac)**: it came down, then never reached your library. It’s now sorted like the first time, even if qBittorrent still had it. A title you delete still never comes back by itself.
+- **A deleted title you download again (Windows, Mac)**: it came down, then never reached your library. It’s now sorted like the first time, even if qBittorrent still had it, and shows in Movies or Shows right away. A title you delete still never comes back by itself.
 - **Straight from “Download” to “Play” (Windows)**: “Play” could say the download was no longer under way for a few seconds after you had started it.
 - **Getting a movie ready to play (Windows, Mac, iPhone)**: the percentage no longer goes backwards when the connection slows down.

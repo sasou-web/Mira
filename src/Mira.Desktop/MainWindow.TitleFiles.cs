@@ -256,7 +256,7 @@ public partial class MainWindow
             // Two episodes in one file (« S01E01-E02 »): both go.
             var extra = episode && last > first ? L($"Ce fichier contient aussi l’épisode {last} : il part avec. ", $"This file also holds episode {last}: it goes too. ") : "";
             if (!await ConfirmTargetsAsync(name, episode ? title.SeriesName : null, kind, targets, extra, seriesFolder)) return;
-            await RecycleAsync(client, name, targets, () => Forget(item, episode ? new HashSet<string> { item.Id } : null));
+            await RecycleAsync(client, name, targets, () => Forget(item, TitleFiles.Location(title), episode ? new() { [item.Id] = TitleFiles.Location(title) } : null));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); }
@@ -281,8 +281,8 @@ public partial class MainWindow
             var watching = (await client.ViewersAsync(ct)).FirstOrDefault(x => x.Series == series.Name && x.Season == season);
             if (watching is not null) { SetNotice(L($"« {name} » est en lecture sur {watching.Device} ({watching.User}) : réessaie une fois la lecture finie.", $"“{name}” is playing on {watching.Device} ({watching.User}): try again once it’s over.")); return; }
             if (!await ConfirmTargetsAsync(name, null, RecycledKind.Season, targets, "")) return;
-            var ids = episodes.Select(x => x.Id).ToHashSet();
-            await RecycleAsync(client, name, targets, () => Forget(series, ids));
+            var gone = episodes.DistinctBy(x => x.Id).ToDictionary(x => x.Id, x => (x.MediaSources ?? []).Select(source => source.Path).FirstOrDefault(source => source is { Length: > 0 }));
+            await RecycleAsync(client, name, targets, () => Forget(series, null, gone));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex) when (IsExpected(ex)) { SetError(Friendly(ex)); }
@@ -362,15 +362,16 @@ public partial class MainWindow
 
     /// <summary>
     /// Gone from Mira at once: a title leaves the library and its page; episodes (<paramref name="episodes"/>) leave
-    /// their series' page, and a season left with none leaves its list.
+    /// their series' page, and a season left with none leaves its list. With the file each one had
+    /// (<paramref name="file"/> for a title): downloaded again, it shows again (<see cref="Catalog.ReturnedAsync"/>).
     /// </summary>
-    private async Task Forget(MediaItem item, IReadOnlySet<string>? episodes)
+    private async Task Forget(MediaItem item, string? file, Dictionary<string, string?>? episodes)
     {
         // Out of what this PC remembers playing too: « Continuer à regarder » would bring it back after Jellyfin's scan.
-        if (_store is { } store) { var ids = episodes?.ToList() ?? [item.Id]; _ = Task.Run(() => TryCache(() => { foreach (var id in ids) store.ForgetProgress(id); })); }
+        if (_store is { } store) { var ids = episodes?.Keys.ToList() ?? [item.Id]; _ = Task.Run(() => TryCache(() => { foreach (var id in ids) store.ForgetProgress(id); })); }
         if (episodes is null)
         {
-            _catalog.Forget(item.Id); RenderLibrary();
+            _catalog.Forget(item.Id, file: file); RenderLibrary();
             _detailTrail.Forget(item.Id);
             // Out of its collection too: its page, under the title's, and the card that counts its titles.
             if (_shelfTitles.RemoveAll(x => x.Id == item.Id) > 0 && ShelfOverlay.Visibility == Visibility.Visible) RenderShelf(loading: false);
@@ -378,13 +379,13 @@ public partial class MainWindow
             if (_detail?.Id == item.Id && DetailOverlay.Visibility == Visibility.Visible) await BackFromDetailsAsync();
             return;
         }
-        foreach (var id in episodes) _catalog.Forget(id);
+        foreach (var (id, its) in episodes) _catalog.Forget(id, file: its);
         if (_detail?.Id != (item.Type == "Series" ? item.Id : item.SeriesId)) return;
         var seasons = _episodes.Select(x => x.ParentIndexNumber).Distinct().Count();
-        _episodes.RemoveAll(x => episodes.Contains(x.Id));
+        _episodes.RemoveAll(x => episodes.ContainsKey(x.Id));
         _metadata?.Clear();
         // Lecture played the episode just sent to the Recycle Bin: it goes on to the next one still there.
-        var nextGone = _detailNext is { } next && episodes.Contains(next.Id);
+        var nextGone = _detailNext is { } next && episodes.ContainsKey(next.Id);
         if (nextGone) { _detailNext = null; _detailFile = null; UpdateDetailPlayLabel(); }
         FillSeasons(); RenderEpisodes();
         // The facts at the top follow at once (« 2 seasons · 2 MB »), not when the page opens again.
