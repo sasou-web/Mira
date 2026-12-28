@@ -1,0 +1,3 @@
+#!/bin/sh
+# Jellyfin looks for ffprobe beside its ffmpeg.
+exec /usr/lib/jellyfin-ffmpeg/ffprobe "$@"

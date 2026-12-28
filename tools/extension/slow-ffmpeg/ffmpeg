@@ -1,0 +1,14 @@
+#!/bin/sh
+# Jellyfin's ffmpeg for the check of the extension (web.yml): while « /media/.slow-subtitles » is there, a video whose texts
+# are taken out is read in 25 s instead of an instant, as a film of several GB would be (tools/extension/check.mjs). Not
+# « -readrate »: ffmpeg 8 lets several sparse tracks go at once.
+real=/usr/lib/jellyfin-ffmpeg/ffmpeg video=
+case "$*" in *data/subtitles*) [ -e /media/.slow-subtitles ] || exec "$real" "$@" ;; *) exec "$real" "$@" ;; esac
+for word do
+  shift
+  case "$word" in file:*) video=${word#file:} word=pipe:0 ;; esac
+  set -- "$@" "$word"
+done
+part=$(($(wc -c < "$video") / 50 + 1))
+i=0
+while [ $i -lt 50 ]; do dd if="$video" bs="$part" skip=$i count=1 2> /dev/null; i=$((i + 1)); sleep 0.5; done | "$real" -probesize 20000 -analyzeduration 0 "$@"

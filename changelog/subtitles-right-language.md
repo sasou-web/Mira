@@ -1,0 +1,1 @@
+- **The language you asked for, always**: once a subtitle file had been added to a film or an episode, Jellyfin could show another language than the one you picked, on iPhone and whenever it converts the video. With the new version of Mira's extension, each language stays in its place, and titles already mixed up put themselves right the next time you play them.
