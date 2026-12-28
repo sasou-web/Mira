@@ -4,15 +4,17 @@
 // joined, the guest removed, a new link); the version of Mira of each one in a group; Tailscale Funnel's guard; the TorLink relay with a fake agent (Mira for
 // Windows on the PC of Jellyfin): search in the three categories, a download asked, paused and cancelled, a magnet,
 // a non-administrator refused, errors in the language asked; « Le foyer » (a password for the family, its profiles, their PIN, its devices, away from home before Tailscale); the HLS playlists of the iPhone app (/Mira/hls); the
-// settings of automatic subtitles; the poster relay of « Identifier… »; a video still arriving sent to an iPhone (live.mjs); the extension's own loops, as they run on a
+// settings of automatic subtitles; each subtitle track of a video its own text once a file comes beside it; the poster relay of « Identifier… »; a video still arriving sent to an iPhone (live.mjs); the extension's own loops, as they run on a
 // server: automatic subtitles from a fake OpenSubtitles (tools/extension/fake-opensubtitles.mjs, web.yml points the
 // extension at it) and TheTVDB's order of a series (tools/web/fake-tvdb-client), quickened by MIRA_CHECK_TICK_SECONDS.
 // results.txt; exit 1 on failure. Jellyfin's log is read after, by tools/extension/log.mjs.
 //   node tools/extension/check.mjs <server> <user> <password> <out folder> [media folder]
 // The media folder as this machine writes it (tools/web/media.sh made it): episodes come and go in it, put back after.
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import { CODE, TOKEN, fakeAnimeLists } from './fake-anime-lists.mjs';
 import { KEY, fakeOpenSubtitles } from './fake-opensubtitles.mjs';
 import { checkLive } from './live.mjs';
@@ -698,6 +700,118 @@ await part('sous-titres supprimés', async () => {
   check('sous-titres supprimés : un fichier que Jellyfin peut seulement lire reste, et Jellyfin répond 500 (403 à un autre compte)',
     !!beside && stranger.status === 403 && stuck.status === 500 && (await streams()).some((s) => s.Path === beside.Path),
     `${beside?.Path ?? 'aucun fichier'} : autre compte ${stranger.status}, administrateur ${stuck.status}`);
+});
+
+// The texts Jellyfin keeps out of a video, under each track's number (SubtitleNumbers): a file added beside it moves
+// every number, and Jellyfin gave another track's text, whoever added it and however (seen on 10.10, 10.11 and 12.4).
+// Read before, with the file there, then without it: each track of the video the same text all along. The first change
+// comes once Jellyfin has surely finished keeping them (they move), the second at once.
+const words = async (id, index) => {
+  const { status, text } = await call('GET', `Videos/${id}/${id}/Subtitles/${index}/0/Stream.vtt`, { token: host });
+  return status === 200 ? text.replace(/<[^>]+>/g, '').split(/\r?\n/).filter((line) => line && !/^(WEBVTT|Region|NOTE|\d+$)|-->/.test(line)).join(' / ') : `HTTP ${status}`;
+};
+await part('sous-titres du fichier', async () => {
+  if (!media) { console.log('(the texts of a video once a file comes beside it: no media folder, not tried)'); return; }
+  const inside = process.env.MIRA_CHECK_MEDIA ?? '/media';
+  const film = (await items('includeItemTypes=Movie&fields=MediaStreams,Path')).find((x) => x.Path?.startsWith(inside) && (x.MediaStreams ?? []).filter((s) => s.Type === 'Subtitle' && !s.IsExternal).length > 2);
+  const file = film.Path.replace(inside, media).replace(/\.[^.]+$/, '.ita.srt');
+  const streams = async () => (await call('GET', `Items/${film.Id}`, { token: host })).json?.MediaSources?.[0]?.MediaStreams ?? [];
+  const beside = (list) => list.some((s) => /\.ita\.srt$/.test(s.Path ?? ''));
+  const read = async () => {
+    const texts = [];
+    for (const s of (await streams()).filter((s) => s.Type === 'Subtitle' && !s.IsExternal)) texts.push({ index: s.Index, text: await words(film.Id, s.Index) });
+    return texts;
+  };
+  const refresh = async (there) => {
+    await call('POST', `Items/${film.Id}/Refresh?metadataRefreshMode=Default&imageRefreshMode=None`, { token: host });
+    for (const limit = Date.now() + 20_000; Date.now() < limit && beside(await streams()) !== there; await sleep(200));
+    await sleep(400);
+  };
+  const shown = (list) => list.map((t) => `${t.index} « ${t.text.slice(0, 40)} »`).join(' ');
+  try {
+    const before = await read();
+    await sleep(11_000);
+    fs.writeFileSync(file, '1\n00:00:01,000 --> 00:00:03,000\nProva\n');
+    await refresh(true);
+    const during = await read();
+    fs.rmSync(file);
+    await refresh(false);
+    const after = await read();
+    const same = (list) => list.map((t) => t.text).join('\n') === before.map((t) => t.text).join('\n');
+    check('sous-titres du fichier : un fichier ajouté à côté du film, puis supprimé, chaque piste garde son propre texte',
+      before.length > 2 && new Set(before.map((t) => t.text)).size === before.length && during[0].index === before[0].index + 1 && same(during) && after[0].index === before[0].index && same(after),
+      `${film.Name} : avant ${shown(before)} ; ajouté ${shown(during)} ; supprimé ${shown(after)}`);
+  } finally {
+    if (fs.existsSync(file)) { fs.rmSync(file); await refresh(false); }
+  }
+});
+
+// The same while Jellyfin still takes those texts out of the video, minutes for a large film: half a minute here, its ffmpeg
+// slowed (tools/extension/slow-ffmpeg, put in Jellyfin's place by web.yml). A film of its own, whose texts were never read.
+// The file just added is given at once; each track asked for before, between and after two files came is its own. And a film
+// with an empty track, whose texts Jellyfin 10.11 and later never has all: read once more at most, not at each request.
+await part('sous-titres du fichier, vidéo encore lue', async () => {
+  if (!media || !process.env.MIRA_CHECK_SLOW) { console.log('(a file added while Jellyfin still reads the video: its ffmpeg not slowed here, not tried)'); return; }
+  const slow = path.join(media, '.slow-subtitles'), folder = path.join(media, 'Films', 'Lent Test (2023)'), stem = path.join(folder, 'Lent Test (2023)');
+  const emptied = path.join(media, 'Films', 'Vide Test (2023)');
+  const films = () => items('includeItemTypes=Movie&fields=MediaStreams,Path');
+  const tracks = async (id) => ((await call('GET', `Items/${id}`, { token: host })).json?.MediaSources?.[0]?.MediaStreams ?? []).filter((s) => s.Type === 'Subtitle');
+  const model = (await films()).find((x) => x.Path?.startsWith(process.env.MIRA_CHECK_MEDIA ?? '/media') && (x.MediaStreams ?? []).filter((s) => s.Type === 'Subtitle' && !s.IsExternal).length > 2);
+  const own = [];
+  for (const s of (await tracks(model.Id)).filter((s) => !s.IsExternal)) own.push(await words(model.Id, s.Index));
+  const scanned = async (there) => {
+    await call('POST', 'Library/Refresh', { token: host });
+    for (const limit = Date.now() + 90_000; Date.now() < limit; await sleep(1000)) {
+      const all = await films(), added = [/Lent Test/, /Vide Test/].map((name) => all.find((x) => name.test(x.Path ?? '')));
+      if (there ? added.every((x, i) => (x?.MediaStreams ?? []).filter((s) => s.Type === 'Subtitle').length === own.length + i) : !added.some(Boolean)) return added;
+    }
+    throw new Error(there ? 'the two films were not added to the library' : 'one of the two films is still in the library');
+  };
+  try {
+    fs.writeFileSync(slow, '');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.mkdirSync(emptied, { recursive: true });
+    const video = model.Path.replace(process.env.MIRA_CHECK_MEDIA ?? '/media', media);
+    fs.copyFileSync(video, `${stem}.mkv`);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', video, '-f', 'srt', '-i', '/dev/null', '-map', '0', '-map', '1', '-c', 'copy', path.join(emptied, 'Vide Test (2023).mkv')]);
+    const [film, empty] = await scanned(true), start = Date.now(), asked = [];
+    const add = async (language, line) => {
+      fs.writeFileSync(`${stem}.${language}.srt`, `1\n00:00:01,000 --> 00:00:03,000\n${line}\n`);
+      await call('POST', `Items/${film.Id}/Refresh?metadataRefreshMode=Default&imageRefreshMode=None`, { token: host });
+      for (const limit = Date.now() + 20_000; Date.now() < limit; await sleep(200)) if ((await tracks(film.Id)).some((s) => s.Path?.endsWith(`.${language}.srt`))) return;
+    };
+    const ask = async (index, expected, when) => {
+      const from = Date.now(), text = await words(film.Id, index);
+      return { index, when, took: (Date.now() - from) / 1000, at: (Date.now() - start) / 1000, right: text === expected, text };
+    };
+    const all = async (when) => (await tracks(film.Id)).filter((s) => !s.IsExternal).map((s, i) => ask(s.Index, own[i], when));
+    asked.push((await all('avant'))[0]);
+    await sleep(5000);
+    await add('ita', 'Prova');
+    const added = ask((await tracks(film.Id)).find((s) => s.Path?.endsWith('.ita.srt')).Index, 'Prova', 'ajouté');
+    asked.push(...await all('après un fichier'));
+    await sleep(3000);
+    await add('spa', 'Prueba');
+    asked.push(...await all('après deux'));
+    const file = await added, answers = await Promise.all(asked), first = Math.min(...answers.map((a) => a.at));
+    const shown = (a) => `${a.index} ${a.when}, ${a.took.toFixed(1)} s${a.right ? '' : ` « ${a.text.slice(0, 40)} »`}`;
+    check('sous-titres du fichier, vidéo encore lue : le fichier ajouté est donné tout de suite, avant ceux de la vidéo', file.right && file.took < 5 && file.at < first, `${shown(file)} ; le premier de la vidéo à ${first.toFixed(1)} s`);
+    check('sous-titres du fichier, vidéo encore lue : chaque piste garde son propre texte, demandée avant, entre et après deux ajouts',
+      own.length > 2 && answers.length === 1 + 2 * own.length && answers.every((a) => a.right), answers.map(shown).join(' ; '));
+    fs.rmSync(slow);
+    const again = [];
+    for (let i = 1; i <= 4; i++) {
+      const from = Date.now(), text = await words(empty.Id, (await tracks(empty.Id))[0].Index);
+      again.push({ took: (Date.now() - from) / 1000, right: text === own[0] });
+    }
+    check('sous-titres du fichier, une piste vide dans la vidéo : les autres sont données tout de suite, demande après demande',
+      again.every((a) => a.right) && again.slice(2).every((a) => a.took < 2), again.map((a) => `${a.took.toFixed(1)} s${a.right ? '' : ' (autre texte)'}`).join(', '));
+  } finally {
+    fs.rmSync(slow, { force: true });
+    fs.rmSync(folder, { recursive: true, force: true });
+    fs.rmSync(emptied, { recursive: true, force: true });
+    await scanned(false);
+  }
 });
 
 // « Sync automatically » of the player: any account that sees the title; its lines aligned on a stretch of the video

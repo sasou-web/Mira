@@ -88,10 +88,11 @@ public sealed partial class MiraSubtitleProvider : ISubtitleProvider
     /// The streams Jellyfin read in a file. By reflection: IMediaSourceManager.GetMediaStreams(Guid) gives a List on
     /// 10.9 and another collection on 12.x, and a call compiled against 10.9 fails there (MissingMethodException).
     /// </summary>
-    public List<MediaStream> Streams(Guid id)
+    public List<MediaStream> Streams(Guid id) => Streams(_mediaSources, id);
+    internal static List<MediaStream> Streams(IMediaSourceManager sources, Guid id)
     {
-        var method = _mediaSources.GetType().GetMethods().FirstOrDefault(m => m.Name == "GetMediaStreams" && m.GetParameters() is [{ ParameterType: var type }] && type == typeof(Guid));
-        return method?.Invoke(_mediaSources, [id]) is System.Collections.IEnumerable found ? found.OfType<MediaStream>().ToList() : [];
+        var method = sources.GetType().GetMethods().FirstOrDefault(m => m.Name == "GetMediaStreams" && m.GetParameters() is [{ ParameterType: var type }] && type == typeof(Guid));
+        return method?.Invoke(sources, [id]) is System.Collections.IEnumerable found ? found.OfType<MediaStream>().ToList() : [];
     }
 
     /// <summary>What the sources are asked: ids, season and episode, the fingerprint; the title's name only without an id.</summary>

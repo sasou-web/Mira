@@ -120,13 +120,14 @@ jobs:
           # The media read-only, as a NAS or a Docker library often is. The extension's loops every 10 s, not every
           # 1 or 10 min (MIRA_CHECK_TICK_SECONDS, src/Mira.Jellyfin/CheckTick.cs), so that check.mjs sees them run.
           # AniList, MyAnimeList and the table of the seasons on this machine too (tools/extension/fake-anime-lists.mjs).
-          docker run -d --name jellyfin --network host -e MIRA_CHECK_TICK_SECONDS=10 -e MIRA_ANILIST_API=http://127.0.0.1:8768/graphql -e MIRA_MAL_API=http://127.0.0.1:8768 \
+          # Its ffmpeg behind a script that reads a video slowly for its texts when check.mjs asks for it.
+          docker run -d --name jellyfin --network host -e JELLYFIN_FFMPEG=/slow-ffmpeg/ffmpeg -v "$PWD/tools/extension/slow-ffmpeg:/slow-ffmpeg:ro" -e MIRA_CHECK_TICK_SECONDS=10 -e MIRA_ANILIST_API=http://127.0.0.1:8768/graphql -e MIRA_MAL_API=http://127.0.0.1:8768 \
             -e MIRA_ANIME_MAP=http://127.0.0.1:8768/mappings.json -v "$PWD/.artifacts/media:/media:ro" -v "$PWD/.artifacts/jf-config:/config" \
             -v "$PWD/.artifacts/jf-cache:/cache" "$JELLYFIN_IMAGE"
           node tools/web/setup.mjs http://127.0.0.1:8096 /media mira mira-check http://127.0.0.1:8765/jellyfin-manifest.json
       # The extension through its API, as Mira for Windows, Mac and iPhone use it, and its pages (/Mira, a party's).
       - name: Check the extension
-        run: node tools/extension/check.mjs http://127.0.0.1:8096 mira mira-check .artifacts/check/extension "$PWD/.artifacts/media"
+        run: MIRA_CHECK_SLOW=1 node tools/extension/check.mjs http://127.0.0.1:8096 mira mira-check .artifacts/check/extension "$PWD/.artifacts/media"
       # Whatever the extension threw or reported as an error while Jellyfin started, scanned and ran the checks and the
       # loops: a failure no answer of the API shows (tools/extension/log.mjs). Also when a check failed.
       - name: Nothing from the extension in Jellyfin's log
