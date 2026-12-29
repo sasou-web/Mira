@@ -443,7 +443,11 @@ final class Together {
                     self.failures = 0
                     self.socketOpen = true
                     // Opened again after a break: Jellyfin may have let the session go, with its place in the group.
-                    if self.group != nil { self.recover() }
+                    if self.group != nil {
+                        self.recover()
+                        // Added meanwhile, it went unheard.
+                        self.app?.player?.lookForNewSubtitles()
+                    }
                     while !Task.isCancelled {
                         switch try await task.receive() {
                         case let .string(text): self.received(text)
@@ -484,6 +488,9 @@ final class Together {
             if let data = message["Data"] as? [String: Any] { groupUpdate(data) }
         case "SyncPlayCommand":
             if let data = message["Data"] as? [String: Any] { command(data) }
+        case "LibraryChanged":
+            // A subtitle file added to the title playing, by someone of the group or another device (NewSubtitles).
+            app?.player?.titlesChanged(NewSubtitles.titles(message))
         default:
             break
         }

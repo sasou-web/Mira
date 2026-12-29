@@ -81,6 +81,8 @@ public sealed class MpvEngine : MpvClient
             // Keeps the screen on and the PC awake while a video plays (mpv's default, made explicit); paused, it may sleep.
             if (use == Use.Video) Option("stop-screensaver", "yes");
             Option("input-vo-keyboard", "yes");
+            // What is dropped on the video is Mira's (MainWindow.PlayerNewSubtitles.cs): mpv would play it in the film's place.
+            TryOption("drag-and-drop", "no");
             Option("input-conf", Services.AppFiles.InputConf);
             Option("vo", use == Use.Video ? "gpu-next,gpu" : "null");
             if (use == Use.Headless) Option("ao", "null");

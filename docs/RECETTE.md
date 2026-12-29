@@ -324,6 +324,7 @@ Key: 🖥 your PC · 🗄 Jellyfin’s PC · 📱 iPhone · 🍎 a friend’s Ma
 - [ ] Same thing from an iPhone, then from the Mac
 - [ ] On Jellyfin’s PC after the update (Windows): Mira opens without a word about the public link, and the party’s link still opens from a phone off Wi-Fi
 - [ ] Pause, seek and next episode followed by everyone
+- [ ] Subtitles added while you watch (Windows, Mac, iPhone, from 1.0.0, with its extension on the Dell): in a group, drag a `.fr.srt` onto the video on the PC: it shows there at once; within 2 s the others read “New subtitles: French · SRT” with “Show”, nobody's film stops, and the file is in everyone's list; “Show” turns it on for that person only; someone without any subtitles whose settings ask for French sees it come by itself; delete it by its bin: it goes for everyone. Drag a video onto the player: nothing happens
 - [ ] “Cancel” on the next-episode countdown pressed by one member (Windows, then Mac): the card goes on every device, “The group stays on this episode” in the pill, and nobody starts the next one at the end (iPhone included); “Next episode” stays shown on both PCs without moving the mouse
 - [ ] Already playing, create the group then invite: the guest arrives at the same minute, without restarting
 - [ ] 20 min together through Funnel without a pause or playback looping (seeks, audio track change)

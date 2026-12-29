@@ -52,6 +52,8 @@ struct MediaStream: Codable, Sendable, Hashable {
     var height: Int?
     /// « SDR », « HDR10 », « HLG », « DOVI »… (the diagnostic report).
     var videoRangeType: String?
+    /// A subtitle file beside the video: where it is on the server, which tells it from the others (NewSubtitles).
+    var path: String?
 }
 
 /// Items/{id}/PlaybackInfo's answer.
@@ -68,6 +70,12 @@ extension JellyfinClient {
         let body = try JSONSerialization.data(withJSONObject: request.body(userId: userId))
         let data = try await send("POST", "Items/\(itemId)/PlaybackInfo", ["userId": userId], body: body)
         do { return try JSON.decoder.decode(PlaybackInfo.self, from: data) } catch { throw JellyfinError.notJellyfin }
+    }
+
+    /// The files of a title and their tracks as Jellyfin has them now, asked while it plays (NewSubtitles).
+    func sources(of itemId: String) async throws -> [MediaSource] {
+        let data = try await send("GET", "Items/\(itemId)", ["userId": userId])
+        do { return try JSON.decoder.decode(Item.self, from: data).mediaSources ?? [] } catch { throw JellyfinError.notJellyfin }
     }
 
     enum Report: String, Sendable {

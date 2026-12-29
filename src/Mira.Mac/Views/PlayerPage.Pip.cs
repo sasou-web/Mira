@@ -278,6 +278,7 @@ public sealed partial class PlayerPage
     private void ToggleSubtitles()
     {
         if (_mpv is null || !_loaded) return;
+        _tracksTouched = true;
         if (_converted is { } converted)
         {
             var sid = _mpv.Get("sid"); var shown = converted.Shown(sid);

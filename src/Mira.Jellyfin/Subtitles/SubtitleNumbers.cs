@@ -16,15 +16,15 @@ namespace Mira.Jellyfin;
 
 /// <summary>
 /// The texts Jellyfin keeps out of a video put back under their tracks' numbers (<see cref="SubtitleExtracts"/>) before
-/// anyone reads them: when a playback is asked for, and when a subtitle track is. Looked at once per title once its texts
-/// are kept, again after Jellyfin read it again; while Jellyfin still takes the texts out of the video (minutes for a large
-/// one), until it is done. A title
+/// anyone reads them: when a playback is asked for, when a subtitle track is, and when the title playing gets a subtitle
+/// file (<see cref="SubtitleNews"/>), whoever put it there. Looked at once per title once its texts are kept, again after Jellyfin read
+/// it again; while Jellyfin still takes the texts out of the video (minutes for a large one), until it is done. A title
 /// already wrong before this extension heals the same way. Nothing here ever refuses a playback.
 /// </summary>
 public sealed class SubtitleNumbers : IHostedService, IAsyncActionFilter
 {
     private static readonly TimeSpan Between = TimeSpan.FromMilliseconds(500);
-    /// <summary>A playback never waits longer; a track asked for waits until its text is right.</summary>
+    /// <summary>A playback, or its viewers told, never waits longer; a track asked for waits until its text is right.</summary>
     private static readonly TimeSpan Soon = TimeSpan.FromSeconds(2);
     /// <summary>More than Jellyfin takes to read a whole video from its disk.</summary>
     private static readonly TimeSpan Longest = TimeSpan.FromMinutes(15);
@@ -87,7 +87,7 @@ public sealed class SubtitleNumbers : IHostedService, IAsyncActionFilter
                 if (Guid.TryParse(version.Id, out var id)) await FollowAsync(id).ConfigureAwait(false);
     }
 
-    /// <summary>The kept texts of a title under their numbers of now, or soon: for a playback.</summary>
+    /// <summary>The kept texts of a title under their numbers of now, or soon: for a playback, or its viewers about to be told.</summary>
     public Task FollowAsync(Guid id) => Task.WhenAny(Looked(id), Task.Delay(Soon));
     private Task Looked(Guid id) => _looked.GetOrAdd(id, key => new Lazy<Task>(() => Task.Run(() => LookAsync(key)))).Value;
 

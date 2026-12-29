@@ -143,6 +143,7 @@ public sealed partial class PlayerPage : UserControl
         _more.Flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight, ShowMode = FlyoutShowMode.Standard };
         ((Flyout)_tracks.Flyout).Opening += (_, _) => { _subtitleView = false; _look = LookPage.None; _subtitleAsk = null; ((Flyout)_tracks.Flyout).Content = TracksMenu(); AboveBar((Flyout)_tracks.Flyout, _tracks); };
         ((Flyout)_more.Flyout).Opening += (_, _) => { ((Flyout)_more.Flyout).Content = FitAbove(MoreMenu()); AboveBar((Flyout)_more.Flyout, _more); };
+        _tracks.Flyout.Opened += (_, _) => { if (_tracks.Flyout is Flyout { Content: Visual menu } && TopLevel.GetTopLevel(menu) is { } root && root != _shell) TakeDrops(root, _ => this); };
         MarkWhileOpen(_tracks); MarkWhileOpen(_more); ReadMenuKeys(_tracks); ReadMenuKeys(_more);
         var play = new Button { Content = _pauseIcon, Classes = { "player" } }; play.Click += (_, _) => TogglePause();
         ToolTip.SetTip(play, L("Lecture / pause · Espace", "Play / pause · Space"));
@@ -699,7 +700,7 @@ public sealed partial class PlayerPage : UserControl
         if (_mpv is not { } mpv || _session.Item is null || _shell.Session is not { } session) return;
         var generation = _generation;
         var reopened = _reloading; _reloading = false; _recoveryLoad = false; EndGroupCatchup(); _starvedSince = null; _buffering = _waitSaid = false; ShowStatus(_qualityLowered, 6); _qualityLowered = null;
-        _loaded = true; _spinner.IsVisible = false;
+        _loaded = true; _startChosen = false; _spinner.IsVisible = false;
         // A file opened again may be in a new engine: what « Sync the season » kept, applied again.
         _keptApplied = null; _keptDue = true;
         SayAudioMissing();
@@ -770,7 +771,7 @@ public sealed partial class PlayerPage : UserControl
             var paused = PictureCapture.PausedThrough(mpv.Flag("pause"), _session.Paused, Environment.TickCount64, _steppingUntil);
             SleepGuard.Set(!paused);
             if (paused != _session.Paused) { _session.Paused = paused; _pauseIcon.Kind = paused ? "play" : "pause"; if (paused) ShowControls(); _session.LastReport = DateTimeOffset.MinValue; GroupPauseChanged(paused); }
-            WatchGroupStall(mpv); WatchGroupDrift(mpv); WatchPicture(mpv, paused); WatchGrey(mpv, paused);
+            WatchGroupStall(mpv); WatchGroupDrift(mpv); WatchPicture(mpv, paused); WatchGrey(mpv, paused); WatchLongPause(paused);
             _timeline.SetPlayback(_session.Position, _session.Duration, mpv.Number("demuxer-cache-time", 0));
             ShowTime(_session.Position); MiniProgress(); UpdatePip(); LiftSubtitlesOverBar();
             // Above the time (maquette B, 2026-11-14): the chapter, then when the title ends at this speed.
@@ -1320,7 +1321,7 @@ public sealed partial class PlayerPage : UserControl
     internal async Task LoadSubtitleAsync(string path)
     {
         if (_mpv?.TryCommand("sub-add", path, "select") != true) { _shell.Notice(L("Ce fichier de sous-titres n’a pas pu être chargé.", "This subtitle file couldn’t be loaded.")); return; }
-        _textChosen = null;
+        _textChosen = null; _tracksTouched = true;
         if (!_ownSubtitles.Contains(path)) _ownSubtitles.Add(path);
         await KeepLoadedSubtitleAsync(path);
     }
@@ -1339,11 +1340,12 @@ public sealed partial class PlayerPage : UserControl
         async Task ListedAsync(string? path)
         {
             if (path is null || generation != _generation) return;
-            await ReadTracksAgainAsync(client, item.Id, _session.Source?.Id, generation);
+            await ReadTracksAgainAsync(client, item.Id, _session.Source?.Id, path, generation);
             if (generation != _generation || _mpv is not { } mpv || ConvertedTracks.IdOf(mpv.Get("track-list"), file) is not { } track) return;
             _besideSubtitles.Added(track, path); ShownFromServer(path, track); RefreshMenus();
         }
         if (!_subtitlesSent.TryAdd(sent, null)) { await ListedAsync(_subtitlesSent[sent]); return; }
+        _subtitlesInHand++;
         try
         {
             if (await client.CanManageSubtitlesAsync(session.Lifetime) == false) { _subtitlesSent.Remove(sent); return; }
@@ -1353,6 +1355,7 @@ public sealed partial class PlayerPage : UserControl
             SaySubtitle(said, 8, failed, generation);
         }
         catch (Exception ex) when (Errors.Expected(ex)) { _subtitlesSent.Remove(sent); SaySubtitle(JellyfinSubtitles.NotKeptText + Errors.Friendly(ex), 8, true, generation); }
+        finally { _subtitlesInHand--; }
     }
     /// <summary>Files already kept on Jellyfin, by title, and where on the server (null until it lists them): loaded again, they are not sent twice.</summary>
     private static readonly Dictionary<(string Item, string File), string?> _subtitlesSent = [];

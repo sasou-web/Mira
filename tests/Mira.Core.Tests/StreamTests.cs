@@ -373,6 +373,10 @@ internal static class StreamTests
             Assert(string.Join(",", also.Audio.Select(t => t.Id)) == "2,3" && string.Join(",", also.Subtitles.Select(t => t.Id)) == "0,4,5,6" && also.Stream.Audio == 2 && moved.Stream.Burned == 4 && moved.Shown("no") == 4, "Every track under its number of now");
             Assert(also.Path(5) == "/Videos/item-1/source-1/Subtitles/5/0/Stream.subrip" && also.Path(0) == "/Videos/item-1/source-1/Subtitles/0/0/Stream.srt" && also.Path(6) is null && also.IsPicture(4), $"Fetched at the address of now: {also.Path(5)} {also.Path(0)} {also.Path(6)}");
             Assert(also.MpvId(5) == "1" && also.MpvId(4) is null && also.Shown("1") == 5, "What mpv has, under its new number");
+            // A pause Jellyfin ends its conversion in: lost only when its address names tracks by numbers they no longer have.
+            var (longPause, back) = (ConvertedTracks.LongestPause, also.Renumbered("item-1", stream.Source.MediaStreams));
+            Assert(!tracks.LostAfter(longPause * 10) && also.LostAfter(longPause) && !also.LostAfter(longPause - TimeSpan.FromSeconds(1)) && moved.LostAfter(longPause) && longPause < TimeSpan.FromSeconds(60), "A long pause after a file was added");
+            Assert(!back.LostAfter(longPause * 10) && also.Renumbered("item-1", since).LostAfter(longPause) && !new ConvertedTracks(also.Stream).LostAfter(longPause * 10), "The file gone again, or the conversion opened again: its numbers are right");
             var memory = tracks.Remember("1");
             Assert(memory is { Audio: "eng", Subtitles: true, Subtitle: "fre", Forced: true } && tracks.Remember("2") is null && tracks.Remember("no") is { Subtitles: false }, $"Kept for the series: {memory}");
             Assert(tracks.StartText(memory, "eng") == 4 && tracks.StartText(memory! with { Subtitles = false }, "fre") is null, "The series' text subtitles, or none");

@@ -89,7 +89,7 @@ public sealed partial class PlayerPage
         _recovery.Reset(); _reloadTracks = null; _reopenTracks = null; _reopenText = null; _reopenChosen = false; _tracksDue = false; ResetQualityCeiling();
         _trackIds = default; _playingTracks = null; _startTracks = null; _fileOpen = false; _skipEnds = 0; _reloading = false; _recoveryLoad = false;
         // « C » turns back on this title's subtitles, never those of the one before.
-        _subtitlesBeforeOff = null; _convertedBeforeOff = null; _ownSubtitles.Clear(); _ownShown = _ownBeforeOff = null;
+        _subtitlesBeforeOff = null; _convertedBeforeOff = null; _ownSubtitles.Clear(); _ownShown = _ownBeforeOff = null; _startChosen = _tracksTouched = false;
         Awake();
     }
     /// <summary>The playback stops: Jellyfin's conversion with it (Jellyfin ends it on « stop » too, but later).</summary>
@@ -219,11 +219,12 @@ public sealed partial class PlayerPage
             AddOwnSubtitles(item);
         }
         if (reopened && _reopenChosen) RememberTracks();
-        _reloadTracks = null; _reopenText = null; _reopenChosen = false; _tracksDue = false;
+        _reloadTracks = null; _reopenText = null; _reopenChosen = false; _tracksDue = false; _startChosen = true;
     }
     /// <summary>The tracks playing, kept for the next episodes of this series (<see cref="SeriesTracks"/>).</summary>
     private void RememberTracks()
     {
+        _tracksTouched = true;
         if (_session.Item?.SeriesId is not { Length: > 0 } series || _shell.Session is not { } session || CurrentTracks() is not { } tracks) return;
         _ = Task.Run(() => Errors.TryCache(() => session.Store.RememberTracks(series, tracks)));
         _shell.ChoicesChanged();

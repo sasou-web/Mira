@@ -162,6 +162,14 @@ public static partial class SelfCheck
                 Finish();
                 return;
             }
+            // MIRA_CHECK_ONLY=new-subtitles: a subtitle file added to the film playing, or dropped on it, alone.
+            if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "new-subtitles")
+            {
+                await SubtitlesArriveAsync(window, mock, await window.Session!.Client.ItemAsync("movie-1"), Check);
+                exit = results.Count > 0 && results.All(x => x.Ok) ? 0 : 1; quit = "apart";
+                Finish();
+                return;
+            }
             // MIRA_CHECK_ONLY=last-place: the place a film starts from, whichever page and profile, alone.
             if (mock is not null && Environment.GetEnvironmentVariable("MIRA_CHECK_ONLY") == "last-place")
             {
@@ -2145,6 +2153,7 @@ public static partial class SelfCheck
             if (mock is not null)
             {
                 await SubtitlesBackAsync(window, mock, movie, Check);
+                await SubtitlesArriveAsync(window, mock, movie, Check);
                 await LastPlaceAsync(window, mock, Check);
             }
 

@@ -108,7 +108,7 @@ public sealed partial class PlayerPage
     {
         if (_keepingSubtitle || _shell.Session is not { } session || _session.Item is not { } item) return;
         var client = session.Client; var sourceId = _session.Source?.Id; var generation = _generation; var ct = session.Lifetime;
-        _keepingSubtitle = true; _subtitleStatus = L("Ajout sur Jellyfin…", "Adding to Jellyfin…"); RefreshMenus();
+        _keepingSubtitle = true; _subtitlesInHand++; _subtitleStatus = L("Ajout sur Jellyfin…", "Adding to Jellyfin…"); RefreshMenus();
         try
         {
             var before = await client.StreamsAsync(item.Id, sourceId, ct);
@@ -116,20 +116,20 @@ public sealed partial class PlayerPage
             var said = JellyfinSubtitles.KeptText(kept, subtitle.Language);
             if (kept is SubtitleKept.Refused or SubtitleKept.NotWritten or SubtitleKept.Unavailable) { _subtitleStatus = said; return; }
             _subtitleStatus = JellyfinSubtitles.ReadingText; RefreshMenus();
-            var arrived = await client.KeptSubtitleAsync(item.Id, sourceId, before, TimeSpan.FromSeconds(30), ct);
+            var arrived = await client.KeptSubtitleAsync(item.Id, sourceId, before, TimeSpan.FromSeconds(30), subtitle.Language, ct: ct);
             if (generation != _generation) return;
             _subtitleView = false; (_tracks.Flyout as Flyout)?.Hide();
             if (arrived is not null && sourceId is not null && await PlayKeptSubtitleAsync(client, item.Id, sourceId, arrived, generation)) SaySubtitle(said, 8);
             else SaySubtitle(arrived is null ? said + JellyfinSubtitles.NotListedText : said + L(" Choisis-le à la prochaine lecture.", " Choose them the next time you play this."), 8);
         }
         catch (Exception ex) when (Errors.Expected(ex)) { if (generation == _generation) _subtitleStatus = SubtitleError(ex); }
-        finally { _keepingSubtitle = false; RefreshMenus(); }
+        finally { _keepingSubtitle = false; _subtitlesInHand--; RefreshMenus(); }
     }
     /// <summary>The subtitle file Jellyfin now keeps, added to this playback and chosen (and for the next episodes).</summary>
     private async Task<bool> PlayKeptSubtitleAsync(JellyfinClient client, string itemId, string sourceId, MediaStream subtitle, int generation)
     {
         if (_mpv is not { } mpv) return false;
-        await ReadTracksAgainAsync(client, itemId, sourceId, generation);
+        await ReadTracksAgainAsync(client, itemId, sourceId, subtitle.Path, generation);
         if (generation != _generation || _mpv is null) return false;
         mpv.SetAuthorization(client.AuthorizationHeader);
         // A request to Jellyfin: the window does not wait for it (MpvClient.CommandAsync).

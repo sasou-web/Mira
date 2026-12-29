@@ -15,14 +15,15 @@ namespace Mira.Desktop;
 /// (--together-member). Each one is the app as it is, its player included; the member does what it is asked through a
 /// file (ask.txt: one numbered line per request) and writes what it plays a few times a second (state.json), read here.
 /// The member arrives while the host plays, then pause, play, seeks from either side, a member a little ahead or behind
-/// caught up without the group stopping, its stream opened again, the next episode for both, and « Cancel » pressed by
-/// the member: nobody goes on. Lines PASS, INFO and FAIL in result.txt, captures beside it.
+/// caught up without the group stopping, its stream opened again, a subtitle file added then deleted while it plays a
+/// conversion, the next episode for both, and « Cancel » pressed by the member: nobody goes on. Lines PASS, INFO and FAIL in result.txt, captures beside it.
 /// </summary>
 public partial class MainWindow
 {
     /// <summary>What the member plays, as it last wrote it.</summary>
     private sealed record MemberState(long At, bool Listening, string? Group, string? GroupState, int People, string? Item, string? PlaylistItem, bool Loaded, bool Playing,
-        bool Paused, double Position, double Speed, bool Stay, bool Counting, Dictionary<string, int> Sent, Dictionary<string, int> Heard, int Done, string? Error, string? Note = null, bool Seeking = false, bool Cache = false)
+        bool Paused, double Position, double Speed, bool Stay, bool Counting, Dictionary<string, int> Sent, Dictionary<string, int> Heard, int Done, string? Error, string? Note = null, bool Seeking = false, bool Cache = false,
+        bool Converted = false, int Loads = 0, List<string>? Subtitles = null, string? Shown = null)
     {
         /// <summary>Where the member is now, from where it was when it wrote.</summary>
         public double Now(long now) => Position + (Playing && !Paused ? Math.Max(0, now - At) / 1000.0 * Speed : 0);
@@ -312,6 +313,57 @@ public partial class MainWindow
             Require(Member().SentOf("Seek") == memberSeeks && Sent("Seek") == hostSeeks && Math.Abs(Gap()) < 0.8,
                 $"the member's stream opened again: no seek for the group, both on the same image ({Gap():+0.00;-0.00} s apart)");
 
+            // A subtitle file added while both watch, then deleted (NewSubtitles; ogsas, 2026-12-28): the host has the film as
+            // it is, the member a conversion, as away from home. The file is in both lists, then in none; nobody's film
+            // stops, moves nor opens again. A member of before 1.0 knows nothing of it: its film goes on all the same.
+            SeekTo(30);
+            await Until("both back at 0:30", () => Here() is > 28 and < 60 && PlaysHere() && Member() is { Playing: true, Paused: false, Loaded: true } && Math.Abs(Gap()) < 0.6, 40);
+            var older = Member().Subtitles is null;
+            if (!older)
+            {
+                await Ask("convert", 60);
+                await Until("the member plays a conversion with the group", () => Member() is { Converted: true, Playing: true, Paused: false, Loaded: true } && PlaysHere() && Math.Abs(Gap()) < 0.4, 60);
+                // Settled: what its new stream still tells the group is not the subtitles', nor a runner too slow for two players
+                // while Jellyfin converts, which leaves one of them 3 s behind until it jumps back.
+                var calm = Stopwatch.StartNew();
+                await Until("both at their own speed for 5 s", () =>
+                {
+                    if (!PlaysHere() || _mpv?.Number("speed", 1) != 1 || Member() is not { Playing: true, Paused: false, Loaded: true, Speed: 1 } || Math.Abs(Gap()) >= 0.4) calm.Restart();
+                    return calm.Elapsed.TotalSeconds >= 5;
+                }, 60);
+            }
+            async Task Undisturbed(string what, Func<Task> act, Func<bool> done)
+            {
+                step = what;
+                int Of(Dictionary<string, int> counts, params string[] names) => names.Sum(counts.GetValueOrDefault);
+                int Told() => Of(_groupSent, "Pause", "Unpause", "Seek", "Buffering") + Of(Member().Sent, "Pause", "Unpause", "Seek", "Buffering") + Of(_groupHeard, "play", "pause", "seek") + Of(Member().Heard, "play", "pause", "seek");
+                var (told, here, there, was, stopped, gaps) = (Told(), _mpv?.Loads, Member().Loads, Gap(), 0, new List<double>());
+                var acting = act(); double? took = null;
+                for (var timer = Stopwatch.StartNew(); took is null || timer.Elapsed.TotalSeconds < took + 6; await Task.Delay(250))
+                {
+                    if (took is null && acting.IsCompleted && done()) took = timer.Elapsed.TotalSeconds;
+                    if (took is null && timer.Elapsed.TotalSeconds > 45) throw new TimeoutException($"{what}: not in both lists as expected after 45 s (here {string.Join(", ", BesideHere())}; there {string.Join(", ", Member().Subtitles ?? [])}).");
+                    gaps.Add(Math.Abs(Gap()));
+                    if (!PlaysHere() || Member() is not { Playing: true, Paused: false, Loaded: true }) stopped++;
+                }
+                await acting;
+                var most = Enumerable.Range(1, gaps.Count - 2).Max(i => new[] { gaps[i - 1], gaps[i], gaps[i + 1] }.Order().ElementAt(1));
+                Require(stopped == 0 && _mpv?.Loads == here && Member().Loads == there && Told() == told && most < 0.6,
+                    FormattableString.Invariant($"{what}: known to both after {took:0.0} s, nobody's film stops, moves nor opens again ({Told() - told} group command(s), stopped {stopped / 4.0:0.0} s, opened again {_mpv?.Loads - here} here and {Member().Loads - there} there, {was:+0.00;-0.00} s apart before, at most {most:0.00} s since)"));
+            }
+            List<string> BesideHere() => [.. (_session.Source?.MediaStreams ?? []).Where(x => x is { Type: "Subtitle", IsExternal: true, Path.Length: > 0 }).Select(x => x.Path!)];
+            var besides = BesideHere(); var dropped = Path.Combine(output, "Ensemble.fr.srt");
+            await File.WriteAllTextAsync(dropped, "1\n00:00:00,000 --> 00:04:00,000\nBonjour\n");
+            await Undisturbed("a subtitle file dropped on the host's player", () => LoadSubtitleFileAsync(dropped), () => BesideHere().Except(besides).Any() && (older || Member().Subtitles!.Except(besides).Any()));
+            var added = BesideHere().Except(besides).Single();
+            if (!older)
+            {
+                await Undisturbed("« Show » on the member", () => Ask("show"), () => Member().Shown == added);
+                await CaptureAsync(output, "together-subtitles");
+            }
+            await Undisturbed("that file deleted by the host" + (older ? "" : " while the member reads it"), () => DeleteSubtitleAsync(added, new(), new(), new()), () => !BesideHere().Contains(added) && (older || Member() is { Shown: null } m && !m.Subtitles!.Contains(added)));
+            File.Delete(dropped);
+
             // The next episode: the first one asked replaces the film (asked first), then each one goes on by itself.
             step = "the episodes for the group";
             await PlayAsync(episodes[0], fromStart: true, chosen: true);
@@ -401,13 +453,17 @@ public partial class MainWindow
             var mpv = _mpv;
             var state = new MemberState(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _listening, _group?.GroupId, _group?.State, _group?.Participants.Count ?? 0, _playing ? _session.Item?.Id : null,
                 _groupQueue?.PlaylistItemId, _loaded, _playing, mpv?.Flag("pause") ?? true, mpv?.Number("time-pos", _session.Position) ?? _session.Position, mpv?.Number("speed", 1) ?? 1,
-                _skips.Stay, _skips.Counting, new(_groupSent), new(_groupHeard), done, error, note, mpv?.Flag("seeking") == true, mpv?.Flag("paused-for-cache") == true);
+                _skips.Stay, _skips.Counting, new(_groupSent), new(_groupHeard), done, error, note, mpv?.Flag("seeking") == true, mpv?.Flag("paused-for-cache") == true,
+                _converted is not null, mpv?.Loads ?? 0, [.. (_session.Source?.MediaStreams ?? []).Where(x => x is { Type: "Subtitle", IsExternal: true, Path.Length: > 0 }).Select(x => x.Path!)],
+                mpv is null ? null : _besideSubtitles.Shown(mpv.Get("sid"), _converted).Path);
             try { File.WriteAllText(statePath + ".tmp", JsonSerializer.Serialize(state, Json.Options)); File.Move(statePath + ".tmp", statePath, overwrite: true); }
             // The host reading it at that moment: « access denied » on Windows, written again 150 ms later.
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
         var writer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         writer.Tick += (_, _) => Write(); writer.Start();
+        // Whatever the PC's language: the French file added while it plays waits for « Show » here (on a French PC it showed by itself).
+        _settings.SubtitleLanguage = "eng";
         try
         {
             // The member's own way to Jellyfin when it has one (the together lab: a slower, uneven network, tools/together/netem.mjs).
@@ -500,6 +556,23 @@ public partial class MainWindow
                     var audio = _mpv.Tracks().Where(t => t.Type == "audio").ToList();
                     if (audio.Count < 2) throw new InvalidOperationException("one audio track only");
                     ChooseTrack("aid", audio[(audio.FindIndex(t => t.Id == _mpv.Get("aid")) + 1) % audio.Count].Id);
+                    break;
+                // Another stream, Jellyfin converting the film as for a weak connection.
+                case "convert":
+                {
+                    _qualityCeiling = 500_000;
+                    if (!await ReopenStreamAsync(always: true)) throw new InvalidOperationException("the stream did not open again");
+                    for (var timer = Stopwatch.StartNew(); !(_loaded && _startChosen) && timer.Elapsed.TotalSeconds < 40; await Task.Delay(50)) { }
+                    if (_converted is null) throw new InvalidOperationException("the film is not converted under 0.5 Mb/s");
+                    break;
+                }
+                // « Show » on the line that says the new subtitles (French ones, which its settings do not ask for).
+                case "show":
+                    for (var timer = Stopwatch.StartNew(); _statusAction is null || !Equals(PlayerStatusAction.Content, NewSubtitles.Show); await Task.Delay(50))
+                    {
+                        if (timer.Elapsed.TotalSeconds > 10) throw new TimeoutException($"no « {NewSubtitles.Show} » on the video ({PlayerStatusText.Text})");
+                    }
+                    PlayerStatusAction_Click(PlayerStatusAction, new RoutedEventArgs());
                     break;
                 case "reopen":
                 {
