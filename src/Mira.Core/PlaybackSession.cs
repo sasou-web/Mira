@@ -30,6 +30,15 @@ public sealed class PlaybackSession
     public DateTimeOffset LastReport { get; set; }
     private double _pendingSeek;
     private DateTimeOffset _pendingUntil;
+    /// <summary>
+    /// The subtitle files beside the title the player has, by their path on the server: those of the stream opened, then
+    /// each one it took or lost. Not <see cref="Source"/>'s list, which <see cref="Renumbered"/> replaces with all Jellyfin
+    /// has: someone else's file that came while this device sent its own would be in it, never in the player.
+    /// </summary>
+    public IReadOnlySet<string> SubtitleFiles => _subtitleFiles;
+    private HashSet<string> _subtitleFiles = [];
+    public void Took(string? subtitleFile) { if (subtitleFile is { Length: > 0 }) _subtitleFiles.Add(subtitleFile); }
+    public void Lost(string subtitleFile) => _subtitleFiles.Remove(subtitleFile);
 
     /// <summary>
     /// Where a title starts: where it was left (<paramref name="back"/> seconds before, see <see cref="ResumeBack"/>), a
@@ -54,7 +63,7 @@ public sealed class PlaybackSession
     /// <summary>A new playback: nothing told to Jellyfin yet, no failure, no seek waiting; its length from Jellyfin until mpv knows it.</summary>
     public void Begin(MediaItem item, MediaSource? source, string playSessionId, double position, string playMethod = "DirectPlay")
     {
-        Item = item; Source = source; PlaySessionId = playSessionId; PlayMethod = playMethod;
+        Item = item; Source = source; PlaySessionId = playSessionId; PlayMethod = playMethod; _subtitleFiles = NewSubtitles.Files(source?.MediaStreams ?? []);
         Position = position; Duration = TimeSpan.FromTicks(item.RunTimeTicks ?? 0).TotalSeconds;
         Reported = false; Failure = null; _pendingSeek = 0; _pendingUntil = DateTimeOffset.MinValue;
     }
@@ -66,6 +75,7 @@ public sealed class PlaybackSession
     public void Reopened(MediaSource source, string playSessionId, string playMethod)
     {
         Source = source; PlaySessionId = playSessionId; PlayMethod = playMethod; Failure = null; LastReport = DateTimeOffset.MinValue;
+        _subtitleFiles = NewSubtitles.Files(source.MediaStreams);
     }
     /// <summary>The same stream, its tracks numbered otherwise on Jellyfin: a subtitle file beside it deleted (<see cref="BesideSubtitles"/>).</summary>
     public void Renumbered(IReadOnlyList<MediaStream> streams) { if (Source is { } source) Source = source with { MediaStreams = [.. streams] }; }

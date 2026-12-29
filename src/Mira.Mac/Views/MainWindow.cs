@@ -228,6 +228,8 @@ public sealed partial class MainWindow : Window
             // An account made administrator (or no longer) since the sign-in: Téléchargements comes or goes when Mira is back in front.
             if (Session is { } session && DateTimeOffset.UtcNow - _rightsAsked > TimeSpan.FromMinutes(1)) _ = OfferDownloadsAsync(session);
         };
+        // Subtitle files dropped on the player (PlayerPage.NewSubtitles.cs); on the pages, nothing.
+        PlayerPage.TakeDrops(this, over => Player is { } player && (!player.IsMini || over is not null && player.IsVisualAncestorOf(over)) && CurrentSheet is null ? player : null);
         // The player takes its keys before the control that has the focus: Space never clicks again the last button pressed,
         // and the arrows never move a slider or a page behind the video.
         // The mini-player takes its keys only when it has the focus: the library around it keeps its own.
@@ -432,13 +434,14 @@ public sealed partial class MainWindow : Window
             void Listening(bool open) => Dispatcher.UIThread.Post(() =>
             {
                 if (!ReferenceEquals(session, Session)) return;
-                if (open && opened) { session.LibraryChanged(); Changed(); }
+                if (open && opened) { session.LibraryChanged(); Changed(); Player?.LookForNewSubtitles(); }
                 // Jellyfin answers again (restarted, back on the network): « Offline » goes as soon as it serves its pages, as on Windows, not at the next try.
                 if (open && _offlineSince is not null) _ = RetryJellyfinAsync(saysStill: false);
                 opened |= open; _listening = open; Group.Listening(session, open);
             });
             session.Listen(() => Dispatcher.UIThread.Post(Changed), Listening, (type, data) => Dispatcher.UIThread.Post(() => Group.Message(session, type, data)),
-                command => Dispatcher.UIThread.Post(() => Remote(session, command)));
+                command => Dispatcher.UIThread.Post(() => Remote(session, command)),
+                titles => Dispatcher.UIThread.Post(() => { if (ReferenceEquals(session, Session)) Player?.TitlesChanged(titles); }));
         }
         FollowSession(Session);
         _avatar.Text = connection.UserName.Length > 0 ? connection.UserName[..1].ToUpperInvariant() : "?";

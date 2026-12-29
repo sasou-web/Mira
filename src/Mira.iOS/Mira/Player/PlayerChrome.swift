@@ -987,7 +987,8 @@ extension View {
     }
 }
 
-/// « Sync automatically » over the picture: a spinner while it listens, then what it found, « Undo » when it moved them.
+/// « Sync automatically » over the picture: a spinner while it listens, then what it found, « Undo » when it moved them;
+/// and subtitles added while the title plays.
 private struct SyncCapsule: View {
     @Bindable var model: PlayerModel
     let line: SyncLine
@@ -1008,10 +1009,19 @@ private struct SyncCapsule: View {
                     .background(.white.opacity(0.16), in: .capsule)
                     .accessibilityIdentifier("player.sync.undo")
             }
+            if let path = line.show {
+                Button("Show them") { model.actions?.showNewSubtitles(path) }
+                    .font(MiraFont.footnote.weight(.bold))
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
+                    .background(.white.opacity(0.16), in: .capsule)
+                    .accessibilityIdentifier("player.subtitles.show")
+            }
         }
         .padding(.leading, 14)
-        .padding(.trailing, line.undo ? 6 : 14)
-        .padding(.vertical, line.undo ? 5 : 8)
+        .padding(.trailing, line.undo || line.show != nil ? 6 : 14)
+        .padding(.vertical, line.undo || line.show != nil ? 5 : 8)
         .glassEffect(.regular, in: .capsule)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("player.syncLine")

@@ -196,11 +196,14 @@ public sealed partial class MainWindow
         void Listening(bool open) => Dispatcher.UIThread.Post(() =>
         {
             if (!ReferenceEquals(session, Session)) return;
+            // Open again after a break: a subtitle file added meanwhile went unheard.
+            if (open && !_listening) Player?.LookForNewSubtitles();
             _listening = open; Group.Listening(session, open);
             if (!open) _ = CheckPartyAsync(session);
         });
         // The stand-in server of the self-check has no WebSocket: its messages are given by the check.
-        if (_handler is null) session.Listen(() => { }, Listening, (type, data) => Dispatcher.UIThread.Post(() => Group.Message(session, type, data)));
+        if (_handler is null) session.Listen(() => { }, Listening, (type, data) => Dispatcher.UIThread.Post(() => Group.Message(session, type, data)),
+            titles: titles => Dispatcher.UIThread.Post(() => { if (ReferenceEquals(session, Session)) Player?.TitlesChanged(titles); }));
         ShowParty(PartyStage.Waiting);
         await JoinPartyGroupAsync(session);
     }

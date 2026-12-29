@@ -58,8 +58,11 @@ enum SubtitleSync {
 }
 
 /// The line « Sync automatically » puts on the picture: while it listens, then what it found, with « Undo » when it moved them.
+/// Subtitles added by someone else while the title plays (NewSubtitles) are said there too, with « Show ».
 struct SyncLine: Equatable, Sendable {
     let text: String
     var working = false
     var undo = false
+    /// The subtitle file « Show » turns on, by its path on the server.
+    var show: String?
 }

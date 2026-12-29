@@ -111,7 +111,7 @@ public partial class MainWindow
     {
         if (_keepingSubtitle || _client is not { } client || _session.Item is not { } item) return;
         var sourceId = _session.Source?.Id; var generation = _playGeneration; var ct = _connectionLifetime.Token;
-        _keepingSubtitle = true; SubtitleResultList.IsEnabled = SubtitleLanguageList.IsEnabled = false;
+        _keepingSubtitle = true; _subtitlesInHand++; SubtitleResultList.IsEnabled = SubtitleLanguageList.IsEnabled = false;
         SubtitleSearchStatus.Text = L("Ajout sur Jellyfin…", "Adding to Jellyfin…"); SubtitleSearchStatus.Visibility = Visibility.Visible;
         try
         {
@@ -120,20 +120,20 @@ public partial class MainWindow
             var said = JellyfinSubtitles.KeptText(kept, subtitle.Language);
             if (kept is SubtitleKept.Refused or SubtitleKept.NotWritten or SubtitleKept.Unavailable) { SubtitleSearchStatus.Text = said; return; }
             SubtitleSearchStatus.Text = JellyfinSubtitles.ReadingText;
-            var arrived = await client.KeptSubtitleAsync(item.Id, sourceId, before, TimeSpan.FromSeconds(30), ct);
+            var arrived = await client.KeptSubtitleAsync(item.Id, sourceId, before, TimeSpan.FromSeconds(30), subtitle.Language, ct: ct);
             if (generation != _playGeneration) return;
             PlayerOptionsPopup.IsOpen = false;
             if (arrived is not null && sourceId is not null && await PlayKeptSubtitleAsync(client, item.Id, sourceId, arrived, generation)) SaySubtitle(said, 8);
             else SaySubtitle(arrived is null ? said + JellyfinSubtitles.NotListedText : said + L(" Choisis-le à la prochaine lecture.", " Choose them the next time you play this."), 8);
         }
         catch (Exception e) when (IsExpected(e)) { if (generation == _playGeneration) SubtitleSearchStatus.Text = SubtitleError(e); }
-        finally { _keepingSubtitle = false; SubtitleResultList.IsEnabled = SubtitleLanguageList.IsEnabled = true; }
+        finally { _keepingSubtitle = false; _subtitlesInHand--; SubtitleResultList.IsEnabled = SubtitleLanguageList.IsEnabled = true; }
     }
     /// <summary>The subtitle file Jellyfin now keeps, added to this playback and chosen (and for the next episodes, <see cref="RememberTracks"/>).</summary>
     private async Task<bool> PlayKeptSubtitleAsync(JellyfinClient client, string itemId, string sourceId, MediaStream subtitle, int generation)
     {
         if (_mpv is not { } mpv) return false;
-        await ReadTracksAgainAsync(client, itemId, sourceId, generation);
+        await ReadTracksAgainAsync(client, itemId, sourceId, subtitle.Path, generation);
         if (generation != _playGeneration || _mpv is null) return false;
         mpv.SetAuthorization(client.AuthorizationHeader);
         // A request to Jellyfin: the window does not wait for it (MpvClient.CommandAsync).
@@ -175,11 +175,12 @@ public partial class MainWindow
         }
         async Task ListedAsync(string path)
         {
-            await ReadTracksAgainAsync(client, item.Id, _session.Source?.Id, generation);
+            await ReadTracksAgainAsync(client, item.Id, _session.Source?.Id, path, generation);
             if (generation == _playGeneration) ShownFromServer(path, _besideSubtitles.TrackOf(path));
         }
         if (!_subtitlesSent.TryAdd(sent, null)) { Listed(_subtitlesSent[sent]); return; }
         var sourceId = _session.Source?.Id;
+        _subtitlesInHand++;
         try
         {
             if (await client.CanManageSubtitlesAsync(_connectionLifetime.Token) == false) { _subtitlesSent.Remove(sent); return; }
@@ -189,6 +190,7 @@ public partial class MainWindow
             SaySubtitle(said, 8, failed, generation);
         }
         catch (Exception e) when (IsExpected(e)) { _subtitlesSent.Remove(sent); SaySubtitle(JellyfinSubtitles.NotKeptText + Friendly(e), 8, true, generation); }
+        finally { _subtitlesInHand--; }
     }
     /// <summary>Files of this run already kept on Jellyfin, by title, and where on the server (null until it lists them): loaded again, they are not sent twice.</summary>
     private readonly Dictionary<(string Item, string File), string?> _subtitlesSent = [];

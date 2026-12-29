@@ -17,6 +17,7 @@ protocol PlayerActions: AnyObject {
     /// « Sync automatically »: the subtitles aligned on the dialogue by Mira's extension, and « Undo » of it.
     func syncSubtitles()
     func undoSubtitleSync()
+    func showNewSubtitles(_ path: String)
     /// Held down on the picture: twice as fast while the finger stays.
     func boost(_ on: Bool)
     func setQuality(_ quality: String)

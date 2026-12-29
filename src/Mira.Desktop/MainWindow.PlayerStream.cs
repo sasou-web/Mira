@@ -57,7 +57,7 @@ public partial class MainWindow
     {
         _stream = stream; _converted = stream is { Converted: true } ? new(stream) : null;
         _recovery.Reset(); _reopenTracks = null; _reopenShown = null; _reopenText = null; _reopenChosen = false; _tracksDue = false; _recoveryLoad = false; ResetQualityCeiling();
-        _trackIds = default; _playingTracks = null; _startTracks = null;
+        _trackIds = default; _playingTracks = null; _startTracks = null; _startChosen = _tracksTouched = false;
         // « C » turns back on this title's subtitles, never those of the one before.
         _subtitlesBeforeOff = null; _convertedBeforeOff = null;
     }

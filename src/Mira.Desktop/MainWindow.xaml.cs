@@ -463,7 +463,7 @@ public partial class MainWindow : Window
         {
             if (ct.IsCancellationRequested) return;
             var reopened = open && !_listening && _lastRefresh != DateTimeOffset.MinValue; _listening = open;
-            if (reopened) { LibraryChanged(); Changed(); RejoinGroup(client); }
+            if (reopened) { LibraryChanged(); Changed(); RejoinGroup(client); LookForNewSubtitles(); }
             if (open) _silence.Answered();
             // Jellyfin answers again (its socket open): « Offline » goes now, not at the next refresh that reaches it, which
             // could be 5 min away (Dell, 2026-12-09, after Jellyfin restarted). The page follows with the refresh above, or
@@ -475,7 +475,8 @@ public partial class MainWindow : Window
         void SyncPlay(string type, JsonElement data) => Dispatcher.BeginInvoke(() => { if (!ct.IsCancellationRequested) GroupMessage(client, type, data); });
         void Steered(RemoteCommand command) => Dispatcher.BeginInvoke(() => { if (!ct.IsCancellationRequested) Remote(client, command); });
         void Library() => Dispatcher.BeginInvoke(() => { if (!ct.IsCancellationRequested) LibraryChanged(); });
-        try { await client.ListenAsync(() => Dispatcher.BeginInvoke(Changed), ct, Listening, SyncPlay, steered ? Steered : null, Library); }
+        void Titles(IReadOnlyList<string> ids) => Dispatcher.BeginInvoke(() => { if (!ct.IsCancellationRequested) TitlesChanged(client, ids); });
+        try { await client.ListenAsync(() => Dispatcher.BeginInvoke(Changed), ct, Listening, SyncPlay, steered ? Steered : null, Library, Titles); }
         catch (OperationCanceledException) { }
     }
     private bool _liftingOffline;

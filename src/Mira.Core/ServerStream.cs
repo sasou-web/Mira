@@ -140,7 +140,7 @@ public static partial class ServerStreams
     /// Where Jellyfin serves picture subtitles in a file of their own beside the video (.sup), which mpv shows itself: Jellyfin
     /// gives no address for it, and said it can only be drawn into a conversion. Null for any other track (a VobSub is two files).
     /// </summary>
-    private static string? PictureFile(MediaSource source, MediaStream stream) =>
+    internal static string? PictureFile(MediaSource source, MediaStream stream) =>
         stream is { Type: "Subtitle", IsExternal: true, Codec: { } codec } && codec.ToLowerInvariant() is "pgssub" or "pgs"
             ? $"/Videos/{Uri.EscapeDataString(source.Id)}/{Uri.EscapeDataString(source.Id)}/Subtitles/{stream.Index}/0/Stream.pgssub" : null;
     [GeneratedRegex(@"(/Subtitles/\d+/)\d+/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex SubtitleStart();
@@ -269,7 +269,17 @@ public sealed partial class ConvertedTracks(ServerStream stream)
 {
     /// <summary>Text tracks fetched by mpv: Jellyfin's index → mpv's id.</summary>
     private readonly Dictionary<int, string> _added = [];
+    /// <summary>The sound and the pictures the conversion was asked with: the numbers its address keeps.</summary>
+    private (int? Audio, int? Burned) _asked = (stream.Audio, stream.Burned);
     public ServerStream Stream => stream;
+    /// <summary>A pause Jellyfin still keeps a conversion through: it ends its work 60 s after the last thing asked of it.</summary>
+    public static readonly TimeSpan LongestPause = TimeSpan.FromSeconds(45);
+    /// <summary>
+    /// Paused so long that Jellyfin ends its work, a conversion whose tracks changed number since it was asked starts again
+    /// from its address, on the track that has that number now: the film came back in another language (tried on 12.1,
+    /// 2026-12-28). It is opened again before that, under the numbers of now, while nothing moves on screen.
+    /// </summary>
+    public bool LostAfter(TimeSpan pause) => pause >= LongestPause && _asked != (stream.Audio, stream.Burned);
     /// <summary>
     /// The same conversion, its tracks as Jellyfin numbers them <paramref name="now"/> (a subtitle file kept beside the
     /// title <paramref name="itemId"/> meanwhile): what mpv has stays its own, and the new file can be shown too.
@@ -282,7 +292,7 @@ public sealed partial class ConvertedTracks(ServerStream stream)
         // Jellyfin's list says nothing of how a track is delivered: the same way as before, at its new number.
         List<MediaStream> streams = [.. now.Select(s => known.TryGetValue(s.Index, out var was) ? was with { Index = s.Index, DeliveryUrl = was.DeliveryUrl is { } url ? SubtitleIndex().Replace(url, "${1}" + s.Index.ToString(CultureInfo.InvariantCulture), 1) : null }
             : s is { IsExternal: true, Type: "Subtitle" } && !ServerStreams.Picture(s) ? s with { DeliveryMethod = "External", DeliveryUrl = $"/Videos/{Uri.EscapeDataString(itemId)}/{Uri.EscapeDataString(stream.Source.Id)}/Subtitles/{s.Index}/0/Stream.{JellyfinSubtitles.Extension(s.Codec)}" } : s)];
-        var tracks = new ConvertedTracks(stream with { Source = stream.Source with { MediaStreams = streams }, Audio = Now(stream.Audio), Burned = Now(stream.Burned) });
+        var tracks = new ConvertedTracks(stream with { Source = stream.Source with { MediaStreams = streams }, Audio = Now(stream.Audio), Burned = Now(stream.Burned) }) { _asked = _asked };
         foreach (var (index, id) in _added) if (Now(index) is { } moved) tracks._added[moved] = id;
         return tracks;
     }
@@ -323,6 +333,9 @@ public sealed partial class ConvertedTracks(ServerStream stream)
     public int? Shown(string? sid) => stream.Burned ?? (_added.Where(x => x.Value == sid).Select(x => (int?)x.Key).FirstOrDefault());
     /// <summary>A track of mpv's that is one of the source's, fetched beside the conversion.</summary>
     public bool Fetched(string mpvId) => _added.ContainsValue(mpvId);
+    /// <summary>mpv's tracks for the files beside the video that <paramref name="now"/> has no more.</summary>
+    public IReadOnlyList<string> Gone(IReadOnlyList<MediaStream> now) =>
+        [.. _added.Where(x => BesideSubtitles.IndexNow(stream.Source.MediaStreams, now, x.Key) is null).Select(x => x.Value)];
     /// <summary>mpv shows subtitles that are not the source's: a file of the person's.</summary>
     public bool ShowsOther(string? sid) => stream.Burned is null && Off(sid) is false && !_added.ContainsValue(sid!);
     public static bool Off(string? sid) => sid is null or "" or "no" or "false";

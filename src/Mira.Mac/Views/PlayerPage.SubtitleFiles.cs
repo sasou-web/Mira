@@ -150,7 +150,7 @@ public sealed partial class PlayerPage
     {
         if (_deletingSubtitle || _shell.Session is not { } session || _session.Item is not { } item) return;
         var generation = _generation; string? failed;
-        _deletingSubtitle = true; _subtitleAsk = (path, null); RefreshMenus();
+        _deletingSubtitle = true; _subtitlesInHand++; _subtitleAsk = (path, null); RefreshMenus();
         try
         {
             var (result, now) = await session.Client.DeleteSubtitleAsync(item.Id, _session.Source?.Id, path, session.Lifetime);
@@ -165,7 +165,7 @@ public sealed partial class PlayerPage
             }
         }
         catch (Exception ex) when (Errors.Expected(ex)) { failed = Errors.Friendly(ex); }
-        finally { _deletingSubtitle = false; }
+        finally { _deletingSubtitle = false; _subtitlesInHand--; }
         if (generation == _generation && _tracks.Flyout?.IsOpen == true && _subtitleAsk?.Path == path) { _subtitleAsk = (path, failed); RefreshMenus(); }
         // The menu closed meanwhile: said on the video.
         else SaySubtitle(failed, 8, true, generation);
@@ -187,10 +187,12 @@ public sealed partial class PlayerPage
     }
     /// <summary>
     /// A subtitle file just kept on Jellyfin: listed first, it moved the number of every other track. Read again rather
-    /// than worked out; not read (Jellyfin out of reach), the numbers stay those of the stream opened.
+    /// than worked out; not read (Jellyfin out of reach), the numbers stay those of the stream opened. Only that file
+    /// (<paramref name="path"/>) is in the player: another one in the list, someone else's, is still to take.
     /// </summary>
-    private async Task ReadTracksAgainAsync(JellyfinClient client, string itemId, string? sourceId, int generation)
+    private async Task ReadTracksAgainAsync(JellyfinClient client, string itemId, string? sourceId, string? path, int generation)
     {
+        if (generation == _generation) _session.Took(path);
         IReadOnlyList<MediaStream> now;
         try { now = await client.StreamsAsync(itemId, sourceId); }
         catch (Exception ex) when (Errors.Expected(ex)) { return; }
@@ -207,15 +209,17 @@ public sealed partial class PlayerPage
     /// <summary>
     /// The file is gone from Jellyfin (<paramref name="now"/>: its tracks since, each after it one number lower): its track
     /// goes from the player, the subtitles off when it was the one showing. A conversion is opened again where it is: Jellyfin
-    /// reads its audio track by the number in its address, which is another track's now.
+    /// reads its audio track by the number in its address, which is another track's now. Not when it was deleted
+    /// <paramref name="elsewhere"/>, by someone else of the group or another device: that would stop everyone's film a moment,
+    /// and Jellyfin keeps the tracks a conversion started with for as long as it runs (tried on 12.1, a jump included).
     /// </summary>
-    private async Task SubtitleGoneAsync(string path, IReadOnlyList<MediaStream> now)
+    private async Task SubtitleGoneAsync(string path, IReadOnlyList<MediaStream> now, bool elsewhere = false)
     {
         if (_mpv is not { } mpv) return;
         var sid = mpv.Get("sid"); var before = _session.Source?.MediaStreams ?? [];
         // On a conversion, a file loaded here that showed is found again as Jellyfin's.
         var converted = _converted; var shown = converted?.Shown(sid); var loaded = shown is null ? _besideSubtitles.Of(sid) : null;
-        var gone = _besideSubtitles.Forget(path);
+        var gone = _besideSubtitles.Forget(path); _session.Lost(path);
         if (_session.Item is { } item) _ownSubtitles.RemoveAll(file => _subtitlesSent.GetValueOrDefault((item.Id, Path.GetFullPath(file))) == path);
         foreach (var track in gone) mpv.TryCommand("sub-remove", track);
         if (_subtitlesBeforeOff is { } off && gone.Contains(off)) _subtitlesBeforeOff = null;
@@ -224,6 +228,12 @@ public sealed partial class PlayerPage
         var closed = shown is { } seen && Now(seen) is null; if (closed) mpv.Set("sid", "no");
         if (closed || sid is not null && gone.Contains(sid)) ApplyKeptSync(mpv);
         RenumberTracks(now);
+        // Pictures of that very file, drawn into the conversion, go only with another one.
+        if (elsewhere && converted is not null && (converted.Stream.Burned is not { } burned || Now(burned) is not null))
+        {
+            foreach (var track in converted.Gone(now)) mpv.TryCommand("sub-remove", track);
+            RefreshMenus(); return;
+        }
         if (converted is not null)
         {
             (_tracks.Flyout as Flyout)?.Hide();

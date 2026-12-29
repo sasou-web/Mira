@@ -4,7 +4,7 @@
 // joined, the guest removed, a new link); the version of Mira of each one in a group; Tailscale Funnel's guard; the TorLink relay with a fake agent (Mira for
 // Windows on the PC of Jellyfin): search in the three categories, a download asked, paused and cancelled, a magnet,
 // a non-administrator refused, errors in the language asked; « Le foyer » (a password for the family, its profiles, their PIN, its devices, away from home before Tailscale); the HLS playlists of the iPhone app (/Mira/hls); the
-// settings of automatic subtitles; each subtitle track of a video its own text once a file comes beside it; the poster relay of « Identifier… »; a video still arriving sent to an iPhone (live.mjs); the extension's own loops, as they run on a
+// settings of automatic subtitles; each subtitle track of a video its own text once a file comes beside it; a subtitle file added while people watch; the poster relay of « Identifier… »; a video still arriving sent to an iPhone (live.mjs); the extension's own loops, as they run on a
 // server: automatic subtitles from a fake OpenSubtitles (tools/extension/fake-opensubtitles.mjs, web.yml points the
 // extension at it) and TheTVDB's order of a series (tools/web/fake-tvdb-client), quickened by MIRA_CHECK_TICK_SECONDS.
 // results.txt; exit 1 on failure. Jellyfin's log is read after, by tools/extension/log.mjs.
@@ -811,6 +811,55 @@ await part('sous-titres du fichier, vidéo encore lue', async () => {
     fs.rmSync(folder, { recursive: true, force: true });
     fs.rmSync(emptied, { recursive: true, force: true });
     await scanned(false);
+  }
+});
+
+// A subtitle file added to the film two people watch, then deleted (SubtitleNews): each one's device told by its socket in a
+// few seconds (Jellyfin's own message comes half a minute later), the new list readable at once; a device with that film
+// not on screen told nothing. The file is copied into the folder, as by anyone: Jellyfin may only read it here (web.yml).
+await part('sous-titres pendant la lecture', async () => {
+  if (!media || !friend) { console.log('(subtitles while a film plays: no media folder or no other account, not tried)'); return; }
+  const film = (await items('includeItemTypes=Movie&fields=MediaStreams,Path')).find((x) => x.Path?.startsWith(process.env.MIRA_CHECK_MEDIA ?? '/media') && (x.MediaStreams ?? []).some((s) => s.Type === 'Audio'));
+  const file = film.Path.replace(process.env.MIRA_CHECK_MEDIA ?? '/media', media).replace(/\.[^.]+$/, '.ita.srt');
+  const devices = [{ device: 'check-watch-host', user, password }, { device: 'check-watch-friend', user: friendName, password: friendPassword }, { device: 'check-watch-none', user: friendName, password: friendPassword }];
+  const added = (item) => (item?.MediaSources?.[0]?.MediaStreams ?? []).some((s) => s.IsExternal && /\.ita\.srt$/.test(s.Path ?? ''));
+  // The answer of each device once told: how long after, and whether the list then has the file.
+  const told = async (change) => {
+    for (const d of devices) d.told = null;
+    const start = performance.now();
+    change();
+    await call('POST', `Items/${film.Id}/Refresh?metadataRefreshMode=Default&imageRefreshMode=None`, { token: host });
+    for (const limit = Date.now() + 15_000; Date.now() < limit && !devices.slice(0, 2).every((d) => d.told); await sleep(100));
+    await sleep(500);
+    return devices.map((d) => d.told && { after: (d.told.at - start) / 1000, listed: d.told.listed });
+  };
+  const shown = (answers) => answers.map((a, i) => `${devices[i].device} ${a ? `${a.after.toFixed(1)} s, ${a.listed ? 'listé' : 'pas listé'}` : 'rien'}`).join(' ; ');
+  try {
+    for (const d of devices) {
+      d.token = await signIn(d.user, d.password, d.device);
+      d.socket = new WebSocket(`${base.replace(/^http/, 'ws')}/socket?deviceId=${d.device}&ApiKey=${d.token}&api_key=${d.token}`, { headers: { Authorization: authorization(d.device, d.token) } });
+      d.socket.onmessage = async ({ data }) => {
+        const message = JSON.parse(data), at = performance.now();
+        if (message.MessageType !== 'LibraryChanged' || d.told || !(message.Data?.ItemsUpdated ?? []).some((id) => id.replace(/-/g, '') === film.Id)) return;
+        d.told = { at, listed: null };
+        d.told.listed = added((await call('GET', `Items/${film.Id}`, { token: d.token, device: d.device })).json);
+      };
+      await new Promise((resolve, reject) => { d.socket.onopen = resolve; d.socket.onerror = () => reject(new Error(`socket refused to ${d.device}`)); });
+      if (d.device !== 'check-watch-none') await call('POST', 'Sessions/Playing', { token: d.token, device: d.device, body: { ItemId: film.Id, MediaSourceId: film.Id, PositionTicks: 0, CanSeek: true } });
+    }
+    const came = await told(() => fs.writeFileSync(file, '1\n00:00:01,000 --> 00:00:03,000\nProva\n'));
+    const went = await told(() => fs.rmSync(file));
+    check('sous-titres pendant la lecture : un fichier ajouté, dit en quelques secondes aux appareils qui regardent ce film, à eux seuls, et déjà dans la liste',
+      came.slice(0, 2).every((a) => a && a.after < 10 && a.listed) && !came[2], `${film.Name} : ${shown(came)}`);
+    check('sous-titres pendant la lecture : supprimé, dit de même', went.slice(0, 2).every((a) => a && a.after < 10 && a.listed === false) && !went[2], shown(went));
+  } finally {
+    fs.rmSync(file, { force: true });
+    for (const d of devices) {
+      d.socket?.close();
+      if (d.token && d.device !== 'check-watch-none') await call('POST', 'Sessions/Playing/Stopped', { token: d.token, device: d.device, body: { ItemId: film.Id, MediaSourceId: film.Id, PositionTicks: 0 } });
+      if (d.token) await call('POST', 'Sessions/Logout', { token: d.token, device: d.device });
+    }
+    await call('POST', `Items/${film.Id}/Refresh?metadataRefreshMode=Default&imageRefreshMode=None`, { token: host });
   }
 });
 

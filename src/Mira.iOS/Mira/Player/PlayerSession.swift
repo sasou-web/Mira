@@ -29,6 +29,18 @@ final class PlayerSession: NSObject {
     private var inband = false
     /// The stream's subtitles would come 10 s late in Apple's player (PlaybackPlan.Stream.lateSubtitles): Mira draws them.
     private var lateSubtitles = false
+    /// A subtitle file came beside the title, or went, since this stream was opened (NewSubtitles): the stream has not the
+    /// new one, and asks Jellyfin for the others by the numbers they had. Mira draws the one chosen itself, by its number now.
+    private var tracksMoved = false
+    /// How many times they did: what was asked by a number before is not what bears it now.
+    private var numbering = 0
+    /// The audio its address asked for, by Jellyfin's number then.
+    private var askedAudio: Int?
+    /// Jellyfin said the title changed since its tracks were last read; and whether they are being read.
+    private var newSubtitlesDue = false
+    private var readingNewSubtitles = false
+    /// The person chose a track of this title themselves: a new file never takes its place.
+    private var tracksTouched = false
     private var bitrate: Int?
     /// The cap of mobile data when the bitrate was chosen (nil: none): the stream follows a new one (capChanged).
     private var askedUnder: Int?
@@ -167,6 +179,7 @@ final class PlayerSession: NSObject {
         self.app = app
         self.audioIndex = audioIndex
         self.subtitleIndex = subtitleIndex
+        tracksTouched = audioIndex != nil || subtitleIndex != nil
         keptAccount = app.keeper.account
         device = PlaybackProfile.Device.read()
         let player = AVPlayer(), model = PlayerModel()
@@ -363,9 +376,11 @@ final class PlayerSession: NSObject {
             guard let next = MediaSource.own(info.mediaSources, of: item.id) else { throw PlayerError.nothing }
             let previous = playSessionId, previousMethod = playMethod
             source = next
+            tracksMoved = false
             playSessionId = info.playSessionId
             if let previous, previous != playSessionId, previousMethod != "DirectPlay" { Task { await client.stopEncoding(previous) } }
             audioIndex = audioIndex ?? next.defaultAudioStreamIndex
+            askedAudio = audioIndex
             subtitleIndex = subtitleIndex ?? next.defaultSubtitleStreamIndex ?? -1
             guard let stream = PlaybackPlan.stream(next, itemId: item.id, deviceId: client.device.id, stage: stage, subtitleIndex: subtitleIndex, miraHls: miraHls ?? false),
                   let url = client.signed(stream.path) else { throw PlayerError.nothing }
@@ -412,6 +427,7 @@ final class PlayerSession: NSObject {
         if let previous = playSessionId, playMethod != "DirectPlay" { Task { await client.stopEncoding(previous) } }
         kept = copy
         source = copy.source ?? copy.item.ownSource
+        tracksMoved = false
         playSessionId = nil
         playMethod = "DirectPlay"
         inband = false
@@ -673,6 +689,7 @@ final class PlayerSession: NSObject {
         audioIndex = chosen.audio
         subtitleIndex = chosen.subtitle
         tracksChosen = goesOn || chosen.subtitle != nil
+        if !goesOn { tracksTouched = false }
     }
 
     private func attach(_ url: URL, startSeconds: Double) {
@@ -737,6 +754,12 @@ final class PlayerSession: NSObject {
         if inGroup { watchGroupStall(); watchGroupDrift() } else if groupAnchor != nil { endGroupCatchup() }
         model.set(\.groupLine, groupLine())
         let paused = player.timeControlStatus == .paused
+        // Nothing said for as long (the app put to sleep on its pause): Jellyfin ends its conversion after 60 s and would
+        // start it again from the numbers its address had, another track's since (another language). Opened again instead.
+        if playMethod != "DirectPlay", askedAudio != audioIndex, Date().timeIntervalSince(lastReport) >= 45 {
+            openAgain()
+            return
+        }
         if paused != wasPaused || Date().timeIntervalSince(lastReport) >= 10 {
             wasPaused = paused
             Task { await report(.progress) }
@@ -819,9 +842,14 @@ final class PlayerSession: NSObject {
         }
         guard let current = player.currentItem else { return }
         let asset = current.asset
-        guard let source, let group = try? await asset.loadMediaSelectionGroup(for: .legible), player.currentItem === current else { return }
+        let group = try? await asset.loadMediaSelectionGroup(for: .legible)
+        // A stream without subtitles: only a file that came since, which Mira draws.
+        guard let source, group != nil || tracksMoved, player.currentItem === current else { return }
+        func appleOff() {
+            if let group, group.allowsEmptySelection { current.select(nil, in: group) }
+        }
         guard let index = subtitleIndex, index >= 0, let stream = source.subtitles.first(where: { $0.index == index }) else {
-            if group.allowsEmptySelection { current.select(nil, in: group) }
+            appleOff()
             model.drawnSubtitles = nil
             return
         }
@@ -829,14 +857,20 @@ final class PlayerSession: NSObject {
         // itself, from the whole track, Apple's off at once (late or unshifted while the track loads). Not in Picture in
         // Picture nor on an AirPlay television, which only show Apple's.
         if stream.isTextSubtitleStream == true, drawsOwnSubtitles {
-            if group.allowsEmptySelection { current.select(nil, in: group) }
-            if let cues = await loadCues(index), player.currentItem === current, subtitleIndex == index, drawsOwnSubtitles {
+            appleOff()
+            let asked = numbering
+            let cues = await loadCues(index)
+            guard asked == numbering else { return }
+            if let cues, player.currentItem === current, subtitleIndex == index, drawsOwnSubtitles {
                 model.drawnSubtitles = cues
                 return
             }
         }
         guard player.currentItem === current, subtitleIndex == index else { return }
         model.drawnSubtitles = nil
+        // Under other numbers in this stream, or not in it: Apple's would be another track's (Picture in Picture shows none
+        // until the title is back in Mira; `onlyApple` where the stream can be opened again).
+        guard !tracksMoved, let group else { return }
         let name = TrackNames.menuNames(source)[index]
         let language = TrackNames.language(stream.language)
         let option = group.options.first { $0.displayName == name }
@@ -847,11 +881,14 @@ final class PlayerSession: NSObject {
 
     /// Mira draws the stream's text subtitle now (PlaybackPlan.drawsSubtitles): shifted, or late, and on this screen.
     private var drawsOwnSubtitles: Bool {
-        PlaybackPlan.drawsSubtitles(delay: subtitlesShifted ? 1 : 0, late: lateSubtitles, pictureInPicture: inPictureInPicture, external: player.isExternalPlaybackActive)
+        PlaybackPlan.drawsSubtitles(delay: subtitlesShifted ? 1 : 0, late: lateSubtitles || tracksMoved, pictureInPicture: inPictureInPicture, external: player.isExternalPlaybackActive)
     }
 
+    /// Only Apple's subtitles show there, and this stream has them no more: opened again for the one chosen.
+    private var onlyApple: Bool { tracksMoved && (inPictureInPicture || player.isExternalPlaybackActive) }
+
     /// The stream's subtitles are Mira's own while on this screen: Picture in Picture and AirPlay switch them to Apple's.
-    private var drawsInband: Bool { inband && (subtitlesShifted || lateSubtitles) }
+    private var drawsInband: Bool { inband && (subtitlesShifted || lateSubtitles) || tracksMoved }
 
     /// Moved or stretched from where the file has them: Mira draws them.
     private var subtitlesShifted: Bool { subtitleDelay != 0 || subtitleSpeed != 1 }
@@ -861,8 +898,16 @@ final class PlayerSession: NSObject {
         guard let sourceId = source?.id else { return nil }
         let key = "\(item.id)/\(sourceId)/\(index)"
         if let drawn, drawn.key == key { return drawn.cues }
-        guard let data = try? await client.send("GET", "Videos/\(item.id)/\(sourceId)/Subtitles/\(index)/0/Stream.vtt"),
-              let text = String(data: data, encoding: .utf8) else { return nil }
+        // Read out of the video by Jellyfin the first time: as long as it takes to read the whole file (minutes for tens of
+        // GB). Jellyfin goes on when a request gives up: asked again, as long as it is the one chosen.
+        let asked = numbering
+        var data: Data?
+        for _ in 0..<5 where data == nil {
+            do { data = try await client.send("GET", "Videos/\(item.id)/\(sourceId)/Subtitles/\(index)/0/Stream.vtt", timeout: 180) }
+            catch JellyfinError.timeout { guard subtitleIndex == index, asked == numbering, !closed else { return nil } }
+            catch { return nil }
+        }
+        guard let data, asked == numbering, let text = String(data: data, encoding: .utf8) else { return nil }
         let cues = SubtitleCues(webVTT: text)
         guard !cues.cues.isEmpty else { return nil }
         drawn = (key, cues)
@@ -879,7 +924,7 @@ final class PlayerSession: NSObject {
             return
         }
         let chosen = source?.subtitles.first { $0.index == subtitleIndex }
-        model.canShiftSubtitles = inband && chosen?.isTextSubtitleStream == true
+        model.canShiftSubtitles = (inband || tracksMoved) && chosen?.isTextSubtitleStream == true
         offerSync()
     }
 
@@ -1949,6 +1994,7 @@ extension PlayerSession: PlayerActions {
 
     func selectAudio(_ index: Int) {
         guard index != audioIndex, !closed else { return }
+        tracksTouched = true
         audioIndex = index
         model.audioIndex = index
         rememberTracks()
@@ -1966,6 +2012,7 @@ extension PlayerSession: PlayerActions {
 
     func selectSubtitles(_ index: Int) {
         guard index != (subtitleIndex ?? -1), !closed else { return }
+        tracksTouched = true
         let target = source?.subtitles.first { $0.index == index }
         let current = source?.subtitles.first { $0.index == subtitleIndex }
         // Pictures are drawn into the video by Jellyfin: leaving them needs a new stream, as does choosing them.
@@ -1979,7 +2026,7 @@ extension PlayerSession: PlayerActions {
             Task { await showKeptSubtitles() }
             return
         }
-        if inband && !burned && (index < 0 || target?.isTextSubtitleStream == true) {
+        if (inband || tracksMoved) && !burned && (index < 0 || target?.isTextSubtitleStream == true && !onlyApple) {
             Task { await chooseSubtitles() }
             Task { await report(.progress) }
             return
@@ -1987,10 +2034,106 @@ extension PlayerSession: PlayerActions {
         if index < 0 && !burned {
             return
         }
+        openAgain()
+    }
+
+    /// The same title on a new stream, where it is.
+    private func openAgain() {
         let paused = isPaused
         let at = resumeSeconds
         player.replaceCurrentItem(with: nil)
         reopen(at, paused: paused)
+    }
+
+    // MARK: Subtitles added while it plays (NewSubtitles)
+
+    /// The titles Jellyfin read again (its socket, open in a group): the one playing among them, its tracks are read again.
+    func titlesChanged(_ titles: [String]) {
+        if titles.contains(where: { NewSubtitles.same($0, item.id) || NewSubtitles.same($0, source?.id) }) { lookForNewSubtitles() }
+    }
+
+    /// Once at a time: what is said meanwhile is read in the next turn. A copy on this iPhone keeps the files kept with it.
+    func lookForNewSubtitles() {
+        guard !closed, live == nil, kept == nil, source != nil else { return }
+        newSubtitlesDue = true
+        guard !readingNewSubtitles else { return }
+        readingNewSubtitles = true
+        Task { [weak self] in
+            while let self, self.newSubtitlesDue, !self.closed, self.kept == nil {
+                // Not while the stream opens: it comes with the tracks of that moment.
+                guard self.canTakeNewSubtitles else {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    continue
+                }
+                self.newSubtitlesDue = false
+                let title = self.item.id, attempt = self.opening
+                // Jellyfin out of reach for a moment: its socket opening again asks once more.
+                guard let sources = try? await self.client.sources(of: title), !self.closed else { break }
+                guard self.item.id == title, attempt == self.opening, self.canTakeNewSubtitles else {
+                    self.newSubtitlesDue = true
+                    continue
+                }
+                let own = sources.first { NewSubtitles.same($0.id ?? "", self.source?.id) } ?? MediaSource.own(sources, of: title)
+                self.takeNewSubtitles(own?.mediaStreams ?? [])
+            }
+            self?.readingNewSubtitles = false
+        }
+    }
+
+    private var canTakeNewSubtitles: Bool {
+        begun && !askingServer && !waitingForServer && reopening == nil && pendingStart == nil && player.currentItem?.status == .readyToPlay
+    }
+
+    private func takeNewSubtitles(_ now: [MediaStream]) {
+        guard var file = source, let change = NewSubtitles.between(file.mediaStreams ?? [], now) else { return }
+        let before = file.mediaStreams ?? []
+        func moved(_ index: Int?) -> Int? { index.flatMap { NewSubtitles.indexNow(before, now, $0) } }
+        let shown = file.subtitles.first { $0.index == subtitleIndex }
+        audioIndex = moved(audioIndex) ?? audioIndex
+        subtitleIndex = moved(subtitleIndex) ?? -1
+        file.defaultAudioStreamIndex = moved(file.defaultAudioStreamIndex)
+        file.defaultSubtitleStreamIndex = moved(file.defaultSubtitleStreamIndex)
+        file.mediaStreams = now
+        source = file
+        tracksMoved = true
+        numbering += 1
+        drawn = nil
+        // The timings « Sync the season » kept, under the numbers of now.
+        if let kept = seasonSync {
+            seasonSync = (kept.item, Dictionary(kept.tracks.compactMap { index, answer in moved(index).map { ($0, answer) } }, uniquingKeysWith: { first, _ in first }))
+        }
+        if let applied = seasonSyncApplied { seasonSyncApplied = (applied.item, moved(applied.index) ?? -2, applied.delay, applied.speed) }
+        describeTracks()
+        if shown != nil, subtitleIndex == -1 { showSyncLine(SyncLine(text: String(localized: "These subtitles were just deleted from the server."))) }
+        // Pictures of that very file, drawn into the conversion, go only with another one. Otherwise nobody's film stops: a
+        // conversion keeps the tracks it started with for as long as it runs (as on Windows and the Mac).
+        if let shown, shown.isTextSubtitleStream != true, playMethod != "DirectPlay", subtitleIndex == -1 {
+            openAgain()
+            return
+        }
+        let text = NewSubtitles.said(change.added)
+        let itself = change.added.isEmpty || tracksTouched || inPictureInPicture || player.isExternalPlaybackActive ? nil
+            : NewSubtitles.byItself(file, added: change.added, audio: audioIndex, showing: shown != nil && subtitleIndex != -1, shown: shown?.language,
+                                    memory: app?.preferences.tracks(for: playingTitle.seriesId), subtitleOrder: app?.preferences.subtitleOrder ?? "")
+        // Pictures are drawn in by another conversion, which everyone would wait for: only when asked.
+        if let itself, itself.isTextSubtitleStream == true, shown == nil || shown?.isTextSubtitleStream == true {
+            subtitleIndex = itself.index
+            model.subtitleIndex = itself.index
+            updateShiftable()
+            applySeasonSync()
+            showSyncLine(SyncLine(text: text), seconds: 6)
+        } else if let offered = change.added.first?.path {
+            showSyncLine(SyncLine(text: text, show: offered), seconds: 10)
+        }
+        // Those showing, from their number of now.
+        if onlyApple, let index = subtitleIndex, index >= 0 { openAgain() } else { Task { await chooseSubtitles() } }
+    }
+
+    /// « Show them » on that line: chosen, as in the menu.
+    func showNewSubtitles(_ path: String) {
+        model.syncLine = nil
+        guard !closed, let stream = source?.subtitles.first(where: { $0.path == path }) else { return }
+        selectSubtitles(stream.index)
     }
 
     private func rememberTracks() {

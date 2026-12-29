@@ -35,6 +35,8 @@
 // from their start (an episode then ends as it should: the countdown and the next one, not a cut); /Mock/SeasonSync has
 // Mira's extension answer, for each episode, where « Sync the season » found its French subtitles (0.3 s earlier,
 // `GET Mira/subtitles/sync/kept`). The grid's asks keep the filters (is4K, audioLanguages…), and two films are in 4K.
+// A subtitle file added to a title while it plays: POST /Mock/Subtitles?id=… puts a Spanish one beside it (its line from
+// the start to 10 s) and says so as Mira's extension does (« LibraryChanged »); &gone=1 takes it away; until /Mock/Up.
 // « Anime lists » (/Mira/lists of the extension): /Mock/Lists?state=none has the extension with no list connected,
 // /Mock/Lists alone AniList and MyAnimeList connected, « My list » about the titles here (Pioneer One followed, Sintel
 // planned, Spring finished, Cosmos Laundromat in doubt), with Discover on; an entry changed, a season linked, an « Undo »
@@ -263,6 +265,9 @@ const mediaSource = (item) => ({
     { Index: 3, Type: 'Subtitle', Codec: 'subrip', Language: 'fre', IsExternal: true, IsTextSubtitleStream: true },
   ],
 });
+// The subtitle file of /Mock/Subtitles, and a title without it.
+const ADDED = { Type: 'Subtitle', Codec: 'subrip', Language: 'spa', IsExternal: true, IsTextSubtitleStream: true, Path: '/media/Films/added.spa.srt' };
+const withoutAdded = (item) => { for (const source of item.MediaSources ?? []) source.MediaStreams = source.MediaStreams.filter((x) => x.Path !== ADDED.Path); };
 // The film of the player's captures: Sintel at its trailer's length, left at 40 %, with named chapters.
 if (filmData) {
   const sintel = films[0], seconds = mp4Seconds(filmData), ticks = Math.round(seconds * tick);
@@ -571,6 +576,7 @@ const server = http.createServer(async (req, res) => {
       }
       homeDevices.clear(); pageSize = pageFails = lateSeasons = subtitleMisses = 0; partyMade = 1;
       boxSets.splice(0, boxSets.length, ...firstBoxSets());
+      for (const x of known) withoutAdded(x);
     }
     return send(res, 204, undefined);
   }
@@ -578,6 +584,13 @@ const server = http.createServer(async (req, res) => {
   if (path === '/Mock/SubtitleHiccup') {
     if (req.method === 'POST') { subtitleMisses = 1; subtitlesGiven = 0; return send(res, 204, undefined); }
     return send(res, 200, { given: subtitlesGiven });
+  }
+  if (req.method === 'POST' && path === '/Mock/Subtitles') {
+    const item = known.find((x) => x.Id === q.get('id'));
+    if (!item?.MediaSources) return send(res, 404, undefined);
+    if (q.get('gone') === '1') withoutAdded(item); else item.MediaSources[0].MediaStreams.push({ Index: 4, ...ADDED });
+    broadcast({ MessageType: 'LibraryChanged', Data: { ItemsUpdated: [item.Id], ItemsAdded: [], ItemsRemoved: [], FoldersAddedTo: [], FoldersRemovedFrom: [], CollectionFolders: [] } });
+    return send(res, 204, undefined);
   }
   if (path === '/Mock/Grid') { if (req.method === 'POST') gridLog.length = 0; return send(res, req.method === 'POST' ? 204 : 200, req.method === 'POST' ? undefined : gridLog); }
   if (req.method === 'POST' && path === '/Mock/LateSeasons') { lateSeasons = Math.min(30_000, Math.max(0, Number(q.get('ms') ?? 3000))); return send(res, 204, undefined); }
@@ -927,6 +940,10 @@ const server = http.createServer(async (req, res) => {
     subtitlesGiven++;
     res.writeHead(200, { 'Content-Type': 'text/vtt' });
     return res.end('WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nBonjour, tout le monde.\n\n00:00:05.000 --> 00:00:08.000\nOn regarde sans connexion.\n');
+  }
+  if (/^\/Videos\/[0-9a-f]+\/[0-9a-f]+\/Subtitles\/4\/0\/Stream\.vtt$/.test(path)) {
+    res.writeHead(200, { 'Content-Type': 'text/vtt' });
+    return res.end('WEBVTT\n\n00:00:00.000 --> 00:00:10.000\nHola a todos.\n');
   }
   const userData = /^\/UserItems\/([0-9a-f]+)\/UserData$/.exec(path);
   if (userData && req.method === 'POST') {

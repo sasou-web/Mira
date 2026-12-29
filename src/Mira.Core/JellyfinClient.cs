@@ -895,6 +895,12 @@ public sealed partial class JellyfinClient : IDisposable
     /// <summary>The address mpv reads a title's subtitle file from (with <see cref="AuthorizationHeader"/>), in its own format.</summary>
     public Uri SubtitleUri(string itemId, string sourceId, MediaStream subtitle) => new(_http.BaseAddress!,
         $"Videos/{Uri.EscapeDataString(itemId)}/{Uri.EscapeDataString(sourceId)}/Subtitles/{subtitle.Index}/0/Stream.{JellyfinSubtitles.Extension(subtitle.Codec)}");
+    /// <summary>
+    /// The same for a file added while its title plays (<see cref="NewSubtitles"/>), pictures in a file of their own
+    /// included (.sup); null for one mpv can't be given (a VobSub is two files).
+    /// </summary>
+    public Uri? AddedSubtitleUri(string itemId, MediaSource source, MediaStream subtitle) =>
+        !ServerStreams.Picture(subtitle) ? SubtitleUri(itemId, source.Id, subtitle) : ServerStreams.PictureFile(source, subtitle) is { } path ? ServerUri(path) : null;
     /// <summary>Whether Jellyfin serves the file at <paramref name="path"/>, its content left unread.</summary>
     internal async Task<bool> ServesAsync(string path, CancellationToken ct)
     {
@@ -911,12 +917,12 @@ public sealed partial class JellyfinClient : IDisposable
     /// The subtitle file just kept on a title, once Jellyfin lists it (it reads the file about a second later): looked
     /// for every 1.5 s, null after <paramref name="timeout"/>.
     /// </summary>
-    public async Task<MediaStream?> KeptSubtitleAsync(string itemId, string? sourceId, IReadOnlyList<MediaStream> before, TimeSpan timeout, CancellationToken ct = default)
+    public async Task<MediaStream?> KeptSubtitleAsync(string itemId, string? sourceId, IReadOnlyList<MediaStream> before, TimeSpan timeout, string? language = null, string? format = null, CancellationToken ct = default)
     {
         var until = DateTimeOffset.UtcNow + timeout;
         while (true)
         {
-            if (JellyfinSubtitles.Arrived(before, await StreamsAsync(itemId, sourceId, ct)) is { } arrived) return arrived;
+            if (JellyfinSubtitles.Arrived(before, await StreamsAsync(itemId, sourceId, ct), language, format) is { } arrived) return arrived;
             if (DateTimeOffset.UtcNow >= until) return null;
             await Task.Delay(1500, ct);
         }
@@ -2674,7 +2680,9 @@ public sealed partial class JellyfinClient : IDisposable
     /// <param name="library">Titles or libraries added, changed or gone, said before <paramref name="changed"/>: what is
     /// asked once per connection (the libraries, their genres and years) is to ask again. Never for a mere place or
     /// « watched », which comes every few seconds while someone plays.</param>
-    public async Task ListenAsync(Action changed, CancellationToken ct, Action<bool>? listening = null, Action<string, JsonElement>? syncPlay = null, Action<RemoteCommand>? remote = null, Action? library = null)
+    /// <param name="titles">The ids of the titles Jellyfin read again: the one playing may have a subtitle file more, or
+    /// less (<see cref="NewSubtitles"/>).</param>
+    public async Task ListenAsync(Action changed, CancellationToken ct, Action<bool>? listening = null, Action<string, JsonElement>? syncPlay = null, Action<RemoteCommand>? remote = null, Action? library = null, Action<IReadOnlyList<string>>? titles = null)
     {
         var delay = 2;
         while (!ct.IsCancellationRequested)
@@ -2730,7 +2738,15 @@ public sealed partial class JellyfinClient : IDisposable
                         using var doc = JsonDocument.Parse(message.ToArray());
                         // Any other shape is ignored: an exception here would end the listening for the whole session.
                         if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("MessageType", out var type) || type.ValueKind != JsonValueKind.String) continue;
-                        if (type.GetString() is "LibraryChanged" or "UserDataChanged") { if (type.GetString() == "LibraryChanged") library?.Invoke(); changed(); }
+                        if (type.GetString() is "LibraryChanged" or "UserDataChanged")
+                        {
+                            if (type.GetString() == "LibraryChanged")
+                            {
+                                library?.Invoke();
+                                if (titles is not null && Updated(doc.RootElement) is { Count: > 0 } updated) titles(updated);
+                            }
+                            changed();
+                        }
                         else if (type.GetString() is "SyncPlayGroupUpdate" or "SyncPlayCommand" && syncPlay is not null && doc.RootElement.TryGetProperty("Data", out var data))
                             syncPlay(type.GetString()!, data.Clone());
                         else if (type.GetString() is "Play" or "Playstate" or "GeneralCommand" && remote is not null && doc.RootElement.TryGetProperty("Data", out var command)
@@ -2756,6 +2772,10 @@ public sealed partial class JellyfinClient : IDisposable
             delay = Math.Min(30, delay * 2);
         }
     }
+    /// <summary>The titles a « LibraryChanged » says changed (ItemsUpdated); none for any other shape.</summary>
+    private static List<string> Updated(JsonElement message) =>
+        message.TryGetProperty("Data", out var data) && data.ValueKind == JsonValueKind.Object && data.TryGetProperty("ItemsUpdated", out var items) && items.ValueKind == JsonValueKind.Array
+            ? [.. items.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!)] : [];
     /// <summary>The waits between two tries of <see cref="TellCapabilitiesAsync"/> while the WebSocket stays open: once told
     /// and refused (Jellyfin restarting), the session was no longer offered to play on, and nothing said so.</summary>
     public static readonly TimeSpan[] CapabilityRetries = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60)];

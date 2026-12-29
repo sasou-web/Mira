@@ -47,7 +47,8 @@ public sealed class Session : IAsyncDisposable
     /// when the connection opens or closes, and <paramref name="syncPlay"/> with each message of « Regarder ensemble ».
     /// </summary>
     /// <param name="remote">Jellyfin's remote control (RemoteControl): only for this Mac's own account, never a party's guest.</param>
-    public void Listen(Action changed, Action<bool>? listening = null, Action<string, JsonElement>? syncPlay = null, Action<RemoteCommand>? remote = null) => _ = ListenSafelyAsync(changed, listening, syncPlay, remote);
+    /// <param name="titles">The titles Jellyfin read again (a subtitle file added to the one playing, <see cref="NewSubtitles"/>).</param>
+    public void Listen(Action changed, Action<bool>? listening = null, Action<string, JsonElement>? syncPlay = null, Action<RemoteCommand>? remote = null, Action<IReadOnlyList<string>>? titles = null) => _ = ListenSafelyAsync(changed, listening, syncPlay, remote, titles);
     /// <summary>
     /// How many times Jellyfin said its library changed: titles added or removed, a library made. A page asks its libraries,
     /// genres and years once, then again only when this moved (B2-9): a genre that came with a new title was in no filter.
@@ -55,9 +56,9 @@ public sealed class Session : IAsyncDisposable
     public int LibraryChanges => Volatile.Read(ref _libraryChanges);
     public void LibraryChanged() => Interlocked.Increment(ref _libraryChanges);
     private int _libraryChanges;
-    private async Task ListenSafelyAsync(Action changed, Action<bool>? listening, Action<string, JsonElement>? syncPlay, Action<RemoteCommand>? remote)
+    private async Task ListenSafelyAsync(Action changed, Action<bool>? listening, Action<string, JsonElement>? syncPlay, Action<RemoteCommand>? remote, Action<IReadOnlyList<string>>? titles)
     {
-        try { await Client.ListenAsync(changed, Lifetime, listening, syncPlay, remote, LibraryChanged); }
+        try { await Client.ListenAsync(changed, Lifetime, listening, syncPlay, remote, LibraryChanged, titles); }
         catch (OperationCanceledException) { }
     }
 

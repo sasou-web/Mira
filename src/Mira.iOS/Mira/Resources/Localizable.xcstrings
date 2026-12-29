@@ -9663,6 +9663,36 @@
         }
       }
     },
+    "New subtitles: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveaux sous-titres : %@"
+          }
+        }
+      }
+    },
+    "Show them": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher"
+          }
+        }
+      }
+    },
+    "These subtitles were just deleted from the server.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ces sous-titres viennent d’être supprimés du serveur."
+          }
+        }
+      }
+    },
     "Undo": {
       "localizations": {
         "fr": {

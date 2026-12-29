@@ -2,8 +2,8 @@ import XCTest
 
 /// What happens around a playback that does not go straight on: Jellyfin away for a moment (alone, paused meanwhile, or
 /// in a group), « Are you still watching? » answered from the reduced player, a group or a party left for another or for
-/// good, a link Mira cannot open. ios.yml runs them in the `recette` job, after RecetteTests: the build's own tests already
-/// take most of its time.
+/// good, subtitles added while a group watches, a link Mira cannot open. ios.yml runs them in the `recette` job, after
+/// RecetteTests: the build's own tests already take most of its time.
 final class BreaksTests: MiraUITestCase {
     static let spriteFright = "b8c7d0e9f2a31b4c5d6e7f8a9b0c1d2e"
 
@@ -66,6 +66,36 @@ final class BreaksTests: MiraUITestCase {
         let at = seconds(app) ?? 0
         XCTAssertTrue(waitFor({ (seconds(app) ?? 0) > at + 2 }, timeout: 15), "Said to be playing, the film stands still at \(at) s")
         capture("B2-break-group")
+        closePlayer(app)
+        leaveGroup(app)
+    }
+
+    /// A subtitle file someone adds to the film while the group watches it: offered over the picture, shown by a touch,
+    /// without leaving the film; deleted, it goes and says so.
+    @MainActor
+    func testSubtitlesAddedInAGroup() throws {
+        let app = home()
+        openFilm(app, "Sprite Fright, 2021")
+        makeGroup(app)
+        let play = app.buttons["title.play"]
+        for _ in 0..<4 where !(play.exists && play.isHittable) { app.swipeDown() }
+        start(app, Self.spriteFright)
+        XCTAssertTrue(waitFor({ (seconds(app) ?? 0) >= 1 }, timeout: 20), "The group's film never started")
+        XCTAssertTrue(pause(app), "The player does not pause")
+        let asked = playbackAsks().count
+        mock("/Mock/Subtitles?id=\(Self.spriteFright)")
+        let show = app.buttons["player.subtitles.show"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10), "Subtitles added while the film plays are not offered. \(lastAsked())")
+        XCTAssertTrue(app.staticTexts["New subtitles: Spanish · SRT"].exists, "Not said: \(app.staticTexts.allElementsBoundByIndex.map(\.label))")
+        capture("B5-new-subtitles")
+        show.tap()
+        let line = app.staticTexts["Hola a todos."]
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "« Show them » does not show the new subtitles. \(lastAsked())")
+        XCTAssertEqual(playbackAsks().count, asked, "The film was opened again for a file beside it")
+        capture("B5-new-subtitles-shown")
+        mock("/Mock/Subtitles?id=\(Self.spriteFright)&gone=1")
+        XCTAssertTrue(app.staticTexts["These subtitles were just deleted from the server."].waitForExistence(timeout: 10), "The subtitles deleted, nothing says so")
+        XCTAssertTrue(line.waitForNonExistence(timeout: 5), "The deleted subtitles still show")
         closePlayer(app)
         leaveGroup(app)
     }

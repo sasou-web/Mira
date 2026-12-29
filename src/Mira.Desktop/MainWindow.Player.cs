@@ -277,7 +277,7 @@ public partial class MainWindow
         var generation = _playGeneration; var load = mpv.Loads;
         var reopened = _wake == WakeState.Reloading; _wake = WakeState.None; _recoveryLoad = false; EndGroupCatchup();
         _starvedSince = null; _buffering = _waitSaid = false; ShowPlayerStatus(_qualityLowered, 6); _qualityLowered = null;
-        _loaded = true; SeekBar.IsEnabled = true; SetPlayerLoading(false); if (!_videoWaits) ShowPlayerControls();
+        _loaded = true; _startChosen = false; SeekBar.IsEnabled = true; SetPlayerLoading(false); if (!_videoWaits) ShowPlayerControls();
         // The pause at once, as Mira asked it (mpv's own until the file loaded: MpvClient.PauseAsked), where it was read
         // before; never from a late answer, which the tick would take for a press, sent to the group (GroupPauseChanged).
         // Taken from mpv's answer (2026-12-07), it was lost when the answer and the first picture came in one poll: a
@@ -378,7 +378,7 @@ public partial class MainWindow
             if (reopened) ShowFileAgain();
         }
         if (reopened && _reopenChosen) RememberTracks();
-        _reopenText = null; _reopenChosen = false; _reloadTracks = null; _tracksDue = false;
+        _reopenText = null; _reopenChosen = false; _reloadTracks = null; _tracksDue = false; _startChosen = true;
     }
     private async void PlayerTick(object? sender, EventArgs e)
     {
@@ -401,7 +401,7 @@ public partial class MainWindow
             SeekBar.SetBuffered(_mpv.Number("demuxer-cache-time", 0)); DurationText.Text = TimeLabel(_session.Duration);
             var changed = paused != _session.Paused; _session.Paused = paused; if (changed && paused) ShowPlayerControls(); UpdateMuteIcon();
             if (changed) GroupPauseChanged(paused);
-            WatchGroupStall(); WatchGroupDrift(); WatchPicture(paused);
+            WatchGroupStall(); WatchGroupDrift(); WatchPicture(paused); WatchLongPause(paused);
             UpdateSkip(); CheckSleepTimer();
             UpdateWindowsPlayback(); UpdatePip();
             var vol = _mpv.Level; if (Math.Abs(VolumeSlider.Value - vol) > 1) VolumeSlider.Value = vol;

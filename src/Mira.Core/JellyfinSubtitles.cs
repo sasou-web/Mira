@@ -195,7 +195,7 @@ public static class JellyfinSubtitles
         var kept = await client.KeepSubtitleAsync(itemId, upload, ct);
         if (!IsKept(kept)) return (kept, null);
         sent?.Invoke();
-        return (kept, await client.KeptSubtitleAsync(itemId, sourceId, before, wait, ct));
+        return (kept, await client.KeptSubtitleAsync(itemId, sourceId, before, wait, upload.Language, upload.Format, ct));
     }
     public static bool IsKept(SubtitleKept kept) => kept is SubtitleKept.Kept or SubtitleKept.KeptInJellyfinData;
     /// <summary>Why a subtitle file could not be deleted from Jellyfin; null once it is gone (its row goes with it, nothing to say).</summary>
@@ -230,11 +230,17 @@ public static class JellyfinSubtitles
     public static string Extension(string? codec) => codec?.ToLowerInvariant() switch { "subrip" or "srt" or null or "" => "srt", "webvtt" or "vtt" => "vtt", var other => other };
     /// <summary>
     /// The subtitle file a title did not have at a previous look: the one just kept, once Jellyfin has read it. By its
-    /// path, since a new file may move the indexes of the others.
+    /// path, since a new file may move the indexes of the others. Someone else may add theirs at that moment: the one in
+    /// <paramref name="language"/> first; with a <paramref name="format"/> (a file sent from here, named by both), that one only.
     /// </summary>
-    public static MediaStream? Arrived(IEnumerable<MediaStream> before, IEnumerable<MediaStream> now)
+    public static MediaStream? Arrived(IEnumerable<MediaStream> before, IEnumerable<MediaStream> now, string? language = null, string? format = null)
     {
         var known = before.Where(x => x.Type == "Subtitle" && x.IsExternal).Select(x => x.Path).ToHashSet();
-        return now.FirstOrDefault(x => x.Type == "Subtitle" && x.IsExternal && x.Path is { Length: > 0 } && !known.Contains(x.Path));
+        List<MediaStream> arrived = [.. now.Where(x => x.Type == "Subtitle" && x.IsExternal && x.Path is { Length: > 0 } && !known.Contains(x.Path))];
+        return arrived.FirstOrDefault(x => CanBe(x, language, format)) ?? (format is null ? arrived.FirstOrDefault() : null);
     }
+    /// <summary>Whether a file Jellyfin lists can be one sent to it in this language and format: Jellyfin names it by both (« Film.fre.srt »). A language it does not say rules nothing out.</summary>
+    public static bool CanBe(MediaStream listed, string? language, string? format) =>
+        (format is null || string.Equals(Path.GetExtension(listed.Path)?.TrimStart('.'), format, StringComparison.OrdinalIgnoreCase))
+        && (SeriesTracks.LanguageKey(language) is not { } sent || SeriesTracks.LanguageKey(listed.Language) is not { } said || sent == said);
 }

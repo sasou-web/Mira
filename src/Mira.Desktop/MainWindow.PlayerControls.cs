@@ -375,6 +375,7 @@ public partial class MainWindow
     private void ToggleSubtitles()
     {
         if (_mpv is null || !_loaded) return;
+        _tracksTouched = true;
         if (_converted is { } converted)
         {
             var sid = _mpv.Get("sid"); var shown = converted.Shown(sid);
@@ -711,6 +712,7 @@ public partial class MainWindow
     /// <summary>Keeps the audio and subtitles playing for the next episodes of this series (<see cref="SeriesTracks"/>).</summary>
     private void RememberTracks()
     {
+        _tracksTouched = true;
         if (_mpv is null || _store is not { } store || _session.Item?.SeriesId is not { Length: > 0 } series) return;
         if (CurrentTracks() is not { } tracks) return;
         _ = Task.Run(() => TryCache(() => store.RememberTracks(series, tracks)));
@@ -884,11 +886,7 @@ public partial class MainWindow
     {
         PlayerOptionsPopup.IsOpen = false;
         var dialog = new OpenFileDialog { Filter = L("Sous-titres|*.srt;*.ass;*.ssa;*.vtt;*.sub|Tous les fichiers|*.*", "Subtitles|*.srt;*.ass;*.ssa;*.vtt;*.sub|All files|*.*") };
-        if (dialog.ShowDialog(this) == true)
-        {
-            if (!TryCommand("sub-add", dialog.FileName, "select")) SetNotice(L("Ce fichier de sous-titres n’a pas pu être chargé.", "This subtitle file couldn’t be loaded."));
-            else { _textChosen = null; _besideSubtitles.Loaded(_mpv?.Get("sid"), dialog.FileName); _ = KeepLoadedSubtitleAsync(dialog.FileName); }
-        }
+        if (dialog.ShowDialog(this) == true) _ = LoadSubtitleFileAsync(dialog.FileName);
         ShowPlayerControls();
     }
     private void SubtitleDelay_Click(object sender, RoutedEventArgs e)
