@@ -46,7 +46,7 @@ The release workflow sends the Windows installer, the portable and the Mac disk 
 ## 4. Or let a package manager check for you
 
 - **Mac**: `brew install --cask sasou-web/mira/mira` from [Mira's Homebrew tap](https://github.com/sasou-web/homebrew-mira): Homebrew checks the image's SHA-256 itself. See [Install on Mac](mac.md#with-homebrew).
-- **Windows**: winget is being added; until then, the installer from the release.
+- **Windows**: `winget install sasou-web.Mira`, from Microsoft's winget catalogue: winget checks the installer's SHA-256 itself. See [Install on Windows](windows.md#with-winget).
 
 ## What Mira checks itself
 

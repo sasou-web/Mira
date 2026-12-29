@@ -79,7 +79,7 @@ Mira for iPhone is a native app with its own player (Picture in Picture, AirPlay
 
 | On | What you need | How |
 | --- | --- | --- |
-| **Windows** 10 or 11 (x64) | `Mira-x.y.z-win-x64-setup.exe` | Run the installer, connect your Jellyfin server, or let Mira install one. [Guide](https://wiki.miracinema.app/windows/) |
+| **Windows** 10 or 11 (x64) | `Mira-x.y.z-win-x64-setup.exe` | Run the installer, connect your Jellyfin server, or let Mira install one. Or with winget: `winget install sasou-web.Mira`. [Guide](https://wiki.miracinema.app/windows/) |
 | **Mac** with Apple silicon, macOS 15 or later | `Mira-x.y.z-mac-arm64.dmg` | Drag Mira to Applications, allow it once (it is not signed by Apple). Or with [Homebrew](https://github.com/sasou-web/homebrew-mira): `brew install --cask sasou-web/mira/mira`. [Guide](https://wiki.miracinema.app/mac/) |
 | **iPhone, iPad** (trial) | AltStore Classic, iOS 26 | The native app: library, search, its own player (Picture in Picture, AirPlay), sleep timer, Watch together and, away from home, Built-in Tailscale. Installed with your free Apple ID, refreshed each week by the server PC. [Guide](https://wiki.miracinema.app/iphone/) |
 

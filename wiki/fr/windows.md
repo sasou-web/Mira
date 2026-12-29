@@ -19,6 +19,16 @@ Le runtime .NET est inclus : il n’y a rien d’autre à installer.
 
 L’installateur tient en une page : coche un raccourci sur le Bureau si tu en veux un, ou **Changer…** de dossier, puis **Installer** et **Ouvrir Mira**. {since 1.0.0}
 
+## Avec winget
+
+Si tu aimes la ligne de commande, une ligne dans le **Terminal** ou PowerShell remplace le téléchargement :
+
+```powershell
+winget install sasou-web.Mira
+```
+
+[winget](https://learn.microsoft.com/fr-fr/windows/package-manager/winget/) est le gestionnaire de paquets de Microsoft, déjà présent sur Windows 11 et la plupart des PC sous Windows 10. Il prend le même installateur dans la version publiée et vérifie son SHA-256 avant de le lancer. Une nouvelle version peut mettre quelques jours à arriver dans winget : Mira ne l’attend pas et [se met à jour seul](#mises-a-jour). `winget uninstall sasou-web.Mira` l’enlève et garde tes réglages.
+
 ## Si Edge retient le téléchargement
 
 Microsoft Edge peut retenir le fichier : « Mira-…-setup.exe n’est pas couramment téléchargé ». Là aussi, c’est la signature qui manque, pas un problème dans le fichier. Chrome et Firefox ne demandent rien.
