@@ -19,6 +19,16 @@ The .NET runtime is included: there is nothing else to install.
 
 The installer has one page: tick a desktop shortcut if you want one, or **Change…** the folder, then **Install** and **Open Mira**. {since 1.0.0}
 
+## With winget
+
+If you like the command line, one line in **Terminal** or PowerShell replaces the download:
+
+```powershell
+winget install sasou-web.Mira
+```
+
+[winget](https://learn.microsoft.com/windows/package-manager/winget/) is Microsoft's package manager, already on Windows 11 and most Windows 10 PCs. It takes the same installer from the release and checks its SHA-256 before running it. A new version can take a few days to reach winget: Mira doesn't wait for it and [updates itself](#updates). `winget uninstall sasou-web.Mira` removes it and keeps your settings.
+
 ## If Edge holds the download
 
 Microsoft Edge may hold the file: "Mira-…-setup.exe isn't commonly downloaded". That comes from the missing signature too, not from what the file contains. Chrome and Firefox don't ask anything.

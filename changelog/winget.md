@@ -1,0 +1,1 @@
+- **Mira is in winget (Windows)**: `winget install sasou-web.Mira`, in Terminal or PowerShell, installs Mira without opening a browser. Once installed, Mira updates itself as before.

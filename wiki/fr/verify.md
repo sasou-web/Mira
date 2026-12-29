@@ -46,7 +46,7 @@ Le workflow de publication envoie l’installateur Windows, le portable et l’i
 ## 4. Ou laisser un gestionnaire de paquets vérifier pour toi
 
 - **Mac** : `brew install --cask sasou-web/mira/mira` depuis [le tap Homebrew de Mira](https://github.com/sasou-web/homebrew-mira) : Homebrew vérifie lui-même le SHA-256 de l’image. Voir [Installer sur Mac](mac.md#avec-homebrew).
-- **Windows** : winget arrive ; d’ici là, l’installateur de la version.
+- **Windows** : `winget install sasou-web.Mira`, depuis le catalogue winget de Microsoft : winget vérifie lui-même le SHA-256 de l’installateur. Voir [Installer sur Windows](windows.md#avec-winget).
 
 ## Ce que Mira vérifie lui-même
 
