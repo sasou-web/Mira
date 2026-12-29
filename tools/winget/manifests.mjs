@@ -141,7 +141,8 @@ export function manifests({ version, sha256, date, entry, iss }) {
         InstallerUrl: `${repository}/releases/download/v${version}/Mira-${version}-win-x64-setup.exe`,
         InstallerSha256: sha256.toUpperCase(),
         ProductCode: code,
-        AppsAndFeaturesEntries: [{ DisplayName: 'Mira', Publisher: 'sasou-web', DisplayVersion: version, ProductCode: code }],
+        // No DisplayVersion: it is always PackageVersion, and winget-pkgs' moderators ask to leave it out then (#479703).
+        AppsAndFeaturesEntries: [{ DisplayName: 'Mira', Publisher: 'sasou-web', ProductCode: code }],
         InstallationMetadata: { DefaultInstallLocation: '%LocalAppData%\\Programs\\Mira' },
       }],
       ManifestType: 'installer',

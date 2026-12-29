@@ -43,7 +43,8 @@ test('L’installateur : celui de la release, son empreinte, pour l’utilisateu
   assert.equal(field(installer, 'InstallerSha256'), sha.toUpperCase());
   assert.equal(field(installer, 'InstallerType'), 'inno');
   assert.equal(field(installer, 'Scope'), 'user');
-  assert.equal(field(installer, 'DisplayVersion'), entry.version);
+  // The same as PackageVersion: a moderator of winget-pkgs had it removed from the first version (#479703).
+  assert.doesNotMatch(installer, /DisplayVersion/);
   assert.equal(field(installer, 'ProductCode'), productCode());
   assert.equal(field(installer, 'DefaultInstallLocation'), '%LocalAppData%\\Programs\\Mira');
   assert.equal(field(installer, 'ReleaseDate'), '2026-11-05');
