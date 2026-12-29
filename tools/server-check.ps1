@@ -215,16 +215,23 @@ try {
         }
         Write-Output "The member's network: $TogetherNetwork, Jellyfin at $env:MIRA_CHECK_MEMBER_SERVER ($($ping.StatusCode)); $(Get-Content -LiteralPath (Join-Path $Work 'netem-out.log') -Raw)"
     }
-    Invoke-MiraCheck 'together check' @('--data', "`"$hostProfile`"", '--together-check', "`"$togetherOutput`"") (Join-Path $togetherOutput 'result.txt') 15 -Keep:$lab
-    if ($TogetherMinutes -gt 0) {
-        # The same two Mira, signed in already, for an evening: what loops shows only after a while.
-        $eveningOutput = Join-Path $Output 'together-evening'
-        if (Test-Path -LiteralPath $eveningOutput) { Remove-Item -LiteralPath $eveningOutput -Recurse -Force }
-        New-Item -ItemType Directory -Force -Path $eveningOutput | Out-Null
-        $env:MIRA_CHECK_TOGETHER_MINUTES = "$TogetherMinutes"
-        try { Invoke-MiraCheck 'evening together' @('--data', "`"$hostProfile`"", '--together-check', "`"$eveningOutput`"") (Join-Path $eveningOutput 'result.txt') ($TogetherMinutes + 12) -Keep:$lab }
-        finally { Remove-Item Env:MIRA_CHECK_TOGETHER_MINUTES -ErrorAction SilentlyContinue }
+    # Drawn the light way, for the two of them: without a graphics card (GitHub's machines) mpv's usual scaling took every
+    # processor, dropped two frames in three, and a slower machine then played below its speed, whatever Mira asked.
+    $mpvOptions = $env:MIRA_MPV_OPTIONS
+    if (-not $mpvOptions) { $env:MIRA_MPV_OPTIONS = 'profile=fast' }
+    try {
+        Invoke-MiraCheck 'together check' @('--data', "`"$hostProfile`"", '--together-check', "`"$togetherOutput`"") (Join-Path $togetherOutput 'result.txt') 15 -Keep:$lab
+        if ($TogetherMinutes -gt 0) {
+            # The same two Mira, signed in already, for an evening: what loops shows only after a while.
+            $eveningOutput = Join-Path $Output 'together-evening'
+            if (Test-Path -LiteralPath $eveningOutput) { Remove-Item -LiteralPath $eveningOutput -Recurse -Force }
+            New-Item -ItemType Directory -Force -Path $eveningOutput | Out-Null
+            $env:MIRA_CHECK_TOGETHER_MINUTES = "$TogetherMinutes"
+            try { Invoke-MiraCheck 'evening together' @('--data', "`"$hostProfile`"", '--together-check', "`"$eveningOutput`"") (Join-Path $eveningOutput 'result.txt') ($TogetherMinutes + 12) -Keep:$lab }
+            finally { Remove-Item Env:MIRA_CHECK_TOGETHER_MINUTES -ErrorAction SilentlyContinue }
+        }
     }
+    finally { $env:MIRA_MPV_OPTIONS = $mpvOptions }
     if ($lab) {
         # The artifact's zip is out of reach for some readers: the timelines and the network's stalls in the log too.
         foreach ($file in (Join-Path $togetherOutput 'timeline.txt'), (Join-Path $Output 'together-evening/timeline.txt'), (Join-Path $Output 'netem.jsonl')) {
