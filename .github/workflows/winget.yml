@@ -2,11 +2,11 @@ name: winget
 # Mira in winget (`winget install sasou-web.Mira`): the manifests of a published release (tools/winget/manifests.mjs),
 # checked by winget itself on a Windows runner (validate, then a real silent install and uninstall from them, as the
 # validation of microsoft/winget-pkgs does), then submitted as a pull request to microsoft/winget-pkgs by
-# wingetcreate (Microsoft's own tool, pinned by its SHA-256 and its signature). Runs when a release is published, by
-# hand for a version already published, and on a pull request that changes these files (no submission).
-# The submission needs the WINGET_TOKEN secret: a classic token of sasou-web with the public_repo scope (wingetcreate
-# forks winget-pkgs to that account and opens the pull request from it; fine-grained tokens are not supported). Without
-# the secret, everything runs but nothing is submitted. A failure here never touches the release: it is published.
+# tools/winget/submit.mjs. Runs when a release is published, by hand for a version already published, and on a pull
+# request that changes these files (no submission).
+# The submission needs the WINGET_TOKEN secret: a classic token of sasou-web with the public_repo scope alone (the pull
+# request comes from that account's fork of winget-pkgs; a fine-grained token cannot open one there). Without the
+# secret, everything runs but nothing is submitted. A failure here never touches the release: it is published.
 on:
   release:
     types: [published]
@@ -26,10 +26,6 @@ permissions:
 concurrency:
   group: winget-${{ github.event.release.tag_name || inputs.version || github.ref }}
   cancel-in-progress: false
-env:
-  # wingetcreate 1.12.13.0 (2026-07-22), wingetcreate.exe of its GitHub release.
-  WINGETCREATE_URL: https://github.com/microsoft/winget-create/releases/download/v1.12.13.0/wingetcreate.exe
-  WINGETCREATE_SHA256: 24042bd37915805615e6cf969ac57c6439124c3fe85823327f5f3fb24bd9ffea
 jobs:
   manifests:
     runs-on: ubuntu-latest
@@ -44,7 +40,7 @@ jobs:
           fetch-depth: 0
       - name: Tests
         if: github.event_name == 'pull_request'
-        run: node --test tools/winget/manifests.test.mjs
+        run: node --test tools/winget/*.test.mjs
       - name: Release
         id: release
         env:
@@ -115,7 +111,8 @@ jobs:
           if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw 'winget is not on this runner.' }
           winget --version
           winget validate --manifest $dir
-          if ($LASTEXITCODE -ne 0) { throw "winget validate: $LASTEXITCODE" }
+          # 0x8A150028, valid with a warning: the runners' winget (1.11) is older than the manifests' schema (1.28).
+          if ($LASTEXITCODE -notin 0, 0x8A150028) { throw "winget validate: $LASTEXITCODE" }
           winget settings --enable LocalManifestFiles
           # winget's default downloader is Delivery Optimization, which never finishes on a runner: WinINet instead.
           $settings = (winget settings export | ConvertFrom-Json).userSettingsFile
@@ -152,40 +149,20 @@ jobs:
   submit:
     needs: [manifests, install]
     if: needs.manifests.outputs.skip != 'true' && github.event_name != 'pull_request' && (github.event_name == 'release' || inputs.submit)
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: winget-manifests
-          path: winget
+          path: ${{ runner.temp }}/winget
       - name: Submit to microsoft/winget-pkgs
-        shell: pwsh
         env:
           VERSION: ${{ needs.manifests.outputs.version }}
-          GH_TOKEN: ${{ github.token }}
-          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { Write-Output '::notice::No WINGET_TOKEN secret: the manifests are checked, nothing is submitted.'; exit 0 }
-          $dir = Join-Path $PWD "winget\manifests\s\sasou-web\Mira\$env:VERSION"
-          # Already in winget-pkgs (a run again): nothing to do. The folder missing altogether = Mira's first version there.
-          $known = gh api repos/microsoft/winget-pkgs/contents/manifests/s/sasou-web/Mira --jq '.[].name' 2>$null
-          $first = $LASTEXITCODE -ne 0
-          if (-not $first -and ($known -contains $env:VERSION)) { Write-Output "::notice::sasou-web.Mira $env:VERSION is already in winget-pkgs."; exit 0 }
-          # Until Microsoft's moderators merge Mira's first version, a release opens no other PR: each one would be another
-          # "New package" PR in their queue (0.9.5 to 0.9.7 did). The release after the merge sends the newest version.
-          if ($first) {
-            $open = gh api -X GET search/issues -f q='repo:microsoft/winget-pkgs is:pr is:open in:title "sasou-web.Mira"' --jq '.items[].html_url'
-            if ($LASTEXITCODE -ne 0) { throw 'Could not list the open winget-pkgs PRs of sasou-web.Mira.' }
-            if ($open) { Write-Output "::notice::sasou-web.Mira is not in winget-pkgs yet and a PR waits for a moderator: $($open -join ', '). Nothing submitted."; exit 0 }
-          }
-          $tool = Join-Path $env:RUNNER_TEMP 'wingetcreate.exe'
-          Invoke-WebRequest -Uri $env:WINGETCREATE_URL -OutFile $tool -MaximumRetryCount 3
-          $sum = (Get-FileHash -Algorithm SHA256 $tool).Hash.ToLowerInvariant()
-          if ($sum -ne $env:WINGETCREATE_SHA256) { throw "wingetcreate.exe: $sum, expected $env:WINGETCREATE_SHA256." }
-          $signature = Get-AuthenticodeSignature $tool
-          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "wingetcreate.exe is not signed by Microsoft: $($signature.Status) $($signature.SignerCertificate.Subject)" }
-          $title = if ($first) { "New package: sasou-web.Mira version $env:VERSION" } else { "New version: sasou-web.Mira version $env:VERSION" }
-          & $tool submit --prtitle $title --no-open $dir
-          if ($LASTEXITCODE -ne 0) { throw "wingetcreate submit: $LASTEXITCODE" }
+          if [ -z "$GH_TOKEN" ]; then echo "::notice::No WINGET_TOKEN secret: the manifests are checked, nothing is submitted."; exit 0; fi
+          node tools/winget/submit.mjs "$VERSION" "$RUNNER_TEMP/winget"

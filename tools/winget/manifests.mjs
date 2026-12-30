@@ -1,8 +1,8 @@
 // Mira's manifests for winget (`winget install sasou-web.Mira`): the four files a version of a package needs in the
-// community repository microsoft/winget-pkgs (version, installer, en-US and fr-FR locales, schema 1.10.0: the newest the winget of GitHub's Windows runners, 1.11, reads without a warning), written
-// from a published release: its Windows installer (Mira-x.y.z-win-x64-setup.exe, Inno Setup, for the current user,
+// community repository microsoft/winget-pkgs (version, installer, en-US and fr-FR locales, schema 1.28.0, the one its
+// pull request template asks for), written from a published release: its Windows installer (Mira-x.y.z-win-x64-setup.exe, Inno Setup, for the current user,
 // without administrator rights) and its SHA-256, and the words of WhatsNew.json for the release notes. Run by
-// winget.yml when a release is published; submitted only with the WINGET_TOKEN secret (wingetcreate submit).
+// winget.yml when a release is published; sent by submit.mjs, only with the WINGET_TOKEN secret.
 //   node tools/winget/manifests.mjs <x.y.z> <sha256> <yyyy-mm-dd> <out-dir>
 // Writes <out-dir>/manifests/s/sasou-web/Mira/<x.y.z>/*.yaml, the folder layout of winget-pkgs.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { sectionText } from '../notes.mjs';
 
 export const identifier = 'sasou-web.Mira';
-export const manifestVersion = '1.10.0';
+export const manifestVersion = '1.28.0';
 const repository = 'https://github.com/sasou-web/Mira';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
