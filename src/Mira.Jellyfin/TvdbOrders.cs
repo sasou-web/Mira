@@ -48,6 +48,8 @@ public sealed class TvdbOrders : IHostedService, IDisposable
     private readonly Dictionary<Guid, long> _changed = [];
     /// <summary>The TheTVDB number each series had when weighed (0: none).</summary>
     private readonly Dictionary<Guid, int> _numbers = [];
+    /// <summary>The series removed from the library since the last look: what was decided for them goes.</summary>
+    private readonly HashSet<Guid> _gone = [];
     private readonly ReadOnce<Dictionary<string, Decision>> _decisions = new(Load);
     private bool _everything = true;
     private Task? _loop;
@@ -73,7 +75,7 @@ public sealed class TvdbOrders : IHostedService, IDisposable
     public Task StartAsync(CancellationToken cancellationToken)
     {
         _library.ItemAdded += OnChanged;
-        _library.ItemRemoved += OnChanged;
+        _library.ItemRemoved += OnRemoved;
         _library.ItemUpdated += OnUpdated;
         _loop = Task.Run(() => LoopAsync(_stop.Token), CancellationToken.None);
         return Task.CompletedTask;
@@ -82,7 +84,7 @@ public sealed class TvdbOrders : IHostedService, IDisposable
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         _library.ItemAdded -= OnChanged;
-        _library.ItemRemoved -= OnChanged;
+        _library.ItemRemoved -= OnRemoved;
         _library.ItemUpdated -= OnUpdated;
         await _stop.CancelAsync().ConfigureAwait(false);
         if (_loop is not null) await Task.WhenAny(_loop, Task.Delay(Timeout.Infinite, cancellationToken)).ConfigureAwait(false);
@@ -101,6 +103,16 @@ public sealed class TvdbOrders : IHostedService, IDisposable
             if (series == Guid.Empty) _everything = true;
             else First(series);
         }
+    }
+
+    /// <summary>
+    /// A series removed, then put back in the same folder, has the same id in Jellyfin and no order any more: weighed as a new
+    /// one. With the decision kept, that missing order passed for someone's own choice, and stayed for good.
+    /// </summary>
+    private void OnRemoved(object? sender, ItemChangeEventArgs e)
+    {
+        if (e.Item is Series series) lock (_gate) _gone.Add(series.Id);
+        OnChanged(sender, e);
     }
 
     /// <summary>A series identified, or identified as another one: its files may fit another order, though none changed.</summary>
@@ -144,6 +156,9 @@ public sealed class TvdbOrders : IHostedService, IDisposable
         List<Guid> next;
         lock (_gate)
         {
+            // « | »: every one of them goes, not only the first.
+            if (_gone.Aggregate(false, (any, id) => _decisions.Value.Remove(id.ToString("N")) | any)) Save();
+            _gone.Clear();
             // After a start of Jellyfin, every series once: one that didn't change since it was weighed costs nothing.
             if (_everything)
             {
@@ -211,7 +226,7 @@ public sealed class TvdbOrders : IHostedService, IDisposable
                 if (episodes.Count > 0) orders[order] = episodes;
             }
         }
-        var chosen = TvdbOrder.Best(files, orders) ?? "";
+        var chosen = TvdbOrder.Best(files, orders, current) ?? "";
         // Its order already, read again when it was set: not once more for an episode added (what someone wrote by hand would go).
         if (chosen == current) { Remember(key, new Decision(files.Count, chosen, Reread: before?.Reread, Number: number)); return true; }
         series.DisplayOrder = chosen;
@@ -315,14 +330,19 @@ public sealed class TvdbOrders : IHostedService, IDisposable
         lock (_gate)
         {
             _decisions.Value[key] = decision;
-            if (File is null) return;
-            try
-            {
-                var temp = File + ".tmp";
-                System.IO.File.WriteAllText(temp, JsonSerializer.Serialize(_decisions.Value));
-                System.IO.File.Move(temp, File, overwrite: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger.LogWarning(ex, "Mira: TheTVDB episode orders not saved"); }
+            Save();
         }
+    }
+
+    private void Save()
+    {
+        if (File is null) return;
+        try
+        {
+            var temp = File + ".tmp";
+            System.IO.File.WriteAllText(temp, JsonSerializer.Serialize(_decisions.Value));
+            System.IO.File.Move(temp, File, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger.LogWarning(ex, "Mira: TheTVDB episode orders not saved"); }
     }
 }
