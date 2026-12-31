@@ -122,10 +122,10 @@ public static partial class MediaPlanner
         var disc = forced is null or MediaKind.Movie && hint is null or MediaKind.Movie && ReleaseName.Season(torrentName) is null && ReleaseName.Code(torrentName) is null
             && videos.Select(v => DiscOf(v.RelativePath)).Distinct(StringComparer.OrdinalIgnoreCase).ToList() is [{ }];
         if (disc) (videos, subtitles) = ([videos.MaxBy(v => v.Length)!], []);
-        var notes = new List<string>();
+        var notes = new NoteList();
         var others = files.Count - videos.Count - subtitles.Count - samples.Count;
-        if (samples.Count > 0) notes.Add(Count(samples.Count, "échantillon ignoré", "échantillons ignorés", "sample skipped", "samples skipped"));
-        if (others > 0) notes.Add(Count(others, "fichier annexe laissé dans tes téléchargements", "fichiers annexes laissés dans tes téléchargements", "extra file left in your downloads", "extra files left in your downloads"));
+        if (samples.Count > 0) notes.Add(samples.Count, "échantillon ignoré", "échantillons ignorés", "sample skipped", "samples skipped");
+        if (others > 0) notes.Add(others, "fichier annexe laissé dans tes téléchargements", "fichiers annexes laissés dans tes téléchargements", "extra file left in your downloads", "extra files left in your downloads");
 
         var context = new Context(torrentName, source, libraries, notes)
         {
@@ -197,12 +197,42 @@ public static partial class MediaPlanner
         return episodic ? PlanShow(context, videos, subtitles, forced) : PlanMovies(context, videos, subtitles);
     }
 
-    private sealed class Context(string torrentName, string? source, MediaLibraries libraries, List<string> notes)
+    /// <summary>
+    /// What a plan leaves out or puts aside, in its words. Each is counted once: the titles of a pack add theirs up
+    /// (« 1 extra file left · 3 extra files left » was said of six, 2026-12-31).
+    /// </summary>
+    private sealed class NoteList : IReadOnlyList<string>
+    {
+        private readonly List<(long Number, string One, string Many, string EnglishOne, string EnglishMany)> _said = [];
+        public int Count => _said.Count;
+        public string this[int index] => _said[index] is { Number: > 0 } x ? Lang.Count(x.Number, x.One, x.Many, x.EnglishOne, x.EnglishMany) : _said[index].One;
+
+        public void Add(long number, string one, string many, string englishOne, string englishMany)
+        {
+            var at = _said.FindIndex(x => x.Number > 0 && x.One == one);
+            if (at < 0) _said.Add((number, one, many, englishOne, englishMany)); else _said[at] = _said[at] with { Number = _said[at].Number + number };
+        }
+
+        /// <summary>A sentence of its own.</summary>
+        public void Add(string sentence) { if (!_said.Any(x => x.Number == 0 && x.One == sentence)) _said.Add((0, sentence, "", "", "")); }
+
+        /// <summary>Another plan's, added up with these.</summary>
+        public void Add(IReadOnlyList<string> notes)
+        {
+            if (notes is not NoteList { _said: var others }) { foreach (var x in notes) Add(x); return; }
+            foreach (var x in others) if (x.Number > 0) Add(x.Number, x.One, x.Many, x.EnglishOne, x.EnglishMany); else Add(x.One);
+        }
+
+        public IEnumerator<string> GetEnumerator() => Enumerable.Range(0, Count).Select(i => this[i]).GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    private sealed class Context(string torrentName, string? source, MediaLibraries libraries, NoteList notes)
     {
         public string TorrentName { get; } = torrentName;
         public string? Source { get; } = source;
         public MediaLibraries Libraries { get; } = libraries;
-        public List<string> Notes { get; } = notes;
+        public NoteList Notes { get; } = notes;
         public bool AnimeSource, TvSource, Grouped, AbsoluteAllowed;
         public int? PackSeason;
         /// <summary>The season and episodes the release says in full (<see cref="ReleaseName.Code"/>).</summary>
@@ -409,12 +439,14 @@ public static partial class MediaPlanner
         var parts = new List<string>();
         if (shows > 0) parts.Add(Count(shows, "série", "séries", "show", "shows"));
         if (films > 0) parts.Add(Count(films, "film", "films", "film", "films"));
-        // What no title of the pack claims: said, as in a pack of films.
-        var notes = ordered.SelectMany(p => p.Notes).Distinct().ToList();
+        // Each thing said once for the whole pack, with what no title of it claims.
+        var notes = new NoteList();
+        foreach (var plan in ordered) notes.Add(plan.Notes);
         var taken = titles.SelectMany(x => x.Files).Select(x => x.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var left = all.Where(x => !taken.Contains(x.Path) && !ReleaseName.IsSample(x.RelativePath)).ToList();
-        if (left.Count(x => ReleaseName.IsVideo(x.RelativePath)) is > 0 and var videos) notes.Add(Count(videos, "bonus non attribué laissé dans tes téléchargements", "bonus non attribués laissés dans tes téléchargements", "unmatched extra left in your downloads", "unmatched extras left in your downloads"));
-        if (left.Count(x => ReleaseName.IsSubtitle(x.RelativePath)) is > 0 and var subtitles) notes.Add(Count(subtitles, "sous-titre non attribué", "sous-titres non attribués", "unmatched subtitle", "unmatched subtitles"));
+        if (left.Count(x => ReleaseName.IsVideo(x.RelativePath)) is > 0 and var videos) notes.Add(videos, "bonus non attribué laissé dans tes téléchargements", "bonus non attribués laissés dans tes téléchargements", "unmatched extra left in your downloads", "unmatched extras left in your downloads");
+        if (left.Count(x => ReleaseName.IsSubtitle(x.RelativePath)) is > 0 and var subtitles) notes.Add(subtitles, "sous-titre non attribué", "sous-titres non attribués", "unmatched subtitle", "unmatched subtitles");
+        if (left.Count(x => !ReleaseName.IsVideo(x.RelativePath) && !ReleaseName.IsSubtitle(x.RelativePath)) is > 0 and var others) notes.Add(others, "fichier annexe laissé dans tes téléchargements", "fichiers annexes laissés dans tes téléchargements", "extra file left in your downloads", "extra files left in your downloads");
         var name = ReleaseName.Show(torrentName).Title is { Length: > 0 } show ? show : ReleaseName.SafeName(Path.GetFileNameWithoutExtension(torrentName));
         return new(main.Key, $"{name} · {string.Join(", ", parts)}", main.First().LibraryRoot, ordered.SelectMany(p => p.Folders).ToList(), ordered.SelectMany(p => p.Operations).ToList(),
             notes, OtherRoots: ordered.Select(p => p.LibraryRoot).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).ToList());
@@ -661,7 +693,7 @@ public static partial class MediaPlanner
             foreach (var (file, (title, year)) in parsed)
                 targets.Add((MovieFolder(root, title, year, elsewhere), [(file, "", "video")]));
             var loose = mains.Except(parsed.Select(p => p.File)).Concat(bonus).Count();
-            if (loose > 0) context.Notes.Add(Count(loose, "bonus non attribué laissé dans tes téléchargements", "bonus non attribués laissés dans tes téléchargements", "unmatched extra left in your downloads", "unmatched extras left in your downloads"));
+            if (loose > 0) context.Notes.Add(loose, "bonus non attribué laissé dans tes téléchargements", "bonus non attribués laissés dans tes téléchargements", "unmatched extra left in your downloads", "unmatched extras left in your downloads");
         }
         else
         {
@@ -693,7 +725,7 @@ public static partial class MediaPlanner
         {
             if (owned.Count == targets.Count) return Ignore(AlreadyOwned, MediaKind.Movie);
             targets = targets.Except(owned).ToList();
-            context.Notes.Add(Count(owned.Count, "film déjà dans la bibliothèque laissé dans tes téléchargements", "films déjà dans la bibliothèque laissés dans tes téléchargements", "film already in the library left in your downloads", "films already in the library left in your downloads"));
+            context.Notes.Add(owned.Count, "film déjà dans la bibliothèque laissé dans tes téléchargements", "films déjà dans la bibliothèque laissés dans tes téléchargements", "film already in the library left in your downloads", "films already in the library left in your downloads");
         }
         var operations = new List<ImportOperation>();
         foreach (var (folder, list) in targets)
@@ -719,7 +751,7 @@ public static partial class MediaPlanner
             var stem = stacked && ReleaseName.StackPart(Path.GetFileName(subtitle.RelativePath)) is { } part ? $"{owner} - part{part}" : owner;
             operations.Add(Operation(subtitle, Unique(Path.Combine(root, owner, stem) + ReleaseName.SubtitleTags(subtitle.RelativePath), Path.GetExtension(subtitle.RelativePath), used), "subtitle"));
         }
-        if (unmatched > 0) context.Notes.Add(Count(unmatched, "sous-titre non attribué", "sous-titres non attribués", "unmatched subtitle", "unmatched subtitles"));
+        if (unmatched > 0) context.Notes.Add(unmatched, "sous-titre non attribué", "sous-titres non attribués", "unmatched subtitle", "unmatched subtitles");
         var display = targets.Count == 1 ? targets[0].Folder : $"{targets.Count} films";
         return new(MediaKind.Movie, display, root, targets.Select(t => Path.Combine(root, t.Folder)).Distinct().ToList(), operations, context.Notes);
     }
@@ -839,7 +871,7 @@ public static partial class MediaPlanner
             if (context.PackSeason == 0 && ReleaseName.CreditlessLabel(name, bare: false) is null) { specials.Add(video); continue; }
             bonus.Add((video, ReleaseName.CreditlessLabel(name, bare: true)));
         }
-        if (duplicates > 0) context.Notes.Add(Count(duplicates, "doublon d’épisode laissé dans tes téléchargements", "doublons d’épisodes laissés dans tes téléchargements", "duplicate episode left in your downloads", "duplicate episodes left in your downloads"));
+        if (duplicates > 0) context.Notes.Add(duplicates, "doublon d’épisode laissé dans tes téléchargements", "doublons d’épisodes laissés dans tes téléchargements", "duplicate episode left in your downloads", "duplicate episodes left in your downloads");
         // Never a second version of an episode: one the show already has in another file (another name, another container,
         // a double episode) stays in TorLink. A file under the very name Mira gives is its own, from an earlier attempt.
         var held = HeldEpisodes(showPath);
@@ -870,7 +902,7 @@ public static partial class MediaPlanner
                 context.Notes.Add(HalfOwned(halfOwned));
                 if (episodes.Count == 0 && halves.Count == 0) return Ignore(HalfOwned(halfOwned), kind);
             }
-            if (owned.Count > halfOwned.Count) context.Notes.Add(Count(owned.Count - halfOwned.Count, "épisode déjà dans la bibliothèque laissé dans tes téléchargements", "épisodes déjà dans la bibliothèque laissés dans tes téléchargements", "episode already in the library left in your downloads", "episodes already in the library left in your downloads"));
+            if (owned.Count > halfOwned.Count) context.Notes.Add(owned.Count - halfOwned.Count, "épisode déjà dans la bibliothèque laissé dans tes téléchargements", "épisodes déjà dans la bibliothèque laissés dans tes téléchargements", "episode already in the library left in your downloads", "episodes already in the library left in your downloads");
             if (episodes.Count == 0 && halves.Count == 0) return Ignore(AlreadyOwned, kind);
         }
         var episodeStems = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -893,7 +925,7 @@ public static partial class MediaPlanner
             var stem = label is null ? ReleaseName.SafeName(Path.GetFileNameWithoutExtension(file.RelativePath)) : $"{named} - {label}";
             operations.Add(Operation(file, Unique(Path.Combine(showPath, "Extras", stem), Path.GetExtension(file.RelativePath), used), "extra"));
         }
-        if (unnumbered > 0) context.Notes.Add(Count(unnumbered, "vidéo sans numéro placée dans Extras", "vidéos sans numéro placées dans Extras", "unnumbered video put in Extras", "unnumbered videos put in Extras"));
+        if (unnumbered > 0) context.Notes.Add(unnumbered, "vidéo sans numéro placée dans Extras", "vidéos sans numéro placées dans Extras", "unnumbered video put in Extras", "unnumbered videos put in Extras");
         // Among the extras too, under its number: Jellyfin has no place for an episode « 7.5 » among the others.
         var halfStems = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (label, file) in halves.OrderBy(x => x.Key, StringComparer.Ordinal))
@@ -902,7 +934,7 @@ public static partial class MediaPlanner
             halfStems[label] = destination[..^Path.GetExtension(destination).Length];
             operations.Add(Operation(file, destination, "extra"));
         }
-        if (halves.Count > 0) context.Notes.Add(Count(halves.Count, "épisode « .5 » (récap, spécial) placé dans Extras", "épisodes « .5 » (récaps, spéciaux) placés dans Extras", "“.5” episode (recap, special) put in Extras", "“.5” episodes (recaps, specials) put in Extras"));
+        if (halves.Count > 0) context.Notes.Add(halves.Count, "épisode « .5 » (récap, spécial) placé dans Extras", "épisodes « .5 » (récaps, spéciaux) placés dans Extras", "“.5” episode (recap, special) put in Extras", "“.5” episodes (recaps, specials) put in Extras");
         var unmatched = 0;
         foreach (var subtitle in subtitles)
         {
@@ -917,7 +949,7 @@ public static partial class MediaPlanner
             if (stem is null) { unmatched++; continue; }
             operations.Add(Operation(subtitle, Unique(stem + ReleaseName.SubtitleTags(subtitle.RelativePath), Path.GetExtension(subtitle.RelativePath), used), "subtitle"));
         }
-        if (unmatched > 0) context.Notes.Add(Count(unmatched, "sous-titre non attribué", "sous-titres non attribués", "unmatched subtitle", "unmatched subtitles"));
+        if (unmatched > 0) context.Notes.Add(unmatched, "sous-titre non attribué", "sous-titres non attribués", "unmatched subtitle", "unmatched subtitles");
         var cleanTitle = ReleaseName.Key(show).Length > 0 ? show : title;
         var display = episodes.Count == 1 ? $"{cleanTitle} · {episodes.Keys.Single()}" : episodes.Count > 1 ? $"{cleanTitle} · " + Count(episodes.Count, "épisode", "épisodes", "episode", "episodes")
             : halves.Count == 1 ? $"{cleanTitle} · {halves.Keys.Single()}" : cleanTitle;

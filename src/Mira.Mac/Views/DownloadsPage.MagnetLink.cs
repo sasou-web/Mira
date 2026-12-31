@@ -252,7 +252,7 @@ public sealed partial class DownloadsPage
         var fade = new Border
         {
             Height = 28, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, IsVisible = false,
-            Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new GradientStop(Colors.Transparent, 0), new GradientStop(Color.Parse("#111111"), 1) } }
+            Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new GradientStop(Color.Parse("#00111111"), 0), new GradientStop(Color.Parse("#111111"), 1) } }
         };
         void Faded() => fade.IsVisible = scroll.Offset.Y < scroll.Extent.Height - scroll.Viewport.Height - 1;
         scroll.ScrollChanged += (_, _) => Faded();

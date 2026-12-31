@@ -278,11 +278,12 @@ public partial class MainWindow
             default: LinkProposals(link, middle); foot.Children.Add(LinkFoot(link, enabled: true)); break;
         }
         var scroll = link.Scroll = new ScrollViewer { Content = middle, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-        // The list scrolls under the header and the foot, faded where it goes on.
+        // The list scrolls under the header and the foot, faded where it goes on: from the window's own colour, « Transparent » is a white one (a grey band over the last row).
+        var surface = ((SolidColorBrush)Palette.Get("Surface")).Color;
         var fade = new Border
         {
             Height = 28, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, Visibility = Visibility.Collapsed,
-            Background = new LinearGradientBrush(Colors.Transparent, ((SolidColorBrush)Palette.Get("Surface")).Color, 90)
+            Background = new LinearGradientBrush(Color.FromArgb(0, surface.R, surface.G, surface.B), surface, 90)
         };
         scroll.ScrollChanged += (_, _) => fade.Visibility = scroll.VerticalOffset < scroll.ScrollableHeight - 1 ? Visibility.Visible : Visibility.Collapsed;
         var area = new Grid(); area.Children.Add(scroll); area.Children.Add(fade);
