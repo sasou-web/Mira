@@ -104,7 +104,7 @@ internal static class DiagnosticsTests
         {
             PlayerJournal.Clear();
             var at = new DateTimeOffset(2026, 12, 5, 13, 14, 0, TimeSpan.Zero);
-            var said = Enumerable.Range(0, 8).Select(i => $"[ffmpeg] old {i}").Append("[stream] Failed to open http://100.114.247.13:8096/Videos/0123456789abcdef0123456789abcdef/stream?static=true\n").Append("[ffmpeg] tcp: Connection timed out\r\n");
+            var said = Enumerable.Range(0, 8).Select(i => $"[ffmpeg] old {i}").Append("[stream] Failed to open http://100.88.12.34:8096/Videos/0123456789abcdef0123456789abcdef/stream?static=true\n").Append("[ffmpeg] tcp: Connection timed out\r\n");
             var line = PlayerJournal.Failure(-13, "loading failed", said);
             Assert(line.StartsWith("mpv failed: loading failed (-13) · ", StringComparison.Ordinal) && line.EndsWith("[ffmpeg] tcp: Connection timed out", StringComparison.Ordinal), line);
             Assert(!line.Contains("old 3", StringComparison.Ordinal) && line.Contains("old 4", StringComparison.Ordinal), "The newest " + PlayerJournal.Said + " only: " + line);
