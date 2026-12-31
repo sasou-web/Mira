@@ -132,7 +132,7 @@ public sealed class SubtitleSyncController : ControllerBase
             var tracks = new JsonArray();
             foreach (var stream in streams.Where(s => s.Type == MediaBrowser.Model.Entities.MediaStreamType.Subtitle))
             {
-                if (Identity(path, streams, stream) is not { } identity || kept.FirstOrDefault(x => x.Key == identity.Key) is not { } found || found.Stamp != Stamp(identity.File)) continue;
+                if (Identity(path, streams, stream) is not { } identity || kept.FirstOrDefault(x => x.Key == identity.Key) is not { } found || !SubtitleSyncKept.Stands(found, Stamp(identity.File, path))) continue;
                 tracks.Add(new JsonObject { ["stream"] = stream.Index, ["shift"] = found.Shift, ["ratio"] = found.Ratio });
             }
             if (tracks.Count > 0) answer[id] = tracks;
@@ -143,7 +143,7 @@ public sealed class SubtitleSyncController : ControllerBase
     /// <summary>Where a track was found to belong, kept for the file it was read from.</summary>
     private static bool Remember(Guid item, string videoPath, IReadOnlyList<MediaBrowser.Model.Entities.MediaStream> streams, MediaBrowser.Model.Entities.MediaStream track, SubtitleSync sync)
     {
-        if (Identity(videoPath, streams, track) is not { } identity || Stamp(identity.File) is not { } stamp) return false;
+        if (Identity(videoPath, streams, track) is not { } identity || Stamp(identity.File, videoPath) is not { } stamp) return false;
         try { Plugin.SyncKept.Keep(item, new SubtitleSyncKept.Track(identity.Key, stamp, Math.Round(sync.Shift.TotalSeconds, 3), sync.Ratio)); }
         catch (FileHeldException) { return false; }
         return true;
@@ -154,9 +154,15 @@ public sealed class SubtitleSyncController : ControllerBase
         track.IsExternal ? track.Path is { Length: > 0 } file ? (SubtitleSyncKept.Beside(file), file) : null
         : (SubtitleSyncKept.InFile(SubtitleReference.FileIndex(streams, track)), videoPath);
 
-    private static string? Stamp(string path)
+    private static string? Stamp(string path, string video)
     {
-        try { var info = new System.IO.FileInfo(path); return info.Exists ? SubtitleSyncKept.Stamp(info.LastWriteTimeUtc, info.Length) : null; }
+        try
+        {
+            var info = new System.IO.FileInfo(path);
+            if (!info.Exists) return null;
+            var stamp = SubtitleSyncKept.Stamp(info.LastWriteTimeUtc, info.Length);
+            return path == video ? stamp : SubtitleSyncKept.Stamp(stamp, new System.IO.FileInfo(video).Length);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 

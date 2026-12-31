@@ -542,6 +542,10 @@ internal static class SubtitleTests
                 var kept = new SubtitleSyncKept(store);
                 Assert(SubtitleSyncKept.InFile(2) == "in:2" && SubtitleSyncKept.Beside(Path.Combine("media", "Show.S01E03.fr.srt")) == "file:Show.S01E03.fr.srt"
                     && SubtitleSyncKept.Stamp(new DateTime(2026, 12, 18, 0, 0, 0, DateTimeKind.Utc), 42) == $"{new DateTime(2026, 12, 18).Ticks}-42", "Keys");
+                // A file beside the video: another video put in its place (« Replace with a better version ») is synced again; what 0.9.35 kept still counts.
+                var (beside, old) = (new SubtitleSyncKept.Track("file:a.srt", SubtitleSyncKept.Stamp("3-3", 700), -4, 1), new SubtitleSyncKept.Track("file:a.srt", "3-3", -4, 1));
+                Assert(SubtitleSyncKept.Stands(beside, SubtitleSyncKept.Stamp("3-3", 700)) && !SubtitleSyncKept.Stands(beside, SubtitleSyncKept.Stamp("3-3", 900)) && !SubtitleSyncKept.Stands(beside, SubtitleSyncKept.Stamp("4-3", 700))
+                    && SubtitleSyncKept.Stands(old, SubtitleSyncKept.Stamp("3-3", 900)) && !SubtitleSyncKept.Stands(old, SubtitleSyncKept.Stamp("3-33", 900)) && SubtitleSyncKept.Stands(new("in:2", "1-1", 0, 1), "1-1") && !SubtitleSyncKept.Stands(old, null), "Its video");
                 kept.Keep(title, new("in:2", "1-1", 0.2, 1));
                 kept.Keep(title, new("file:a.srt", "2-2", -1.4, 1));
                 kept.Keep(title, new("file:a.srt", "3-3", -1.5, 25 / 23.976));

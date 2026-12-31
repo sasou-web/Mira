@@ -6,3 +6,4 @@
 - **Party guests after a new name**: when the host's account is renamed in Jellyfin, guests who had already joined can still find the party.
 - **A download while Mira is closed on the server PC**: its speed and time left stayed frozen on your other devices. They now go away until Mira is back there.
 - **Episode order from TheTVDB**: a show added while Jellyfin was scanning, or that you identified afterwards, could keep the wrong episode order until a file changed, an episode that had just aired could send a show back to another order for a while, and a show deleted then downloaded again could lose its order for good. It now follows its files.
+- **“Sync the season” after a better version**: with an episode replaced by a better version, the subtitles beside it kept the shift found for the old file, and could be off. The shift is now left out until you sync the season again.
