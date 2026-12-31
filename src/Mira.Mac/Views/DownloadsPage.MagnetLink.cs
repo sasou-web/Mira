@@ -448,6 +448,8 @@ public sealed partial class DownloadsPage
             line.Children.Add(label);
             var header = new Button { Classes = { "quiet" }, Padding = new Thickness(8, 8, 10, 8), CornerRadius = Ui.RadiusControl, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = line };
             AutomationProperties.SetName(header, group.Label);
+            // A show's name is often longer than the row.
+            if (contents.Several) ToolTip.SetTip(header, group.Label);
             header.Click += (_, _) => { if (!link.Open.Remove(group.Label)) link.Open.Add(group.Label); DrawLinkWindow(link); };
             Grid.SetColumn(header, 1); row.Children.Add(header);
             link.Boxes.Add((group, box, count));

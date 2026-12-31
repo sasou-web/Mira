@@ -1243,6 +1243,7 @@ internal static class TorLinkTests
             File.WriteAllText(state.ConfigFile, JsonSerializer.Serialize(new { downloadDir = downloads }));
             File.WriteAllBytes(Path.Combine(release, "Big.Film.2005.1080p.mkv"), new byte[100]);
             for (var i = 1; i <= 6; i++) File.WriteAllBytes(Path.Combine(release, "Extras", $"Making of {i}.mkv"), new byte[10]);
+            File.WriteAllBytes(Path.Combine(release, "cover.jpg"), new byte[10]);
             using var torlink = new TorLinkPlacement(state, new TorLinkImporter(Path.Combine(dir, "profile")));
             var importer = torlink.Importer; var id = new string('e', 40);
             File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { new { id, name = "Big.Film.2005.1080p", source = "yts", sizeBytes = 160, dir = downloads, completedAt = importer.Baseline.AddSeconds(5).ToUnixTimeMilliseconds() } }));
@@ -1264,7 +1265,8 @@ internal static class TorLinkTests
             Assert(Placed().Length == 4 && asked.Contains("/Items/film/SpecialFeatures") && importer.Find(id)!.Extras!.Operations.Count == 2, "Waits for Jellyfin: " + string.Join(", ", asked));
             listed = Placed().Select(x => Path.Combine(extras, x)).ToList();
             await torlink.ExtrasAsync(client, CancellationToken.None);
-            Assert(Placed().Length == 6 && importer.Find(id) is { Extras: null, Message: null, Notified: false } done && done.Files.Count(f => f.Role == "extra") == 6, "Second batch: " + string.Join(", ", Placed()));
+            // What the import left in the downloads stays said: 13 episodes of a pack were no longer told of once its credits were in (2026-12-31).
+            Assert(Placed().Length == 6 && importer.Find(id) is { Extras: null, Message: "1 fichier annexe laissé dans tes téléchargements", Notified: false } done && done.Files.Count(f => f.Role == "extra") == 6, "Second batch: " + importer.Find(id)?.Message + " · " + string.Join(", ", Placed()));
             await torlink.ExtrasAsync(client, CancellationToken.None);
             // Rules: one title at a time, Jellyfin's list compared by path, the next batch anyway after the patience.
             ImportOperation Op(string owner, int n) => new($"/dl/{n}.mkv", $"/lib/{owner}/Extras/{n}.mkv", "extra", $"{n}.mkv");
