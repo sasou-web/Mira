@@ -31,9 +31,10 @@ public sealed class TvdbClientManager
 
     private static readonly Dictionary<string, (int Season, int Episode)[]> Orders = new(StringComparer.Ordinal)
     {
-        // Its files are S01E01, S01E02 and S02E01: only two of three in the aired order, all of them on the DVDs.
-        ["official"] = [(1, 1), (2, 1), (2, 2), (2, 3), (2, 4), (2, 5)],
-        ["dvd"] = [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (2, 3), (2, 4), (2, 5)],
+        // Its files are S01E01, S01E02 and S02E01: only two of three in the aired order, all of them on the DVDs. S02E06 has
+        // just aired: TheTVDB has not numbered it on the DVDs yet.
+        ["official"] = [(1, 1), (2, 1), (2, 2), (2, 3), (2, 4), (2, 5), (2, 6)],
+        ["dvd"] = [(1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (2, 1), (2, 2), (2, 3), (2, 4), (2, 5)],
     };
 
     /// <summary>

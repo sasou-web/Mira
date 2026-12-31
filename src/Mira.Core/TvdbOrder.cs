@@ -17,13 +17,20 @@ public static class TvdbOrder
     public const double Enough = .95;
     /// <summary>And when it holds this much more of the files than the aired order (a near tie keeps the aired one).</summary>
     public const double Better = .2;
+    /// <summary>
+    /// The order a series is shown in already stays while it holds this share of the files TheTVDB knows: a new episode it
+    /// hasn't numbered yet in that order (one in seventeen is under <see cref="Enough"/>) never sends the series back to the
+    /// aired order and here again the week after, each time read again whole.
+    /// </summary>
+    public const double Stays = .8;
 
     /// <summary>
     /// The order to show <paramref name="files"/> (season and episode of each file, specials left out) in, among
     /// <paramref name="orders"/> (each order's episodes on TheTVDB); null when the aired order holds them all, when
-    /// none holds enough of them, or when the aired order is unknown. Ties go to the order listed first in <see cref="Orders"/>.
+    /// none holds enough of them, or when the aired order is unknown. Ties go to the order listed first in <see cref="Orders"/>,
+    /// but for the one Mira chose before (<paramref name="current"/>, "" = aired), kept while it still fits (<see cref="Stays"/>).
     /// </summary>
-    public static string? Best(IEnumerable<(int Season, int Episode)> files, IReadOnlyDictionary<string, IReadOnlyCollection<(int Season, int Episode)>> orders)
+    public static string? Best(IEnumerable<(int Season, int Episode)> files, IReadOnlyDictionary<string, IReadOnlyCollection<(int Season, int Episode)>> orders, string current = "")
     {
         var local = files.Where(x => x.Season >= 1 && x.Episode >= 1).ToHashSet();
         if (local.Count == 0 || !orders.TryGetValue("", out var aired)) return null;
@@ -36,7 +43,13 @@ public static class TvdbOrder
             var share = Share(local, episodes);
             if (share > bestShare) (best, bestShare) = (order, share);
         }
-        return best is not null && bestShare >= Enough && bestShare - airedShare >= Better ? best : null;
+        if (bestShare < Enough || bestShare - airedShare < Better) best = null;
+        if (current.Length == 0 || best == current || !orders.TryGetValue(current, out var mine) || mine.Count == 0) return best;
+        // The files no order has say nothing for or against it, as long as they are the few.
+        var known = local.Where(x => orders.Values.Any(o => o.Contains(x))).ToHashSet();
+        if (known.Count * 2 < local.Count) return best;
+        var fits = Share(known, mine);
+        return fits >= Stays && fits - Share(known, aired) >= Better && (best is null || Share(known, orders[best]) - fits < Better) ? current : best;
     }
 
     /// <summary>The share of <paramref name="local"/> that <paramref name="episodes"/> has, specials of TheTVDB left out.</summary>

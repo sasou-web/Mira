@@ -2389,6 +2389,17 @@ internal static class LibraryTests
             Assert(TvdbOrder.Best(Seasons(15, 11, 30), orders) is null, "In no order well enough: nothing");
             Assert(TvdbOrder.Best(files, new Dictionary<string, IReadOnlyCollection<(int Season, int Episode)>> { ["alternate"] = orders["alternate"] }) is null && TvdbOrder.Best([], orders) is null, "Aired order unknown, or no file: nothing");
             Assert(TvdbOrder.SeasonType("") == "official" && TvdbOrder.SeasonType("alternate") == "alternate", "TheTVDB's names");
+            // Sixteen episodes numbered from the series' start (1085 to 1100), then the week's new one, which TheTVDB hasn't
+            // numbered in that order yet: the order Mira chose stays, never the aired one for a week and back.
+            static List<(int, int)> Run(int season, int from, int to) => Enumerable.Range(from, to - from + 1).Select(e => (season, e)).ToList();
+            var piece = new Dictionary<string, IReadOnlyCollection<(int Season, int Episode)>> { [""] = [.. Run(1, 1, 61), .. Run(22, 1, 12)], ["absolute"] = Run(1, 1, 1100) };
+            Assert(TvdbOrder.Best(Run(1, 1085, 1100), piece) == "absolute" && TvdbOrder.Best(Run(1, 1085, 1101), piece, "absolute") == "absolute", "A new episode not numbered yet");
+            Assert(TvdbOrder.Best(Run(1, 1085, 1101), piece) is null, "Never chosen on that alone");
+            // One the aired order has and the other lacks counts against it, and doesn't move the series by itself.
+            Assert(TvdbOrder.Best([.. Run(1, 1085, 1100), (22, 12)], piece, "absolute") == "absolute", "One episode in sixteen");
+            Assert(TvdbOrder.Best(Run(1, 1, 61), piece, "absolute") is null && TvdbOrder.Best([.. Run(1, 1099, 1100), .. Run(22, 1, 12)], piece, "absolute") is null
+                && TvdbOrder.Best(Run(1, 1100, 1110), piece, "absolute") is null, "It fits no more: left");
+            Assert(TvdbOrder.Best(files, orders, "alternate") == "alternate" && TvdbOrder.Best(files, orders, "dvd") == "alternate" && TvdbOrder.Best(files, orders, "regional") == "alternate", "The one that fits much better, or TheTVDB has no such order");
             return Task.CompletedTask;
         });
         await Test("Nouveaux épisodes : séries suivies, marque, lignes et « Et 2 autres séries », comme Mira web (tests/fixtures/new-episodes.json)", () =>
