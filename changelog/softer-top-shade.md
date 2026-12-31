@@ -1,0 +1,1 @@
+- **A softer shade at the top of the pages (Windows)**: once you scroll down Home, your library, Discover or a title's page, the shade that keeps the window's buttons readable stopped on a visible line across the posters. It now fades out gently, as in the player.

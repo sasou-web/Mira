@@ -4,6 +4,7 @@ namespace Mira.Core;
 /// The player's black shades behind its top and bottom bars, the same on Windows and the Mac. Each fades with
 /// <see cref="FilmFront.Smooth"/>, no corner where it ends: a straight fade stopped on a visible line over a light
 /// picture (« sharp », ogsas on 2026-12-10, at the top over the back button and at the bottom over the title).
+/// On Windows the top one also lies over a page that went down, under the window's buttons (style TopShade).
 /// </summary>
 public static class PlayerShades
 {
