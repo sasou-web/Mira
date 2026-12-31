@@ -44,9 +44,24 @@
       "unheld": ["S1E501-503"]
     },
     {
-      "name": "Some of a season numbered by season, others from the start: nothing changes",
+      "name": "A season numbered by season, then one from the start right after them (the week's new episode): its number in the season",
       "held": ["S1E1-25", "S2E1", "S2E27"],
       "virtual": ["S2E2-12"],
+      "seasonal": ["S1E1-25", "S2E1-2"],
+      "unheld": ["S2E3-12"]
+    },
+    {
+      "name": "The same with one missing in between: nothing changes",
+      "held": ["S1E1-25", "S2E1", "S2E28"],
+      "virtual": ["S2E2-12"],
+      "seasonal": ["S1E1-25", "S2E1", "S2E28"],
+      "unheld": ["S2E2-12"]
+    },
+    {
+      "name": "The same, not aired yet: nothing changes",
+      "held": ["S1E1-25", "S2E1", "S2E27"],
+      "virtualComing": ["S2E2-12"],
+      "virtual": [],
       "seasonal": ["S1E1-25", "S2E1", "S2E27"],
       "unheld": ["S2E2-12"]
     },
@@ -91,6 +106,55 @@
       "unheld": ["S3E1-22"]
     },
     {
+      "name": "Week after week, numbered on in season 1 (« - 26 » is S2E1 already, « - 27 » and « - 28 » come): the next ones of season 2",
+      "heldNamed": ["S1E1-25", "S2E1"],
+      "held": ["S1E27-28"],
+      "virtual": ["S2E2-12"],
+      "seasonal": ["S1E1-25", "S2E1-3"],
+      "unheld": ["S2E4-12"]
+    },
+    {
+      "name": "The same with one missing in between: nothing changes",
+      "heldNamed": ["S1E1-25", "S2E1"],
+      "held": ["S1E28"],
+      "virtual": ["S2E2-12"],
+      "seasonal": ["S1E1-25", "S1E28", "S2E1"],
+      "unheld": ["S2E2-12"]
+    },
+    {
+      "name": "The same, not aired yet: nothing changes",
+      "heldNamed": ["S1E1-25", "S2E1"],
+      "held": ["S1E27"],
+      "virtual": [],
+      "virtualComing": ["S2E2-12"],
+      "seasonal": ["S1E1-25", "S1E27", "S2E1"],
+      "unheld": ["S2E2-12"]
+    },
+    {
+      "name": "Numbered on past a season the library has whole: the first of the one after",
+      "heldNamed": ["S1E1-25", "S2E1-12"],
+      "held": ["S1E38"],
+      "virtual": ["S3E1-22"],
+      "seasonal": ["S1E1-25", "S2E1-12", "S3E1"],
+      "unheld": ["S3E2-22"]
+    },
+    {
+      "name": "Two extras of season 1 TheTVDB doesn't list, the next season begun: nothing changes",
+      "heldNamed": ["S1E1-12", "S2E1"],
+      "held": ["S1E13-14"],
+      "virtual": ["S2E2-12"],
+      "seasonal": ["S1E1-14", "S2E1"],
+      "unheld": ["S2E2-12"]
+    },
+    {
+      "name": "A finale TheTVDB doesn't describe yet, the next season held in part: nothing changes",
+      "heldNamed": ["S1E1-25", "S2E1-11", "S3E1"],
+      "held": ["S2E12"],
+      "virtual": ["S3E2-12"],
+      "seasonal": ["S1E1-25", "S2E1-12", "S3E1"],
+      "unheld": ["S3E2-12"]
+    },
+    {
       "name": "Past the season, the next one only announced: nothing changes",
       "heldNamed": ["S1E1-12"],
       "held": ["S1E13"],
@@ -106,6 +170,14 @@
       "virtual": ["S2E1-12"],
       "seasonal": ["S1E1-40"],
       "unheld": ["S2E1-12"]
+    },
+    {
+      "name": "A finale TheTVDB doesn't describe yet, the next season's first episode missing: nothing changes",
+      "heldNamed": ["S1E1-25", "S2E1-11", "S3E2-3"],
+      "held": ["S2E12"],
+      "virtual": ["S3E1", "S3E4-12"],
+      "seasonal": ["S1E1-25", "S2E1-12", "S3E2-3"],
+      "unheld": ["S3E1", "S3E4-12"]
     },
     {
       "name": "A finale TheTVDB doesn't describe yet, the next season listed without a date: nothing changes (Blue Box S02E12)",
@@ -189,6 +261,14 @@
       "placed": ["C:\\Media\\Anime\\Show\\Saison 1\\Show - S01E13.mkv"],
       "exists": [],
       "renames": [["C:\\Media\\Anime\\Show\\Saison 1\\Show - S01E13.mkv", "C:\\Media\\Anime\\Show\\Saison 2\\Show - S02E01.mkv"]]
+    },
+    {
+      "name": "The week's new episode, numbered on in season 1: renamed right after the ones season 2 has",
+      "held": [["S1E12", "C:\\Media\\Anime\\Show\\Season 01\\Show - S01E12.mkv", "A title"], ["S1E14", "C:\\Media\\Anime\\Show\\Season 01\\Show - S01E14.mkv"], ["S2E1", "C:\\Media\\Anime\\Show\\Season 02\\Show - S02E01.mkv", "A title"]],
+      "virtual": ["S2E2-12"],
+      "placed": ["C:\\Media\\Anime\\Show\\Season 01\\Show - S01E14.mkv"],
+      "exists": [],
+      "renames": [["C:\\Media\\Anime\\Show\\Season 01\\Show - S01E14.mkv", "C:\\Media\\Anime\\Show\\Season 02\\Show - S02E02.mkv"]]
     },
     {
       "name": "A finale TheTVDB doesn't describe yet, the next season listed without a date: left where it is",
