@@ -12,8 +12,22 @@ public static class EpisodeCalendar
 {
     public const int MaxRanges = 3;
 
-    /// <summary>The day an episode airs, as TheTVDB gives it (Jellyfin keeps it at midnight UTC); null without one.</summary>
-    public static DateOnly? AirDay(MediaItem episode) => episode.PremiereDate is { } at ? DateOnly.FromDateTime(at.UtcDateTime) : null;
+    /// <summary>The day an episode airs (<see cref="DayOf"/>); null without one.</summary>
+    public static DateOnly? AirDay(MediaItem episode) => episode.PremiereDate is { } at ? DayOf(at) : null;
+
+    /// <summary>
+    /// The day of a date Jellyfin gives as a moment. It keeps a day at midnight, but often at its own clock's (TheTVDB,
+    /// TMDB, the date in a file's name): 14 January is 23:00 UTC the day before in Paris, 05:00 the same day in New York;
+    /// from an .nfo, or on a server in UTC, it is midnight UTC. So the nearest midnight UTC says the day. A real moment
+    /// (the time a file was made, « 20:17:42 ») keeps its own; before 1970, clocks were off by odd minutes (Paris until
+    /// 1911: 23:50:39) and no file was made.
+    /// </summary>
+    public static DateOnly DayOf(DateTimeOffset at)
+    {
+        var (utc, day) = (at.UtcDateTime, DateOnly.FromDateTime(at.UtcDateTime));
+        var midnight = utc.Year < 1970 || utc.TimeOfDay.Ticks % TimeSpan.FromMinutes(15).Ticks == 0;
+        return midnight && utc.Hour >= 12 && day < DateOnly.MaxValue ? day.AddDays(1) : day;
+    }
 
     /// <summary>Of a series' episodes (its virtual ones at least): those missing and those coming, each in the order they air.</summary>
     public static (List<MediaItem> Missing, List<MediaItem> Coming) Read(IEnumerable<MediaItem> episodes, DateOnly today)
@@ -64,7 +78,7 @@ public static class EpisodeCalendar
     /// <summary>All of a series' virtual episodes with a date, by date.</summary>
     public static List<TorLink.FollowAiring> Dated(IEnumerable<MediaItem> episodes) =>
         episodes.Where(x => x.LocationType == "Virtual" && x.ParentIndexNumber is >= 1 and <= 100 && x.IndexNumber is >= 1 and <= 5000 && x.PremiereDate is not null)
-            .Select(x => new TorLink.FollowAiring(x.ParentIndexNumber!.Value, x.IndexNumber!.Value, new DateTimeOffset(x.PremiereDate!.Value.UtcDateTime.Date, TimeSpan.Zero)))
+            .Select(x => new TorLink.FollowAiring(x.ParentIndexNumber!.Value, x.IndexNumber!.Value, new DateTimeOffset(AirDay(x)!.Value, TimeOnly.MinValue, TimeSpan.Zero)))
             .OrderBy(x => x.Day).ThenBy(x => x.Season).ThenBy(x => x.Episode).ToList();
 
     /// <summary>« S2 · É3 ».</summary>

@@ -24,13 +24,8 @@ enum AbsoluteNumbers {
             (known.filter { $0.parentIndexNumber == season }.compactMap(\.indexNumber)
                 + own.filter { $0.parentIndexNumber == season && described($0) }.map { $0.indexNumberEnd ?? $0.indexNumber ?? 0 }).max() ?? 0
         }
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "yyyy-MM-dd"
-        let today = formatter.string(from: now)
-        func aired(_ x: Item) -> Bool { x.premiereDate.map { String($0.prefix(10)) <= today } ?? false }
+        let today = EpisodeCalendar.Day(number: Int((now.timeIntervalSince1970 / 86_400).rounded(.down)))
+        func aired(_ x: Item) -> Bool { EpisodeCalendar.airDay(x).map { $0 <= today } ?? false }
         spill(own, known: known, seasons: seasons, last: last, hasAired: aired, into: &found)
         var offset = 0
         for season in seasons {
@@ -158,11 +153,11 @@ enum AbsoluteNumbers {
     }
 
     /// An episode TheTVDB also lists in parts, held as those parts (AbsoluteNumbers.InParts of Core): two held episodes or
-    /// more of its season aired the same day (UTC), none of them the next one. Monogatari's « Ougi Formula », whole as
+    /// more of its season aired the same day, none of them the next one. Monogatari's « Ougi Formula », whole as
     /// S13E1, its halves as S13E20–21.
     static func inParts(_ episode: Item, held: [Item]) -> Bool {
-        guard let aired = episode.premiereDate?.prefix(10), aired.count == 10, let season = episode.parentIndexNumber, let number = episode.indexNumber else { return false }
-        let same = held.filter { $0.parentIndexNumber == season && $0.indexNumber != nil && $0.premiereDate?.prefix(10) == aired }
+        guard let aired = EpisodeCalendar.airDay(episode), let season = episode.parentIndexNumber, let number = episode.indexNumber else { return false }
+        let same = held.filter { $0.parentIndexNumber == season && $0.indexNumber != nil && EpisodeCalendar.airDay($0) == aired }
         return same.count >= 2 && same.allSatisfy { ($0.indexNumber ?? 0) > number + 1 }
     }
 

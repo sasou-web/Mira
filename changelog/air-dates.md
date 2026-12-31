@@ -1,0 +1,1 @@
+- **Episodes on the right day (Windows, Mac, iPhone)**: with Jellyfin on a PC in Europe, Asia or Oceania, Mira could show air dates one day early: Friday for an episode that comes out on Saturday, and “not in your library” on the very day it airs. The day is now the right one everywhere: a show's page, its coming episodes, the shows you follow, and an actor's birthday on iPhone.

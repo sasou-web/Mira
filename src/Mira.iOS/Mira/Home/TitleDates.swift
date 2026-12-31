@@ -14,7 +14,9 @@ enum TitleDates {
         case "Ended":
             let ended = String(localized: "Ended")
             guard let start, let year else { return [ended] }
-            if let last = end.flatMap({ Int($0.prefix(4)) }), last > 1, last > year { return ["\(start) – \(last)", ended] }
+            // At any minute: many ends a real Jellyfin holds have their month in the minutes (1 October 2023 as 1 January
+            // at 00:10 on its clock, 23:10 UTC the year before in Paris).
+            if let last = EpisodeCalendar.Day(moment: end, anyMinute: true)?.year, last > 1, last > year { return ["\(start) – \(last)", ended] }
             return [start, ended]
         case "Continuing":
             let going = String(localized: "Continuing")
