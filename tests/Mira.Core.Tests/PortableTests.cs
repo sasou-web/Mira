@@ -24,6 +24,7 @@ internal static class PortableTests
         await DiskHealthTests.RunAsync(run);
         await ServerMigrationTests.RunAsync(run);
         await TorLinkTests.RunAsync(run);
+        await PackTests.RunAsync(run);
         await RemoteDownloadTests.RunAsync(run);
         await BoardTests.RunAsync(run);
         await SearchSourceTests.RunAsync(run);

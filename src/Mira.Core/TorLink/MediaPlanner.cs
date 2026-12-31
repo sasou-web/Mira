@@ -98,6 +98,20 @@ public static partial class MediaPlanner
         MediaKind? hint = null, IReadOnlyList<TorLinkImportedFile>? placed = null, Func<SourceFile, TimeSpan?>? lasts = null)
     {
         if (forced is not null || target is not null) hint = null;
+        // Numbers only the files side by side tell: read again under names that say them, each file still told by its own.
+        if (forced is not MediaKind.Movie && hint is not MediaKind.Movie && target is not { Episode: >= 1 } && !string.Equals(source, "fitgirl", StringComparison.OrdinalIgnoreCase)
+            && PackNumbers.Read(torrentName, files, target?.Kind ?? forced ?? hint, lasts) is { } read)
+        {
+            var own = files.Zip(read).DistinctBy(x => x.Second.Path).ToDictionary(x => x.Second.Path, x => x.First.RelativePath, StringComparer.Ordinal);
+            var there = files.Zip(read).ToLookup(x => x.First.RelativePath, x => x.Second.RelativePath, StringComparer.OrdinalIgnoreCase);
+            var plan = PlanRead(torrentName, source, read, libraries, forced, known, target, hint, placed?.Select(x => there[x.RelativePath].FirstOrDefault() is { } name ? x with { RelativePath = name } : x).ToList(), lasts);
+            return plan with { Operations = plan.Operations.Select(o => own.TryGetValue(o.Source, out var path) ? o with { RelativePath = path } : o).ToList() };
+        }
+        return PlanRead(torrentName, source, files, libraries, forced, known, target, hint, placed, lasts);
+    }
+
+    private static ImportPlan PlanRead(string torrentName, string? source, IReadOnlyList<SourceFile> files, MediaLibraries libraries, MediaKind? forced, IReadOnlyList<KnownShow>? known, ImportTarget? target, MediaKind? hint, IReadOnlyList<TorLinkImportedFile>? placed, Func<SourceFile, TimeSpan?>? lasts)
+    {
         // A franchise in one pack (« 01. Bakemonogatari », « 02. Nisemonogatari », a film's folder among them): each folder
         // is a title of its own, as Jellyfin and its metadata know it, never one film whose episodes would be extras.
         // Two shows each numbered from 01 (« Danganronpa »), whatever their folders say: apart too.
@@ -142,6 +156,7 @@ public static partial class MediaPlanner
             Target = target,
             Franchise = franchise,
             Hint = hint,
+            Folders = videos.GroupBy(v => string.Join('/', ReleaseName.Parts(v.RelativePath).SkipLast(1)), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase),
             Placed = placed.DistinctBy(x => x.RelativePath, StringComparer.OrdinalIgnoreCase).ToDictionary(x => x.RelativePath, StringComparer.OrdinalIgnoreCase)
         };
         if (disc) return PlanMovies(context, videos, subtitles);
@@ -160,19 +175,21 @@ public static partial class MediaPlanner
         context.AbsoluteAllowed = context.Numbers || context.AnimeSource || context.Grouped || context.PackSeason is not null || forced is MediaKind.Anime or MediaKind.Series || hint is MediaKind.Anime or MediaKind.Series || everyPart && !collection
             // « Fullmetal Alchemist Brotherhood 1-64 », or files numbered one after the other (« Show - 01 », « Show - 02 »): episodes, never
             // one film in several versions. A pack of films with their years stays films.
-            || forced is null && (ReleaseName.HasEpisodeSpan(torrentName) && !(mains.Count > 1 && Films(mains, several)) || Sequence(mains, several)
-                // « Queen.of.Tears.E05 », « Planet.Earth.01of11 »: no film is named so.
-                || mains.All(v => ReleaseName.SaysEpisode(Path.GetFileName(v.RelativePath))));
+            || forced is null && (ReleaseName.HasEpisodeSpan(torrentName) && !(mains.Count > 1 && Films(mains, several)) || Sequence(mains, several) || MostNumbered(torrentName, mains, several)
+                // « Queen.of.Tears.E05 », « Planet.Earth.01of11 »: no film is named so, but in a pack of films (« Star Wars M01 E04 »).
+                || mains.Count(v => ReleaseName.SaysEpisode(Path.GetFileName(v.RelativePath))) is var said && (said == mains.Count || said * 2 > mains.Count && !PackNumbers.FilmWords().IsMatch(torrentName)));
         // As many files as the release says episodes, numbered in a row: they are those, in their order. More files than that:
         // their own numbers.
         if (context.Code is { } code && mains.Select(v => BareNumber(v, context)).OfType<EpisodeNumber>().Select(x => x.Episode).Order().ToList() is { Count: > 0 } bare
             && (code.LastEpisode ?? code.Episode) - code.Episode + 1 is var length && bare.Count >= length)
             context.FirstNumber = bare.Count > length ? code.Episode : bare.Count == mains.Count && bare.SequenceEqual(Enumerable.Range(bare[0], length)) ? bare[0] : null;
         context.Dashed = DashedSeasons(mains, context);
-        // « monk.101 », « monk.102 » in « Monk.S01 »: season 1's episodes 1 and 2, as old season packs number them.
-        // Not when the name gives the episodes' own numbers past 100 (« Naruto Season 1 (101-110) »).
-        context.Compact = mains.Count > 1 && ReleaseName.EpisodeSpanStart(torrentName) is not >= 100 && mains.Select(v => NumberOf(v, context, single)).ToList() is var compact
-            && compact.All(x => x is { Episode: >= 100, LastEpisode: null } n && n.Episode / 100 == n.Season && n.Episode % 100 >= 1) && compact.Select(x => x!.Episode).Distinct().Count() == compact.Count;
+        // « monk.101 », « monk.102 » in « Monk.S01 »: season 1's episodes 1 and 2, as old season packs number them; each season
+        // of a pack by itself. Not when the name gives the episodes' own numbers past 100 (« Naruto Season 1 (101-110) »).
+        if (mains.Count > 1 && !franchise && ReleaseName.EpisodeSpanStart(torrentName) is not >= 100)
+            context.Compact = mains.Select(v => (Number: NumberOf(v, context, single), Folder: ReleaseName.Parts(v.RelativePath).SkipLast(1).LastOrDefault() ?? "")).Where(x => x.Number is not null).GroupBy(x => x.Number!.Season)
+                .Where(g => g.All(x => x.Number is { Episode: >= 100, LastEpisode: null } n && n.Episode / 100 == n.Season && n.Episode % 100 >= 1 && ReleaseName.EpisodeSpanStart(x.Folder) is not >= 100) && g.Select(x => x.Number!.Episode).Distinct().Count() == g.Count())
+                .Select(g => g.Key).ToHashSet();
         var numbered = mains.Any(v => EpisodeOf(v, context, single) is not null || HalfOf(v, context, single) is not null);
         // « The.Night.Manager.2016.Part.1 », « Part.2 », nothing else numbered: a miniseries' episodes when a show is what was
         // asked for or the pack is a season's. Never films in parts, whose year follows the part (« Dune Part 2 2024 »), nor one
@@ -244,6 +261,8 @@ public static partial class MediaPlanner
         public IReadOnlyList<KnownShow> Known = [];
         /// <summary>The files of this download already in the library, by their path in the torrent.</summary>
         public Dictionary<string, TorLinkImportedFile> Placed = [];
+        /// <summary>The folders with several videos of their own.</summary>
+        public HashSet<string> Folders = [];
         /// <summary>Their numbers when one of them has another in the library than its own (« - 26 » as S02E01): its own, then the library's.</summary>
         public List<(EpisodeNumber Own, EpisodeNumber There)> Kept = [];
         /// <summary>The seasons whose files are named « season-episode » (« 5-01 - Title » in season 5).</summary>
@@ -252,7 +271,9 @@ public static partial class MediaPlanner
         /// <summary>What the search that found it said it is (films, shows, anime): after a show already there and the source, before any guess.</summary>
         public MediaKind? Hint;
         public SourceFile? Main;
-        public bool Franchise, Compact;
+        public bool Franchise;
+        /// <summary>The seasons whose files are numbered « 101 », « 102 »: the season, then the episode.</summary>
+        public HashSet<int> Compact = [];
         /// <summary>Its files are episodes numbered by their parts (« Part 1 », « Part 2 »).</summary>
         public bool Parts;
         /// <summary>Its files are episodes that only have a number (« 01 », « S05 », « 01 - Title »), no season said anywhere.</summary>
@@ -315,13 +336,26 @@ public static partial class MediaPlanner
             if (sets.SelectMany(x => x).Count() == sets.SelectMany(x => x).Distinct().Count() && sets.SelectMany(x => x).Distinct().Count() > 1) return null;
         }
         var numbered = folders.All(g => FranchiseOrder().IsMatch(g.Key));
+        // « 1-26 », « 27-51 »: the episodes of one show, not two shows « 26 » and « 51 ».
+        if (folders.Count(g => !g.Key.Any(char.IsLetter) && ReleaseName.HasEpisodeSpan(g.Key)) > 1) return null;
         var titles = folders.Select(g => (Folder: g.Key, Title: FranchiseTitle(g.Key))).ToList();
+        // « 1. S01 VOSTFR », « 2. S02 VOSTFR », « 3. Movie »; « 01-Series 1 (The Black Adder) », « 02-Series 2 (Blackadder II) »; « TV
+        // Series », « Movies », « Shorts »: the parts of one title.
+        if (titles.Any(t => ReleaseName.NamesPart(t.Title) && SeasonIn(t.Folder) is > 0) || titles.Count(t => SeasonIn(t.Folder) is > 0 && ReleaseName.SeasonOfFolder(t.Title) is not null) > 1
+            || titles.Any(t => ReleaseName.NamesPart(t.Title)) && titles.Count(t => !ReleaseName.NamesPart(t.Title)) < 2) return null;
         if (titles.Any(t => ReleaseName.Key(t.Title).Length == 0) || titles.Select(t => ReleaseName.Key(t.Title)).Distinct().Count() != titles.Count) return null;
         // A season pack names its folders after one show (« Show.S01.1080p », « Show.S02.1080p »): never a franchise.
         if (titles.Select(t => ReleaseName.Key(ReleaseName.Show(t.Folder).Title)).Distinct().Count() == 1) return null;
         var named = folders.All(g => g.Where(f => ReleaseName.IsVideo(f.RelativePath)).Any(f =>
-            ReleaseName.Key(Path.GetFileNameWithoutExtension(Parts(f)[^1])).StartsWith(ReleaseName.Key(FranchiseTitle(g.Key)), StringComparison.Ordinal)));
-        if (!numbered && !named) return null;
+            ReleaseName.Key(ReleaseName.Readable(Parts(f)[^1], out _)).StartsWith(ReleaseName.Key(FranchiseTitle(g.Key)), StringComparison.Ordinal)));
+        // « Dirty Pair/01 - … », « Dirty Pair Flash/01 - … »: nothing but numbers, each folder from its own beginning.
+        bool Counted()
+        {
+            if (titles.Any(t => ReleaseName.NamesTags(t.Title))) return false;
+            var numbers = folders.Select(g => g.Where(f => ReleaseName.IsVideo(f.RelativePath) && !IsBonus(f)).Select(f => ReleaseName.LeadingEpisode(Parts(f)[^1], "") ?? (ReleaseName.ShowKey(Parts(f)[^1]).Length == 0 ? ReleaseName.Episode(Parts(f)[^1], allowAbsolute: true) : null)).ToList()).ToList();
+            return numbers.All(x => x.Count > 1 && x.All(n => n is not null) && x.Min(n => n!.Episode) <= 1);
+        }
+        if (!numbered && !named && !Counted()) return null;
         // A file named from its title's folder, as if that folder were the torrent: « Extras » in it stays a folder of extras.
         return folders.Select((g, i) => (titles[i].Title, g.Select(f => f with { RelativePath = Parts(f).Length == skip + 2 ? Parts(f)[^1] : string.Join('/', Parts(f)[skip..]) }).ToList())).ToList();
     }
@@ -351,12 +385,14 @@ public static partial class MediaPlanner
         var show = shows.Keys.ToDictionary(x => x, x => shows.Keys.Where(b => Beside(x, b)).MaxBy(b => b.Length) ?? x);
         foreach (var folder in numbered.Where(x => x.Parts.Length > skip + 1).GroupBy(x => x.Parts[skip], StringComparer.OrdinalIgnoreCase))
             if (folder.Select(x => show[x.Key]).Distinct().ToList() is { Count: > 1 } names && !names.Any(a => names.Any(b => a != b && Same(a, b)))
-                && !numbered.Any(x => names.Contains(show[x.Key]) && (x.Parts.Length <= skip + 1 || !x.Parts[skip].Equals(folder.Key, StringComparison.OrdinalIgnoreCase))) && FranchiseTitle(folder.Key) is { Length: > 0 } whole)
+                && !numbered.Any(x => names.Contains(show[x.Key]) && (x.Parts.Length <= skip + 1 || !x.Parts[skip].Equals(folder.Key, StringComparison.OrdinalIgnoreCase))) && (FranchiseTitle(folder.Key) is var called && ReleaseName.NamesPart(called) ? FranchiseTitle(torrentName) : called) is { Length: > 0 } whole)
                 foreach (var key in show.Keys.Where(x => names.Contains(show[x])).ToList()) show[key] = "/" + whole;
         var titles = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var group in numbered.GroupBy(x => show[x.Key]))
             titles[group.Key] = group.Key[0] == '/' ? group.Key[1..] : ReleaseName.SafeName(group.Where(x => x.Key == group.Key).Select(x => ReleaseName.Show(x.Parts[^1])).GroupBy(x => x).MaxBy(x => x.Count())!.Key is var (title, year) && year is { } y ? $"{title} ({y})" : title);
         var owner = numbered.ToDictionary(x => x.File, x => show[x.Key]);
+        // What is in « Films » or « OAV » beside its episodes is the main show's.
+        var largest = numbered.GroupBy(x => show[x.Key]).MaxBy(g => g.Count())!.Key;
         // The show of the nearest folder that holds one alone, else the one whose name the file's starts with.
         string? Around(string[] parts)
         {
@@ -368,11 +404,17 @@ public static partial class MediaPlanner
         string? Named(string[] parts) => ReleaseName.Key(ReleaseName.Readable(parts[^1], out _)) is var name && show.Keys.Where(x => (name + " ").StartsWith(x + " ", StringComparison.Ordinal)).MaxBy(x => x.Length) is { } key ? show[key] : null;
         foreach (var (file, parts) in cut.Where(x => !owner.ContainsKey(x.File) && ReleaseName.IsVideo(x.File.RelativePath) && !ReleaseName.IsSample(x.File.RelativePath) && !IsBonus(x.File)))
         {
-            var folder = parts.Length > skip + 1 && !ReleaseName.InSpecialsFolder("x/" + string.Join('/', parts)) ? parts[skip] : null;
-            if ((Around(parts) ?? (folder is null ? Named(parts) : null)) is not { } own)
+            // « Movies, Specials & OVA/(1987) The Fuma Conspiracy/… »: the first folder that is a title's.
+            var at = skip; while (at < parts.Length - 2 && ReleaseName.NamesPart(FranchiseTitle(parts[at]))) at++;
+            // « Films/[Group] SD - HD »: the picture's, no title.
+            if (at > skip && ReleaseName.NamesTags(FranchiseTitle(parts[at]))) at = skip;
+            var folder = parts.Length > skip + 1 && !ReleaseName.InSpecialsFolder("x/" + string.Join('/', parts)) ? parts[at] : null;
+            // « Films » holds films, as long as their names have no episode's number.
+            var part = folder is not null && ReleaseName.NamesPart(FranchiseTitle(folder)); var films = part && PackNumbers.FilmWords().IsMatch(folder!) && ReleaseName.LeadingEpisode(parts[^1], "") is null;
+            if ((Around(parts) ?? (folder is null ? Named(parts) : part && !films ? largest : null)) is not { } own)
             {
                 // Alone in its folder, its own name says more than the folder's (« Super Danganronpa 2.5 OVA - … »).
-                var alone = folder is null || cut.Count(x => ReleaseName.IsVideo(x.File.RelativePath) && x.Parts.Length > skip + 1 && x.Parts[skip].Equals(folder, StringComparison.OrdinalIgnoreCase)) == 1;
+                var alone = folder is null || cut.Count(x => ReleaseName.IsVideo(x.File.RelativePath) && x.Parts.Length > at + 1 && x.Parts[at].Equals(folder, StringComparison.OrdinalIgnoreCase)) == 1;
                 var title = alone && ReleaseName.Movie(OvaWord().Replace(ReleaseName.Readable(parts[^1], out _), " ")) is { Title.Length: > 0 } film ? ReleaseName.SafeName(film.Year is { } y ? $"{film.Title} ({y})" : film.Title) : FranchiseTitle(folder ?? parts[^1]);
                 titles.TryAdd(own = "/" + title, title);
             }
@@ -385,12 +427,11 @@ public static partial class MediaPlanner
     }
 
     /// <summary>The number a file says by its name, in the season its folder says; null for none, and for a « 00 ».</summary>
-    private static EpisodeNumber? NumberSaid(string[] parts)
+    internal static EpisodeNumber? NumberSaid(string[] parts)
     {
         if (ReleaseName.Episode(parts[^1], allowAbsolute: true) is not { Episode: >= 1 } number) return null;
         if (!number.Absolute) return number;
-        var folder = parts.Length > 1 ? parts[^2] : "";
-        return (ReleaseName.InSpecialsFolder(string.Join('/', parts)) ? 0 : ReleaseName.SeasonOfFolder(folder) ?? ReleaseName.Code(folder)?.Season ?? ReleaseName.Season(folder)) is { } season ? number with { Season = season, Absolute = false } : number;
+        return (ReleaseName.InSpecialsFolder(string.Join('/', parts)) ? 0 : SeasonOfFolders(parts)) is { } season ? number with { Season = season, Absolute = false } : number;
     }
 
     [System.Text.RegularExpressions.GeneratedRegex(@"(?<=\S)\s+(?:OVA|OAD)\b", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
@@ -402,7 +443,7 @@ public static partial class MediaPlanner
     // parentheses (« Nekomonogatari » alone found another show, Kuro and Shiro one folder); a year in them stays one.
     private static string FranchiseTitle(string folder)
     {
-        var name = Tidy(FranchiseOrder().Replace(folder, ""));
+        var name = ReleaseName.BeforeTags(Tidy(FranchiseOrder().Replace(folder, "")));
         name = System.Text.RegularExpressions.Regex.Replace(name, @"\((?!\d{4}\))([^()]*)\)", " $1 ");
         return ReleaseName.SafeName(System.Text.RegularExpressions.Regex.Replace(name, @"\s+", " ").Trim());
     }
@@ -411,8 +452,8 @@ public static partial class MediaPlanner
     private static partial System.Text.RegularExpressions.Regex FolderPart();
     private static int? PartOf(string path) => FolderPart().Match(ReleaseName.Readable(Path.GetFileName(path), out _)) is { Success: true } m ? int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : null;
 
-    /// <summary>The order a franchise pack numbers its folders by: « 01. », « 02 - », « 3) ».</summary>
-    [System.Text.RegularExpressions.GeneratedRegex(@"^\s*\d{1,3}\s*[.\-_)]\s*")]
+    /// <summary>The order a franchise pack numbers its folders by: « 01. », « 02 - », « 3) », « 10.- », « 2a. ».</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\s*\d{1,3}[a-z]?\s*(?:[.)_]\s*-?|-)\s*")]
     private static partial System.Text.RegularExpressions.Regex FranchiseOrder();
 
     /// <summary>Each title of a franchise pack placed as its own download would be, all in one plan.</summary>
@@ -456,7 +497,10 @@ public static partial class MediaPlanner
     private static string? DiscOf(string path) =>
         ReleaseName.Parts(path) is { Length: >= 3 } parts && Array.FindIndex(parts, x => x.Equals("BDMV", StringComparison.OrdinalIgnoreCase)) is >= 0 and var at && at < parts.Length - 1 ? string.Join('/', parts[..at]) : null;
 
-    private static bool IsBonus(SourceFile file) =>
+    /// <summary>A folder's name without its order (« 1 - Show »).</summary>
+    internal static string WithoutOrder(string folder) => FranchiseOrder().Replace(folder, "");
+
+    internal static bool IsBonus(SourceFile file) =>
         ReleaseName.InExtrasFolder(file.RelativePath) || ReleaseName.CreditlessLabel(Path.GetFileName(file.RelativePath), bare: false) is not null;
 
     /// <summary>A name that says its season (« S01 », « S01E03 », « 1x03 », « Season 2 »), not only an episode's number.</summary>
@@ -497,7 +541,7 @@ public static partial class MediaPlanner
     {
         var name = Path.GetFileName(file.RelativePath);
         var folder = Path.GetFileName(Path.GetDirectoryName(file.RelativePath) ?? "") ?? "";
-        var season = SeasonAround(file, folder, context);
+        var season = SeasonAround(file, context);
         if (season is { } dashed && context.Dashed.Contains(dashed) && ReleaseName.DashedNumbers(name, context.Show) is { } two && two.First == dashed) return new(dashed, two.Second);
         // The season known, a number alone is the episode's: "Show - 05", or the number the file starts with ("05 - Title").
         var episode = (season is not null || context.Numbers ? ReleaseName.EpisodeAlone(name, context.Show) : ReleaseName.Episode(name, context.AbsoluteAllowed))
@@ -509,15 +553,24 @@ public static partial class MediaPlanner
         if (episode is not { Absolute: true }) return episode;
         if (season is not { } value) return episode;
         if (context.Code is { } code && code.Season == value) return InRelease(episode, code, context.FirstNumber);
-        return context.Compact && episode.Episode / 100 == value ? new EpisodeNumber(value, episode.Episode % 100) : episode with { Season = value, Absolute = false };
+        return context.Compact.Contains(value) && episode.Episode / 100 == value ? new EpisodeNumber(value, episode.Episode % 100) : episode with { Season = value, Absolute = false };
     }
 
     /// <summary>
-    /// The season of the file's folder inside the pack ("Season 03", "Specials", "Show.S03.1080p" in a complete pack), or the
-    /// pack's own season.
+    /// The season of the file's folders inside the pack, the nearest that says one ("Season 03", "Specials", "Show.S03.1080p" in
+    /// a complete pack, "Season 1/Disc 2"), or the pack's own season. Below a season's folder that has its episodes in it, another
+    /// folder is something else (« Season 3/Inside Breaking Bad/301 Commentary »).
     /// </summary>
-    private static int? SeasonAround(SourceFile file, string folder, Context context) => ReleaseName.InSpecialsFolder(file.RelativePath) ? 0
-        : ReleaseName.SeasonOfFolder(folder) ?? ReleaseName.Code(folder)?.Season ?? ReleaseName.Season(folder) ?? context.PackSeason;
+    private static int? SeasonAround(SourceFile file, Context context)
+    {
+        if (ReleaseName.InSpecialsFolder(file.RelativePath)) return 0;
+        var parts = ReleaseName.Parts(file.RelativePath);
+        for (var depth = parts.Length - 1; depth > 0; depth--)
+            if (SeasonIn(parts[depth - 1]) is { } season) return depth < parts.Length - 1 && context.Folders.Contains(string.Join('/', parts[..depth])) ? context.PackSeason : season;
+        return context.PackSeason;
+    }
+    internal static int? SeasonOfFolders(string[] parts) => parts.SkipLast(1).Reverse().Select(SeasonIn).FirstOrDefault(x => x is not null);
+    private static int? SeasonIn(string folder) => ReleaseName.SeasonOfFolder(folder) ?? ReleaseName.SeasonOfFolder(FranchiseOrder().Replace(folder, "")) ?? ReleaseName.Code(folder)?.Season ?? ReleaseName.Season(folder);
 
     /// <summary>
     /// The seasons whose files are named « 5-01 - Title », their season then their episode: every pair of numbers starts with
@@ -528,7 +581,7 @@ public static partial class MediaPlanner
     private static HashSet<int> DashedSeasons(List<SourceFile> videos, Context context)
     {
         var seasons = new HashSet<int>();
-        foreach (var season in videos.GroupBy(v => SeasonAround(v, Path.GetFileName(Path.GetDirectoryName(v.RelativePath) ?? "") ?? "", context)))
+        foreach (var season in videos.GroupBy(v => SeasonAround(v, context)))
         {
             if (season.Key is not { } number) continue;
             var pairs = season.Select(v => ReleaseName.DashedNumbers(Path.GetFileName(v.RelativePath), context.Show)).OfType<(int First, int Second)>().ToList();
@@ -579,6 +632,21 @@ public static partial class MediaPlanner
     }
 
     /// <summary>
+    /// Most videos numbered one after the other under one title, whatever else is beside them (a special, a recap, a second
+    /// season): a show, even from a source that says nothing of it. A pasted link's whole series was a film in 87 versions.
+    /// </summary>
+    private static bool MostNumbered(string torrentName, List<SourceFile> mains, bool collection)
+    {
+        if (mains.Count < 4 || Films(mains, collection)) return false;
+        // « (001-220 + Movies) »: films beside the show. Thirty numbers are no films'.
+        var least = PackNumbers.FilmWords().IsMatch(BesideFilms().Replace(torrentName, " ")) ? 30 : 4;
+        var numbered = mains.Select(v => Path.GetFileName(v.RelativePath)).Select(x => (Key: ReleaseName.ShowKey(x).TrimStart('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ' '), Number: ReleaseName.Episode(x, allowAbsolute: true))).Where(x => x.Number is not null).ToList();
+        return numbered.GroupBy(x => x.Key).Where(g => g.Select(x => x.Number!.Episode).Distinct().Count() is var different && different >= least && different * 2 > g.Count()).Sum(g => g.Count()) * 2 > mains.Count;
+    }
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?:[+&,]|\band)\s*(?:the\s+|\d+\s+)?(?:movies?|films?)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex BesideFilms();
+
+    /// <summary>
     /// Videos that only have a number, each another one or two of them at least (« 01 », « 02 »; « S05 », « S09 »;
     /// « 01 - Pilot », « 02 - The Rest »; « Show 01 », « Show 02 »): a show's episodes, whatever its name leaves out. Never
     /// films: told apart by their years or by the pack's name, the same title after each number (« 21 Jump Street »,
@@ -608,8 +676,7 @@ public static partial class MediaPlanner
     {
         if (context.Target is not null && file == context.Main) return null;
         var name = Path.GetFileName(file.RelativePath);
-        var folder = Path.GetFileName(Path.GetDirectoryName(file.RelativePath) ?? "") ?? "";
-        var season = SeasonAround(file, folder, context);
+        var season = SeasonAround(file, context);
         var allowed = context.AbsoluteAllowed || season is not null;
         var half = ReleaseName.HalfEpisode(name, allowed)
             ?? (single && ReleaseName.Episode(name, allowed) is null ? ReleaseName.HalfEpisode(context.TorrentName, allowed) : null);
@@ -631,7 +698,9 @@ public static partial class MediaPlanner
 
     // The features of a pack are each another film, none numbered as an episode.
     private static bool Films(List<SourceFile> mains, bool collection) =>
-        Features(mains, collection) is { Count: > 1 } features && features.All(p => ReleaseName.Episode(Path.GetFileName(p.File.RelativePath), allowAbsolute: false) is null) && Films(features);
+        Features(mains, collection) is { Count: > 1 } features && features.All(p => ReleaseName.Episode(Path.GetFileName(p.File.RelativePath), allowAbsolute: false) is null) && Films(features)
+        // Three films, larger, beside the 220 episodes of their show: no pack of films.
+        && mains.Except(features.Select(p => p.File)).Count(v => ReleaseName.Episode(Path.GetFileName(v.RelativePath), allowAbsolute: true) is not null) is var numbered && (numbered < 4 || numbered <= features.Count);
 
     /// <summary>
     /// The films among these files, each with the title and the year its name gives: those at least half as large as the
@@ -641,11 +710,13 @@ public static partial class MediaPlanner
     private static List<(SourceFile File, (string Title, int? Year) Movie)> Features(IReadOnlyCollection<SourceFile> mains, bool collection)
     {
         var largest = mains.Max(v => v.Length);
-        var named = mains.Select(v => (File: v, Movie: ReleaseName.Movie(Path.GetFileName(v.RelativePath)))).ToList();
+        var named = mains.Zip(ReleaseName.Movies(mains.Select(v => Path.GetFileName(v.RelativePath)).ToList()), (v, movie) => (File: v, Movie: movie)).ToList();
         var features = named.Where(p => p.File.Length >= largest * .5).ToList();
         if (!collection && !(features.Count > 1 && Films(features))) return features;
         var seen = features.Select(p => FilmKey(p.Movie)).ToHashSet();
-        return named.Where(p => p.File.Length >= largest * .5 || p.Movie.Year is not null && ReleaseName.Key(p.Movie.Title).Length > 0 && !BonusTitle().IsMatch(p.Movie.Title) && seen.Add(FilmKey(p.Movie))).ToList();
+        // « 04. Thor », 700 MB beside the 1.5 GB of « 17. Thor - Ragnarok »: with no year, as large as the others.
+        var usual = collection && mains.Count > 2 ? Math.Max(300_000_000, mains.Select(v => v.Length).Order().ElementAt(mains.Count / 2) * .5) : double.MaxValue;
+        return named.Where(p => p.File.Length >= largest * .5 || (p.Movie.Year is not null || p.File.Length >= usual) && ReleaseName.Key(p.Movie.Title).Length > 0 && !BonusTitle().IsMatch(p.Movie.Title) && seen.Add(FilmKey(p.Movie))).ToList();
     }
     private static string FilmKey((string Title, int? Year) movie) => ReleaseName.Key(movie.Title) + "|" + movie.Year;
     [System.Text.RegularExpressions.GeneratedRegex(@"\b(?:Making[ -]Of|Behind the Scenes|Deleted Scenes?|Featurettes?|Bonus|(?:Trailers?|Teasers?|Interviews?)$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
@@ -665,7 +736,19 @@ public static partial class MediaPlanner
         // So do the films of a collection (« Toy Story 1-4 Collection », « Shrek Quadrilogy »): never one film in versions.
         var pack = !stacked && features.Count > 1 && (Films(features) || (context.Franchise || collection) && features.All(p => p.Movie.Title.Length > 0)
             && features.Select(p => ReleaseName.Key(p.Movie.Title)).Distinct().Count() == features.Count);
+        if (!pack && !stacked && Different(context.TorrentName, features)) (features, pack) = (features.OrderByDescending(p => p.File.Length).DistinctBy(p => ReleaseName.Key(p.Movie.Title)).ToList(), true);
         return (features, stacked, pack);
+    }
+
+    /// <summary>
+    /// Three films or more of other titles (« Kiki's Delivery Service », « Porco Rosso »), whatever the pack's name: never one
+    /// film in versions, whose files all have its title.
+    /// </summary>
+    private static bool Different(string torrentName, List<(SourceFile File, (string Title, int? Year) Movie)> features)
+    {
+        if (features.Count < 3 || features.Select(p => p.File.Length).Order().ElementAt(features.Count / 2) < 400_000_000) return false;
+        var pack = ReleaseName.Key(ReleaseName.Movie(torrentName).Title); var keys = features.Select(p => ReleaseName.Key(p.Movie.Title)).ToList();
+        return keys.All(x => x.Length > 0 && x != pack) && (pack.Length == 0 || keys.Count(x => x.StartsWith(pack + " ", StringComparison.Ordinal)) * 2 < keys.Count) && keys.Distinct().Count() is >= 3 and var different && different * 5 >= keys.Count * 4;
     }
 
     /// <summary>A name that says several films: « Collection », « Trilogy », « Quadrilogy », « Saga », « 1-4 ».</summary>
@@ -756,6 +839,9 @@ public static partial class MediaPlanner
         return new(MediaKind.Movie, display, root, targets.Select(t => Path.Combine(root, t.Folder)).Distinct().ToList(), operations, context.Notes);
     }
 
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?<t>.*?\p{L}.*?)(?:\s+\(?(?<y>(?:19|20)[0-9]{2})\)?)?\s+TV$")]
+    private static partial System.Text.RegularExpressions.Regex TvShow();
+
     private static ImportPlan PlanShow(Context context, List<SourceFile> videos, List<SourceFile> subtitles, MediaKind? forced)
     {
         var reference = videos.OrderByDescending(v => v.Length).First();
@@ -764,6 +850,11 @@ public static partial class MediaPlanner
         var (title, year) = context.Franchise ? (context.Show, (int?)null) : ReleaseName.Show(before);
         if (title.Length == 0) (title, year) = ReleaseName.Show(Path.GetFileName(reference.RelativePath));
         if (title.Length == 0) title = ReleaseName.SafeName(Path.GetFileNameWithoutExtension(context.TorrentName));
+        // « Clannad.2007.TV.BDRIP », « Black Clover TV »: the pack of the show, not of its films; no metadata knows it by that name.
+        // A show whose name ends so says its seasons.
+        if (!context.Franchise && videos.Count > 3 && TvShow().Match(title) is { Success: true } tv && videos.All(v => ReleaseName.Code(Path.GetFileName(v.RelativePath)) is null)
+            && FindFolder(context.Libraries.Anime, title, year, loose: true) is null && FindFolder(context.Libraries.Series, title, year, loose: true) is null)
+            (title, year) = (tv.Groups["t"].Value, year ?? (tv.Groups["y"].Success ? int.Parse(tv.Groups["y"].Value, System.Globalization.CultureInfo.InvariantCulture) : null));
         var single = videos.Count == 1;
         // « Show (2019) - S01E01 » was once placed in « Show 2019 »: that folder still is the show's.
         // « One.Piece.2023.S01 » beside « One Piece », which Jellyfin says of 1999: another show, in a folder of its own (B7-5).

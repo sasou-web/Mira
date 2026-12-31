@@ -1,0 +1,131 @@
+using System.Globalization;
+using System.IO;
+using Mira.Core;
+using Mira.Core.TorLink;
+using static TestSupport;
+
+/// <summary>
+/// Odd packs, their names taken from the file lists of 1,648 real ones, nothing downloaded (ogsas, 2026-12-31): several shows in
+/// one link, numbers no name says alone, films in a row, folders of everything. Each as a search finds it and as a pasted link,
+/// which says nothing of where it comes from; what the link's window counts is what is placed.
+/// </summary>
+internal static class PackTests
+{
+    private const long Mb = 1_000_000;
+
+    public static async Task RunAsync(TestRun run)
+    {
+        var Test = run.Test;
+        var dir = Path.Combine(run.Root, "odd-packs");
+        var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+
+        // The same words around a number, « {0:000} ».
+        static string[] Row(string pattern, int count, int from = 1) => Enumerable.Range(from, count).Select(n => string.Format(CultureInfo.InvariantCulture, pattern, n)).ToArray();
+        static (string, long)[] Sized(long size, params string[] paths) => paths.Select(x => (x, size * Mb)).ToArray();
+        // « Show/Season 01 24 | FILMS/Film 1 », then the extras and what stays in the downloads. In the library of anime or of
+        // shows: a pasted link does not always say which. A search's paths as this computer writes them, a link's with « / ».
+        string Placed(string name, string? source, (string Path, long Size)[] files)
+        {
+            var plan = MediaPlanner.Plan(name, source, files.Select(x => (Path: source is null ? x.Path : x.Path.Replace('/', Path.DirectorySeparatorChar), x.Size)).Select(x => new SourceFile(Path.Combine(dir, "downloads", x.Path), x.Path, x.Size)).ToList(), libraries);
+            string Folder(ImportOperation x) => Path.GetDirectoryName(Path.GetRelativePath(dir, x.Destination))!.Replace('\\', '/').Replace("ANIME/", "").Replace("SERIES/", "");
+            var shows = plan.Operations.Where(x => x.Role == "video").GroupBy(Folder).Select(g => $"{g.Key} {g.Count()}").Order(StringComparer.Ordinal).ToList();
+            if (plan.Operations.Count(x => x.Role == "extra") is > 0 and var extras) shows.Add($"extras {extras}");
+            if (files.Length - plan.Operations.Select(x => x.RelativePath).Distinct().Count() is > 0 and var left) shows.Add($"left {left}");
+            return string.Join(" | ", shows);
+        }
+        // From a search for anime, and pasted: the same.
+        void Same(string expected, string name, params (string Path, long Size)[] files)
+        {
+            var found = Placed(name, "nyaa", files); var pasted = Placed(name, null, files);
+            Assert(found == expected, $"{name}, found: {found}");
+            Assert(pasted == expected, $"{name}, pasted: {pasted}");
+        }
+        // Pasted: the libraries of shows, then what the window counts.
+        void Pasted(string expected, string window, string name, params (string Path, long Size)[] files)
+        {
+            var pasted = Placed(name, null, files);
+            Assert(pasted == expected, $"{name}, pasted: {pasted}");
+            var link = MagnetLinks.Read(name, files.Select((f, i) => new LinkFile(i, f.Path, f.Size)).ToList());
+            var said = $"{link.Episodes.Select(x => x.Show).Distinct().Count()} show, {link.Episodes.Count} episodes, {link.FilmCount} films";
+            Assert(said == window, $"{name}, window: {said}");
+        }
+
+        await Test("Packs : un numéro que seuls les fichiers côte à côte disent (« BanG.Dream.01.VOSTFR », « [001] », « 第001集 »)", () =>
+        {
+            Same("BanG Dream/Season 01 13", "BanG.Dream.VOSTFR.1080p.WEB-DL.AAC.x264-WKN", Sized(1395, Row("BanG.Dream.VOSTFR.1080p.WEB-DL.AAC.x264-WKN/BanG.Dream.{0:00}.VOSTFR.1080p.WEB-DL.AAC.x264-WKN.mp4", 13)));
+            Same("Slam Dunk/Season 01 101", "Slam Dunk 001-101", Sized(271, Row("Slam Dunk 001-101/[52wy][SlamDunk][{0:000}][Jpn_Chs_Cht][x264_aac][DVDRip][7FE2C8{0:00}].mkv", 101)));
+            Same("犬夜叉/Season 01 167", "犬夜叉", Sized(801, Row("犬夜叉/犬夜叉：第{0:000}集 - 穿越时空的少女.mp4", 167)));
+            Same("Bleach/Season 01 120", "Bleach.110-229.FRENCH.720p.AC3.x264", Sized(614, Row("Bleach.110-229.FRENCH.720p.AC3.x264/Bleach.{0:000}.FRENCH.720p.AC3.x264-RaToN.mkv", 120, 110)));
+            Same("Sailor Moon Crystal/Season 01 26", "Sailor Moon Crystal", Sized(600, Row("Sailor Moon Crystal/[S01.E{0:00}] Sailor Moon Crystal - Act.mkv", 26)));
+            // Two shows whose files have dots for spaces.
+            Same("Ojamajo Doremi/Season 01 51 | Ojamajo Doremi/Season 02 49", "Ojamajo Doremi", [.. Sized(221, Row("Ojamajo Doremi/S1 Ojamajo Doremi/[Doremi].Ojamajo.Doremi.{0:00}.[640x480].[7A1AB2{0:00}].v2.mkv", 51)), .. Sized(206, Row("Ojamajo Doremi/S2 Ojamajo Doremi Sharp/[Doremi].Ojamajo.Doremi.Sharp.{0:00}.[640x480].[D77B6D{0:00}].v2.mkv", 49))]);
+            // Films numbered in a row, a single file, volumes: no episodes.
+            Same("FILMS/Rocky 1 1 | FILMS/Rocky 2 1 | FILMS/Rocky 3 1 | FILMS/Rocky 4 1 | FILMS/Rocky 5 1", "Rocky Collection", Sized(4000, Row("Rocky Collection/Rocky {0}.mkv", 5)));
+            Same("FILMS/Dr No (1962) 1 | FILMS/From Russia With Love (1963) 1 | FILMS/Goldfinger (1964) 1 | FILMS/Thunderball (1965) 1", "James Bond Collection", Sized(2000, "James Bond Collection/01 - Dr No (1962).mkv", "James Bond Collection/02 - From Russia With Love (1963).mkv", "James Bond Collection/03 - Goldfinger (1964).mkv", "James Bond Collection/04 - Thunderball (1965).mkv"));
+            return Task.CompletedTask;
+        });
+
+        await Test("Packs : une série entière d'un lien collé, avec ses films, ses spéciaux ou un récap : des épisodes, jamais un film en plusieurs versions", () =>
+        {
+            const string Naruto = "[Anime Time] Naruto Complete (001-220 + Movies) [BD] [Dual Audio][1080p][HEVC 10bit x265][AAC][Eng Sub]";
+            Pasted("Naruto/Season 01 57 | Naruto/Season 02 43 | extras 2", "1 show, 100 episodes, 0 films", Naruto, [.. Sized(306, Row(Naruto + "/Season 01/[Anime Time] Naruto - {0:000} - Title.mkv", 57)), .. Sized(284, Row(Naruto + "/Season 02/[Anime Time] Naruto - {0:000} - Title.mkv", 43, 58)),
+                .. Sized(1717, Naruto + "/Movies/[Anime Time] Naruto The Movie - Guardians Of The Crescent Moon Kingdom (2006).mkv", Naruto + "/Movies/[Anime Time] Naruto The Movie - Ninja Clash In The Land Of Snow (2004).mkv")]);
+            const string Beside = "Kaze no Kuni BD 1080p";
+            Pasted("Kaze no Kuni/Season 01 25 | extras 1 | left 1", "1 show, 25 episodes, 0 films", Beside, [.. Sized(900, Row(Beside + "/Kaze no Kuni - {0:00} [1080p].mkv", 25)), .. Sized(900, Beside + "/Kaze no Kuni - Recap [1080p].mkv", Beside + "/Kaze no Kuni - 01 [Uncut].mkv")]);
+            Pasted("FILMS/Star Wars Episode 4 A New Hope (1977) 1 | FILMS/Star Wars Episode 5 The Empire Strikes Back (1980) 1 | FILMS/Star Wars Episode 6 Return of the Jedi (1983) 1", "0 show, 0 episodes, 3 films", "Star Wars M01 E04", Sized(9000, "Star Wars M01 E04/Star Wars Episode 4 A New Hope (1977).mkv", "Star Wars M01 E04/Star Wars Episode 5 The Empire Strikes Back (1980).mkv", "Star Wars M01 E04/Star Wars Episode 6 Return of the Jedi (1983).mkv"));
+            return Task.CompletedTask;
+        });
+
+        await Test("Packs : la saison dite par le dossier (« Livre I », « 2º Temporada », « 2 - Saison 2 », « Series 1 (…) », S1940E20)", () =>
+        {
+            Same("Kaamelott/Season 01 20 | Kaamelott/Season 02 20 | Kaamelott/Season 04 20", "Kaamelott Integrale", [.. Sized(40, Row("Kaamelott Integrale/Livre I/{0:00} - Titre.avi", 20)), .. Sized(40, Row("Kaamelott Integrale/Livre II/{0:00} - Titre.avi", 20)), .. Sized(40, Row("Kaamelott Integrale/Livre IV/{0:00} - Titre.avi", 20))]);
+            Same("Natsume Yuujinchou/Season 01 13 | Natsume Yuujinchou/Season 02 13", "Natsume Yuujinchou", [.. Sized(194, Row("Natsume Yuujinchou/Natsume Yuujinchou 1º Temporada/Natsume Yuujinchou {0:00}.avi", 13)), .. Sized(194, Row("Natsume Yuujinchou/Natsume Yuujinchou 2º Temporada/Natsume Yuujinchou {0:00}.mkv", 13))]);
+            Same("Rabbit/Season 01 12 | Rabbit/Season 02 12", "Rabbit Integrale", [.. Sized(300, Row("Rabbit Integrale/1 - Rabbit/{0:00}.mp4", 12)), .. Sized(300, Row("Rabbit Integrale/2 - Saison 2/Rabbit S02E{0:00}.mp4", 12))]);
+            Same("The Black Adder/Season 01 6 | The Black Adder/Season 02 6", "The Black Adder", [.. Sized(350, Row("The Black Adder/01-Series 1 (The Black Adder)/{0:00} - Title.avi", 6)), .. Sized(350, Row("The Black Adder/02-Series 2 (Blackadder II)/{0:00} - Title.avi", 6))]);
+            Same("Tom and Jerry/Season 1940 3 | Tom and Jerry/Season 1941 4", "Tom and Jerry", [.. Sized(90, Row("Tom and Jerry/Season 1940/Tom and Jerry - S1940E{0:00} - Title.mkv", 3)), .. Sized(90, Row("Tom and Jerry/Season 1941/Tom and Jerry - S1941E{0:00} - Title.mkv", 4))]);
+            return Task.CompletedTask;
+        });
+
+        await Test("Packs : plusieurs séries dans un lien, leurs fichiers rien que des numéros, leurs dossiers « OVA » et « Movies »", () =>
+        {
+            Same("Index I/Season 01 24 | Index II/Season 01 24 | Railgun/Season 01 24", "Index+Railgun 1080p", [.. Sized(755, Row("Index+Railgun 1080p/Index I 1080p/{0:00} - Title.mkv", 24)), .. Sized(820, Row("Index+Railgun 1080p/Index II 1080p/{0:00} - Title.mkv", 24)), .. Sized(903, Row("Index+Railgun 1080p/Railgun 1080p/{0:00} - Title.mkv", 24))]);
+            Same("Dirty Pair Flash/Season 01 16 | Dirty Pair/Season 01 26", "Dirty Pair Anime - Complete Collection (Dual Audio)", [.. Sized(900, Row("Dirty Pair Anime - Complete Collection (Dual Audio)/Dirty Pair/{0:00} Title.mkv", 26)), .. Sized(826, Row("Dirty Pair Anime - Complete Collection (Dual Audio)/Dirty Pair Flash/{0:00} Title.mkv", 16))]);
+            // One show, its episodes cut in two folders; its parts in folders: never two shows.
+            Same("InuYasha/Season 01 100", "InuYasha", [.. Sized(241, Row("InuYasha/TV 1-50/InuYasha_{0:000}_(a4e).ogm", 50)), .. Sized(243, Row("InuYasha/TV 51-100/InuYasha_{0:000}_(a4e).ogm", 50, 51))]);
+            // What a folder « OVA » holds goes with the main show; a film in « Movies » is a film.
+            Same("FILMS/The Fuma Conspiracy 1 | Kaze no Kuni Flash/Season 01 13 | Kaze no Kuni/Season 01 26", "Kaze no Kuni Complete", [.. Sized(500, Row("Kaze no Kuni Complete/Kaze no Kuni/[Grp] Kaze no Kuni - {0:00}.mkv", 26)), .. Sized(500, Row("Kaze no Kuni Complete/Kaze no Kuni Flash/[Grp] Kaze no Kuni Flash - {0:00}.mkv", 13)),
+                .. Sized(1500, "Kaze no Kuni Complete/Movies, Specials & OVA/(1987) The Fuma Conspiracy/The Fuma Conspiracy.mkv")]);
+            return Task.CompletedTask;
+        });
+
+        await Test("Packs : des films, chacun le sien (année devant, entre crochets, ordre, aucun an)", () =>
+        {
+            Same("FILMS/Castle in the Sky (1986) 1 | FILMS/Grave of the Fireflies (1988) 1 | FILMS/My Neighbor Totoro (1988) 1 | FILMS/Nausicaa of the Valley of the Wind (1984) 1", "Studio.Ghibli.-.Movie.00-03.-.[1984-1988].[1080p.BluRay.x264].[DHD]", Sized(6000, "G/Studio.Ghibli.-.Movie.00.-.Nausicaa.of.the.Valley.of.the.Wind.[1984].[1080p.BluRay.x264].[DHD].mkv", "G/Studio.Ghibli.-.Movie.01.-.Castle.in.the.Sky.[1986].[1080p.BluRay.x264].[DHD].mkv",
+                "G/Studio.Ghibli.-.Movie.02.-.Grave.of.the.Fireflies.[1988].1080p.BluRay.x264.DHD.mkv", "G/Studio.Ghibli.-.Movie.03.-.My.Neighbor.Totoro.[1988].1080p.BluRay.x264.DHD.mkv"));
+            Same("FILMS/Grave of the Fireflies (1988) 1 | FILMS/Laputa Castle in the Sky (1986) 1 | FILMS/Porco Rosso (1992) 1", "Studio Ghibli Movies 720p", Sized(5000, "S/(1986) Laputa Castle in the Sky (720p Blu-ray 8bit Dual Audio) [NoobSubs] [F037638F].mkv", "S/(1988) Grave of the Fireflies (720p Blu-ray 8bit Dual Audio) [NoobSubs] [3E904CC4].mkv", "S/(1992) Porco Rosso (720p Blu-ray 8bit Dual Audio) [NoobSubs] [5F2E500A].mkv"));
+            Same("FILMS/Kiki's Delivery Service 1 | FILMS/Porco Rosso (1992) 1 | FILMS/Spirited Away 1 | FILMS/Tonari no Totoro 1", "Studio Ghibli - Hayao Miyazaki Collection [BD 720P]", Sized(1200, "H/[Omar Hidan] Kiki's Delivery Service [BD x264 720p AAC][F9A0AC16].mkv", "H/[Omar Hidan] Spirited Away [BD 720p x264 AAC][4B5D1CE4].mkv", "H/[Omar Hidan] Tonari no Totoro [BD x264 720p AAC][52AF7505].mkv", "H/[Omar Hidan] Porco Rosso 1992 [BD x264 720p AAC][4489E1C3].mkv"));
+            Same("FILMS/Fantasia (1940) 1 | FILMS/Fantasia 2000 (1999) 1 | FILMS/Moana (2016) 1 | FILMS/Zootopia (2016) 1", "Disney Classics", Sized(700, "Disney Classics/1940 - Fantasia.mkv", "Disney Classics/1999 - Fantasia 2000.mkv", "Disney Classics/2016 - Zootopia.mkv", "Disney Classics/2016 - Moana.mkv"));
+            Same("FILMS/Ant-Man 1 | FILMS/Black Panther 1 | FILMS/Iron Man 3 1 | FILMS/Thor - Ragnarok 1 | FILMS/Thor 1", "Marvel Collection", [.. Sized(1600, "Marvel Collection/17. Thor - Ragnarok.mkv", "Marvel Collection/18. Black Panther.mkv"), .. Sized(1100, "Marvel Collection/07. Iron Man 3.mkv", "Marvel Collection/10. Ant-Man.mkv"), .. Sized(720, "Marvel Collection/04. Thor.mkv")]);
+            return Task.CompletedTask;
+        });
+
+        await Test("Packs : « Clannad.2007.TV » rangé sous le nom de la série, et ses vieux .ogm rangés comme les autres vidéos", () =>
+        {
+            Same("Clannad (2007)/Season 01 24", "Clannad.2007.TV.BDRIP.1080P.X264.DTS-HDMA.[5.1CH]", Sized(900, Row("Clannad.2007.TV.BDRIP.1080P.X264.DTS-HDMA.[5.1CH]/Clannad.2007.TV.BDRIP.1080P.X264.DTS-HDMA.[5.1CH].EP{0:00}.mkv", 24)));
+            Same("Black Clover/Season 01 24", "Black Clover TV", Sized(300, Row("Black Clover TV/Black Clover - {0:00} (1280x720 x264 AAC).mkv", 24)));
+            // A show whose name ends so says its seasons.
+            Same("Life on TV/Season 01 6", "Life on TV S01 1080p WEB-DL", Sized(900, Row("Life on TV S01 1080p WEB-DL/Life.on.TV.S01E{0:00}.1080p.WEB-DL.mkv", 6)));
+            return Task.CompletedTask;
+        });
+
+        await Test("Packs : une année à venir, un pack « TV + OVA », un « Re-encode », des dossiers d'extras numérotés", () =>
+        {
+            Same("Bubblegum Crisis 2040/Season 01 26", "Bubblegum Crisis 2040", Sized(361, Row("Bubblegum Crisis 2040/Bubblegum Crisis 2040 - {0} (DVD 640x480 x264 AAC).mkv", 26)));
+            Same("Kaze no Kuni/Season 01 13", "Kaze no Kuni TV + OVA", Sized(361, Row("Kaze no Kuni TV + OVA/Kaze no Kuni - {0:00}.mkv", 13)));
+            Same("Hellsing Ultimate/Season 01 10 | extras 1", "Hellsing Ultimate", [.. Sized(1024, Row("Hellsing Ultimate/2a. Ultimate/Hellsing Ultimate - S01E{0:00} (1080p).mkv", 10)), .. Sized(1395, "Hellsing Ultimate/2d. Extras/Anime Vegas 2010 Panel (1080p).mkv")]);
+            Assert(ReleaseName.Show("Archer.S07E06.WEB-DL.Re-encode.mkv").Title == "Archer" && ReleaseName.Show("King.of.the.Hill.S15E06.Ch-Ch-Ch-Changes.mkv").Title == "King of the Hill" && ReleaseName.Show("Hellsing (2001) (Dual Audio) DVD Remux (glm8892)") == ("Hellsing", 2001)
+                && ReleaseName.Season("Kaze no Kuni TV + OVA") is null && ReleaseName.Season("Kaguya-sama - OVA") == 0, "Names");
+            return Task.CompletedTask;
+        });
+    }
+}

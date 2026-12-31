@@ -303,9 +303,20 @@ enum Releases {
         }
     }
 
+    /// The digits of every script written 0-9 (« １２ », « ١٢ »): « \d » takes them all, Int only these. Digits.Ascii on Windows and Mac.
+    static func asciiDigits(_ text: String) -> String {
+        guard text.unicodeScalars.contains(where: { !$0.isASCII && $0.properties.numericType == .decimal }) else { return text }
+        var read = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            if !scalar.isASCII, scalar.properties.numericType == .decimal, let value = scalar.properties.numericValue { read.append(Unicode.Scalar(48 + UInt8(value))) }
+            else { read.append(scalar) }
+        }
+        return String(read)
+    }
+
     /// What a release name says.
     static func parse(_ name: String?) -> Release {
-        var text = Regex.replace("[\u{0000}-\u{001f}\u{007f}-\u{009f}]", in: name ?? "", with: " ", options: []).trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = Regex.replace("[\u{0000}-\u{001f}\u{007f}-\u{009f}]", in: asciiDigits(name ?? ""), with: " ", options: []).trimmingCharacters(in: .whitespacesAndNewlines)
         text = sizeAsQuality(Regex.replace(#"\.(?:mkv|mp4|m4v|avi|webm|ts|torrent)$"#, in: text, with: ""))
         text = Regex.replace(#"^\s*\[?\s*(?:www\.)?[\w-]+\.(?:com|org|net|to|se|cc|tv|xyz|io|me|info|ws|mx|lol|nz|ch|la|in|is|am|li|pw|site|club|top|rs|ru|eu|co|uk|fr)\s*\]?\s*[-–—:|]+\s*"#, in: text, with: "")
         var group: String?

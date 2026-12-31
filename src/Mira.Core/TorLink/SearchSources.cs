@@ -37,7 +37,7 @@ public static partial class SearchSources
     /// (2024) [1080p] »); null for any other search. Asked of Knaben, whose titles must hold every word.
     /// </summary>
     public static string? SeasonWords(string? query) =>
-        query is not null && SeasonAtEnd().Match(query) is { Success: true } match && RemoteDownloads.CleanQuery(query[..match.Index]) is { } title
+        query is not null && SeasonAtEnd().Match(Digits.Ascii(query)) is { Success: true } match && RemoteDownloads.CleanQuery(query[..match.Index]) is { } title
             ? string.Create(CultureInfo.InvariantCulture, $"{title} Season {int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)}") : null;
 
     /// <summary>
