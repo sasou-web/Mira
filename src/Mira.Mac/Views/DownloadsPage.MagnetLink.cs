@@ -44,7 +44,7 @@ public sealed partial class DownloadsPage
         public MediaItem? Item { get; set; }
         public HashSet<(int Season, int Number)> Owned { get; set; } = [];
         public LinkOption Option { get; set; }
-        public HashSet<(int, int)> Chosen { get; } = [];
+        public HashSet<(string, int, int)> Chosen { get; } = [];
         public bool ChoiceStarted { get; set; }
         public HashSet<string> Open { get; } = [];
         public LinkEpisode? From { get; set; }
@@ -294,7 +294,7 @@ public sealed partial class DownloadsPage
         heading.Inlines!.Add(new Run(name));
         if (!episodic && release.Year is { } year) heading.Inlines.Add(new Run($" ({year})") { FontWeight = FontWeight.Normal, Foreground = Ui.TextSecondary });
         title.Children.Add(heading);
-        if (link.Name is not null && episodic && MagnetLinks.Badge(release) is { Length: > 0 } badge)
+        if (link.Name is not null && episodic && MagnetLinks.Badge(release, link.Contents) is { Length: > 0 } badge)
             title.Children.Add(new Squircle { CornerRadius = Ui.RadiusSmall, Background = Ui.Raised, Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = badge, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBody } });
         if (link.Name is not null && MagnetLinks.KindSaid(link.Contents, episodic, link.Stage) is { } kind)
             title.Children.Add(new TextBlock { Text = kind, FontSize = 12, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center });
@@ -442,7 +442,7 @@ public sealed partial class DownloadsPage
             DockPanel.SetDock(chevron, Dock.Right); line.Children.Add(chevron);
             var count = new TextBlock { FontSize = 12, FontWeight = FontWeight.Normal, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(count, Dock.Right); line.Children.Add(count);
-            var label = new TextBlock { FontSize = 14, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+            var label = new TextBlock { FontSize = 14, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             label.Inlines!.Add(new Run(group.Label));
             label.Inlines.Add(new Run("   " + RemoteLines.Size(group.Episodes.Sum(e => e.Size))) { FontWeight = FontWeight.Normal, FontSize = 13, Foreground = Ui.Faint });
             line.Children.Add(label);
@@ -525,7 +525,7 @@ public sealed partial class DownloadsPage
         if (link.Where is { } where)
         {
             var taken = link.Contents is { Episodic: true } c ? MagnetLinks.Taken(link.Option, c, link.Owned, link.Chosen) : [];
-            var (into, place) = MagnetLinks.Destination(link.Place, taken.Select(e => e.Season).ToList(), link.Contents?.Episodic == true);
+            var (into, place) = MagnetLinks.Destination(link.Place, taken, link.Contents?.Episodic == true);
             where.Inlines!.Clear();
             where.Inlines.Add(new Run(into)); where.Inlines.Add(new Run(place) { FontWeight = FontWeight.Bold, Foreground = Ui.Ink });
         }

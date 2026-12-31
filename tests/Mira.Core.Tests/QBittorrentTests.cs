@@ -507,7 +507,7 @@ internal static class QBittorrentTests
             for (var i = 0; i < 50 && QBittorrentDownloads.Status((await client.TorrentAsync(seasonHash, ct))!.State) != "paused"; i++) await Task.Delay(100, ct);
             Assert(QBittorrentDownloads.Status((await client.TorrentAsync(seasonHash, ct))!.State) == "paused", "Stopped once read: " + (await client.TorrentAsync(seasonHash, ct))!.State);
             Assert(!(await client.TorrentsAsync(ct)).Any(x => x.Hash == seasonHash) && (await client.LooksAsync(ct)).Any(x => x.Hash == seasonHash), "Never among Mira's downloads while read");
-            Assert(MagnetLinks.Read("Show.S01", inside) is { Episodic: true, Episodes.Count: 2 } read && MagnetLinks.FilesOf(LinkOption.Everything, read, new HashSet<(int, int)>(), new HashSet<(int, int)>()) is null, "Read by Mira");
+            Assert(MagnetLinks.Read("Show.S01", inside) is { Episodic: true, Episodes.Count: 2 } read && MagnetLinks.FilesOf(LinkOption.Everything, read, new HashSet<(int, int)>(), new HashSet<(string, int, int)>()) is null, "Read by Mira");
             await client.ChooseAsync(seasonHash, [0, 1], ct);
             Assert((await client.TorrentsAsync(ct)).Any(x => x.Hash == seasonHash), "Among Mira's downloads once chosen");
             for (var i = 0; i < 50 && QBittorrentDownloads.Status((await client.TorrentAsync(seasonHash, ct))!.State) == "paused"; i++) await Task.Delay(100, ct);

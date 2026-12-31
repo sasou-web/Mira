@@ -600,6 +600,8 @@ public static partial class ReleaseName
         }
         return Spaces().Replace(builder.ToString(), " ").Trim();
     }
+    /// <summary>The show a file names, as <see cref="Key"/> does, without the words of an edition or a dub: « Show VF - 01 » and « Show - 01 » alike.</summary>
+    public static string ShowKey(string fileName) => string.Join(' ', Key(Show(fileName).Title).Split(' ').Where(x => !NotNames.Contains(x) && !TrailingTags.Contains(x)));
     public static int? FolderYearOf(string folder) { var m = FolderYear().Match(folder); return m.Success ? Number(m, "y") : null; }
     public static int? SeasonOfFolder(string folder)
     {

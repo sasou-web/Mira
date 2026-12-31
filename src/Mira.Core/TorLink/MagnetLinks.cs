@@ -7,24 +7,32 @@ namespace Mira.Core.TorLink;
 // (Jellyfin), what it holds (its files, read by the qBittorrent of the PC of Jellyfin: WorkLook) and proposes what to take
 // (the episodes the library lacks, everything, or episodes chosen one by one), before anything is downloaded.
 
-/// <summary>An episode a link holds: its season and number (a file of two: <paramref name="Last"/>), its size and its files (video and subtitles).</summary>
-public sealed record LinkEpisode(int Season, int Number, int? Last, long Size, IReadOnlyList<int> Files)
+/// <summary>
+/// An episode a link holds: its season and number (a file of two: <paramref name="Last"/>), its size and its files (video and
+/// subtitles). <paramref name="Show"/>: its show, in a link that holds several titles (two of them have an E01); empty otherwise.
+/// </summary>
+public sealed record LinkEpisode(int Season, int Number, int? Last, long Size, IReadOnlyList<int> Files, string Show = "")
 {
-    public (int Season, int Number) Key => (Season, Number);
+    public (string Show, int Season, int Number) Key => (Show, Season, Number);
 }
 
-/// <summary>A group of episodes in the window: a season, or 50 numbers of an anime's (« E101–E150 »).</summary>
+/// <summary>A group of episodes in the window: a season, a show of a link that holds several, or 50 numbers of an anime's (« E101–E150 »).</summary>
 public sealed record LinkGroup(string Label, IReadOnlyList<LinkEpisode> Episodes);
 
 /// <summary>
 /// What a link holds, read from its files as Mira will place them (<see cref="MediaPlanner"/>): episodes, or films;
 /// <paramref name="Films"/> its films' files (videos and their subtitles, samples and other files left out),
-/// <paramref name="FilmSubtitles"/> how many of them are subtitles; <paramref name="Total"/> every file's size.
+/// <paramref name="FilmSubtitles"/> how many of them are subtitles; <paramref name="Total"/> every file's size. A link of
+/// several titles (<see cref="Several"/>) has the films that come with its shows too.
 /// </summary>
 public sealed record LinkContents(MediaKind Kind, IReadOnlyList<LinkEpisode> Episodes, IReadOnlyList<int> Films, int FilmCount, int FilmSubtitles, long FilmSize,
     long Total, int FileCount, bool Samples)
 {
     public bool Episodic => Kind != MediaKind.Movie;
+    /// <summary>The shows of a link that holds several titles, in their order; none otherwise.</summary>
+    public IReadOnlyList<string> Shows { get; } = Episodes.Select(e => e.Show).Where(x => x.Length > 0).Distinct().ToList();
+    /// <summary>Several titles, each with a page of its own: two shows, a show and a film.</summary>
+    public bool Several => Shows.Count > 0;
 }
 
 /// <summary>The three proposals of the window (a film has none: <see cref="Film"/> alone).</summary>
@@ -60,24 +68,34 @@ public static class MagnetLinks
         var samples = files.Any(f => ReleaseName.IsVideo(f.Path) && ReleaseName.IsSample(f.Path));
         static int IndexOf(ImportOperation op) => int.Parse(op.Source[1..], CultureInfo.InvariantCulture);
         if (plan.Ignored is not null || plan.Operations.Count == 0) return new(MediaKind.Movie, [], [], 0, 0, 0, total, files.Count, samples);
-        if (plan.Kind == MediaKind.Movie)
+        // Several titles in one link (a franchise, two shows): each episode with its show, the first folder under the library's.
+        string TitleOf(ImportOperation op) => Path.GetRelativePath(nowhere, op.Destination).Split('\\', '/') is { Length: > 2 } parts ? parts[1] : "";
+        bool OfFilm(ImportOperation op) => Path.GetRelativePath(nowhere, op.Destination).Split('\\', '/')[0] == "M";
+        var several = plan.Folders.Count > 1 && plan.Operations.Any(x => x.Role == "video" && !OfFilm(x));
+        if (plan.Kind == MediaKind.Movie && !several)
         {
             var kept = plan.Operations.Where(x => x.Role is "video" or "subtitle").Select(IndexOf).Distinct().Order().ToList();
             return new(MediaKind.Movie, [], kept, Math.Max(1, plan.Folders.Count), plan.Operations.Count(x => x.Role == "subtitle"), kept.Sum(i => sizes.GetValueOrDefault(i)), total, files.Count, samples);
         }
-        var episodes = new List<(EpisodeNumber Number, string Stem, List<int> Files)>();
-        foreach (var op in plan.Operations.Where(x => x.Role == "video"))
+        var episodes = new List<(EpisodeNumber Number, string Stem, List<int> Files, string Show)>();
+        foreach (var op in plan.Operations.Where(x => x.Role == "video" && !OfFilm(x)))
         {
             if (ReleaseName.Episode(Path.GetFileNameWithoutExtension(op.Destination), allowAbsolute: false) is not { } number) continue;
-            episodes.Add((number, op.Destination[..^Path.GetExtension(op.Destination).Length], [IndexOf(op)]));
+            episodes.Add((number, op.Destination[..^Path.GetExtension(op.Destination).Length], [IndexOf(op)], several ? TitleOf(op) : ""));
         }
         foreach (var op in plan.Operations.Where(x => x.Role == "subtitle"))
             if (episodes.FirstOrDefault(e => op.Destination.StartsWith(e.Stem + ".", StringComparison.OrdinalIgnoreCase)) is { Files: { } owner }) owner.Add(IndexOf(op));
+        // The shows in the link's own order: « 1 - … » before « 3 - … », whatever their names.
+        var paths = files.ToDictionary(f => f.Index, f => f.Path);
+        var shows = episodes.OrderBy(e => paths[e.Files[0]], StringComparer.Create(CultureInfo.InvariantCulture, CompareOptions.IgnoreCase | CompareOptions.NumericOrdering)).Select(e => e.Show).Distinct().ToList();
         var list = episodes.Select(e => new LinkEpisode(e.Number.Season, e.Number.Episode, e.Number.LastEpisode > e.Number.Episode ? e.Number.LastEpisode : null,
-                e.Files.Sum(i => sizes.GetValueOrDefault(i)), e.Files.Order().ToList()))
-            .OrderBy(e => e.Season).ThenBy(e => e.Number).ToList();
+                e.Files.Sum(i => sizes.GetValueOrDefault(i)), e.Files.Order().ToList(), e.Show))
+            .OrderBy(e => shows.IndexOf(e.Show)).ThenBy(e => e.Season).ThenBy(e => e.Number).ToList();
         if (list.Count == 0) return new(MediaKind.Movie, [], [], 0, 0, 0, total, files.Count, samples);
-        return new(plan.Kind, list, [], 0, 0, 0, total, files.Count, samples);
+        var films = several ? plan.Operations.Where(x => OfFilm(x) && x.Role is "video" or "subtitle").ToList() : [];
+        var filmFiles = films.Select(IndexOf).Distinct().Order().ToList();
+        var kind = plan.Kind != MediaKind.Movie ? plan.Kind : plan.Operations.Any(x => Path.GetRelativePath(nowhere, x.Destination)[0] == 'A') ? MediaKind.Anime : MediaKind.Series;
+        return new(kind, list, filmFiles, films.Select(TitleOf).Distinct().Count(), films.Count(x => x.Role == "subtitle"), filmFiles.Sum(i => sizes.GetValueOrDefault(i)), total, files.Count, samples);
     }
 
     /// <summary>
@@ -96,16 +114,22 @@ public static class MagnetLinks
         return new(library.Length > 0 ? library : root, parts[0], Directory.Exists(Path.Combine(root, parts[0])));
     }
 
-    /// <summary>The episodes the library has of these (<paramref name="owned"/>: its episodes by season and number, a file of two counted twice).</summary>
-    public static bool Owned(LinkEpisode episode, IReadOnlySet<(int Season, int Number)> owned) =>
+    /// <summary>
+    /// The episodes the library has of these (<paramref name="owned"/>: its episodes by season and number, a file of two counted
+    /// twice). Never said of a link of several titles: the library was asked about its name, which is none of theirs.
+    /// </summary>
+    public static bool Owned(LinkEpisode episode, IReadOnlySet<(int Season, int Number)> owned) => episode.Show.Length == 0 &&
         Enumerable.Range(episode.Number, (episode.Last ?? episode.Number) - episode.Number + 1).All(n => owned.Contains((episode.Season, n)));
 
     /// <summary>
     /// The groups of the window: none (one grid) for a season of up to <see cref="Flat"/> episodes, a season each when there
-    /// are several, otherwise <see cref="Slice"/> numbers each (« E101–E150 »).
+    /// are several, otherwise <see cref="Slice"/> numbers each (« E101–E150 »). In a link of several titles, a show each.
     /// </summary>
     public static IReadOnlyList<LinkGroup> Groups(IReadOnlyList<LinkEpisode> episodes)
     {
+        if (episodes.Any(e => e.Show.Length > 0))
+            return episodes.GroupBy(e => e.Show).SelectMany(show => show.GroupBy(e => e.Season).ToList() is { Count: > 1 } several
+                ? several.Select(s => new LinkGroup($"{show.Key} · {SeasonName(s.Key)}", s.ToList())) : [new LinkGroup(show.Key, show.ToList())]).ToList();
         var seasons = episodes.Select(e => e.Season).Distinct().Order().ToList();
         if (seasons.Count > 1) return seasons.Select(s => new LinkGroup(SeasonName(s), episodes.Where(e => e.Season == s).ToList())).ToList();
         if (episodes.Count <= Flat) return [new LinkGroup("", episodes)];
@@ -115,7 +139,7 @@ public static class MagnetLinks
     }
 
     /// <summary>Whether a group's episodes are numbered in it alone (« 101 »), not « E01 »: the 50-number slices.</summary>
-    public static bool Numbered(IReadOnlyList<LinkGroup> groups) => groups.Count > 0 && groups[0].Label.StartsWith('E');
+    public static bool Numbered(IReadOnlyList<LinkGroup> groups) => groups.Count > 0 && groups[0].Label.StartsWith('E') && groups[0].Episodes.All(e => e.Show.Length == 0);
 
     /// <summary>« E04 », « E04–E05 » in a season's grid; « 104 » in a slice of an anime's.</summary>
     public static string Cell(LinkEpisode episode, bool numbered, int width = 2)
@@ -126,7 +150,7 @@ public static class MagnetLinks
 
     public static int Digits(int number) => Math.Max(2, number.ToString(CultureInfo.InvariantCulture).Length);
 
-    public static LinkGroupState State(LinkGroup group, IReadOnlySet<(int, int)> chosen, IReadOnlySet<(int Season, int Number)> owned)
+    public static LinkGroupState State(LinkGroup group, IReadOnlySet<(string, int, int)> chosen, IReadOnlySet<(int Season, int Number)> owned)
     {
         var free = group.Episodes.Where(e => !Owned(e, owned)).ToList();
         if (free.Count == 0) return LinkGroupState.Owned;
@@ -138,7 +162,7 @@ public static class MagnetLinks
     /// A click on an episode (<paramref name="from"/>: the episode clicked before, with Shift held): that episode, or every
     /// one between the two, takes the state the click gives it; an episode of the library is never chosen.
     /// </summary>
-    public static void Click(ISet<(int, int)> chosen, IReadOnlyList<LinkEpisode> episodes, LinkEpisode clicked, LinkEpisode? from, IReadOnlySet<(int Season, int Number)> owned)
+    public static void Click(ISet<(string, int, int)> chosen, IReadOnlyList<LinkEpisode> episodes, LinkEpisode clicked, LinkEpisode? from, IReadOnlySet<(int Season, int Number)> owned)
     {
         if (Owned(clicked, owned)) return;
         var on = !chosen.Contains(clicked.Key);
@@ -155,7 +179,7 @@ public static class MagnetLinks
     }
 
     /// <summary>A group's box: all of it chosen, or none when it all was (an episode of the library never).</summary>
-    public static void Toggle(ISet<(int, int)> chosen, LinkGroup group, IReadOnlySet<(int Season, int Number)> owned)
+    public static void Toggle(ISet<(string, int, int)> chosen, LinkGroup group, IReadOnlySet<(int Season, int Number)> owned)
     {
         var free = group.Episodes.Where(e => !Owned(e, owned)).ToList();
         var all = free.All(e => chosen.Contains(e.Key));
@@ -176,9 +200,14 @@ public static class MagnetLinks
 
     public static string SeasonName(int season) => season == 0 ? L("Épisodes spéciaux", "Specials") : L($"Saison {season}", $"Season {season}");
 
-    /// <summary>« Season 2 », « Complete series », « Episodes 1 to 12 », « S01E05 »: the badge beside the title; empty for a film.</summary>
-    public static string Badge(ReleaseInfo release)
+    /// <summary>« 2 shows », « , 1 film »: what a link of several titles holds.</summary>
+    private static string ShowsOf(int count) => Lang.Count(count, "série", "séries", "show", "shows");
+    private static string AndFilms(int count) => count > 0 ? ", " + Lang.Count(count, "film", "films", "film", "films") : "";
+
+    /// <summary>« Season 2 », « Complete series », « Episodes 1 to 12 », « S01E05 », « 2 shows, 1 film »: the badge beside the title; empty for a film.</summary>
+    public static string Badge(ReleaseInfo release, LinkContents? contents = null)
     {
+        if (contents is { Several: true }) return ShowsOf(contents.Shows.Count) + AndFilms(contents.FilmCount);
         if (release.Pack && release.Season is null && release.Episode is null) return L("Série complète", "Complete series");
         if (release.Pack && release.Season is { } season && release.Episode is null) return SeasonName(season);
         return ReleaseRanking.EpisodeLabel(release);
@@ -234,6 +263,8 @@ public static class MagnetLinks
     /// <summary>« E01–E03 already in your library », « Season 1 already in your library », « Not in your library yet ».</summary>
     public static string Library(LinkContents? contents, IReadOnlySet<(int Season, int Number)> owned, bool? inLibrary)
     {
+        // Several titles: the library was asked about the link's name alone. What becomes of them instead.
+        if (contents is { Several: true }) return L("Chaque titre aura sa propre page", "Each title gets its own page");
         if (inLibrary is null) return "";
         if (contents is { Episodic: true } c)
         {
@@ -268,25 +299,26 @@ public static class MagnetLinks
     };
 
     /// <summary>What a proposal holds: « E04–E10 · 9.9 GB », « 10 episodes · 14.2 GB », « E01 to E10 », « 4 chosen · 5.7 GB ».</summary>
-    public static string Detail(LinkOption option, LinkContents contents, IReadOnlySet<(int Season, int Number)> owned, IReadOnlySet<(int, int)> chosen) => option switch
+    public static string Detail(LinkOption option, LinkContents contents, IReadOnlySet<(int Season, int Number)> owned, IReadOnlySet<(string, int, int)> chosen) => option switch
     {
         LinkOption.Missing => $"{Span(Lacking(contents, owned), contents.Episodes)} · {RemoteLines.Size(Lacking(contents, owned).Sum(e => e.Size))}",
-        LinkOption.Everything => $"{Lang.Count(contents.Episodes.Count, "épisode", "épisodes", "episode", "episodes")} · {RemoteLines.Size(contents.Total)}",
+        LinkOption.Everything => $"{Lang.Count(contents.Episodes.Count, "épisode", "épisodes", "episode", "episodes")}{AndFilms(contents.FilmCount)} · {RemoteLines.Size(contents.Total)}",
         LinkOption.Choose => Chosen(contents, chosen),
         _ => RemoteLines.Size(contents.FilmSize),
     };
 
     /// <summary>« 4 chosen · 5.7 GB », « None chosen yet ».</summary>
-    public static string Chosen(LinkContents contents, IReadOnlySet<(int, int)> chosen)
+    public static string Chosen(LinkContents contents, IReadOnlySet<(string, int, int)> chosen)
     {
         var picked = contents.Episodes.Where(e => chosen.Contains(e.Key)).ToList();
         return picked.Count == 0 ? L("Aucun choisi pour l’instant", "None chosen yet")
             : L($"{picked.Count} {(picked.Count == 1 ? "choisi" : "choisis")} · {RemoteLines.Size(picked.Sum(e => e.Size))}", $"{picked.Count} chosen · {RemoteLines.Size(picked.Sum(e => e.Size))}");
     }
 
-    /// <summary>« E01 to E10 », « Seasons 1 to 4 »: what « Choose the episodes… » chooses from, before it is open.</summary>
+    /// <summary>« E01 to E10 », « Seasons 1 to 4 », « 2 shows »: what « Choose the episodes… » chooses from, before it is open.</summary>
     public static string ChooseFrom(LinkContents contents)
     {
+        if (contents.Shows.Count > 1) return ShowsOf(contents.Shows.Count);
         var seasons = contents.Episodes.Select(e => e.Season).Distinct().Order().ToList();
         if (seasons.Count > 1) return L($"Saisons {seasons[0]} à {seasons[^1]}", $"Seasons {seasons[0]} to {seasons[^1]}");
         var width = Digits(contents.Episodes.Max(e => e.Last ?? e.Number));
@@ -298,7 +330,7 @@ public static class MagnetLinks
     public static List<LinkEpisode> Lacking(LinkContents contents, IReadOnlySet<(int Season, int Number)> owned) => contents.Episodes.Where(e => !Owned(e, owned)).ToList();
 
     /// <summary>The episodes a proposal takes.</summary>
-    public static List<LinkEpisode> Taken(LinkOption option, LinkContents contents, IReadOnlySet<(int Season, int Number)> owned, IReadOnlySet<(int, int)> chosen) => option switch
+    public static List<LinkEpisode> Taken(LinkOption option, LinkContents contents, IReadOnlySet<(int Season, int Number)> owned, IReadOnlySet<(string, int, int)> chosen) => option switch
     {
         LinkOption.Missing => Lacking(contents, owned),
         LinkOption.Choose => contents.Episodes.Where(e => chosen.Contains(e.Key)).ToList(),
@@ -306,7 +338,7 @@ public static class MagnetLinks
     };
 
     /// <summary>The files a proposal downloads: null for all of the link's.</summary>
-    public static List<int>? FilesOf(LinkOption option, LinkContents contents, IReadOnlySet<(int Season, int Number)> owned, IReadOnlySet<(int, int)> chosen) => option switch
+    public static List<int>? FilesOf(LinkOption option, LinkContents contents, IReadOnlySet<(int Season, int Number)> owned, IReadOnlySet<(string, int, int)> chosen) => option switch
     {
         LinkOption.Everything => null,
         LinkOption.Film => FilmFiles(contents),
@@ -314,17 +346,20 @@ public static class MagnetLinks
     };
 
     /// <summary>Nothing of the link to download as it stands: no video in it, or no episode chosen. Every file would be left out, for a download that stays at 0%.</summary>
-    public static bool Nothing(LinkOption option, LinkContents? contents, IReadOnlySet<(int Season, int Number)> owned, IReadOnlySet<(int, int)> chosen) => contents is not null
+    public static bool Nothing(LinkOption option, LinkContents? contents, IReadOnlySet<(int Season, int Number)> owned, IReadOnlySet<(string, int, int)> chosen) => contents is not null
         && (contents.Episodic ? option == LinkOption.Choose && !contents.Episodes.Any(e => chosen.Contains(e.Key) && !Owned(e, owned)) : contents.Films.Count == 0);
 
     /// <summary>
     /// « into » and where, the second part in bold: « Severance › Season 02 » for a series already there, « SERIES › Severance »
-    /// for a new one, « FILMS › Millennium Actress (2001) »; « your library » when the PC of Jellyfin didn't say.
+    /// for a new one, « FILMS › Millennium Actress (2001) »; « your library » when the PC of Jellyfin didn't say. In a link of
+    /// several titles, those of the episodes taken: « ANIME › 2 shows », « ANIME › Fate Zero ».
     /// </summary>
-    public static (string Into, string Where) Destination(LinkPlace? place, IReadOnlyCollection<int> seasons, bool episodic)
+    public static (string Into, string Where) Destination(LinkPlace? place, IReadOnlyCollection<LinkEpisode> taken, bool episodic)
     {
         var into = L("dans ", "into ");
         if (place is null) return (into, L("ta bibliothèque", "your library"));
+        if (taken.Select(e => e.Show).Where(x => x.Length > 0).Distinct().ToList() is { Count: > 0 } shows) return (into, $"{place.Root} › {(shows.Count == 1 ? shows[0] : ShowsOf(shows.Count))}");
+        var seasons = taken.Select(e => e.Season).ToList();
         if (!episodic || !place.Exists) return (into, $"{place.Root} › {place.Folder}");
         var list = seasons.Distinct().Order().ToList();
         string Two(int s) => s.ToString("00", CultureInfo.InvariantCulture);
