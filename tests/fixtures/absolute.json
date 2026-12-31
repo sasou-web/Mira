@@ -1,5 +1,5 @@
 {
-  "about": "Episodes numbered from the series' start in their season (AbsoluteNumbers of Core, the iPhone's AbsoluteNumbers). « S2E26-37 » = S2E26 to S2E37. held: the library's episodes (heldNamed: with a title of their own from TheTVDB; heldDouble: one file for two episodes); virtual: TheTVDB's through Jellyfin (virtualComing: not aired yet); seasonal: the held ones under their season's number; unheld: the virtual ones still missing or to come; aired: the day (UTC) an episode aired, by code, held or virtual alike.",
+  "about": "Episodes numbered from the series' start in their season (AbsoluteNumbers of Core, the iPhone's AbsoluteNumbers). « S2E26-37 » = S2E26 to S2E37. held: the library's episodes (heldNamed: with a title of their own from TheTVDB; heldDouble: one file for two episodes); virtual: TheTVDB's through Jellyfin (virtualComing: not aired yet; virtualUndated: listed without a date, a season only announced); seasonal: the held ones under their season's number; unheld: the virtual ones still missing or to come; aired: the day (UTC) an episode aired, by code, held or virtual alike.",
   "cases": [
     {
       "name": "Shingeki no Kyojin: four seasons numbered 1 to 89",
@@ -108,6 +108,15 @@
       "unheld": ["S2E1-12"]
     },
     {
+      "name": "A finale TheTVDB doesn't describe yet, the next season listed without a date: nothing changes (Blue Box S02E12)",
+      "heldNamed": ["S2E1-11"],
+      "held": ["S2E12"],
+      "virtual": ["S1E1-25"],
+      "virtualUndated": ["S3E1"],
+      "seasonal": ["S2E1-12"],
+      "unheld": ["S1E1-25", "S3E1"]
+    },
+    {
       "name": "Without TheTVDB: nothing changes",
       "held": ["S1E1-25", "S2E26-37"],
       "virtual": [],
@@ -180,6 +189,15 @@
       "placed": ["C:\\Media\\Anime\\Show\\Saison 1\\Show - S01E13.mkv"],
       "exists": [],
       "renames": [["C:\\Media\\Anime\\Show\\Saison 1\\Show - S01E13.mkv", "C:\\Media\\Anime\\Show\\Saison 2\\Show - S02E01.mkv"]]
+    },
+    {
+      "name": "A finale TheTVDB doesn't describe yet, the next season listed without a date: left where it is",
+      "held": [["S2E11", "C:\\Media\\Blue Box\\Season 02\\Blue Box - S02E11.mkv", "A title"], ["S2E12", "C:\\Media\\Blue Box\\Season 02\\Blue Box - S02E12.mkv", "Blue Box - S02E12"]],
+      "virtual": ["S1E1-25"],
+      "virtualUndated": ["S3E1"],
+      "placed": ["C:\\Media\\Blue Box\\Season 02\\Blue Box - S02E12.mkv"],
+      "exists": [],
+      "renames": []
     },
     {
       "name": "A new name taken by a file of the library: nothing renamed",

@@ -48,11 +48,13 @@ public static partial class AbsoluteNumbers
     /// A pack of several seasons numbered from 1 to its end in one season (« Shingeki no Kyojin (Season 1-2) [Batch] », « - 01 »
     /// to « - 37 », all placed in season 1): the held episodes past the season's last number at TheTVDB (S01E26–37, a season
     /// of 25) belong to the seasons after it (S02E01–12), when those hold nothing, are known to TheTVDB and have aired (a
-    /// season announced is never filled by an episode TheTVDB doesn't list yet). All of them land, or none (audit of
-    /// 2026-11-19, R3).
+    /// season announced is never filled by an episode TheTVDB doesn't list yet). TheTVDB lists a season only announced
+    /// with an episode without a date: not aired (Blue Box, 2026-12-27, its finale S02E12 not described yet, renamed to
+    /// S03E01). All of them land, or none (audit of 2026-11-19, R3).
     /// </summary>
     private static void Spill(List<MediaItem> own, List<MediaItem> known, List<int> seasons, Func<int, int> lastOf, DateTimeOffset now, Dictionary<string, (int, int)> found)
     {
+        bool Aired(MediaItem x) => x.PremiereDate <= now;
         var filled = new HashSet<int>();
         foreach (var season in seasons)
         {
@@ -67,10 +69,10 @@ public static partial class AbsoluteNumbers
             for (var next = season + 1; !own.Any(x => x.ParentIndexNumber == next); next++)
             {
                 var listed = known.Where(x => x.ParentIndexNumber == next).ToList();
-                var aired = listed.Where(x => x.PremiereDate is not { } date || date <= now).Select(x => x.IndexNumber!.Value).DefaultIfEmpty(0).Max();
+                var aired = listed.Where(Aired).Select(x => x.IndexNumber!.Value).DefaultIfEmpty(0).Max();
                 if (aired == 0) break;
                 after.Add((next, aired));
-                if (listed.Any(x => x.PremiereDate > now)) break;
+                if (!listed.All(Aired)) break;
             }
             if (after.Count == 0) continue;
             var places = new Dictionary<string, (int, int)>();
