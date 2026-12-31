@@ -161,6 +161,7 @@ public static partial class SeriesExtras
     private static partial Regex Leading();
     [GeneratedRegex(@"\s*[\[(][^\])]*[\])]\s*")]
     private static partial Regex Bracketed();
-    [GeneratedRegex(@"(?<![a-z0-9])(?<p>NC\s*|(?:Creditless|Clean|Textless|Non[\s-]?credit)\s+)?(?<k>Opening|Ending|OP|ED)\s*(?<n>\d{1,2})?(?:\.(?<c>\d{1,2}))?(?![a-z0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // [0-9], never \d: it takes every alphabet's digits (« NCOP１ »), which int.Parse refuses.
+    [GeneratedRegex(@"(?<![a-z0-9])(?<p>NC\s*|(?:Creditless|Clean|Textless|Non[\s-]?credit)\s+)?(?<k>Opening|Ending|OP|ED)\s*(?<n>[0-9]{1,2})?(?:\.(?<c>[0-9]{1,2}))?(?![a-z0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Creditless();
 }

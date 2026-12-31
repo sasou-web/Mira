@@ -84,7 +84,7 @@ enum SeriesExtras {
 
     private static let leadingPattern = #"^(?:\[[^\]]*\]\s*)+"#
     private static let bracketedPattern = #"\s*[\[(][^\])]*[\])]\s*"#
-    private static let creditlessPattern = #"(?<![a-z0-9])(?<p>NC\s*|(?:Creditless|Clean|Textless|Non[\s-]?credit)\s+)?(?<k>Opening|Ending|OP|ED)\s*(?<n>\d{1,2})?(?:\.(?<c>\d{1,2}))?(?![a-z0-9])"#
+    private static let creditlessPattern = #"(?<![a-z0-9])(?<p>NC\s*|(?:Creditless|Clean|Textless|Non[\s-]?credit)\s+)?(?<k>Opening|Ending|OP|ED)\s*(?<n>[0-9]{1,2})?(?:\.(?<c>[0-9]{1,2}))?(?![a-z0-9])"#
 
     /// « Bakemonogatari - NCOP01 »: opening 1 of Bakemonogatari; « Monogatari Series - NCOP03.2 »: opening 3 of the
     /// series itself, its second copy; anything else is no opening nor ending.
