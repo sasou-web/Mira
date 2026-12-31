@@ -17,11 +17,12 @@ struct AbsoluteNumbersTests {
             return (span[0]...(span.last ?? span[0])).map { n in
                 var item = Item(id: "\(kind)-\(season)-\(n)")
                 item.type = "Episode"
-                item.locationType = kind == "v" || kind == "c" ? "Virtual" : "FileSystem"
+                item.locationType = ["v", "c", "u"].contains(kind) ? "Virtual" : "FileSystem"
                 item.parentIndexNumber = season
                 item.indexNumber = n
                 if named { item.name = "A title" }
-                // « virtualComing »: not aired yet.
+                // « virtual »: aired; « virtualComing »: not yet; « virtualUndated »: no date, a season only announced.
+                if kind == "v" { item.premiereDate = "2013-01-01T00:00:00.0000000Z" }
                 if kind == "c" { item.premiereDate = "2999-01-01T00:00:00.0000000Z" }
                 return item
             }
@@ -61,7 +62,7 @@ struct AbsoluteNumbersTests {
                 return item
             }
             let held = (expand(row["held"], kind: "h") + expand(row["heldNamed"], kind: "n", named: true) + doubles).map(on)
-            let virtuals = (expand(row["virtual"], kind: "v") + expand(row["virtualComing"], kind: "c")).map(on)
+            let virtuals = (expand(row["virtual"], kind: "v") + expand(row["virtualComing"], kind: "c") + expand(row["virtualUndated"], kind: "u")).map(on)
             #expect(codes(AbsoluteNumbers.seasonal(held, virtuals: virtuals)) == codes(expand(row["seasonal"], kind: "x")), "\(name)")
             #expect(codes(AbsoluteNumbers.unheld(virtuals, held: held)) == codes(expand(row["unheld"], kind: "x")), "\(name)")
         }

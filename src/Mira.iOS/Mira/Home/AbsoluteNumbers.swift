@@ -44,7 +44,8 @@ enum AbsoluteNumbers {
 
     /// A pack of several seasons numbered from 1 to its end in one season (« Season 1-2 », « - 01 » to « - 37 », all in
     /// season 1): the held episodes past the season's last number at TheTVDB belong to the seasons after it, when those
-    /// hold nothing, are known to TheTVDB and have aired. All of them land, or none (as Core's AbsoluteNumbers.Spill).
+    /// hold nothing, are known to TheTVDB and have aired (never without a date: a season only announced). All of them
+    /// land, or none (as Core's AbsoluteNumbers.Spill).
     private static func spill(_ own: [Item], known: [Item], seasons: [Int], last lastOf: (Int) -> Int, now: Date, into found: inout [String: Place]) {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
@@ -52,7 +53,7 @@ enum AbsoluteNumbers {
         formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "yyyy-MM-dd"
         let today = formatter.string(from: now)
-        func coming(_ x: Item) -> Bool { x.premiereDate.map { String($0.prefix(10)) > today } ?? false }
+        func hasAired(_ x: Item) -> Bool { x.premiereDate.map { String($0.prefix(10)) <= today } ?? false }
         var filled = Set<Int>()
         for season in seasons where !filled.contains(season) {
             let last = lastOf(season)
@@ -65,10 +66,10 @@ enum AbsoluteNumbers {
             var next = season + 1
             while !own.contains(where: { $0.parentIndexNumber == next }) {
                 let listed = known.filter { $0.parentIndexNumber == next }
-                let aired = listed.filter { !coming($0) }.compactMap(\.indexNumber).max() ?? 0
+                let aired = listed.filter(hasAired).compactMap(\.indexNumber).max() ?? 0
                 if aired == 0 { break }
                 after.append((next, aired))
-                if listed.contains(where: coming) { break }
+                if !listed.allSatisfy(hasAired) { break }
                 next += 1
             }
             guard !after.isEmpty else { continue }
