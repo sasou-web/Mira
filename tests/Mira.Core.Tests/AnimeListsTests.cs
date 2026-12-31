@@ -28,6 +28,8 @@ internal static class AnimeListsTests
          "tmdb_movie:777":{"anilist:900004":{"1":"1-2|-2"}},
          "tmdb_show:209867:s1":{"anilist:154587":{"1-28":"1-28"},"mal:52991":{"1-28":"1-28"}},
          "tmdb_show:5000:s1":{"anilist:900009":{"1-12":"1-12"}},
+         "tmdb_movie:778":{"anilist:900031":{"1":"1|0"},"anilist:900032":{"1":"1"},"mal:800031":{"1":"1|0"},"mal:800032":{"1":"1"}},
+         "tmdb_movie:779":{"anilist:900031":{"1":"1|0"}},
          "tvdb_movie:791":{"anilist:164":{"1":"1"}},
          "tvdb_show:5001:s1":{"anilist:900008":{"1-12":"1-12"}},
          "tvdb_show:424536:s1":{"anilist:154587":{"1-28":"1-28"},"mal:52991":{"1-28":"1-28"}},
@@ -107,6 +109,7 @@ internal static class AnimeListsTests
             Assert(At(AnimeMap.Tvdb(70000, 4), 12) == new AnimeEpisode(900001, 12) && At(AnimeMap.Tvdb(70000, 4), 13) == new AnimeEpisode(900002, 1), "A season cut in two");
             Assert(At(AnimeMap.Tvdb(70000, 5), 1) == new AnimeEpisode(900003, 0) && At(AnimeMap.Tvdb(70000, 5), 2) == new AnimeEpisode(900003, 1), "Two halves of a film: seen with the second");
             Assert(At(AnimeMap.TmdbFilm(777), 1) == new AnimeEpisode(900004, 2), "A film made of two");
+            Assert(At(AnimeMap.TmdbFilm(778), 1) == new AnimeEpisode(900032, 1) && At(AnimeMap.TmdbFilm(778), 1, AnimeSites.Mal) == new AnimeEpisode(800032, 1) && At(AnimeMap.TmdbFilm(779), 1) is null, "A link of no length (« |0 ») counts for nothing: The End of Evangelion is no doubt with Death & Rebirth");
             Assert(At(AnimeMap.Tvdb(70000, 6), 2) == new AnimeEpisode(900005, 26) && At(AnimeMap.Tvdb(70000, 6), 3) is null, "Open range; two anime for one episode is a doubt");
             Assert(map.Episode(AnimeSites.AniList, [AnimeMap.Tvdb(5001, 1), AnimeMap.Tmdb(5000, 1)], 1) is null, "TheTVDB and TMDB disagree: a doubt");
             Assert(map.Episode(AnimeSites.AniList, [AnimeMap.Tvdb(1, 1), AnimeMap.Tmdb(209867, 1)], 2) == new AnimeEpisode(154587, 2), "One of the two is enough");

@@ -130,7 +130,9 @@ public sealed class AnimeMap
         var ratio = 1;
         if (target.IndexOf('|') is > 0 and var bar)
         {
-            if (!int.TryParse(target[(bar + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out ratio) || ratio == 0) ratio = 1;
+            if (!int.TryParse(target[(bar + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out ratio)) ratio = 1;
+            // « 1|0 »: these episodes count for none of that anime's (The End of Evangelion for Death & Rebirth): no link.
+            if (ratio == 0) return null;
             target = target[..bar];
         }
         var to = target.Split(',').Select(Range).ToArray();
