@@ -72,6 +72,8 @@ internal static class PackTests
                 .. Sized(1717, Naruto + "/Movies/[Anime Time] Naruto The Movie - Guardians Of The Crescent Moon Kingdom (2006).mkv", Naruto + "/Movies/[Anime Time] Naruto The Movie - Ninja Clash In The Land Of Snow (2004).mkv")]);
             const string Beside = "Kaze no Kuni BD 1080p";
             Pasted("Kaze no Kuni/Season 01 25 | extras 1 | left 1", "1 show, 25 episodes, 0 films", Beside, [.. Sized(900, Row(Beside + "/Kaze no Kuni - {0:00} [1080p].mkv", 25)), .. Sized(900, Beside + "/Kaze no Kuni - Recap [1080p].mkv", Beside + "/Kaze no Kuni - 01 [Uncut].mkv")]);
+            // Nothing but « 01 Title », larger than most episodes but all alike: a link's window has nothing to measure them by.
+            Pasted("To Love-Ru Trouble/Season 01 26", "1 show, 26 episodes, 0 films", "To Love-Ru Trouble", Row("To Love-Ru Trouble/{0:00} Title.mkv", 26).Select((x, i) => (x, (5600 + i * 7) * Mb)).ToArray());
             Pasted("FILMS/Star Wars Episode 4 A New Hope (1977) 1 | FILMS/Star Wars Episode 5 The Empire Strikes Back (1980) 1 | FILMS/Star Wars Episode 6 Return of the Jedi (1983) 1", "0 show, 0 episodes, 3 films", "Star Wars M01 E04", Sized(9000, "Star Wars M01 E04/Star Wars Episode 4 A New Hope (1977).mkv", "Star Wars M01 E04/Star Wars Episode 5 The Empire Strikes Back (1980).mkv", "Star Wars M01 E04/Star Wars Episode 6 Return of the Jedi (1983).mkv"));
             return Task.CompletedTask;
         });
@@ -89,7 +91,9 @@ internal static class PackTests
         await Test("Packs : plusieurs séries dans un lien, leurs fichiers rien que des numéros, leurs dossiers « OVA » et « Movies »", () =>
         {
             Same("Index I/Season 01 24 | Index II/Season 01 24 | Railgun/Season 01 24", "Index+Railgun 1080p", [.. Sized(755, Row("Index+Railgun 1080p/Index I 1080p/{0:00} - Title.mkv", 24)), .. Sized(820, Row("Index+Railgun 1080p/Index II 1080p/{0:00} - Title.mkv", 24)), .. Sized(903, Row("Index+Railgun 1080p/Railgun 1080p/{0:00} - Title.mkv", 24))]);
-            Same("Dirty Pair Flash/Season 01 16 | Dirty Pair/Season 01 26", "Dirty Pair Anime - Complete Collection (Dual Audio)", [.. Sized(900, Row("Dirty Pair Anime - Complete Collection (Dual Audio)/Dirty Pair/{0:00} Title.mkv", 26)), .. Sized(826, Row("Dirty Pair Anime - Complete Collection (Dual Audio)/Dirty Pair Flash/{0:00} Title.mkv", 16))]);
+            // Three films lie beside the two folders.
+            Same("Dirty Pair Flash/Season 01 16 | Dirty Pair/Season 01 26 | FILMS/Dirty Pair Affair of Nolandia 1 | FILMS/Dirty Pair Project Eden 1", "Dirty Pair Anime - Complete Collection (Dual Audio)", [.. Sized(900, Row("Dirty Pair Anime - Complete Collection (Dual Audio)/Dirty Pair/{0:00} Title.mkv", 26)), .. Sized(826, Row("Dirty Pair Anime - Complete Collection (Dual Audio)/Dirty Pair Flash/{0:00} Title.mkv", 16)),
+                .. Sized(2040, "Dirty Pair Anime - Complete Collection (Dual Audio)/Dirty Pair  Affair of Nolandia.mkv", "Dirty Pair Anime - Complete Collection (Dual Audio)/Dirty Pair  Project Eden.mkv")]);
             // One show, its episodes cut in two folders; its parts in folders: never two shows.
             Same("InuYasha/Season 01 100", "InuYasha", [.. Sized(241, Row("InuYasha/TV 1-50/InuYasha_{0:000}_(a4e).ogm", 50)), .. Sized(243, Row("InuYasha/TV 51-100/InuYasha_{0:000}_(a4e).ogm", 50, 51))]);
             // What a folder « OVA » holds goes with the main show; a film in « Movies » is a film.

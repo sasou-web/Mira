@@ -320,7 +320,9 @@ public static partial class MediaPlanner
         static string[] Parts(SourceFile f) => ReleaseName.Parts(f.RelativePath);
         // The torrent's own folder, when every file is in it.
         var skip = files.All(f => Parts(f).Length > 1) && files.Select(f => Parts(f)[0]).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1 ? 1 : 0;
-        if (videos.Any(v => Parts(v).Length < skip + 2)) return null;
+        // A few films beside the folders (« Dirty Pair/01 … », « Dirty Pair Flash/01 … », « Dirty Pair Project Eden.mkv »): a title each.
+        var beside = videos.Where(v => Parts(v).Length < skip + 2 && !IsBonus(v) && !ReleaseName.IsSample(v.RelativePath)).ToList();
+        if (beside.Count * 4 > videos.Count || beside.Any(v => ReleaseName.Episode(Parts(v)[^1], allowAbsolute: true) is not null || ReleaseName.LeadingEpisode(Parts(v)[^1], "") is not null)) return null;
         var groups = files.Where(f => Parts(f).Length >= skip + 2).GroupBy(f => Parts(f)[skip], StringComparer.OrdinalIgnoreCase).ToList();
         var folders = groups.Where(g => g.Any(f => ReleaseName.IsVideo(f.RelativePath))).ToList();
         if (folders.Count < 2) return null;
@@ -355,9 +357,11 @@ public static partial class MediaPlanner
             var numbers = folders.Select(g => g.Where(f => ReleaseName.IsVideo(f.RelativePath) && !IsBonus(f)).Select(f => ReleaseName.LeadingEpisode(Parts(f)[^1], "") ?? (ReleaseName.ShowKey(Parts(f)[^1]).Length == 0 ? ReleaseName.Episode(Parts(f)[^1], allowAbsolute: true) : null)).ToList()).ToList();
             return numbers.All(x => x.Count > 1 && x.All(n => n is not null) && x.Min(n => n!.Episode) <= 1);
         }
-        if (!numbered && !named && !Counted()) return null;
+        if (!(numbered || named && beside.Count == 0) && !Counted()) return null;
+        var films = beside.Select(v => (Title: FranchiseTitle(Path.GetFileNameWithoutExtension(Parts(v)[^1])), Files: files.Where(f => Parts(f).Length < skip + 2 && Parts(f)[^1].StartsWith(Path.GetFileNameWithoutExtension(Parts(v)[^1]), StringComparison.OrdinalIgnoreCase)).Select(f => f with { RelativePath = Parts(f)[^1] }).ToList())).ToList();
+        if (films.Any(x => ReleaseName.Key(x.Title).Length == 0) || films.Select(x => x.Title).Concat(titles.Select(x => x.Title)).Select(ReleaseName.Key).Distinct().Count() != films.Count + titles.Count) return null;
         // A file named from its title's folder, as if that folder were the torrent: « Extras » in it stays a folder of extras.
-        return folders.Select((g, i) => (titles[i].Title, g.Select(f => f with { RelativePath = Parts(f).Length == skip + 2 ? Parts(f)[^1] : string.Join('/', Parts(f)[skip..]) }).ToList())).ToList();
+        return folders.Select((g, i) => (titles[i].Title, g.Select(f => f with { RelativePath = Parts(f).Length == skip + 2 ? Parts(f)[^1] : string.Join('/', Parts(f)[skip..]) }).ToList())).Concat(films).ToList();
     }
 
     /// <summary>

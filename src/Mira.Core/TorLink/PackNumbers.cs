@@ -120,7 +120,14 @@ internal static partial class PackNumbers
         if (FilmWords().IsMatch(torrentName) || FilmWords().IsMatch(words)) return numbers >= 10 && size < 600_000_000;
         if (ShowWords().IsMatch(torrentName)) return true;
         return numbers < 10 ? words.Length > 0 && size < 400_000_000
-            : size < 600_000_000 || words.Length > 0 || after.Select(x => ReleaseName.Key(ReleaseName.Movie("- " + x).Title)).Distinct().Count() * 2 < run.Count;
+            : size < 600_000_000 || words.Length > 0 || !MediaPlanner.Collection(torrentName) && Alike(run) || after.Select(x => ReleaseName.Key(ReleaseName.Movie("- " + x).Title)).Distinct().Count() * 2 < run.Count;
+    }
+
+    /// <summary>As large as one another, like the episodes of a season (« 01 The Girl Who Fell from the Sky », 26 times 5.7 GB): films never are.</summary>
+    private static bool Alike(List<(SourceFile File, Spot Spot)> run)
+    {
+        var sizes = run.Select(x => x.File.Length).Order().ToList();
+        return sizes[sizes.Count * 3 / 4] <= sizes[sizes.Count / 4] * 1.3;
     }
 
     private static string Stem(SourceFile file) => ReleaseName.StripExtension(ReleaseName.Parts(file.RelativePath)[^1]);
