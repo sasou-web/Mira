@@ -112,7 +112,7 @@ internal static class DiagnosticsTests
             PlayerJournal.Add(at, line);
             var report = DiagnosticReport.Build("Mira for Windows", null, null, [], [], [], at, [], null, PlayerJournal.All);
             Assert(report.Contains("Player failures (this run of Mira)", StringComparison.Ordinal) && report.Contains("tcp: Connection timed out", StringComparison.Ordinal), report);
-            foreach (var part in new[] { "100.114", "0123456789abcdef" }) Assert(!report.Contains(part, StringComparison.Ordinal), "Leaked: " + part);
+            foreach (var part in new[] { "100.88", "0123456789abcdef" }) Assert(!report.Contains(part, StringComparison.Ordinal), "Leaked: " + part);
             Assert(!DiagnosticReport.Build("Mira for Windows", null, null, [], [], [], at, []).Contains("Player failures", StringComparison.Ordinal), "No failure, no section");
             for (var i = 0; i < PlayerJournal.Kept + 3; i++) PlayerJournal.Add(at, "failure " + i);
             Assert(PlayerJournal.All.Count == PlayerJournal.Kept, "The newest failures kept");
