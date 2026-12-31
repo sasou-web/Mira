@@ -1,1 +1,1 @@
-- **The last episode stays in its season (Windows)**: a season's last episode, downloaded the day it came out, could move to a season 3 that isn't out yet, when the site that lists episodes had already announced it. It now stays where it belongs.
+- **The last episode stays in its season (Windows)**: a season's last episode, just downloaded, could move to the next season, when that one was only announced or not in your library. It now stays where it belongs.

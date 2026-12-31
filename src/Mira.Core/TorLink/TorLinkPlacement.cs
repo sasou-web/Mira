@@ -257,21 +257,28 @@ public sealed class TorLinkPlacement : IDisposable
     }
 
     /// <summary>
+    /// How long a download sorted waits before its episodes' numbers are looked at: Jellyfin lists a file before it describes
+    /// it, and an episode not described yet reads as one past its season's end (a season's last one renamed to the first of
+    /// the next season, out but not in the library). Mira's own pages show a pack numbered end to end by season meanwhile.
+    /// </summary>
+    private static readonly TimeSpan NumbersPatience = TimeSpan.FromHours(1);
+
+    /// <summary>
     /// Episodes placed under a number from the series' start (« Season 02/Show - S02E26 », a pack numbered 1 to 89 across
     /// four seasons) renamed to their season's number (« S02E01 », <see cref="AbsoluteNumbers"/>), or past their season's end into the next (« Season 1-2 » numbered 1 to 37: « Season 01/S01E26 » → « Season 02/S02E01 ») once Jellyfin lists
     /// them and TheTVDB's extension knows the seasons: Jellyfin then finds their names and pictures, and the missing
     /// episodes are only those missing (ogsas, 2026-11-18). Only the files Mira placed, named as Mira names them, of a
     /// download of the last two weeks (the one placed before this version too); never an episode watched or started (Jellyfin's ids follow the file's path),
     /// never onto a file already there. Once per download, tried again ten minutes later when TheTVDB knows nothing yet
-    /// (a day at most) or a file is in use.
+    /// (a day at most) or a file is in use. Never in the first hour (<see cref="NumbersPatience"/>).
     /// </summary>
-    public async Task RenumberAsync(JellyfinClient client, CancellationToken token)
+    public async Task RenumberAsync(JellyfinClient client, CancellationToken token, DateTimeOffset? at = null)
     {
         if (_numbering || client.SessionOver) return;
-        var now = DateTimeOffset.UtcNow;
+        var now = at ?? DateTimeOffset.UtcNow;
         var due = Importer.Entries.Where(x => !x.NumbersChecked && x.JellyfinId is not null && x.Kind is MediaKind.Series or MediaKind.Anime
-            && x.State is TorLinkImportState.Imported or TorLinkImportState.Partial && now - x.CompletedAt < TimeSpan.FromDays(14)
-            && (!_numbersTried.TryGetValue(x.Id, out var at) || now - at > TimeSpan.FromMinutes(10))).Take(5).ToList();
+            && x.State is TorLinkImportState.Imported or TorLinkImportState.Partial && now - x.CompletedAt < TimeSpan.FromDays(14) && now - x.UpdatedAt >= NumbersPatience
+            && (!_numbersTried.TryGetValue(x.Id, out var tried) || now - tried > TimeSpan.FromMinutes(10))).Take(5).ToList();
         if (due.Count == 0) return;
         _numbering = true;
         try
