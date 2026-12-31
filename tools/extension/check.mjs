@@ -1211,6 +1211,9 @@ await part('ordre TheTVDB', async () => {
     // Removed from the library, then put back in the same folder: Jellyfin gives it the same id, without its order. Until
     // 2026-12-31 Mira took that for someone's own choice, and never touched the series again.
     const [home, away] = [`${media}/Séries/${late}`, `${out}/${late}`];
+    // Never while Jellyfin still reads it in its new order: that reading, ending after the scan took the series out, kept it
+    // (twice out of five, 2026-12-31), until the next scan.
+    await weighed();
     fs.rmSync(away, { recursive: true, force: true });
     fs.cpSync(home, away, { recursive: true }); fs.rmSync(home, { recursive: true });
     await call('POST', 'Library/Refresh', { token: host });
@@ -1223,7 +1226,7 @@ await part('ordre TheTVDB', async () => {
     const renamed = fresh && await call('POST', `Items/${fresh.Id}`, { token: host, body: { ...fresh, ProviderIds: { ...fresh.ProviderIds, Tvdb: '424242' } } });
     const back = fresh && await until(async () => (await order(fresh.Id)) === 'dvd', 60);
     check('ordre TheTVDB : une série supprimée puis remise dans son dossier suit de nouveau ses fichiers', fresh?.Id === unknown?.Id && fresh?.DisplayOrder !== 'dvd' && renamed?.status < 300 && !!back,
-      `même identifiant ${fresh?.Id === unknown?.Id}, avant « ${fresh?.DisplayOrder ?? ''} », puis « ${fresh ? await order(fresh.Id) : 'jamais revue'} »`);
+      `même identifiant ${fresh?.Id === unknown?.Id}, avant « ${fresh?.DisplayOrder ?? ''} », puis « ${fresh ? await order(fresh.Id) : left ? 'jamais revue' : 'jamais partie'} »`);
   } finally {
     fs.rmSync(`${media}/Séries/Ordre Tardif Test`, { recursive: true, force: true });
     if (fs.existsSync(aside)) { fs.copyFileSync(aside, file('S01E02')); fs.rmSync(aside); }
