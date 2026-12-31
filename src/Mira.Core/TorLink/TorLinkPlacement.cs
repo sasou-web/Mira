@@ -257,11 +257,21 @@ public sealed class TorLinkPlacement : IDisposable
     }
 
     /// <summary>
-    /// How long a download sorted waits before its episodes' numbers are looked at: Jellyfin lists a file before it describes
-    /// it, and an episode not described yet reads as one past its season's end (a season's last one renamed to the first of
-    /// the next season, out but not in the library). Mira's own pages show a pack numbered end to end by season meanwhile.
+    /// How long a download sorted waits before its episodes' numbers are looked at: an episode Jellyfin found no description
+    /// for (TheTVDB silent) reads as one past its season's end, and may be described when asked again. Mira's own pages show
+    /// a pack numbered end to end by season meanwhile.
     /// </summary>
     private static readonly TimeSpan NumbersPatience = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// The season a download of a single episode says itself (« Show.S01E28 », « Show S1 - 28 »), null for one numbered alone
+    /// (« Show - 28 ») and for a pack (« Season 1-2 », numbered end to end whatever its files say).
+    /// </summary>
+    private static int? OwnSeason(TorLinkImportEntry entry)
+    {
+        int? Said(string name) => ReleaseName.Episode(name, allowAbsolute: false) is { Absolute: false } own ? own.Season : null;
+        return entry.Files.Where(f => f.Role == "video").ToList() is [var video] ? Said(Path.GetFileName(video.RelativePath)) ?? Said(entry.Name) : null;
+    }
 
     /// <summary>
     /// Episodes placed under a number from the series' start (« Season 02/Show - S02E26 », a pack numbered 1 to 89 across
@@ -270,7 +280,9 @@ public sealed class TorLinkPlacement : IDisposable
     /// episodes are only those missing (ogsas, 2026-11-18). Only the files Mira placed, named as Mira names them, of a
     /// download of the last two weeks (the one placed before this version too); never an episode watched or started (Jellyfin's ids follow the file's path),
     /// never onto a file already there. Once per download, tried again ten minutes later when TheTVDB knows nothing yet
-    /// (a day at most) or a file is in use. Never in the first hour (<see cref="NumbersPatience"/>).
+    /// (a day at most) or a file is in use. Never in the first hour (<see cref="NumbersPatience"/>), and never a single
+    /// episode out of the season its name says (<see cref="OwnSeason"/>): a last episode TheTVDB doesn't describe looks
+    /// just like the first of the next season.
     /// </summary>
     public async Task RenumberAsync(JellyfinClient client, CancellationToken token, DateTimeOffset? at = null)
     {
@@ -304,6 +316,7 @@ public sealed class TorLinkPlacement : IDisposable
                 var held = (await client.EpisodePathsAsync(seriesId, token)).Items;
                 var placed = entry.Files.Where(f => !f.Found).Select(f => f.Destination).ToList();
                 var renames = await Task.Run(() => AbsoluteNumbers.Renames(placed, held, known, File.Exists), token);
+                if (OwnSeason(entry) is { } season && renames.Any(x => ReleaseName.Episode(Path.GetFileName(x.To), allowAbsolute: false) is { } to && to.Season != season)) renames = [];
                 var moving = renames.Select(x => x.From).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 // Nothing to rename while TheTVDB hasn't described every episode placed (a season's length is read from them,
                 // « Season 1-2 » numbered 1 to 37 in season 1): looked at again ten minutes later, for a day at most.

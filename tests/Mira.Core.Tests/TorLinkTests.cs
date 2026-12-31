@@ -1201,19 +1201,19 @@ internal static class TorLinkTests
             var held = new HeldExtras([Op("A", 1)], ImportMode.Move, DateTimeOffset.UtcNow.AddMinutes(-11));
             Assert(ExtrasBatches.Due(held, DateTimeOffset.UtcNow, settled: false) && !ExtrasBatches.Due(held with { At = DateTimeOffset.UtcNow }, DateTimeOffset.UtcNow, settled: false), "Patience");
         });
-        await Test("TorLink : numéros revus une heure après le rangement, jamais avant que Jellyfin ait décrit les épisodes", async () =>
+        await Test("TorLink : numéros revus une heure après le rangement, un épisode seul nommé S01E06 jamais dans une autre saison", async () =>
         {
-            // Season 1 held up to its fifth episode, the last one just sorted; season 2 aired, none of it in the library. Jellyfin lists
-            // a new file before it describes it: season 1 reads as five episodes long, and its last one as the first of season 2.
+            // Season 1 held up to its fifth episode, the last one just sorted; season 2 aired, none of it in the library. TheTVDB silent
+            // when the file came: season 1 reads as five episodes long, and its last one as the first of season 2 (Dell, 2026-12-31).
             var dir = Path.Combine(testRoot, "torlink-numbers"); var series = Path.Combine(dir, "SERIES"); var downloads = Path.Combine(dir, "downloads");
-            async Task<(string Finale, TorLinkImportEntry Entry)> LookAsync(string profile, params (TimeSpan After, bool Described)[] looks)
+            async Task<(string Finale, TorLinkImportEntry Entry)> LookAsync(string profile, string release, params (TimeSpan After, bool Described)[] looks)
             {
                 var state = new TorLinkState(Path.Combine(dir, profile, "config"), Path.Combine(dir, profile, "data")); var library = Path.Combine(series, profile);
                 foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, downloads, library }) Directory.CreateDirectory(folder);
                 File.WriteAllText(state.ConfigFile, JsonSerializer.Serialize(new { downloadDir = downloads }));
-                File.WriteAllBytes(Path.Combine(downloads, "Show.Name.S01E06.1080p.mkv"), new byte[100]);
+                File.WriteAllBytes(Path.Combine(downloads, release), new byte[100]);
                 using var torlink = new TorLinkPlacement(state, new TorLinkImporter(Path.Combine(dir, profile, "profile"))); var importer = torlink.Importer; var id = new string('a', 40);
-                File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { new { id, name = "Show.Name.S01E06.1080p.mkv", source = "eztv", sizeBytes = 100, dir = downloads, completedAt = importer.Baseline.AddSeconds(5).ToUnixTimeMilliseconds() } }));
+                File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { new { id, name = release, source = "eztv", sizeBytes = 100, dir = downloads, completedAt = importer.Baseline.AddSeconds(5).ToUnixTimeMilliseconds() } }));
                 await importer.ProcessAsync(state, new MediaLibraries(null, library, null), ImportMode.Share, automatic: true);
                 var placed = importer.Find(id)!.Files.Single(f => f.Role == "video").Destination; var described = false;
                 object Episode(int season, int number, string? path, string? overview) => new { Id = $"{season}-{number}", Name = overview is null ? $"Show Name - S{season:00}E{number:00}" : "A title", Type = "Episode", SeriesId = "show", ParentIndexNumber = season, IndexNumber = number, Path = path, Overview = overview, LocationType = path is null ? "Virtual" : "FileSystem", PremiereDate = path is null ? "2020-01-01T00:00:00Z" : null, UserData = new { } };
@@ -1231,13 +1231,20 @@ internal static class TorLinkTests
                 foreach (var (after, told) in looks) { described = told; await torlink.RenumberAsync(client, CancellationToken.None, importer.Find(id)!.UpdatedAt + after); }
                 return (string.Join(" · ", Directory.GetFiles(library, "*.mkv", SearchOption.AllDirectories).Select(x => Path.GetFileName(x))), importer.Find(id)!);
             }
-            var (waiting, look) = await LookAsync("just-sorted", (TimeSpan.FromSeconds(20), false), (TimeSpan.FromMinutes(59), false));
-            Assert(waiting.EndsWith("S01E06.mkv") && !look.NumbersChecked, "Renamed before Jellyfin described it: " + waiting);
-            var (kept, done) = await LookAsync("described", (TimeSpan.FromSeconds(20), false), (TimeSpan.FromMinutes(61), true));
+            const string Coded = "Show.Name.S01E06.1080p.mkv", Numbered = "[Group] Show Name - 06 (1080p).mkv";
+            var (waiting, look) = await LookAsync("just-sorted", Numbered, (TimeSpan.FromSeconds(20), false), (TimeSpan.FromMinutes(59), false));
+            Assert(waiting.EndsWith("S01E06.mkv") && !look.NumbersChecked, "Renamed within the hour: " + waiting);
+            var (kept, done) = await LookAsync("described", Numbered, (TimeSpan.FromSeconds(20), false), (TimeSpan.FromMinutes(61), true));
             Assert(kept.EndsWith("S01E06.mkv") && done.NumbersChecked, "Described since, its number stays: " + kept);
-            // Still unknown to TheTVDB an hour later: one of a pack numbered end to end, moved on as before.
-            var (moved, after) = await LookAsync("end-to-end", (TimeSpan.FromMinutes(61), false));
+            // Never described: « - 06 » may be numbered from the series' start, moved on as before; « S01E06 » says its season itself.
+            var (moved, after) = await LookAsync("from-the-start", Numbered, (TimeSpan.FromMinutes(61), false));
             Assert(moved.EndsWith("S02E01.mkv") && after.NumbersChecked, "Never renamed: " + moved);
+            var (own, still) = await LookAsync("says-its-season", Coded, (TimeSpan.FromMinutes(61), false), (TimeSpan.FromHours(23), false));
+            Assert(own.EndsWith("S01E06.mkv") && !still.NumbersChecked, "Moved out of the season its name says: " + own);
+            var (said, _) = await LookAsync("says-it-the-anime-way", "[Group] Show Name S1 - 06 (1080p).mkv", (TimeSpan.FromMinutes(61), false));
+            Assert(said.EndsWith("S01E06.mkv"), "Moved out of the season its name says: " + said);
+            var (left, over) = await LookAsync("never-described", Coded, (TimeSpan.FromMinutes(61), false), (TimeSpan.FromHours(25), false));
+            Assert(left.EndsWith("S01E06.mkv") && over.NumbersChecked, "Looked at for good: " + left + " " + over.NumbersChecked);
         });
         await Test("TorLink : rangement automatique, dossiers choisis puis trouvés, tour redemandé et messages", async () =>
         {
