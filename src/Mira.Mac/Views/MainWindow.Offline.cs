@@ -257,7 +257,11 @@ public sealed partial class MainWindow
     {
         var kept = _offline.Count(x => x.Complete);
         var parts = new List<string> { kept == 0 ? L("Rien de prêt pour l’instant", "Nothing ready yet") : L($"{kept} titre{(kept > 1 ? "s" : "")} à regarder sans connexion · {OfflineCopies.SizeText(_offline.Where(x => x.Complete).Sum(x => x.TotalSize))}", $"{kept} {(kept == 1 ? "title" : "titles")} to watch offline · {OfflineCopies.SizeText(_offline.Where(x => x.Complete).Sum(x => x.TotalSize))}") };
-        if (_offlineProgress is { } running && CopyOf(running.Id) is { } copy) parts.Add(L($"« {copy.Item.DisplayTitle}{(copy.Item.Type == "Episode" ? $" S{copy.Item.ParentIndexNumber ?? 1:00} E{copy.Item.IndexNumber ?? 1:00}" : "")} » arrive : {CopyState(running.Id)}", $"Copying “{copy.Item.DisplayTitle}{(copy.Item.Type == "Episode" ? $" S{copy.Item.ParentIndexNumber ?? 1:00} E{copy.Item.IndexNumber ?? 1:00}" : "")}”: {CopyState(running.Id)}"));
+        if (_offlineProgress is { } running && CopyOf(running.Id) is { } copy)
+        {
+            var named = copy.Item.Type == "Episode" && copy.Item.EpisodeCode is { Length: > 0 } code ? $"{copy.Item.DisplayTitle} {code}" : copy.Item.DisplayTitle;
+            parts.Add(L($"« {named} » arrive : {CopyState(running.Id)}", $"Copying “{named}”: {CopyState(running.Id)}"));
+        }
         var waiting = _offlinePending.Count(x => x != _offlineProgress?.Id);
         if (waiting > 0) parts.Add(L($"{waiting} en attente", $"{waiting} waiting"));
         return string.Join("  ·  ", parts);

@@ -53,6 +53,7 @@ internal static class HomeFrontTests
                 Assert(Line(HomeFront.Facts(show, show with { ChildCount = 1 })) == "2022 · 1 season · Drama, Mystery · ★ 8.4", "Its seasons counted without the specials: " + Line(HomeFront.Facts(show, show with { ChildCount = 1 })));
                 Assert(Line(HomeFront.Facts(episode, show)) == $"S01 · E03 · {episode.DurationLabel} · Drama, Mystery", "No rating: " + Line(HomeFront.Facts(episode, show)));
                 Assert(HomeFront.Facts(new MediaItem { Id = "n", Name = "?", Type = "Movie" }).Count == 0, "Nothing known, nothing said");
+                Assert(Line(HomeFront.Facts(episode with { IndexNumber = null }, show)) == $"{episode.DurationLabel} · Drama, Mystery", "No number, none made up: " + Line(HomeFront.Facts(episode with { IndexNumber = null }, show)));
                 Assert(Line(HomeFront.Facts(film, null, x => Line(x).Length <= 48)) == $"2004 · {film.DurationLabel} · Fantasy, Animation · ★ 8.4", "A genre less: " + Line(HomeFront.Facts(film, null, x => Line(x).Length <= 48)));
                 Assert(Line(HomeFront.Facts(film, null, _ => false)) == $"2004 · {film.DurationLabel} · ★ 8.4", "No genre at all, the rest whole");
                 Lang.Use(Lang.French);

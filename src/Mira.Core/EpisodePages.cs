@@ -196,10 +196,21 @@ public static class EpisodePages
     /// <summary>
     /// The episode Lecture opens on a series, from the one Jellyfin's next up says: an OVA or a creditless opening in the
     /// season's folder has no number and Jellyfin lists it first, so « Watch » on a series never begun played it. Unless it
-    /// was left halfway, it waits for the numbered episodes. Cases « unnumbered » of tests/fixtures/series-start.json.
+    /// was left halfway, it waits for the numbered episodes. With none of those left, it is <see cref="Following"/>: of
+    /// episodes without a number (a show by date, a documentary in named parts), Jellyfin says the last one whatever was
+    /// watched (checked on 12.4). Cases « unnumbered » of tests/fixtures/series-start.json.
     /// </summary>
-    public static MediaItem Next(MediaItem next, IReadOnlyList<MediaItem> episodes) =>
-        Unnumbered(next) && episodes.Any(x => Season(x) != 0 && x.IndexNumber is not null && !x.UserData.Played) ? Unfinished(episodes) ?? next : next;
+    public static MediaItem Next(MediaItem next, IReadOnlyList<MediaItem> episodes) => !Unnumbered(next) ? next
+        : (episodes.Any(x => Season(x) != 0 && x.IndexNumber is not null && !x.UserData.Played) ? Unfinished(episodes) : Following(episodes)) ?? next;
+    /// <summary>
+    /// One left halfway, else the first episode not watched after the furthest one watched, as Jellyfin goes on with numbered ones (a daily show
+    /// taken up at today's does not go back years); else the first not watched. The specials left out.
+    /// </summary>
+    private static MediaItem? Following(IReadOnlyList<MediaItem> episodes)
+    {
+        var ordered = Numbered(episodes).Where(x => Season(x) != 0).ToList();
+        return ordered.FirstOrDefault(x => x.Resumable) ?? ordered.Skip(ordered.FindLastIndex(x => x.UserData.Played) + 1).FirstOrDefault() ?? ordered.FirstOrDefault(x => !x.UserData.Played);
+    }
     /// <summary>Whether <see cref="Next"/> needs the series' episodes to say: the one Jellyfin gives has no number and was not begun.</summary>
     public static bool Unnumbered(MediaItem next) => next.IndexNumber is null && !next.Resumable;
 

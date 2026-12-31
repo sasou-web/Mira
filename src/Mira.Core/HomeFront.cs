@@ -78,7 +78,7 @@ public static class HomeFront
     {
         var parts = new List<string?>();
         var episode = item.Type == "Episode";
-        if (episode) { parts.Add($"S{item.ParentIndexNumber ?? 1:00}"); parts.Add($"E{item.IndexNumber ?? 1:00}"); }
+        if (episode) { if (item.IndexNumber is { } number) { parts.Add($"S{item.ParentIndexNumber ?? 1:00}"); parts.Add($"E{number:00}"); } }
         else parts.Add(item.ProductionYear is > 0 and var year ? year.ToString(System.Globalization.CultureInfo.InvariantCulture) : null);
         parts.Add(item.Type == "Series" ? (series ?? item).ChildCount is > 0 and var seasons ? Count(seasons, "saison", "saisons", "season", "seasons") : null : item.DurationLabel);
         parts.Add(string.Join(", ", (series ?? item).Genres.Select(x => x.Trim()).Where(x => x.Length > 0).Take(genres)));

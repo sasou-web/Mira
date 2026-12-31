@@ -188,7 +188,7 @@ struct ShelfView: View {
         let playing = episode ?? (title.isSeries ? nil : title)
         let resume = playing.map(ItemText.resumable) ?? false
         let verb = upNext == nil ? words("Revoir", "Watch again") : resume ? words("Reprendre", "Resume") : words("Regarder", "Watch")
-        let code = episode.map { "  ·  S\($0.parentIndexNumber ?? 1) E\($0.indexNumber ?? 1)" } ?? ""
+        let code = episode.flatMap { one in one.indexNumber.map { "  ·  S\(one.parentIndexNumber ?? 1) E\($0)" } } ?? ""
         return "\(verb)  ·  \(title.name ?? "")\(code)"
     }
 
