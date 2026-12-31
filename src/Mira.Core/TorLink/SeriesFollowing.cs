@@ -6,8 +6,18 @@ namespace Mira.Core.TorLink;
 /// <summary>What the agent read of a followed series in Jellyfin: its names, its year and the episodes it has.</summary>
 public sealed record FollowedSeries(string Name, string? OriginalTitle, int? Year, IReadOnlyList<FollowEpisode> Owned);
 
-/// <summary>What a check chose: the releases to send, what to say of it, the names of the series learned, the latest episode of the library.</summary>
-public sealed record FollowCheck(List<FollowPick> Picks, FollowNote Note, List<string> Names, FollowEpisode? Latest);
+/// <summary>
+/// What a check chose: the releases to send, what to say of it, the names of the series learned, the latest episode of the
+/// library, and the latest it ever had (<paramref name="Kept"/>: the one the relay keeps, under its season's number).
+/// </summary>
+public sealed record FollowCheck(List<FollowPick> Picks, FollowNote Note, List<string> Names, FollowEpisode? Latest, FollowEpisode? Kept = null);
+
+/// <summary>
+/// The episodes of a followed series: those the library has, under their season's numbers, and what TheTVDB's plugin gives
+/// Jellyfin of the others; <paramref name="Listed"/> (all of them), <paramref name="Out"/> and <paramref name="Airing"/> are
+/// null when it gives none.
+/// </summary>
+public sealed record FollowNumbers(List<FollowEpisode> Owned, List<FollowEpisode>? Listed, HashSet<FollowEpisode>? Out, List<FollowAiring>? Airing);
 
 /// <summary>
 /// « Suivre une série »: which results of TorLink are the next episodes of a series followed, and which release of each
@@ -65,6 +75,19 @@ public static partial class SeriesFollowing
             .SelectMany(x => Enumerable.Range(x.IndexNumber!.Value, Math.Clamp((x.IndexNumberEnd ?? 0) - x.IndexNumber.Value, 0, 50) + 1).Select(e => new FollowEpisode(x.ParentIndexNumber!.Value, e)))
             .Distinct().ToList();
 
+    /// <summary>
+    /// What a check knows of the series' episodes: the library's (<paramref name="held"/>), « S02E26 » numbered from the
+    /// series' start read as S02E01 (<see cref="AbsoluteNumbers"/>: the file is renamed within the hour), and TheTVDB's
+    /// (<paramref name="virtuals"/>; null: Jellyfin refused them). TheTVDB silent on a series (none at all) says nothing of it.
+    /// </summary>
+    public static FollowNumbers Numbers(IReadOnlyCollection<MediaItem> held, IReadOnlyCollection<MediaItem>? virtuals, DateTimeOffset now)
+    {
+        if (virtuals is null) return new(Owned(held), null, null, null);
+        if (Owned(virtuals) is not { Count: > 0 } listed) return new(Owned(held), null, null, []);
+        var missing = AbsoluteNumbers.Unheld(virtuals, held, now);
+        return new(Owned(AbsoluteNumbers.Seasonal(held, virtuals, now)), listed, FollowSchedule.Out(EpisodeCalendar.Dated(missing), now), EpisodeCalendar.Airing(missing, now));
+    }
+
     /// <summary>The latest of these episodes; null without any.</summary>
     public static FollowEpisode? Latest(IEnumerable<FollowEpisode?> episodes) =>
         episodes.OfType<FollowEpisode>().OrderBy(x => x.Season).ThenBy(x => x.Episode).LastOrDefault();
@@ -87,22 +110,77 @@ public static partial class SeriesFollowing
     }
 
     /// <summary>
+    /// The names under which a season's releases are numbered from 1 without saying which season they are (« Kimetsu no Yaiba -
+    /// Yuukaku-hen - 03 », S03E03): what Mira placed in that season, in the series' folder, under the number of its name. Never a
+    /// name an earlier season's releases have too: « Sousou no Frieren - 03 » is season 1's.
+    /// </summary>
+    public static HashSet<(string Title, int Season)> Restarts(IEnumerable<TorLinkImportEntry> entries, string? folder)
+    {
+        var placed = new HashSet<(string Title, int Season)>(); var from = new HashSet<(string Title, int Season)>();
+        if (string.IsNullOrWhiteSpace(folder)) return from;
+        var prefix = Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar;
+        foreach (var entry in entries.Where(x => x.Kind is MediaKind.Series or MediaKind.Anime))
+        {
+            if (ReleaseRanking.Parse(entry.Name) is not { Season: null, Episode: { } number, Pack: false } release) continue;
+            foreach (var file in entry.Files.Where(x => x.Role == "video" && !x.Found && Path.GetFullPath(x.Destination).StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (ReleaseName.Episode(Path.GetFileNameWithoutExtension(file.Destination), allowAbsolute: false) is not { Season: >= 1 } at) continue;
+                foreach (var key in new[] { release.Title, release.Alternate }.Select(ReleaseRanking.TitleKey).Where(x => x.Length > 0))
+                {
+                    placed.Add((key, at.Season));
+                    if (at.Season > 1 && at.Episode == number) from.Add((key, at.Season));
+                }
+            }
+        }
+        from.RemoveWhere(x => placed.Any(y => y.Title == x.Title && y.Season < x.Season));
+        return from;
+    }
+
+    /// <summary>
     /// The releases to take among the results of a check (<paramref name="hits"/>, with the search that found each), what
     /// to say of it, the names learned and the latest episode the library has. <paramref name="names"/>: other names of the
     /// series known on the PC of Jellyfin (<see cref="FromJournal"/>); <paramref name="prefer"/>: the release taken last;
     /// <paramref name="expected"/>: the episodes TheTVDB says are out (<see cref="FollowSchedule.Out"/>), when known;
-    /// <paramref name="spoken"/>: the languages listened in, a dub alone in any other never taken by itself.
+    /// <paramref name="spoken"/>: the languages listened in, a dub alone in any other never taken by itself;
+    /// <paramref name="listed"/>: the episodes TheTVDB lists that the library lacks, out or not (how long each season is, the
+    /// ones not held included); <paramref name="restarts"/>: the names numbered from 1 in a later season (<see cref="Restarts"/>).
     /// </summary>
     public static FollowCheck Choose(WorkFollow follow, FollowedSeries series, IEnumerable<string> names, IReadOnlyList<(string Category, AgentHit Hit)> hits, FollowRelease? prefer, bool french,
-        IReadOnlySet<FollowEpisode>? expected = null, IReadOnlyCollection<string>? spoken = null)
+        IReadOnlySet<FollowEpisode>? expected = null, IReadOnlyCollection<string>? spoken = null, IReadOnlyCollection<FollowEpisode>? listed = null,
+        IReadOnlySet<(string Title, int Season)>? restarts = null)
     {
         var library = Latest(series.Owned);
-        var latestLibrary = Latest([library, follow.Latest]);
-        var taken = (follow.Taken ?? []).ToHashSet();
-        var known = series.Owned.Concat(taken).Concat(latestLibrary is null ? [] : [latestLibrary]).ToList();
-        var (lastSeason, lastEpisode) = Latest(known) is { } last ? (last.Season, last.Episode) : (1, 0);
-        var seasonEnds = known.GroupBy(x => x.Season).ToDictionary(x => x.Key, x => x.Max(e => e.Episode));
-        int Before(int season) => seasonEnds.Where(x => x.Key >= 1 && x.Key < season).Sum(x => x.Value);
+        // How long each season is: the library's episodes and TheTVDB's. What was taken or kept before counts only for a season
+        // neither knows, or without TheTVDB: « S02E24 », taken when season 3 wasn't listed yet, never makes season 2 longer.
+        var remembered = (follow.Taken ?? []).Append(follow.Latest).OfType<FollowEpisode>().ToList();
+        var ends = new Dictionary<int, int>();
+        void Reach(IEnumerable<FollowEpisode> episodes) { foreach (var x in episodes) ends[x.Season] = Math.Max(ends.GetValueOrDefault(x.Season), x.Episode); }
+        Reach(series.Owned); Reach(listed ?? []);
+        Reach(listed is null ? remembered : remembered.Where(x => !ends.ContainsKey(x.Season)).ToList());
+        int Before(int season) => ends.Where(x => x.Key >= 1 && x.Key < season).Sum(x => x.Value);
+        bool Here(FollowEpisode x) => series.Owned.Contains(x) || expected?.Contains(x) == true;
+        // A number past the end of its season: the next one's when that episode is out or here.
+        FollowEpisode? Onward(FollowEpisode x) =>
+            listed is not null && ends.TryGetValue(x.Season, out var end) && x.Episode > end && new FollowEpisode(x.Season + 1, x.Episode - end) is var next && Here(next) ? next : null;
+        var taken = (follow.Taken ?? []).Select(x => Onward(x) ?? x).ToHashSet();
+        // The latest kept, read while its file still had its number from the series' start (« S02E37 » for S02E09, renamed since).
+        var kept = follow.Latest is not { } l ? null
+            : listed is not null && l.Episode > ends.GetValueOrDefault(l.Season) && l.Episode - Before(l.Season) is >= 1 and var own && own < l.Episode && own <= ends.GetValueOrDefault(l.Season) ? new FollowEpisode(l.Season, own)
+            : Onward(l) ?? l;
+        kept = Latest([library, kept]);
+        var newest = Latest([.. taken, kept]);
+        var (lastSeason, lastEpisode) = newest is { } last ? (last.Season, last.Episode) : (1, 0);
+        // A name said to start again at 1 with this season isn't when it is the series' own, nor when its releases go on past
+        // the season's end: « Sousou no Frieren - 28 » is numbered from the series' start.
+        var again = (restarts ?? new HashSet<(string Title, int Season)>()).Where(x => x.Season == lastSeason).Select(x => x.Title).ToHashSet();
+        if (again.Count > 0)
+        {
+            again.ExceptWith(new[] { series.Name, Year().Replace(series.Name, ""), series.OriginalTitle }.Select(ReleaseRanking.TitleKey));
+            var longest = listed is null ? lastEpisode + Window : Math.Max(lastEpisode, ends.GetValueOrDefault(lastSeason));
+            foreach (var (_, found) in hits)
+                if (ReleaseRanking.Parse(found.Name) is { Season: null, Episode: { } number } release && (release.LastEpisode ?? number) > longest)
+                    again.ExceptWith(new[] { release.Title, release.Alternate }.Select(ReleaseRanking.TitleKey));
+        }
         var refused = (follow.Refused ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // A word learned before that names nothing (« READNFO » of « (READNFO, VOSTFR, …) ») is forgotten.
         var learned = (follow.Names ?? []).Where(x => !ReleaseName.NamesNothing(x)).ToList();
@@ -136,14 +214,25 @@ public static partial class SeriesFollowing
             // Numbered in its season, or from the first episode of the series (« Show - 31 » for S02E03).
             var season = release.Season ?? lastSeason;
             var before = Before(season);
-            // Without a season, a number past the earlier seasons that falls on an episode the library has (« - 13 » after
-            // twelve episodes in season 1 and five in season 2: S02E01) is an old release of it, never a new one further on.
-            if (release.Season is null && before > 0 && number - before >= 1 && number - before <= lastEpisode) continue;
-            var mapped = new[] { new FollowEpisode(season, number), new FollowEpisode(season, number - before) }.Distinct()
-                .Where(x => x.Episode >= 1 && (x.Season == lastSeason && x.Episode > lastEpisode && x.Episode <= lastEpisode + Window
-                    || release.Season is not null && x.Season == lastSeason + 1 && x.Episode <= Window)).ToList();
-            // Both readings possible (« Show - 9 » after S02E03, five episodes in season 1: S02E09 or S02E04): the one TheTVDB says is out.
-            if (mapped.Count == 2 && expected is not null && mapped.Where(expected.Contains).ToList() is [var aired]) mapped = [aired];
+            List<FollowEpisode> readings = [new(season, number), new(season, number - before)];
+            if (release.Season is null && lastSeason > 1)
+            {
+                // A name that starts again at 1 with this season (« Kimetsu no Yaiba - Yuukaku-hen - 03 »): its own number, no other.
+                if (new[] { release.Title, release.Alternate }.Any(x => again.Contains(ReleaseRanking.TitleKey(x)))) readings.RemoveAt(1);
+                // Without a season, a number of the earlier seasons is one of their episodes (« Sousou no Frieren - 03 » is S01E03,
+                // never the S02E03 to come); past them, one that falls on an episode the library has (« - 13 » after twelve
+                // episodes in season 1 and five in season 2: S02E01) is an old release of it, never a new one further on. With
+                // an earlier season nobody knows the length of, no number can be read.
+                else if (number - before <= lastEpisode || Enumerable.Range(1, lastSeason - 1).Any(x => !ends.ContainsKey(x))) continue;
+            }
+            // Past the end of the season: the first ones of the next, once TheTVDB says they are out (« Jujutsu Kaisen - 48 »,
+            // seasons of 24 and 23 episodes: S03E01, never S02E24).
+            var onward = release.Season is null && listed is not null && ends.TryGetValue(lastSeason, out var length)
+                && new FollowEpisode(lastSeason + 1, number - before - length) is var first && expected?.Contains(first) == true ? first : null;
+            var mapped = readings.Distinct().Where(x => x.Season == lastSeason && x.Episode > lastEpisode && x.Episode <= lastEpisode + Window)
+                .Concat(release.Season == lastSeason + 1 ? readings.Distinct().Where(x => x.Episode is >= 1 and <= Window) : onward is { Episode: <= Window } ? [onward] : []).ToList();
+            // Several readings possible (« Show - 9 » after S02E03, five episodes in season 1: S02E09 or S02E04): the one TheTVDB says is out.
+            if (mapped.Count > 1 && expected is not null && mapped.Where(expected.Contains).ToList() is [var aired]) mapped = [aired];
             if (mapped is not [var episode] || taken.Contains(episode) || refused.Contains(hash) || release.Source == "cam") continue;
             candidates.Add((episode, new RankedRelease(hit, release, candidates.Count, ReleaseRanking.Score(hit, release, french, category, spoken)), found));
         }
@@ -173,9 +262,9 @@ public static partial class SeriesFollowing
         var still = held.OrderBy(x => x.Order.Season).ThenBy(x => x.Order.Episode).ToList();
         var note = picks.Count > 0 ? new FollowNote("found", string.Join(", ", picks.Select(x => Label(new(x.Season, x.Episode)))))
             : still.Count > 0 ? new FollowNote("held", still[0].Label, still[0].Reason)
-            : matched ? new FollowNote("nothing", Latest(known) is { } newest ? Label(newest) : null)
+            : matched ? new FollowNote("nothing", newest is null ? null : Label(newest))
             : new FollowNote("unknown");
-        return new(picks, note, learned, library);
+        return new(picks, note, learned, library, kept);
     }
 
     /// <summary>
