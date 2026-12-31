@@ -560,6 +560,8 @@ internal static class TorLinkTests
                     Assert(plan.Operations.Count(x => x.Role == "extra" && Target(x).StartsWith(First + "/Extras/", StringComparison.Ordinal)) == 2 && plan.Operations.Count(x => x.Role == "extra" && Target(x).StartsWith(Third + "/Extras/", StringComparison.Ordinal)) == 4, Targets(plan));
                     Assert(plan.Operations.Any(x => Target(x) == "FILMS/Super Danganronpa 2.5 - Komaeda Nagito to Sekai no Hakaisha/Super Danganronpa 2.5 - Komaeda Nagito to Sekai no Hakaisha.mkv"), Targets(plan));
                     Assert(plan.Operations.Count == 37 + 6 + 1 && plan.Operations.Select(x => x.Destination).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 44 && !plan.Notes.Any(x => x.Contains("doublon")), string.Join(" · ", plan.Notes));
+                    // Said once for the whole link, whatever title each goes with: « 1 extra file · 3 extra files » for six (Dell, 2026-12-31).
+                    Assert(plan.Notes.SequenceEqual(["6 fichiers annexes laissés dans tes téléchargements", "6 vidéos sans numéro placées dans Extras"]), "Notes: " + string.Join(" · ", plan.Notes));
                     Assert(plan.Operations.All(x => files.Any(f => f.RelativePath == x.RelativePath && f.Path == x.Source)), "Each file named as the torrent names it");
                 }
             }
