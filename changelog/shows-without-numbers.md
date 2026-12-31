@@ -1,0 +1,2 @@
+- **Shows without episode numbers go on where you are (Windows, Mac, iPhone)**: in a daily show or a documentary whose episodes have no number, “Watch” always opened the last one. It now opens the first, then the one after the last you watched. Home no longer calls each of them “S01 E01”.
+- **The End of Evangelion on your anime list**: this film was never ticked on AniList or MyAnimeList, because Mira took it for two films at once. It now is.

@@ -1042,6 +1042,7 @@ internal static class LibraryTests
                 Assert(asked.Count == (row[2].GetString() is { } said && episodes.First(x => x.Id == said) is { IndexNumber: null, Resumable: false } ? 2 : 1), $"{name}: asked {string.Join(", ", asked)}");
             }
             Assert(new MediaItem { Type = "Episode", ParentIndexNumber = 2, IndexNumber = 4 }.EpisodeCode == "S02 E04" && new MediaItem { Type = "Episode", IndexNumber = 4 }.EpisodeCode == "S01 E04" && new MediaItem { Type = "Episode", ParentIndexNumber = 1 }.EpisodeCode == "", "No number made up for an episode without one");
+            Assert(new MediaItem { Type = "Episode", Name = "OVA", ParentIndexNumber = 1 }.Subtitle == "OVA" && new MediaItem { Type = "Episode", Name = "Pilot", IndexNumber = 4 }.Subtitle == "S01 · E04  —  Pilot", "Nor in its line");
         });
         await Test("Résumé : le HTML de Jellyfin (« <br> » d’AniList) lu en texte, comme Mira web et l’iPhone (tests/fixtures/overview.json)", () =>
         {

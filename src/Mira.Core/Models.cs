@@ -129,11 +129,11 @@ public sealed record MediaItem
     [JsonIgnore] public MediaSource? OwnSource => MediaSource.Own(MediaSources, Id);
     public UserData UserData { get; set; } = new();
     [JsonIgnore] public string DisplayTitle => Type == "Episode" ? SeriesName ?? Name : Name;
-    /// <summary>« S01 E04 », beside « Regarder »; nothing for an episode without a number (an OVA, an opening), never « E01 ».</summary>
+    /// <summary>« S01 E04 », beside « Regarder »; nothing for an episode without a number (an OVA, an opening, a show by date), never « E01 ».</summary>
     [JsonIgnore] public string EpisodeCode => IndexNumber is { } number ? $"S{ParentIndexNumber ?? 1:00} E{number:00}" : "";
     [JsonIgnore]
     public string Subtitle => Type == "Episode"
-        ? $"S{ParentIndexNumber ?? 1:00} · E{IndexNumber ?? 1:00}  —  {Name}"
+        ? (IndexNumber is { } number ? $"S{ParentIndexNumber ?? 1:00} · E{number:00}  —  " : "") + Name
         : string.Join("  ·  ", new[] { ProductionYear?.ToString(), Type == "Series" ? L("Série", "Series") : DurationLabel }.Where(s => !string.IsNullOrEmpty(s)));
     /// <summary>
     /// Episodes left in a series already started: the count that shows new ones came out. None before its first episode

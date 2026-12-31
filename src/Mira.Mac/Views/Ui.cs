@@ -641,7 +641,7 @@ public static class Cards
         if (item.Resumable) frame.Children.Add(Progress(item.Progress));
         var ring = Ring(Ui.RadiusCard.TopLeft); frame.Children.Add(ring);
         var art = new Squircle { CornerRadius = Ui.RadiusCard, ClipToBounds = true, Child = frame, Background = Ui.Raised };
-        var line = item.Type == "Episode" ? $"{EpisodeCode(item)} — {item.Name}" : item.Resumable ? Ui.Remaining(item) : Caption(item);
+        var line = item.Type == "Episode" ? string.Join(" — ", new[] { EpisodeCode(item), item.Name }.Where(x => !string.IsNullOrEmpty(x))) : item.Resumable ? Ui.Remaining(item) : Caption(item);
         var caption = Ui.Column(2,
             new TextBlock { Text = item.DisplayTitle, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 },
             new TextBlock { Text = line, FontSize = 12, Foreground = Ui.Muted, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 });
@@ -708,8 +708,8 @@ public static class Cards
         "BoxSet" => L("Collection", "Collection"),
         _ => string.Join(" · ", new[] { item.ExtraType is not null ? PlayerText.ExtraKind(item.ExtraType) : item.ProductionYear?.ToString(), item.DurationLabel }.Where(x => !string.IsNullOrEmpty(x)))
     };
-    /// <summary>« S1 · É3 », “S1 · E3”.</summary>
-    public static string EpisodeCode(MediaItem item) => $"S{item.ParentIndexNumber ?? 1} · {L("É", "E")}{item.IndexNumber ?? 1}";
+    /// <summary>« S1 · É3 », “S1 · E3”; nothing for an episode without a number, as <see cref="MediaItem.EpisodeCode"/>.</summary>
+    public static string EpisodeCode(MediaItem item) => item.IndexNumber is { } number ? $"S{item.ParentIndexNumber ?? 1} · {L("É", "E")}{number}" : "";
     /// <summary>
     /// An actor or director found by a search: their photo in a circle (their initials without one) and their name, and on
     /// a title's page the part they play; a click shows their titles.

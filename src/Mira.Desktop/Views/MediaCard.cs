@@ -76,7 +76,7 @@ public sealed class MediaCard : Button
     }
     /// <summary>An episode's number and name after its series', which alone said nothing of which one.</summary>
     private static string EpisodeSaid(MediaItem item) =>
-        item.Type != "Episode" ? "" : $", S{item.ParentIndexNumber ?? 1:00} E{item.IndexNumber ?? 0:00}" + (item.Name is { Length: > 0 } name && name != item.DisplayTitle ? " " + name : "");
+        item.Type != "Episode" ? "" : string.Concat(new[] { item.EpisodeCode, item.Name != item.DisplayTitle ? item.Name : "" }.Where(x => x.Length > 0).Select((x, i) => (i == 0 ? ", " : " ") + x));
     /// <summary>Counts the times the card was put away: an image that arrives for an earlier time is not kept.</summary>
     private int _shelved;
     private readonly Border? _progress;
@@ -270,7 +270,7 @@ public sealed class MediaCard : Button
         // Resume cards say how much is left, which is what matters when picking something to finish.
         var remaining = wide && item.Resumable ? MediaQuality.Left(item) : null;
         var meta = line ?? (item.Shelf is { } titles ? CollectionShelf.CardLine(titles.Count) : null) ?? (item.Type == "Episode"
-            ? string.Join("  ·  ", new[] { $"S{item.ParentIndexNumber ?? 1:00} E{item.IndexNumber ?? 1:00}", remaining, item.Name }.Where(x => !string.IsNullOrEmpty(x)))
+            ? string.Join("  ·  ", new[] { item.EpisodeCode, remaining, item.Name }.Where(x => !string.IsNullOrEmpty(x)))
             : remaining ?? string.Join("   ·   ", new[] { item.ExtraType is not null ? PlayerText.ExtraKind(item.ExtraType) : item.ProductionYear?.ToString(), item.Type == "Series" ? L("Série", "Series") : item.Type == "BoxSet" ? L("Collection", "Collection") : item.DurationLabel }.Where(x => !string.IsNullOrEmpty(x))));
         words.Children.Add(new TextBlock { Text = meta, Foreground = Palette.Get("Muted"), FontSize = 12, FontWeight = FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 7, 0, 0) });
         Content = root; Resize(wide ? 290 : 185);

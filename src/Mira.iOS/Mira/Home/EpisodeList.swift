@@ -755,10 +755,21 @@ enum SeriesStart {
 
     /// The episode Play opens from the one Jellyfin's next up says: an OVA or a creditless opening in the season's folder
     /// has no number and Jellyfin lists it first, so Play on a series never begun opened it. Unless it was left halfway, it
-    /// waits for the numbered episodes. EpisodePages.Next of Core, cases « unnumbered » of the same file.
+    /// waits for the numbered episodes. With none of those left, it is `following`: of episodes without a number (a show
+    /// by date, a documentary in named parts), Jellyfin says the last one whatever was watched (checked on 12.4).
+    /// EpisodePages.Next of Core, cases « unnumbered » of the same file.
     static func next(_ next: Item, _ episodes: [Item]) -> Item {
+        guard unnumbered(next) else { return next }
         let left = episodes.contains { ($0.parentIndexNumber ?? 1) != 0 && $0.indexNumber != nil && $0.userData?.played != true }
-        return unnumbered(next) && left ? unfinished(episodes) ?? next : next
+        return (left ? unfinished(episodes) : following(episodes)) ?? next
+    }
+
+    /// One left halfway, else the first episode not watched after the furthest one watched, as Jellyfin goes on with
+    /// numbered ones (a daily show taken up at today's does not go back years); else the first not watched. The specials left out.
+    private static func following(_ episodes: [Item]) -> Item? {
+        let ordered = numbered(episodes).filter { ($0.parentIndexNumber ?? 1) != 0 }
+        let furthest = ordered.lastIndex { $0.userData?.played == true } ?? -1
+        return ordered.first(where: ItemText.resumable) ?? ordered.dropFirst(furthest + 1).first ?? ordered.first { $0.userData?.played != true }
     }
 
     /// Whether `next` needs the series' episodes to say: the one Jellyfin gives has no number and was not begun.
