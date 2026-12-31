@@ -52,8 +52,9 @@ public static partial class ReleaseName
         "readnfo", "nfofix", "nfo", "read", "uncensored", "censored", "batch", "complete", "integrale", "intégrale"
     };
     // What fansub groups note at the end of a name, in parentheses (« [Judas] Kimetsu no Yaiba (Demon Slayer) - S05E08 (Weekly) »,
-    // « [Judas] Kimi no Na wa (Your Name) (Movie) »): about the release, never a name nor a word of its title.
-    private static readonly HashSet<string> Notes = new(StringComparer.OrdinalIgnoreCase) { "weekly", "movie", "movies" };
+    // « [Judas] Kimi no Na wa (Your Name) (Movie) »): about the release, never a name nor a word of its title. No list has them
+    // all: what two releases share in parentheses alone never makes them one show (MediaPlanner.KnownAs, SeriesFollowing.Choose).
+    private static readonly HashSet<string> Notes = new(StringComparer.OrdinalIgnoreCase) { "weekly", "movie", "movies", "fixed", "digital", "multiple", "subtitle", "tri" };
     private static readonly HashSet<string> ExtraFolders = new(StringComparer.OrdinalIgnoreCase)
     { "extras", "extra", "featurettes", "featurette", "bonus", "bonuses", "special features", "behind the scenes", "deleted scenes", "interviews", "scenes", "shorts", "trailers", "other", "menus", "nc", "ncop", "nced", "creditless" };
     private static readonly HashSet<string> SpecialFolders = new(StringComparer.OrdinalIgnoreCase) { "specials", "special", "sp", "sps", "ova", "ovas", "oad", "oads" };

@@ -71,8 +71,10 @@ public sealed record ImportTarget(string Root, string Folder, MediaKind Kind, in
 /// <summary>
 /// A show Mira already placed, under one of the names releases give it (<see cref="ReleaseName.Key"/>): its library,
 /// its folder there, and the season of the episodes placed under that name (null when they spanned several).
+/// <paramref name="Said"/>: null when a release has that name as its title, otherwise the title of the one that gave it in
+/// parentheses (<see cref="ReleaseName.Key"/>): another name of the show, or a word that names nothing (« (Fixed) »).
 /// </summary>
-public sealed record KnownShow(string Key, string Root, string Folder, int? Season);
+public sealed record KnownShow(string Key, string Root, string Folder, int? Season, string? Said = null);
 
 /// <summary>Turns a finished download into Jellyfin-style paths: "Films\Title (Year)\Title (Year).mkv", "Series\Show\Season 01\Show - S01E02.mkv".</summary>
 public static partial class MediaPlanner
@@ -232,7 +234,7 @@ public static partial class MediaPlanner
     /// </summary>
     public static List<KnownShow> KnownShows(IEnumerable<TorLinkImportEntry> entries)
     {
-        var seen = new List<(string Key, string Root, string Folder, int? Season, DateTimeOffset At)>();
+        var seen = new List<(string Key, string Root, string Folder, int? Season, DateTimeOffset At, string Title)>();
         foreach (var entry in entries.Where(x => x.Kind is MediaKind.Series or MediaKind.Anime && x.LibraryRoot is not null))
         {
             var root = entry.LibraryRoot!;
@@ -242,13 +244,14 @@ public static partial class MediaPlanner
             if (episodes.Any(x => !string.Equals(x[0], folder, StringComparison.OrdinalIgnoreCase)) || !Directory.Exists(Path.Combine(root, folder))) continue;
             var seasons = episodes.Select(x => ReleaseName.SeasonOfFolder(x[1])).Distinct().ToList();
             var season = seasons is [{ } one] ? one : (int?)null;
-            foreach (var key in ReleaseName.AlternateTitles(entry.Name).Prepend(ReleaseName.Show(entry.Name).Title).Select(ReleaseName.Key).Where(x => x.Length > 0).Distinct())
-                seen.Add((key, root, folder, season, entry.CompletedAt));
+            var title = ReleaseName.Key(ReleaseName.Show(entry.Name).Title);
+            foreach (var key in ReleaseName.AlternateTitles(entry.Name).Select(ReleaseName.Key).Prepend(title).Where(x => x.Length > 0).Distinct())
+                seen.Add((key, root, folder, season, entry.CompletedAt, title));
         }
         return seen.GroupBy(x => x.Key).Select(byKey =>
         {
             var place = byKey.GroupBy(x => (Root: x.Root.ToLowerInvariant(), Folder: x.Folder.ToLowerInvariant())).OrderByDescending(x => x.Count()).ThenByDescending(x => x.Max(y => y.At)).First().OrderByDescending(x => x.At).ToList();
-            return new KnownShow(byKey.Key, place[0].Root, place[0].Folder, place.FirstOrDefault(x => x.Season is not null).Season);
+            return new KnownShow(byKey.Key, place[0].Root, place[0].Folder, place.FirstOrDefault(x => x.Season is not null).Season, byKey.Any(x => x.Title == x.Key) ? null : place[0].Title);
         }).ToList();
     }
 
@@ -872,13 +875,17 @@ public static partial class MediaPlanner
 
     /// <summary>
     /// The show known under <paramref name="title"/> (placed before under that name, or under one of the release's
-    /// other names), else an existing folder named like one of those other names.
+    /// other names), else an existing folder named like one of those other names. Two releases that only share what they
+    /// give in parentheses are of one show when one's title goes on from the other's (« Kimetsu no Yaiba (Demon Slayer) »,
+    /// « Kimetsu no Yaiba Hashira Geiko-hen (Demon Slayer) »), never otherwise: « Dandadan (Fixed) » went to the folder of
+    /// « Jujutsu Kaisen (Fixed) » (2026-12-31), as « (WKN) » and « (Weekly) » had made others do before they were on a list.
     /// </summary>
     private static KnownShow? KnownAs(Context context, string title)
     {
-        var names = ReleaseName.AlternateTitles(context.TorrentName).Prepend(title).Select(ReleaseName.Key).Where(x => x.Length > 0).Distinct().ToList();
+        var own = ReleaseName.Key(title);
+        var names = ReleaseName.AlternateTitles(context.TorrentName).Select(ReleaseName.Key).Prepend(own).Where(x => x.Length > 0).Distinct().ToList();
         foreach (var key in names)
-            if (context.Known.FirstOrDefault(x => x.Key == key) is { } known) return known;
+            if (context.Known.FirstOrDefault(x => x.Key == key) is { } known && (key == own || known.Said is not { } said || own.StartsWith(said, StringComparison.Ordinal) || said.StartsWith(own, StringComparison.Ordinal))) return known;
         foreach (var name in ReleaseName.AlternateTitles(context.TorrentName))
             foreach (var root in new[] { context.Libraries.Anime, context.Libraries.Series }.OfType<string>())
                 if (FindFolder(root, name, null, loose: true) is { } folder) return new(ReleaseName.Key(name), root, folder, null);
