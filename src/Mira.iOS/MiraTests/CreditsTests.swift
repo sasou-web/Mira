@@ -52,6 +52,7 @@ struct CreditsTests {
         #expect(Credits.life(person, locale: en) == "July 15, 1950 – January 2, 2024 · The Hague, Netherlands")
         #expect(Credits.day("0001-01-01T00:00:00.0000000Z", locale: en) == nil)
         #expect(Credits.day("n/a", locale: en) == nil)
+        #expect(Credits.day("1950-07-14T23:00:00.0000000Z", locale: en) == "July 15, 1950", "Jellyfin's clock in Paris")
         #expect(Credits.day("1950-07-15", locale: Locale(identifier: "fr_FR")) == "15 juillet 1950")
     }
 }

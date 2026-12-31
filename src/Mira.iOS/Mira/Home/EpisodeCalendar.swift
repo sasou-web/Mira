@@ -9,7 +9,7 @@ import SwiftUI
 enum EpisodeCalendar {
     static let maxRanges = 3
 
-    /// A day as TheTVDB gives it (Jellyfin keeps it at midnight UTC): the days since 1970-01-01.
+    /// A day, as TheTVDB gives it: the days since 1970-01-01.
     struct Day: Hashable, Comparable, Sendable {
         let number: Int
         static func < (a: Day, b: Day) -> Bool { a.number < b.number }
@@ -27,7 +27,19 @@ enum EpisodeCalendar {
             number = Int((date.timeIntervalSince1970 / 86_400).rounded(.down))
         }
 
-        /// « 2026-10-29 », or the start of Jellyfin's « 2026-10-29T00:00:00.0000000Z » (always in UTC).
+        /// The day of a date Jellyfin gives as a moment, « 2026-10-28T23:00:00.0000000Z » (EpisodeCalendar.DayOf of Core).
+        /// It keeps a day at midnight, but often at its own clock's (TheTVDB, TMDB, the date in a file's name): 14 January
+        /// is 23:00 UTC the day before in Paris, 05:00 the same day in New York; from an .nfo, or on a server in UTC, it
+        /// is midnight UTC. So the nearest midnight UTC says the day. A real moment (the time a file was made,
+        /// « 20:17:42 ») keeps its own; before 1970, clocks were off by odd minutes and no file was made.
+        init?(moment text: String?, anyMinute: Bool = false) {
+            guard let text, let day = Day(text) else { return nil }
+            let clock = text.dropFirst(11).prefix(8).split(separator: ":").compactMap { Int($0) }
+            let midnight = clock.count == 3 && (anyMinute || day.year < 1970 || clock[1] % 15 == 0 && clock[2] == 0)
+            number = day.number + (midnight && clock[0] >= 12 ? 1 : 0)
+        }
+
+        /// « 2026-10-29 », or the start of a longer text.
         init?(_ text: String?) {
             guard let text, text.count >= 10 else { return nil }
             let parts = text.prefix(10).split(separator: "-").compactMap { Int($0) }
@@ -51,7 +63,7 @@ enum EpisodeCalendar {
     static var french: Bool { RemoteLines.french }
 
     /// The day an episode airs; nil without one.
-    static func airDay(_ episode: Item) -> Day? { Day(episode.premiereDate) }
+    static func airDay(_ episode: Item) -> Day? { Day(moment: episode.premiereDate) }
 
     /// Of a series' episodes (its virtual ones at least): those missing and those coming, each in the order they air.
     static func read(_ episodes: [Item], today: Day) -> (missing: [Item], coming: [Item]) {

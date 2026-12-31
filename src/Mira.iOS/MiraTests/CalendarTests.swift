@@ -73,6 +73,18 @@ struct CalendarTests {
         #expect(EpisodeCalendar.dayText(thursday, today: today, french: false) == "Thursday, November 5")
     }
 
+    @Test("Le jour de diffusion, quelle que soit l'heure de Jellyfin")
+    func airs() throws {
+        let rows = try #require(try fixture()["airs"] as? [[String]])
+        #expect(!rows.isEmpty)
+        for row in rows {
+            var item = Item(id: "a")
+            item.premiereDate = row[0]
+            #expect(EpisodeCalendar.airDay(item) == EpisodeCalendar.Day(row[1]), "\(row[0])")
+        }
+        #expect(EpisodeCalendar.airDay(Item(id: "a")) == nil)
+    }
+
     /// Jellyfin's days are Gregorian: counted in the year of a Buddhist calendar (2569), every episode to come had aired.
     @Test("Aujourd'hui, quel que soit le calendrier choisi sur l'iPhone")
     func todayInAnyCalendar() throws {

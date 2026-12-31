@@ -172,9 +172,8 @@ public static partial class AbsoluteNumbers
     /// </summary>
     public static bool InParts(MediaItem episode, IReadOnlyCollection<MediaItem> held)
     {
-        if (episode is not { PremiereDate: { } aired, ParentIndexNumber: { } season, IndexNumber: { } number }) return false;
-        var day = aired.UtcDateTime.Date;
-        var same = held.Where(x => x.ParentIndexNumber == season && x.IndexNumber is not null && x.PremiereDate?.UtcDateTime.Date == day).ToList();
+        if (episode is not { ParentIndexNumber: { } season, IndexNumber: { } number } || EpisodeCalendar.AirDay(episode) is not { } day) return false;
+        var same = held.Where(x => x.ParentIndexNumber == season && x.IndexNumber is not null && EpisodeCalendar.AirDay(x) == day).ToList();
         return same.Count >= 2 && same.All(x => x.IndexNumber > number + 1);
     }
 

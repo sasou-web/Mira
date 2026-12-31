@@ -1,5 +1,5 @@
 {
-  "about": "« Épisodes manquants et prochaines sorties »: what Jellyfin's TheTVDB extension adds to a series (virtual episodes with the day they air). Read by tests/Mira.Core.Tests (EpisodeCalendar, EpisodeShelf) and the iPhone's MiraTests (CalendarTests): both must agree, in French. today: the day of the device; episodes: a series as Jellyfin lists it; missing, coming: the episodes as « S·E » in order; texts: what the series page says; ranges: [episodes « S·E », text]; days: [day, as a sentence says it]; byDay: the coming episodes by day.",
+  "about": "« Épisodes manquants et prochaines sorties »: what Jellyfin's TheTVDB extension adds to a series (virtual episodes with the day they air). Read by tests/Mira.Core.Tests (EpisodeCalendar, EpisodeShelf) and the iPhone's MiraTests (CalendarTests): both must agree, in French. today: the day of the device; episodes: a series as Jellyfin lists it; missing, coming: the episodes as « S·E » in order; texts: what the series page says; ranges: [episodes « S·E », text]; days: [day, as a sentence says it]; byDay: the coming episodes by day; airs: [a premiere date as Jellyfin gives it, the day it says]: midnight on Jellyfin's clock (Paris, Tokyo, Delhi, Auckland, New York, Los Angeles) or at UTC, a file's own time, days before 1970.",
   "today": "2026-10-29",
   "episodes": [
     { "Id": "e11", "Type": "Episode", "ParentIndexNumber": 1, "IndexNumber": 1, "Name": "Deux Temps S01E01", "LocationType": "FileSystem" },
@@ -34,6 +34,21 @@
     ["2026-11-05", "jeudi 5 novembre"],
     ["2026-10-20", "mardi 20 octobre"],
     ["2027-01-02", "samedi 2 janvier 2027"]
+  ],
+  "airs": [
+    ["2015-01-14T00:00:00.0000000Z", "2015-01-14"],
+    ["2015-01-13T23:00:00.0000000Z", "2015-01-14"],
+    ["2015-07-13T22:00:00.0000000Z", "2015-07-14"],
+    ["2014-12-31T23:00:00.0000000Z", "2015-01-01"],
+    ["2015-01-13T15:00:00.0000000Z", "2015-01-14"],
+    ["2015-01-13T18:30:00.0000000Z", "2015-01-14"],
+    ["2015-07-13T12:00:00.0000000Z", "2015-07-14"],
+    ["2015-01-14T05:00:00.0000000Z", "2015-01-14"],
+    ["2015-07-14T07:00:00.0000000Z", "2015-07-14"],
+    ["2015-01-14T20:17:42.0000000Z", "2015-01-14"],
+    ["2015-01-14T20:15:42.0000000Z", "2015-01-14"],
+    ["1905-03-01T23:50:39.0000000Z", "1905-03-02"],
+    ["1964-06-30T22:00:00.0000000Z", "1964-07-01"]
   ],
   "byDay": [["2026-10-31", ["S2E3"]], ["2026-11-07", ["S2E4"]]],
   "shelf": {

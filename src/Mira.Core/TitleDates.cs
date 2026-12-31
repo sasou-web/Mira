@@ -23,7 +23,9 @@ public static class TitleDates
         switch (status)
         {
             case "Ended":
-                var last = end is { Year: > 1 } at ? at.UtcDateTime.Year : (int?)null;
+                // The nearest midnight, as EpisodeCalendar.DayOf, but at any minute: many ends a real Jellyfin holds have their
+                // month in the minutes (1 October 2023 as 1 January at 00:10 on its clock, 23:10 UTC the year before in Paris).
+                var last = end is { Year: > 1 and < 9999 } at ? at.UtcDateTime.AddHours(12).Year : (int?)null;
                 var span = start is null ? null : last > year ? $"{start} – {last.Value.ToString(Culture)}" : start;
                 return span is null ? [L("Terminée", "Ended")] : [span, L("Terminée", "Ended")];
             case "Continuing":

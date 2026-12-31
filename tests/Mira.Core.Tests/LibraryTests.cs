@@ -1974,6 +1974,16 @@ internal static class LibraryTests
             }
             foreach (var row in root.GetProperty("days").EnumerateArray())
                 Assert(EpisodeCalendar.DayText(Day(row[0].GetString()!), today) == row[1].GetString(), $"{row[0].GetString()}: {EpisodeCalendar.DayText(Day(row[0].GetString()!), today)}");
+            static MediaItem On(string code, string at) => Episode(code) with { PremiereDate = DateTimeOffset.Parse(at, System.Globalization.CultureInfo.InvariantCulture) };
+            foreach (var row in root.GetProperty("airs").EnumerateArray())
+            {
+                var (at, said) = (row[0].GetString()!, Day(row[1].GetString()!));
+                var virtual1 = JsonSerializer.Deserialize<MediaItem>($$"""{"Id":"a","Type":"Episode","LocationType":"Virtual","ParentIndexNumber":1,"IndexNumber":1,"PremiereDate":"{{at}}"}""", Json.Options)!;
+                Assert(EpisodeCalendar.AirDay(virtual1) == said, $"{at} airs on {EpisodeCalendar.AirDay(virtual1):yyyy-MM-dd}, not on {said:yyyy-MM-dd}");
+                Assert(EpisodeCalendar.Dated([virtual1])[0].Day == new DateTimeOffset(said, TimeOnly.MinValue, TimeSpan.Zero), $"{at}: the day a followed series is searched");
+            }
+            Assert(AbsoluteNumbers.InParts(On("S13E1", "2015-10-02T22:00:00Z"), [On("S13E20", "2015-10-03T00:00:00Z"), On("S13E21", "2015-10-02T22:00:00Z")]),
+                "One day, whether an .nfo or TheTVDB said it");
             var days = EpisodeCalendar.ByDay(coming).Select(x => (x.Day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), string.Join(",", x.Episodes.Select(Code)))).ToList();
             var expected = root.GetProperty("byDay").EnumerateArray().Select(x => (x[0].GetString()!, string.Join(",", Strings(x[1])))).ToList();
             Assert(days.SequenceEqual(expected), "By day: " + string.Join(" | ", days));

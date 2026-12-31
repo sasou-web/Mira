@@ -37,8 +37,8 @@ enum Credits {
     }
 
     /// Under a person's name: « Born March 12, 1955 · Amsterdam », « March 12, 1918 – June 2, 2009 », or only where
-    /// they were born; empty when Jellyfin knows none of it. Jellyfin's dates of a person are days, read in UTC (never a
-    /// day earlier west of Greenwich).
+    /// they were born; empty when Jellyfin knows none of it. Jellyfin's dates of a person are days, whatever its clock
+    /// or the iPhone's (EpisodeCalendar.Day).
     static func life(_ person: Item, locale: Locale = .autoupdatingCurrent) -> String {
         let born = person.premiereDate.flatMap { day($0, locale: locale) }
         let died = person.endDate.flatMap { day($0, locale: locale) }
@@ -54,14 +54,12 @@ enum Credits {
         return parts.joined(separator: " · ")
     }
 
-    /// « 1955-03-12T00:00:00.0000000Z » as « March 12, 1955 ».
+    /// « 1955-03-12T00:00:00.0000000Z » as « March 12, 1955 », and « 1955-03-11T23:00:00.0000000Z » of a Jellyfin in Paris too.
     static func day(_ text: String, locale: Locale) -> String? {
-        let numbers = text.prefix(10).split(separator: "-").compactMap { Int($0) }
-        guard numbers.count == 3, numbers[0] > 1 else { return nil }
+        guard let day = EpisodeCalendar.Day(moment: text), day.year > 1 else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
-        guard let date = calendar.date(from: DateComponents(year: numbers[0], month: numbers[1], day: numbers[2])) else { return nil }
-        return date.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone))
+        return day.date.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone))
     }
 }
 
