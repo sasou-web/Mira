@@ -133,6 +133,81 @@ internal static class SeriesFollowingTests
                 && SeriesFollowing.ChosenQuery(" ", "L'Amie prodigieuse") is null, "A search name typed another way is kept, the series' own is not");
             return Task.CompletedTask;
         });
+        await Test("Suivre une série : une sortie sans saison compte depuis le début de la série, jamais un épisode déjà là ni une saison décalée", () =>
+        {
+            string Said(FollowCheck x) => string.Join(", ", x.Picks.Select(p => $"{SeriesFollowing.Label(new(p.Season, p.Episode))} <- {p.Name}")) + $" ({x.Note})";
+            (string, AgentHit) Sub(string title, int number) => Hit(1000 + number, $"[SubsPlease] {title} - {number:00} (1080p) [ABCD{number:0000}].mkv", seeders: 0, source: "subsplease");
+            static List<(int, int)> Numbers(FollowCheck x) => [.. x.Picks.Select(p => (p.Season, p.Episode))];
+
+            // Season 1's own releases come with the results: « - 03 » is S01E03, never the S02E03 to come next week.
+            var frieren = new FollowedSeries("Frieren: Beyond Journey's End", null, 2023, [.. Episodes(1, 1, 28), .. Episodes(2, 1, 2)]);
+            var first = Enumerable.Range(1, 30).Select(n => Sub("Sousou no Frieren", n)).ToList();
+            foreach (var expected in new HashSet<FollowEpisode>?[] { null, [], [new(2, 3)] })
+                Assert(SeriesFollowing.Choose(Work(["Sousou no Frieren"]), frieren, [], first, null, french: false, expected) is { Picks.Count: 0, Note: { Kind: "nothing", Episode: "S02E02" } } none, "Season 1's releases taken for season 2");
+            Assert(Numbers(SeriesFollowing.Choose(Work(["Sousou no Frieren"]), frieren, [], [.. first, Sub("Sousou no Frieren", 31)], null, french: false)).SequenceEqual([(2, 3)]), "The next one, numbered on");
+
+            // Seasons of 24 and 23 episodes: « - 48 » is S03E01 once TheTVDB says it is out, never S02E24, and « - 49 » the one after.
+            List<FollowEpisode> two = [.. Episodes(1, 1, 24), .. Episodes(2, 1, 23)], third = Episodes(3, 1, 12);
+            var jujutsu = new FollowedSeries("Jujutsu Kaisen", null, 2020, two);
+            var hits = new List<(string, AgentHit)> { Sub("Jujutsu Kaisen", 47), Sub("Jujutsu Kaisen", 48) };
+            var opening = SeriesFollowing.Choose(Work(latest: new(2, 23)), jujutsu, [], hits, null, french: false, new HashSet<FollowEpisode> { new(3, 1) }, listed: third);
+            Assert(Numbers(opening).SequenceEqual([(3, 1)]), "First of season 3: " + Said(opening));
+            Assert(Numbers(SeriesFollowing.Choose(Work(latest: new(2, 23)), jujutsu, [], hits, null, french: false, new HashSet<FollowEpisode>(), listed: third)).SequenceEqual([(2, 24)]),
+                "Season 3 only announced: season 2 has one more episode than TheTVDB says");
+            // Taken as S02E24 before TheTVDB listed season 3, since renamed: the weeks after aren't shifted by it.
+            hits.Add(Sub("Jujutsu Kaisen", 49)); hits.Add(Sub("Jujutsu Kaisen", 50));
+            var after = SeriesFollowing.Choose(Work(latest: new(3, 1), taken: [new(2, 24)]), jujutsu with { Owned = [.. two, new(3, 1)] }, [], hits, null, french: false, new HashSet<FollowEpisode> { new(3, 2), new(3, 3) }, listed: Episodes(3, 2, 12));
+            Assert(Numbers(after).SequenceEqual([(3, 2), (3, 3)]) && after.Picks[0].Name.Contains("- 49"), "Season 3 numbered on: " + Said(after));
+            Assert(SeriesFollowing.Choose(Work(latest: new(2, 23), taken: [new(2, 24)]), jujutsu, [], [Sub("Jujutsu Kaisen", 48)], null, french: false, new HashSet<FollowEpisode> { new(3, 1) }, listed: third).Picks.Count == 0,
+                "Still on its way, never taken twice");
+
+            // Season 1 not in the library: its length comes from TheTVDB, « - 13 » to « - 17 » are here (S02E01 to S02E05).
+            var alone = new FollowedSeries("Show", null, null, Episodes(2, 1, 5)); var weekly = Enumerable.Range(13, 6).Select(n => Sub("Show", n)).ToList();
+            var next = SeriesFollowing.Choose(Work(), alone, [], weekly, null, french: false, new HashSet<FollowEpisode> { new(1, 12), new(2, 6) }, listed: [.. Episodes(1, 1, 12), .. Episodes(2, 6, 12)]);
+            Assert(Numbers(next).SequenceEqual([(2, 6)]) && next.Picks[0].Name.Contains("- 18"), "Season 1 not here: " + Said(next));
+            Assert(SeriesFollowing.Choose(Work(), alone, [], weekly, null, french: false).Picks.Count == 0 && Numbers(SeriesFollowing.Choose(Work(), alone, [], [Hit(1, "[SubsPlease] Show S2 - 06 (1080p) [ABCD0006].mkv")], null, french: false)).SequenceEqual([(2, 6)]),
+                "Without TheTVDB, only a release that says its season");
+
+            // The latest kept while the files still had their numbers from the start (S02E33), renamed since (S02E08): read again.
+            var titan = new FollowedSeries("Shingeki no Kyojin", null, 2013, [.. Episodes(1, 1, 25), .. Episodes(2, 1, 8)]);
+            var read = SeriesFollowing.Choose(Work(latest: new(2, 33)), titan, [], [Sub("Shingeki no Kyojin", 34)], null, french: false, new HashSet<FollowEpisode> { new(2, 9) }, listed: Episodes(2, 9, 12));
+            Assert(Numbers(read).SequenceEqual([(2, 9)]) && read.Kept == new FollowEpisode(2, 8), $"Kept {read.Kept}: " + Said(read));
+            // Watched and deleted: TheTVDB lists them again, they are not new. Its last one not listed yet stays the latest.
+            Assert(SeriesFollowing.Choose(Work(latest: new(2, 12)), titan, [], [Sub("Shingeki no Kyojin", 34)], null, french: false, new HashSet<FollowEpisode> { new(2, 9) }, listed: Episodes(2, 9, 12)) is { Picks.Count: 0, Kept: { Season: 2, Episode: 12 } }
+                && SeriesFollowing.Choose(Work(latest: new(2, 12)), titan, [], [], null, french: false, new HashSet<FollowEpisode>(), listed: [.. Episodes(2, 9, 11), new(3, 1)]).Kept == new FollowEpisode(2, 12)
+                && SeriesFollowing.Choose(Work(latest: new(2, 33)), titan, [], [], null, french: false).Kept == new FollowEpisode(2, 33), "Never back otherwise");
+            return Task.CompletedTask;
+        });
+
+        await Test("Suivre une série : un nom qui repart de 1 à sa saison se lit dans ce que Mira a rangé ; les épisodes et leurs saisons, avec TheTVDB", () =>
+        {
+            var folder = Path.Combine(testRoot, "follow-restarts", "Demon Slayer");
+            TorLinkImportEntry Placed(int n, string name, string file) => new() { Id = Hash(n), Name = name, Kind = MediaKind.Anime, State = TorLinkImportState.Imported, Files = [new(name + ".mkv", Path.Combine(folder, file), "video")] };
+            const string Arc = "Kimetsu no Yaiba - Yuukaku-hen";
+            List<TorLinkImportEntry> entries = [Placed(1, "[SubsPlease] Kimetsu no Yaiba - 05 (1080p)", "Season 01/Demon Slayer - S01E05.mkv"), Placed(2, $"[SubsPlease] {Arc} - 02 (1080p)", "Season 03/Demon Slayer - S03E02.mkv"),
+                // Placed wrong by an older Mira: a name season 1's releases have too.
+                Placed(3, "[SubsPlease] Kimetsu no Yaiba - 03 (1080p)", "Season 03/Demon Slayer - S03E03.mkv")];
+            var restarts = SeriesFollowing.Restarts(entries, folder);
+            Assert(restarts.SetEquals([(ReleaseRanking.TitleKey(Arc), 3)]) && SeriesFollowing.Restarts(entries, null).Count == 0, "Starts again: " + string.Join(", ", restarts));
+            var slayer = new FollowedSeries("Demon Slayer", null, 2019, [.. Episodes(1, 1, 26), .. Episodes(2, 1, 7), .. Episodes(3, 1, 2)]);
+            List<(string, AgentHit)> hits = [Hit(11, $"[SubsPlease] {Arc} - 03 (1080p) [ABCD0003].mkv"), Hit(12, "[SubsPlease] Kimetsu no Yaiba - 04 (1080p) [ABCD0004].mkv")];
+            FollowCheck Check(List<(string, AgentHit)> found, HashSet<(string Title, int Season)>? names) => SeriesFollowing.Choose(Work([Arc, "Kimetsu no Yaiba"]), slayer, [], found, null, french: false, restarts: names);
+            Assert(Check(hits, restarts).Picks.Single() is { Season: 3, Episode: 3 } && Check(hits, null).Picks.Count == 0, "Its own number, only for the name that starts again");
+            // A name whose releases go on past the season is numbered from the series' start, whatever was placed before.
+            Assert(Check([.. hits, Hit(13, $"[SubsPlease] {Arc} - 26 (1080p) [ABCD0026].mkv")], restarts).Picks.Count == 0, "Numbered from the start after all");
+
+            // What a check reads in Jellyfin: numbers from the start read in their season, TheTVDB's own, those out.
+            var now = DateTimeOffset.Parse("2026-10-29T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+            MediaItem Held(int season, int episode, bool described = true) => new() { Id = $"h{season}-{episode}", Type = "Episode", Name = described ? "A title" : $"Show - S{season:00}E{episode:00}", ParentIndexNumber = season, IndexNumber = episode };
+            MediaItem Virtual(int season, int episode, int? days) => new() { Id = $"v{season}-{episode}", Type = "Episode", LocationType = "Virtual", Name = "A title", ParentIndexNumber = season, IndexNumber = episode, PremiereDate = days is { } d ? now.AddDays(d) : null };
+            List<MediaItem> held = [.. Enumerable.Range(1, 12).Select(e => Held(1, e)), Held(2, 13, false), Held(2, 14, false)];
+            var numbers = SeriesFollowing.Numbers(held, [Virtual(2, 1, -14), Virtual(2, 2, -7), Virtual(2, 3, 0), Virtual(2, 4, 7), Virtual(3, 1, null)], now);
+            Assert(numbers.Owned.SequenceEqual([.. Episodes(1, 1, 12), .. Episodes(2, 1, 2)]) && numbers.Listed!.SequenceEqual([.. Episodes(2, 1, 4), new(3, 1)]) && numbers.Out!.SetEquals([new FollowEpisode(2, 3)])
+                && numbers.Airing!.Select(x => (x.Season, x.Episode)).SequenceEqual([(2, 3), (2, 4)]), $"Read: {string.Join(", ", numbers.Owned)} / {string.Join(", ", numbers.Out!)}");
+            Assert(SeriesFollowing.Numbers(held, null, now) is { Listed: null, Out: null, Airing: null, Owned.Count: 14 } && SeriesFollowing.Numbers(held, [], now) is { Listed: null, Out: null, Airing.Count: 0 }, "Without TheTVDB, or silent on it");
+            return Task.CompletedTask;
+        });
+
         await Test("Suivre une série : l'épisode rangé dans le dossier de sa série, sous son numéro, rangement automatique coupé", async () =>
         {
             var dir = Path.Combine(testRoot, "series-following"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));
@@ -249,6 +324,12 @@ internal static class SeriesFollowingTests
                 [new(2, 3, now.UtcDateTime.Date.AddDays(-1)), new(2, 4, now.UtcDateTime.Date.AddDays(2)), new(0, 1, now), new(2, 5, now.AddYears(30))])]));
             var dated = reopened.Follows().Single();
             Assert(dated is { Airs.Episode: "S02E03" } && dated.Next == now + TimeSpan.FromHours(2), $"In the window of S02E03: every 2 h ({dated.Next}, {dated.Airs})");
+            // The latest never goes back by the library alone (S02E01: the others watched and deleted), only when the agent read its number again.
+            void Checked(FollowEpisode latest, FollowEpisode? kept) { reopened.CheckNow(id!); reopened.Exchange("device-3", Report([])); reopened.Exchange("device-3", Report([new(id!, "done", new FollowNote("nothing"), folder, "anime", null, latest, null, null, kept)])); }
+            Checked(new(2, 37), null); Checked(new(2, 1), null);
+            Assert(reopened.Follows().Single().Latest == "S02E37", "Never back");
+            Checked(new(2, 9), new(2, 9));
+            Assert(reopened.Follows().Single().Latest == "S02E09", "Its number read again: S02E37 was S02E09");
             Assert(!reopened.Unfollow("autre") && reopened.Unfollow(id!) && reopened.Follows().Count == 0 && new TorLinkRelay(() => now, file).Follows().Count == 0, "Unfollowed");
             for (var i = 0; i < TorLinkRelay.MaxFollows; i++) reopened.Follow(i.ToString("x32"), $"Série {i}", null);
             Assert(reopened.Follow(SeriesId, "Une de trop", null).Error is not null, "At most 40");

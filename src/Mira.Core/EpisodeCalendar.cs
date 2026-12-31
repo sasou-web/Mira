@@ -56,12 +56,16 @@ public static class EpisodeCalendar
     /// </summary>
     public static List<TorLink.FollowAiring> Airing(IEnumerable<MediaItem> episodes, DateTimeOffset now)
     {
-        var dated = episodes.Where(x => x.LocationType == "Virtual" && x.ParentIndexNumber is >= 1 and <= 100 && x.IndexNumber is >= 1 and <= 5000 && x.PremiereDate is not null)
-            .Select(x => new TorLink.FollowAiring(x.ParentIndexNumber!.Value, x.IndexNumber!.Value, new DateTimeOffset(x.PremiereDate!.Value.UtcDateTime.Date, TimeSpan.Zero)))
-            .OrderBy(x => x.Day).ThenBy(x => x.Season).ThenBy(x => x.Episode).ToList();
+        var dated = Dated(episodes);
         var past = dated.Where(x => x.Day <= now).TakeLast(TorLink.FollowSchedule.MaxAiring / 2).ToList();
         return [.. past, .. dated.Where(x => x.Day > now).Take(TorLink.FollowSchedule.MaxAiring - past.Count)];
     }
+
+    /// <summary>All of a series' virtual episodes with a date, by date.</summary>
+    public static List<TorLink.FollowAiring> Dated(IEnumerable<MediaItem> episodes) =>
+        episodes.Where(x => x.LocationType == "Virtual" && x.ParentIndexNumber is >= 1 and <= 100 && x.IndexNumber is >= 1 and <= 5000 && x.PremiereDate is not null)
+            .Select(x => new TorLink.FollowAiring(x.ParentIndexNumber!.Value, x.IndexNumber!.Value, new DateTimeOffset(x.PremiereDate!.Value.UtcDateTime.Date, TimeSpan.Zero)))
+            .OrderBy(x => x.Day).ThenBy(x => x.Season).ThenBy(x => x.Episode).ToList();
 
     /// <summary>« S2 · É3 ».</summary>
     public static string Code(MediaItem episode) => $"S{episode.ParentIndexNumber} · " + L("É", "E") + $"{episode.IndexNumber}";

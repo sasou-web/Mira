@@ -118,7 +118,9 @@ public sealed partial class TorLinkRelay
             if (outcome.Folder is { Length: > 0 and <= 1024 } folder && !folder.Any(char.IsControl)) follow.Folder = folder;
             if (outcome.Category is "anime" or "tv") follow.Category = outcome.Category;
             if (outcome.Names is { } names) follow.Names = names.Select(Text).OfType<string>().Distinct().Take(MaxNames).ToList();
-            if (Valid(outcome.Latest) is { } latest && (follow.Latest is null || Later(latest, follow.Latest))) follow.Latest = latest;
+            // The one kept, as the agent reads it again; an older agent only says the library's.
+            if (Valid(outcome.Kept) is { } kept) follow.Latest = kept;
+            else if (Valid(outcome.Latest) is { } latest && (follow.Latest is null || Later(latest, follow.Latest))) follow.Latest = latest;
             foreach (var pick in (outcome.Picks ?? []).Take(MaxPicks))
             {
                 var episode = Valid(new FollowEpisode(pick.Season, pick.Episode));
@@ -263,7 +265,10 @@ public sealed partial class TorLinkRelay
         public string? Folder { get; set; }
         public string? Category { get; set; }
         public List<string> Names { get; set; } = [];
-        /// <summary>The latest episode the library had: never goes back (watched episodes deleted are not new).</summary>
+        /// <summary>
+        /// The latest episode the library had: never goes back (watched episodes deleted are not new), but for a number read
+        /// again (<see cref="AgentFollowOutcome.Kept"/>).
+        /// </summary>
         public FollowEpisode? Latest { get; set; }
         public List<TakenEpisode> Taken { get; set; } = [];
         public List<string> Refused { get; set; } = [];

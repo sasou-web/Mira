@@ -120,10 +120,12 @@ public sealed record WorkFollow(string Id, string SeriesId, string Name, string?
 /// A check: <paramref name="State"/> done or failed, what it found to say, the series' folder and kind (anime or tv), the
 /// other names its releases gave, the latest episode of the library, and the releases chosen. <paramref name="Airing"/>: the
 /// episodes TheTVDB dates that the library lacks (Jellyfin's virtual ones), for <see cref="FollowSchedule"/>; an agent of
-/// 0.8.5 or before, or one whose Jellyfin hasn't TheTVDB's plugin, leaves it out.
+/// 0.8.5 or before, or one whose Jellyfin hasn't TheTVDB's plugin, leaves it out. <paramref name="Kept"/>: the latest episode
+/// the library ever had, the one kept before read again (<see cref="WorkFollow.Latest"/>, « S02E37 » since renamed S02E09); an
+/// agent of 0.9.35 or before leaves it out.
 /// </summary>
 public sealed record AgentFollowOutcome(string Id, string State, FollowNote? Note, string? Folder, string? Category, List<string>? Names, FollowEpisode? Latest, List<FollowPick>? Picks,
-    List<FollowAiring>? Airing = null);
+    List<FollowAiring>? Airing = null, FollowEpisode? Kept = null);
 /// <summary>An episode TheTVDB dates (<paramref name="Day"/>: midnight UTC of its air date, as Jellyfin keeps it).</summary>
 public sealed record FollowAiring(int Season, int Episode, DateTimeOffset Day);
 /// <summary>
