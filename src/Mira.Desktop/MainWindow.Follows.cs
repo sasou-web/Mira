@@ -61,7 +61,7 @@ public partial class MainWindow
             var libraries = await client.VirtualFoldersAsync(ct) ?? [];
             var library = series.Path is { } path ? libraries.FirstOrDefault(x => x.Locations.Any(location => Inside(path, location))) : null;
             var category = library is not null && MediaLibraries.IsAnime(library) ? "anime" : "tv";
-            var (names, title, prefer) = SeriesFollowing.FromJournal(torlink.Importer.Entries, series.Path);
+            var (names, others, title, prefer) = SeriesFollowing.FromJournal(torlink.Importer.Entries, series.Path);
             // The episodes TheTVDB gives Jellyfin (its plugin's virtual ones): when to look next, how long each season is and
             // which number a release should have. Null without them (no plugin, or a Jellyfin that refused): checked every 6 h.
             List<MediaItem>? virtuals = null;
@@ -80,7 +80,7 @@ public partial class MainWindow
             var (found, failure) = RemoteDownloads.Combine(parts, x => x.Id);
             if (failure is not null) return Outcome("failed", new("failed", Detail: failure));
             var check = SeriesFollowing.Choose(follow, new FollowedSeries(series.Name, series.OriginalTitle, series.ProductionYear, numbers.Owned), names, found, follow.Prefer ?? prefer, _settings.PrefersFrench,
-                numbers.Out, _settings.SpokenLanguages, numbers.Listed, SeriesFollowing.Restarts(torlink.Importer.Entries, series.Path));
+                numbers.Out, _settings.SpokenLanguages, numbers.Listed, SeriesFollowing.Restarts(torlink.Importer.Entries, series.Path), others);
             return new(follow.Id, "done", check.Note, series.Path, category, check.Names, check.Latest, check.Picks, numbers.Airing, check.Kept);
         }
         catch (Exception ex) when (IsExpected(ex) && !ct.IsCancellationRequested) { return Outcome("failed", new("failed", Detail: Friendly(ex))); }

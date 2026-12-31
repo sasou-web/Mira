@@ -208,6 +208,33 @@ internal static class SeriesFollowingTests
             return Task.CompletedTask;
         });
 
+        await Test("Suivre une série : un mot entre parenthèses (« (Fixed) ») ne fait jamais prendre l'épisode d'une autre série", () =>
+        {
+            // Seen on real searches (2026-12-31): « Fixed », « Digital » and « Multiple Subtitle » kept as names of Jujutsu Kaisen, then
+            // « Dandadan S03E01 (Fixed) » taken for its S03E01. No list of words ends it: « Zebra Cut » is on none.
+            var jujutsu = new FollowedSeries("Jujutsu Kaisen", "呪術廻戦", 2020, [.. Episodes(1, 1, 24), .. Episodes(2, 1, 23)]);
+            var ours = Hit(1, "[Group] Jujutsu Kaisen - S02E23 [1080p] (Zebra Cut).mkv"); var theirs = Hit(2, "[Group] Dandadan - S03E01 [1080p] (Zebra Cut).mkv");
+            var next = Hit(3, "[Other] Jujutsu Kaisen - S03E01 [1080p].mkv");
+            Assert(SeriesFollowing.Choose(Work(), jujutsu, [], [ours, theirs], null, french: true).Picks.Count == 0, "Learned, then met in the same search");
+            Assert(SeriesFollowing.Choose(Work(["Zebra Cut", "Fixed"]), jujutsu, [], [theirs, Hit(4, "[Group] Dandadan - S03E02 [1080p] (Fixed).mkv")], null, french: true) is { Picks.Count: 0, Names: var left } && !left.Contains("Zebra Cut") && !left.Contains("Fixed"),
+                "Kept by an earlier check: forgotten once another series has it");
+            Assert(SeriesFollowing.Choose(Work(["Zebra Cut"]), jujutsu, [], [theirs, next], null, french: true).Picks.Single() is { Season: 3, Episode: 1, Magnet: var magnet } && magnet == Magnet(3), "Its own episode, still");
+            Assert(SeriesFollowing.Choose(Work(), jujutsu, ["Jujutsu Kaisen"], [theirs, next], null, french: true, others: ["Zebra Cut"]).Picks.Single().Magnet == Magnet(3), "Given by what Mira placed before");
+
+            // A real other name still does its work: searched and found as a title, then met in parentheses too.
+            var frieren = new FollowedSeries("Frieren: Beyond Journey's End", null, 2023, [.. Episodes(1, 1, 28), .. Episodes(2, 1, 2)]);
+            var romaji = Hit(5, "[Other] Sousou no Frieren - S02E03 [1080p].mkv"); var japanese = Hit(6, "[Third] Souso no Furiren (Sousou no Frieren) - S02E04 [1080p].mkv");
+            Assert(SeriesFollowing.Choose(Work(["Sousou no Frieren"]), frieren, [], [romaji, japanese], null, french: true) is { Picks: [{ Episode: 3 }, { Episode: 4 }], Names: var kept } && kept.Contains("Sousou no Frieren"), "A name releases have as their title");
+            Assert(SeriesFollowing.Choose(Work(), frieren, [], [romaji], null, french: true, others: ["Sousou no Frieren"]).Picks.Count == 1, "The other name of a release placed before, a title here");
+
+            // Numbered from 1 with its season: never what the parentheses say.
+            var anime = Path.Combine(testRoot, "follow-words"); var folder = Path.Combine(anime, "Kimetsu no Yaiba");
+            TorLinkImportEntry Placed(string name, string file) => new() { Id = "a", Name = name, Kind = MediaKind.Anime, LibraryRoot = anime, State = TorLinkImportState.Imported, Files = [new TorLinkImportedFile(name, Path.Combine(folder, file), "video")] };
+            List<TorLinkImportEntry> journal = [Placed("[Group] Kimetsu no Yaiba - Yuukaku-hen - 03 [1080p] (Zebra Cut).mkv", Path.Combine("Season 03", "Kimetsu no Yaiba - S03E03.mkv"))];
+            Assert(SeriesFollowing.Restarts(journal, folder).SetEquals([(ReleaseRanking.TitleKey("Kimetsu no Yaiba - Yuukaku-hen"), 3)]), "Restarts: " + string.Join(", ", SeriesFollowing.Restarts(journal, folder)));
+            Assert(SeriesFollowing.FromJournal(journal, folder) is { Names: ["Kimetsu no Yaiba - Yuukaku-hen"], Others: ["Zebra Cut"] }, "From the journal: the titles, then what was in parentheses");
+            return Task.CompletedTask;
+        });
         await Test("Suivre une série : l'épisode rangé dans le dossier de sa série, sous son numéro, rangement automatique coupé", async () =>
         {
             var dir = Path.Combine(testRoot, "series-following"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));
@@ -233,7 +260,7 @@ internal static class SeriesFollowingTests
             Assert(File.Exists(Path.Combine(show, "Frieren - S02E04.mkv")) && File.Exists(Path.Combine(show, "Frieren - S02E04.fr.srt")) && Directory.EnumerateFiles(Path.Combine(anime, "Frieren", "Extras")).Count() == 1,
                 "A folder: its episode, its subtitles, its extras: " + string.Join(", ", Directory.EnumerateFiles(anime, "*", SearchOption.AllDirectories)));
             Assert(new TorLinkImporter(Path.Combine(dir, "profile")).Expected(Hash(1)) == new ImportTarget(anime, "Frieren", MediaKind.Anime, 2, 3), "Expected downloads kept with the journal");
-            var (names, title, prefer) = SeriesFollowing.FromJournal(importer.Entries, Path.Combine(anime, "Frieren"));
+            var (names, _, title, prefer) = SeriesFollowing.FromJournal(importer.Entries, Path.Combine(anime, "Frieren"));
             Assert(names.SequenceEqual(["Sousou no Frieren"]) && title == "Sousou no Frieren" && prefer is { Group: "Erai-raws", Resolution: 1080 } && SeriesFollowing.FromJournal(importer.Entries, Path.Combine(anime, "Other")).Title is null,
                 $"From the journal: {string.Join(", ", names)} / {title} / {prefer}");
             Assert(MediaLibraries.IsAnime(new VirtualFolder("Animés", "tvshows", [anime], null)) && !MediaLibraries.IsAnime(new VirtualFolder("Dessins animés", "tvshows", [Path.Combine(dir, "Cartoons")], null)), "Anime libraries");

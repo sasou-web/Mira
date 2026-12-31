@@ -1665,6 +1665,40 @@ internal static class TorLinkTests
                 && Directory.GetDirectories(anime).Length == 3, $"The batch made a second folder: {mushoku} / {batch}");
             return Task.CompletedTask;
         });
+        await Test("TorLink : deux séries dont les sorties ont le même mot entre parenthèses (« (Fixed) ») ont chacune leur dossier", () =>
+        {
+            // « (WKN) », then « (Weekly) » were put on a list, one after the other; « (Fixed) », « (Digital) » and « (Multiple Subtitle) »
+            // were on none (2026-12-31): the first episode of a new show went to the folder of another one.
+            var dir = Path.Combine(testRoot, "torlink-same-words"); var anime = Path.Combine(dir, "ANIME"); var libraries = new MediaLibraries(null, null, anime);
+            Directory.CreateDirectory(anime);
+            var journal = new List<TorLinkImportEntry>();
+            string Get(string name)
+            {
+                var plan = MediaPlanner.Plan(name, "nyaa", [new SourceFile(Path.Combine(dir, "downloads", name), name, 700_000_000)], libraries, null, MediaPlanner.KnownShows(journal));
+                foreach (var folder in plan.Operations.Select(x => Path.GetDirectoryName(x.Destination)!).Distinct()) Directory.CreateDirectory(folder);
+                journal.Add(new() { Id = new string((char)('a' + journal.Count), 40), Name = name, Kind = plan.Kind, LibraryRoot = plan.LibraryRoot, Files = plan.Operations.Select(x => new TorLinkImportedFile(x.RelativePath, x.Destination, x.Role)).ToList() });
+                return Path.GetRelativePath(anime, plan.Operations.Single().Destination).Replace('\\', '/');
+            }
+            void Is(string name, string place) { var at = Get(name); Assert(at == place, $"{name} → {at}"); }
+            Is("[Group] Jujutsu Kaisen - S02E05 [1080p] (Fixed).mkv", "Jujutsu Kaisen/Season 02/Jujutsu Kaisen - S02E05.mkv");
+            Is("[Group] Dandadan - S01E05 [1080p] (Fixed).mkv", "Dandadan/Season 01/Dandadan - S01E05.mkv");
+            // On no list either.
+            Is("[Group] Jujutsu Kaisen - S02E06 [1080p] (Zebra Cut).mkv", "Jujutsu Kaisen/Season 02/Jujutsu Kaisen - S02E06.mkv");
+            Is("[Group] Sakamoto Days - S01E05 [1080p] (Zebra Cut).mkv", "Sakamoto Days/Season 01/Sakamoto Days - S01E05.mkv");
+            // One title going on from the other, with a word that names nothing: two shows.
+            Is("[Group] Naruto - S01E05 [1080p] (Fixed).mkv", "Naruto/Season 01/Naruto - S01E05.mkv");
+            Is("[Group] Naruto Shippuden - S01E05 [1080p] (Fixed).mkv", "Naruto Shippuden/Season 01/Naruto Shippuden - S01E05.mkv");
+            // Another name of a show, still: the title of one release in the parentheses of the other, whichever came first; the same
+            // parentheses when one title goes on from the other.
+            Is("[Judas] Kimetsu no Yaiba (Demon Slayer) - S04E08 [1080p].mkv", "Kimetsu no Yaiba/Season 04/Kimetsu no Yaiba - S04E08.mkv");
+            Is("Demon.Slayer.S05E01.1080p.WEB.H264-GRP.mkv", "Kimetsu no Yaiba/Season 05/Kimetsu no Yaiba - S05E01.mkv");
+            Is("[Other] Kimetsu no Yaiba Hashira Geiko-hen (Demon Slayer) - S05E02 [1080p].mkv", "Kimetsu no Yaiba/Season 05/Kimetsu no Yaiba - S05E02.mkv");
+            Is("[SubsPlease] Sousou no Frieren - S01E05 (1080p) [ABCDEF12].mkv", "Sousou no Frieren/Season 01/Sousou no Frieren - S01E05.mkv");
+            Is("Frieren.S01E06.1080p.WEB.H264-GRP (Sousou no Frieren).mkv", "Sousou no Frieren/Season 01/Sousou no Frieren - S01E06.mkv");
+            // Said by a title since (« Demon Slayer », above): a name of the show wherever it is given.
+            Is("[Third] Blade of Demon Destruction (Demon Slayer) - S05E03 [1080p].mkv", "Kimetsu no Yaiba/Season 05/Kimetsu no Yaiba - S05E03.mkv");
+            return Task.CompletedTask;
+        });
         await Test("TorLink : un mot de tag dans un titre (« Charlottes Web », « The Bad Batch », « A Complete Unknown ») reste dans le titre", () =>
         {
             // « Web » and « Opus » ended a film's title, « Batch » and « Complete » a show's: « Charlottes (2006) », every episode

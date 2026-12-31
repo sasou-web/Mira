@@ -93,26 +93,28 @@ public static partial class SeriesFollowing
         episodes.OfType<FollowEpisode>().OrderBy(x => x.Season).ThenBy(x => x.Episode).LastOrDefault();
 
     /// <summary>
-    /// What Mira placed before in the series' folder: the names its releases gave, the latest of them (its title, to
-    /// search) and what it was (to take the next one alike). Nothing when Mira never placed anything there.
+    /// What Mira placed before in the series' folder: the titles of its releases, what else they gave in parentheses
+    /// (another name, or a word that names nothing), the latest title (to search) and what that release was (to take the
+    /// next one alike). Nothing when Mira never placed anything there.
     /// </summary>
-    public static (List<string> Names, string? Title, FollowRelease? Prefer) FromJournal(IEnumerable<TorLinkImportEntry> entries, string? folder)
+    public static (List<string> Names, List<string> Others, string? Title, FollowRelease? Prefer) FromJournal(IEnumerable<TorLinkImportEntry> entries, string? folder)
     {
-        if (string.IsNullOrWhiteSpace(folder)) return ([], null, null);
+        if (string.IsNullOrWhiteSpace(folder)) return ([], [], null, null);
         var prefix = Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar;
         var placed = entries.Where(x => x.Kind is MediaKind.Series or MediaKind.Anime && x.Files.Any(f => f.Role == "video" && !f.Found
             && Path.GetFullPath(f.Destination).StartsWith(prefix, StringComparison.OrdinalIgnoreCase))).OrderByDescending(x => x.CompletedAt).ToList();
-        if (placed.Count == 0) return ([], null, null);
-        var names = placed.Select(x => ReleaseRanking.Parse(x.Name)).SelectMany(x => new[] { x.Title, x.Alternate }).OfType<string>()
-            .Where(x => ReleaseRanking.TitleKey(x).Length > 0).DistinctBy(ReleaseRanking.TitleKey).Take(MaxNames).ToList();
-        var latest = ReleaseRanking.Parse(placed[0].Name);
-        return (names, latest.Title, new FollowRelease(latest.Group, latest.Languages.ToList(), latest.Resolution));
+        if (placed.Count == 0) return ([], [], null, null);
+        var releases = placed.Select(x => ReleaseRanking.Parse(x.Name)).ToList();
+        static List<string> Distinct(IEnumerable<string?> names) => names.OfType<string>().Where(x => ReleaseRanking.TitleKey(x).Length > 0).DistinctBy(ReleaseRanking.TitleKey).Take(MaxNames).ToList();
+        var names = Distinct(releases.Select(x => x.Title)); var latest = releases[0];
+        return (names, Distinct(releases.Select(x => x.Alternate)).ExceptBy(names.Select(ReleaseRanking.TitleKey), ReleaseRanking.TitleKey).ToList(), latest.Title, new FollowRelease(latest.Group, latest.Languages.ToList(), latest.Resolution));
     }
 
     /// <summary>
     /// The names under which a season's releases are numbered from 1 without saying which season they are (« Kimetsu no Yaiba -
     /// Yuukaku-hen - 03 », S03E03): what Mira placed in that season, in the series' folder, under the number of its name. Never a
-    /// name an earlier season's releases have too: « Sousou no Frieren - 03 » is season 1's.
+    /// name an earlier season's releases have too: « Sousou no Frieren - 03 » is season 1's; nor what they give in
+    /// parentheses, which the first season's may give too.
     /// </summary>
     public static HashSet<(string Title, int Season)> Restarts(IEnumerable<TorLinkImportEntry> entries, string? folder)
     {
@@ -125,11 +127,9 @@ public static partial class SeriesFollowing
             foreach (var file in entry.Files.Where(x => x.Role == "video" && !x.Found && Path.GetFullPath(x.Destination).StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
             {
                 if (ReleaseName.Episode(Path.GetFileNameWithoutExtension(file.Destination), allowAbsolute: false) is not { Season: >= 1 } at) continue;
-                foreach (var key in new[] { release.Title, release.Alternate }.Select(ReleaseRanking.TitleKey).Where(x => x.Length > 0))
-                {
-                    placed.Add((key, at.Season));
-                    if (at.Season > 1 && at.Episode == number) from.Add((key, at.Season));
-                }
+                if (ReleaseRanking.TitleKey(release.Title) is not { Length: > 0 } key) continue;
+                placed.Add((key, at.Season));
+                if (at.Season > 1 && at.Episode == number) from.Add((key, at.Season));
             }
         }
         from.RemoveWhere(x => placed.Any(y => y.Title == x.Title && y.Season < x.Season));
@@ -143,11 +143,12 @@ public static partial class SeriesFollowing
     /// <paramref name="expected"/>: the episodes TheTVDB says are out (<see cref="FollowSchedule.Out"/>), when known;
     /// <paramref name="spoken"/>: the languages listened in, a dub alone in any other never taken by itself;
     /// <paramref name="listed"/>: the episodes TheTVDB lists that the library lacks, out or not (how long each season is, the
-    /// ones not held included); <paramref name="restarts"/>: the names numbered from 1 in a later season (<see cref="Restarts"/>).
+    /// ones not held included); <paramref name="restarts"/>: the names numbered from 1 in a later season (<see cref="Restarts"/>);
+    /// <paramref name="others"/>: what the releases placed before gave in parentheses (<see cref="FromJournal"/>).
     /// </summary>
     public static FollowCheck Choose(WorkFollow follow, FollowedSeries series, IEnumerable<string> names, IReadOnlyList<(string Category, AgentHit Hit)> hits, FollowRelease? prefer, bool french,
         IReadOnlySet<FollowEpisode>? expected = null, IReadOnlyCollection<string>? spoken = null, IReadOnlyCollection<FollowEpisode>? listed = null,
-        IReadOnlySet<(string Title, int Season)>? restarts = null)
+        IReadOnlySet<(string Title, int Season)>? restarts = null, IEnumerable<string>? others = null)
     {
         var library = Latest(series.Owned);
         // How long each season is: the library's episodes and TheTVDB's. What was taken or kept before counts only for a season
@@ -179,30 +180,41 @@ public static partial class SeriesFollowing
             var longest = listed is null ? lastEpisode + Window : Math.Max(lastEpisode, ends.GetValueOrDefault(lastSeason));
             foreach (var (_, found) in hits)
                 if (ReleaseRanking.Parse(found.Name) is { Season: null, Episode: { } number } release && (release.LastEpisode ?? number) > longest)
-                    again.ExceptWith(new[] { release.Title, release.Alternate }.Select(ReleaseRanking.TitleKey));
+                    again.Remove(ReleaseRanking.TitleKey(release.Title));
         }
         var refused = (follow.Refused ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // A word learned before that names nothing (« READNFO » of « (READNFO, VOSTFR, …) ») is forgotten.
         var learned = (follow.Names ?? []).Where(x => !ReleaseName.NamesNothing(x)).ToList();
-        var keys = new[] { series.Name, Year().Replace(series.Name, ""), series.OriginalTitle, follow.Query }.Concat(names).Concat(learned)
+        // What parentheses gave may be a word that names nothing (« (Fixed) », « (Multiple Subtitle) »: no list has them all): it finds
+        // the releases it is the title of, but two releases with the same words in parentheses are not of one series for that
+        // (« Dandadan - S03E01 (Fixed) », taken for Jujutsu Kaisen's, 2026-12-31). Sure: the series' own names, the titles of what
+        // Mira placed, and a name that one of the releases found has as its title.
+        var releases = hits.Select(x => ReleaseRanking.Parse(x.Hit.Name)).ToList();
+        var titled = releases.Select(x => ReleaseRanking.TitleKey(x.Title)).ToHashSet();
+        var sure = new[] { series.Name, Year().Replace(series.Name, ""), series.OriginalTitle, follow.Query }.Concat(names)
             .Select(ReleaseRanking.TitleKey).Where(x => x.Length > 0).ToHashSet();
+        var keys = sure.ToHashSet();
+        void Add(string key) { keys.Add(key); if (titled.Contains(key)) sure.Add(key); }
+        foreach (var key in (others ?? []).Concat(learned).Select(ReleaseRanking.TitleKey).Where(x => x.Length > 0)) Add(key);
+        ReleaseInfo? Ours(ReleaseInfo release) =>
+            ReleaseRanking.Of(release.Alternate is { } other && !sure.Contains(ReleaseRanking.TitleKey(other)) ? release with { Alternate = null } : release, keys) is { } found ? found with { Alternate = release.Alternate } : null;
 
         var matched = false;
         var candidates = new List<(FollowEpisode Episode, RankedRelease Entry, AgentHit Found)>();
         // What was found and not taken, in the order of the episodes (a pack at its first one).
         var held = new List<(FollowEpisode Order, string Label, string Reason)>();
         var seen = new HashSet<string>();
-        foreach (var (category, found) in hits)
+        foreach (var ((category, found), parsed) in hits.Zip(releases))
         {
             if (RemoteDownloads.InfoHash(found.Magnet) is not { } hash || !seen.Add(hash)) continue;
             var hit = new RelayHit(found.Id, found.Name, found.Size, found.Seeders, found.Leechers, found.Source, found.Added, category);
             // « Overlord IV - 05 » of « Overlord »: its S04E05.
-            if (ReleaseRanking.Of(ReleaseRanking.Parse(found.Name), keys) is not { } release || release.Year is { } year && series.Year is { } born && Math.Abs(year - born) > 1) continue;
+            if (Ours(parsed) is not { } release || release.Year is { } year && series.Year is { } born && Math.Abs(year - born) > 1) continue;
             matched = true;
             // Never « Season 02 », which a pack may give in parentheses.
             foreach (var name in new[] { release.Title, release.Alternate }.OfType<string>())
                 if (learned.Count < MaxNames && ReleaseRanking.TitleKey(name) is { Length: > 0 } key && !keys.Contains(key) && ReleaseRanking.Parse(name) is { Season: null, Episode: null, Pack: false })
-                { learned.Add(name); keys.Add(key); }
+                { learned.Add(name); Add(key); }
             // Several episodes in one: worth saying when they go past the latest, never taken.
             if (release.Episode is not { } number || release.Pack || release.LastEpisode > number)
             {
@@ -218,7 +230,7 @@ public static partial class SeriesFollowing
             if (release.Season is null && lastSeason > 1)
             {
                 // A name that starts again at 1 with this season (« Kimetsu no Yaiba - Yuukaku-hen - 03 »): its own number, no other.
-                if (new[] { release.Title, release.Alternate }.Any(x => again.Contains(ReleaseRanking.TitleKey(x)))) readings.RemoveAt(1);
+                if (again.Contains(ReleaseRanking.TitleKey(release.Title))) readings.RemoveAt(1);
                 // Without a season, a number of the earlier seasons is one of their episodes (« Sousou no Frieren - 03 » is S01E03,
                 // never the S02E03 to come); past them, one that falls on an episode the library has (« - 13 » after twelve
                 // episodes in season 1 and five in season 2: S02E01) is an old release of it, never a new one further on. With
@@ -258,6 +270,10 @@ public static partial class SeriesFollowing
             var r = best.Entry.Release;
             picks.Add(new(byEpisode.Key.Season, byEpisode.Key.Episode, chosen.Name, chosen.Magnet, chosen.Size, chosen.Seeders, chosen.Source, r.Group, r.Languages.ToList(), r.Resolution));
         }
+
+        // The same words in another series' parentheses: they name nothing, and are forgotten.
+        var words = releases.Where(x => x.Alternate is not null && Ours(x) is null).Select(x => ReleaseRanking.TitleKey(x.Alternate)).Where(x => !sure.Contains(x)).ToHashSet();
+        learned.RemoveAll(x => words.Contains(ReleaseRanking.TitleKey(x)));
 
         var still = held.OrderBy(x => x.Order.Season).ThenBy(x => x.Order.Episode).ToList();
         var note = picks.Count > 0 ? new FollowNote("found", string.Join(", ", picks.Select(x => Label(new(x.Season, x.Episode)))))
