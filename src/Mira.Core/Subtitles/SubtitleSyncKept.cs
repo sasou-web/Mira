@@ -8,7 +8,8 @@ namespace Mira.Core.Subtitles;
 /// shows (mpv's sub-delay and sub-speed, the iPhone's offset); no subtitle file is ever written. A track is known by what
 /// stays when another file is added beside the video (Jellyfin then numbers its tracks again): one of the video's own by
 /// its number in the file (« in:2 »), a file beside it by its name (« file:Show.S01E03.fr.srt »). Each goes with the date
-/// and size of the file it was read from: a video or a subtitle file replaced is no longer matched, and is synced again.
+/// and size of the file it was read from, a file beside the video with the video's size too: a video or a subtitle file
+/// replaced is no longer matched, and is synced again.
 /// One file on the server (the extension's), read once, written whole at each change.
 /// </summary>
 public sealed class SubtitleSyncKept(string? file)
@@ -26,6 +27,14 @@ public sealed class SubtitleSyncKept(string? file)
     public static string Beside(string path) => "file:" + Path.GetFileName(path);
     /// <summary>A file as it was read: its date and its size.</summary>
     public static string Stamp(DateTime writtenUtc, long length) => $"{writtenUtc.Ticks}-{length}";
+    /// <summary>
+    /// The stamp of a file beside the video, with the video it was aligned on: « Replace with a better version » puts another
+    /// one in its place under the same name and leaves the subtitles beside it, whose old shift then moved them for nothing.
+    /// </summary>
+    public static string Stamp(string file, long video) => $"{file}/{video}";
+    /// <summary>Whether a track kept stands for the files of now (<paramref name="stamp"/>). One kept by 0.9.35 or before doesn't say its video: its own file is enough.</summary>
+    public static bool Stands(Track kept, string? stamp) =>
+        stamp is not null && (kept.Stamp == stamp || !kept.Stamp.Contains('/') && stamp.StartsWith(kept.Stamp + "/", StringComparison.Ordinal));
 
     private static string Id(Guid item) => item.ToString("N");
 
