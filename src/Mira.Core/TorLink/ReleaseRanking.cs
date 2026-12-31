@@ -242,7 +242,7 @@ public static partial class ReleaseRanking
 
     public static ReleaseInfo Parse(string? name)
     {
-        var text = ReleaseName.SizeAsQuality(Extension().Replace(Control().Replace(name ?? "", " ").Trim(), ""));
+        var text = ReleaseName.SizeAsQuality(Extension().Replace(Control().Replace(Core.Digits.Ascii(name ?? ""), " ").Trim(), ""));
         text = Site().Replace(text, "");
         string? group = null;
         var lead = LeadingGroup().Match(text);

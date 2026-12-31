@@ -21,7 +21,7 @@ public sealed record HalfEpisodeNumber(int? Season, string Number)
 public static partial class ReleaseName
 {
     public static readonly IReadOnlySet<string> VideoExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    { ".mkv", ".mp4", ".m4v", ".avi", ".mov", ".wmv", ".ts", ".m2ts", ".mts", ".webm", ".mpg", ".mpeg", ".ogv", ".flv" };
+    { ".mkv", ".mp4", ".m4v", ".avi", ".mov", ".wmv", ".ts", ".m2ts", ".mts", ".webm", ".mpg", ".mpeg", ".ogv", ".flv", ".ogm", ".rmvb", ".divx" };
     public static readonly IReadOnlySet<string> SubtitleExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     { ".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx", ".sup" };
     public static bool IsVideo(string path) => VideoExtensions.Contains(Path.GetExtension(path));
@@ -78,15 +78,17 @@ public static partial class ReleaseName
     };
 
     private const string Domains = "com|org|net|mx|to|se|ws|cc|tv|me|info|io|xyz|lol|nz|ch|la|in|is|am|li|pw|site|club|top|rs|ru|eu|co|uk|fr|ag|sx|st|cx|onl|gg|re|vip|biz|pro|link|live|world|zone|one";
-    private const string PlainDomains = "com|org|net|mx|se|ws|cc|tv|info|io|xyz|lol|nz|ch|la|li|pw|site|club|top|rs|ru|eu|co|uk|fr|ag|sx|st|cx|onl|gg|re|vip|biz";
-    // "www.Site.com - Title", "Site.org   -   Title", "[ www.site.com ] Title": never a bare "Title.Me" without a separator.
-    [GeneratedRegex(@"^\s*(?:\[\s*(?:www\.)?[\w-]+(?:\.[\w-]+)*\.(?:" + Domains + @")\s*\]\s*[-–—:|]*|www\.[\w-]+(?:\.[\w-]+)*\.(?:" + Domains + @")(?![\w-])\s*[-–—:|]*|[\w-]+(?:\.[\w-]+)*\.(?:" + PlainDomains + @")\s*[-–—:|]+)\s*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private const string PlainDomains = "mx|se|ws|cc|tv|info|io|xyz|lol|nz|ch|la|li|pw|site|club|top|rs|ru|eu|co|uk|fr|ag|sx|st|cx|onl|gg|re|vip|biz";
+    // "www.Site.com - Title", "Site.org   -   Title", "[ www.site.com ] Title": never a bare "Title.Me" without a separator,
+    // nor a word of a title before its own dash (« King.of.the.Hill.S15E06.Ch-Ch-Ch-Changes », « Show.S07E06.WEB-DL.Re-encode »).
+    [GeneratedRegex(@"^\s*(?:\[\s*(?:www\.)?[\w-]+(?:\.[\w-]+)*\.(?:" + Domains + @")\s*\]\s*[-–—:|]*|www\.[\w-]+(?:\.[\w-]+)*\.(?:" + Domains + @")(?![\w-])\s*[-–—:|]*|(?!\S*(?<![a-z0-9])S\d{1,4}E\d)[\w-]+(?:\.[\w-]+)*\.(?:(?:com|org|net)\s*|(?:" + PlainDomains + @")\s+)[-–—:|]+)\s*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SitePrefix();
     [GeneratedRegex(@"^\s*\[(?<g>[^\[\]]{1,64})\]\s*")] private static partial Regex LeadingGroup();
     [GeneratedRegex(@"\[[^\]]*\]|\{[^}]*\}|【[^】]*】")] private static partial Regex SquareOrCurly();
     [GeneratedRegex(@"\((?<c>[^()]*)\)")] private static partial Regex Parenthesized();
     [GeneratedRegex(@"(?<![0-9])(?<y>(?:19|20)[0-9]{2})(?![0-9])")] private static partial Regex Year();
     [GeneratedRegex(@"(?<y>(?:19|20)[0-9]{2})\s*$")] private static partial Regex TrailingYear();
+    [GeneratedRegex(@"\((?<y>(?:19|20)[0-9]{2})\)")] private static partial Regex ParenthesizedYear();
     [GeneratedRegex(@"\s*\((?:19|20)[0-9]{2}\)\s*$")] private static partial Regex FolderYearSuffix();
     [GeneratedRegex(@"\((?<y>(?:19|20)[0-9]{2})\)\s*$")] private static partial Regex FolderYear();
     [GeneratedRegex(@"\s+")] private static partial Regex Spaces();
@@ -96,7 +98,8 @@ public static partial class ReleaseName
     private static partial Regex TagPattern();
     [GeneratedRegex(@"^[0-9A-Fa-f]{8}$")] private static partial Regex Checksum();
     // « S01E01-E02 », « S01E01E02E03 » (the last one counts), « S01E01-02 »; never « S01E05-720p », a tag after a dash.
-    [GeneratedRegex(@"(?<![a-z0-9])S(?<s>\d{1,2})[\s._-]*E(?<e>\d{1,4})(?:(?:[\s._-]*E(?<e2>\d{1,4}))+|-(?<e2>\d{1,4})(?![0-9a-z]))?(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // A season may be its year (« Tom and Jerry - S1940E20 »), as TheTVDB numbers old cartoons.
+    [GeneratedRegex(@"(?<![a-z0-9])S(?<s>(?:19|20)\d{2}|\d{1,2})[\s._-]*E(?<e>\d{1,4})(?:(?:[\s._-]*E(?<e2>\d{1,4}))+|-(?<e2>\d{1,4})(?![0-9a-z]))?(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SeasonEpisode();
     [GeneratedRegex(@"(?<![a-z0-9])(?<s>\d{1,2})x(?<e>\d{2,3})(?![a-z0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CrossEpisode();
@@ -123,9 +126,9 @@ public static partial class ReleaseName
     // « S05 », the whole name: an episode when each file of the torrent has another number (archive.org's « SherlockHolmes1954-55 »).
     [GeneratedRegex(@"^S(?<e>\d{1,3})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LetteredNumber();
-    [GeneratedRegex(@"(?<![a-z0-9])S(?<s>\d{1,2})(?![0-9a-z])(?![\s._-]*E\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![a-z0-9])S(?<s>(?:19|20)\d{2}|\d{1,2})(?![0-9a-z])(?![\s._-]*E\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SeasonMarker();
-    [GeneratedRegex(@"\b(?:Season|Saison|Temporada|Staffel)\s*(?<s>\d{1,2})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:Season|Saison|Temporada|Staffel)\s*(?<s>(?:19|20)\d{2}|\d{1,2})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SeasonWord();
     // A British season (« Sherlock Series 1 »), a book of a show (« Kaamelott Livre I », « Avatar Book 2 »): never a word
     // alone (« Monogatari Series Second Season », « The Book of Boba Fett »).
@@ -142,8 +145,9 @@ public static partial class ReleaseName
     // A sequel numbered as Roman numerals at a show's end (« Overlord IV », « Mob Psycho 100 III »).
     [GeneratedRegex(@"^(?<t>.+?)\s+(?<r>II|III|IV|V|VI|VII|VIII|IX|X)$", RegexOptions.CultureInvariant)]
     private static partial Regex RomanSequel();
-    // « 2nd Season », « Second Season » (« [sam] Haikyuu!! Second Season - 01 »: Haikyuu!!'s season 2, ogsas 2026-11-18).
-    [GeneratedRegex(@"\b(?:(?<s>\d{1,2})(?:st|nd|rd|th)|(?<w>second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))\s+Season\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // « 2nd Season », « Second Season » (« [sam] Haikyuu!! Second Season - 01 »: Haikyuu!!'s season 2, ogsas 2026-11-18),
+    // « 2e saison », « 2º Temporada »; never the last of several (« 1º 2º & 3º Temporada »).
+    [GeneratedRegex(@"\b(?:(?:(?<s>\d{1,2})(?:st|nd|rd|th)|(?<w>second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))\s+Season|(?<![º°ª&+,]\s?)(?<s>\d{1,2})(?:(?:[èe]me|[èe]re|re|e)\s+saison|\s?[ºª°]\s*temporada))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex OrdinalSeason();
     // « S01-S03 », « S1-3 », « Season 1-2 », « Seasons 1 - 3 »; never « S2 - 01~11 », a season and its episodes.
     [GeneratedRegex(@"\b(?:(?:Seasons?|Saisons?|S)\s*\d{1,2}(?:[-~]|\s*[-~]\s*S)\d{1,2}|(?:Seasons|Saisons)\s*\d{1,2}\s*[-~]\s*\d{1,2})\b(?!\s*[-~]\s*\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -163,8 +167,11 @@ public static partial class ReleaseName
     private static partial Regex Creditless();
     [GeneratedRegex(@"(?<![a-z0-9])(?<k>OP|ED)\s*(?<n>\d{1,2})(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex OpeningEnding();
-    [GeneratedRegex(@"^(?:Season|Saison|Staffel|Temporada|Stagione|Seizoen|Sezon|Series|Book|Livre|S)\s*0*(?<n>\d{1,3})(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:Season|Saison|Staffel|Temporada|Stagione|Seizoen|Sezon|Series|Book|Livre|S)\s*0*(?<n>(?:19|20)\d{2}|\d{1,3})(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SeasonFolder();
+    // « Livre I », « Book II », « Season III ».
+    [GeneratedRegex(@"^(?:Season|Saison|Staffel|Temporada|Stagione|Series|Book|Livre)\s+(?<r>I{1,3}|IV|VI{0,3}|IX|X)(?![\w'’])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RomanSeasonFolder();
     [GeneratedRegex(@"^(?:(?:part|partie|cour|vol(?:ume)?|chapter|chapitre|arc|ep(?:isode)?|e|s|season|saison)\s*\d{1,3}|\d{1,2}(?:st|nd|rd|th)\s+(?:season|cour|part))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PartAlone();
     // Between two titles of one release: a bar, or a slash between spaces (never « Fate/stay night »'s).
@@ -216,6 +223,38 @@ public static partial class ReleaseName
     }
 
     /// <summary>
+    /// The films of one pack, each named as the others are: « 2016 - Zootopia », « (1986) Castle in the Sky » (the year first),
+    /// « Studio Ghibli - Movie 07 - Pom Poko [1994] », « 07. Iron Man 3 » (their order first). One name alone says none of it.
+    /// </summary>
+    public static List<(string Title, int? Year)> Movies(IReadOnlyList<string> names)
+    {
+        var films = names.Select(Movie).ToList();
+        if (names.Count < 3) return films;
+        var limit = DateTime.UtcNow.Year + 1;
+        for (var i = 0; i < films.Count; i++)
+            if (films[i].Year is null && BracketedYear().Match(names[i]) is { Success: true, Index: > 0 } y && Number(y, "y") <= limit) films[i] = films[i] with { Year = Number(y, "y") };
+        var first = names.Select(x => LeadingYear().Match(StripExtension(x))).ToList();
+        if (first.Count(x => x.Success && Number(x, "y") <= limit) * 2 > names.Count)
+            for (var i = 0; i < films.Count; i++)
+                if (first[i] is { Success: true } y && Number(y, "y") <= limit && Movie(StripExtension(names[i])[y.Length..] + ".mkv") is { Title.Length: > 0 } film)
+                    // « 1999 - Fantasia 2000 »: another year is the title's.
+                    films[i] = (film.Year is { } other && other != Number(y, "y") ? $"{film.Title} {other}" : film.Title, Number(y, "y"));
+        var order = films.Select(x => FilmOrder().Match(x.Title)).ToList();
+        if (order.Where(x => x.Success).GroupBy(x => Key(x.Groups["p"].Value)).Any(g => g.Count() is >= 3 and var many && many * 2 > names.Count && g.Select(x => x.Groups["n"].Value).Distinct().Count() * 4 >= many * 3))
+            for (var i = 0; i < films.Count; i++)
+                // « Studio Ghibli - Movie 07 - Pom Poko », never « Attack on Titan Movie 04 - Chronicle »: a studio's name is no title.
+                if (order[i] is { Success: true } m && (m.Groups["p"].Length == 0 || Studio().IsMatch(m.Groups["p"].Value)) && Key(films[i].Title[m.Length..]).Length > 0) films[i] = films[i] with { Title = films[i].Title[m.Length..] };
+                // « 04. Thor », its dot read as a space.
+                else if (OrderedName().IsMatch(names[i]) && films[i].Title.TrimStart('0', '1', '2', '3', '4', '5', '6', '7', '8', '9').TrimStart() is var bare && Key(bare).Length > 0) films[i] = films[i] with { Title = bare };
+        return films;
+    }
+    [GeneratedRegex(@"[\[(](?<y>(?:19|20)[0-9]{2})[\])]")] private static partial Regex BracketedYear();
+    [GeneratedRegex(@"^\s*(?:\[(?![0-9]{4}\])[^\[\]]*\]\s*)?(?:[\[(](?<y>(?:19|20)[0-9]{2})[\])]\s*[-–.:_]?\s*(?=\S)|(?<y>(?:19|20)[0-9]{2})(?:\s+[-–]\s+(?=\S)|\s*[-–.:_]\s*(?=[^\s\d])))")] private static partial Regex LeadingYear();
+    [GeneratedRegex(@"^\s*[0-9]{1,3}\s*[.)_-]\s*[^\s0-9]")] private static partial Regex OrderedName();
+    [GeneratedRegex(@"\b(?:Studio|Ghibli|Disney|Pixar|Marvel|MCU|DC|Bond)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Studio();
+    [GeneratedRegex(@"^(?<p>(?:.*?\b(?:Movies?|Films?)\s*)?)#?(?<n>[0-9]{1,3})(?:\s*[.)_]|\s*[-–])\s*(?=\S)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex FilmOrder();
+
+    /// <summary>
     /// The first title of a release that gives two (« Kusuriya no Hitorigoto | The Apothecary Diaries »): the folder takes one,
     /// which Jellyfin finds, never both in a row. The others: <see cref="AlternateTitles"/>.
     /// </summary>
@@ -242,9 +281,12 @@ public static partial class ReleaseName
             if (m is { Success: true } && m.Index > 0 && m.Index < cut) cut = m.Index;
         // « Hunter x Hunter (2011) - Complete »: the year before a dash is the show's.
         var head = CutAtTags(text[..cut], followed: cut < text.Length).TrimEnd(' ', '-', '–', '—', ':');
+        // « Hellsing (2001) (Dual Audio) », « Sharpe (1993) All 16 Eps »: what follows a year in parentheses is about the release.
+        if (ParenthesizedYear().Match(StripExtension(name)) is { Success: true } own && head.IndexOf(' ' + own.Groups["y"].Value + ' ', StringComparison.Ordinal) is > 0 and var at && head[..at].Any(char.IsLetter)) head = head[..(at + 5)];
         var year = TrailingYear().Match(head);
-        if (year.Success && year.Index > 0 && Tidy(head[..year.Index]) is { Length: > 0 } title)
-            return FirstTitle(title, int.Parse(year.Groups["y"].Value, CultureInfo.InvariantCulture));
+        // « Bubblegum Crisis 2040 »: a year to come is a word of the title.
+        if (year.Success && year.Index > 0 && int.Parse(year.Groups["y"].Value, CultureInfo.InvariantCulture) is var made && made <= DateTime.UtcNow.Year + 1 && Tidy(head[..year.Index]) is { Length: > 0 } title)
+            return FirstTitle(title, made);
         return FirstTitle(Tidy(head), null);
     }
 
@@ -405,10 +447,15 @@ public static partial class ReleaseName
         if (SeasonRange().IsMatch(text)) return null;
         var values = SeasonMarker().Matches(text).Concat(SeasonWord().Matches(text)).Concat(OrdinalSeason().Matches(text))
             .Select(x => Number(x, "s")).Concat(BookSeason().Matches(text).Where(x => x.Index > 0).Select(x => Roman(x.Groups["r"].Value))).Distinct().ToList();
-        // « Show - Specials », « Kaguya-sama - OVA »: season 0, when no other season is said (« Steins;Gate Season 1 + OVA »).
-        if (values.Count == 0 && SpecialsWord().Match(text) is { Success: true, Index: > 0 }) return 0;
+        // « Show - Specials », « Kaguya-sama - OVA »: season 0, when no other season is said (« Steins;Gate Season 1 + OVA »), nor
+        // the show itself beside them (« Show TV + OVA », « Show, OVAs and Movies »: its whole pack went to season 0).
+        if (values.Count == 0 && SpecialsWord().Match(text) is { Success: true, Index: > 0 } m && !Beside().IsMatch(text[..m.Index]) && !BesideNext().IsMatch(text[(m.Index + m.Length)..]) && !OtherKind().IsMatch(text)) return 0;
         return values.Count == 1 ? values[0] : null;
     }
+    [GeneratedRegex(@"(?:[+&,/]|\b(?:and|et|y))\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Beside();
+    [GeneratedRegex(@"^\s*(?:[+&,/]|(?:and|et|y)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex BesideNext();
+    [GeneratedRegex(@"\b(?:TV(?!\s*[-–]?\s*(?:Specials|OVA|OAD))|Movies?|Films?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex OtherKind();
+
     /// <summary>
     /// Other names a release gives its show in parentheses, as fansub and anime groups do: "[ToonsHub] JoJos Bizarre
     /// Adventure S06E05 1080p … (JoJo no Kimyou na Bouken: Steel Ball Run, Dual-Audio, Multi-Subs)" gives "JoJo no Kimyou
@@ -458,6 +505,30 @@ public static partial class ReleaseName
         if (words.All(w => IsTag(w) || NotNames.Contains(w.Trim('-')) || TrailingTags.Contains(w.Trim('-')) || Notes.Contains(w.Trim('-')) || w.Split('-', StringSplitOptions.RemoveEmptyEntries) is { Length: > 1 } parts && parts.All(x => NotNames.Contains(x) || TrailingTags.Contains(x) || Notes.Contains(x) || IsTag(x))))
             return true;
         return words is [var word] && word.Length <= 8 && word.All(char.IsAsciiLetter) && word == word.ToUpperInvariant();
+    }
+    /// <summary>
+    /// A folder named after the part of a pack it holds, not after a title: « TV Series », « Films », « OAV », « Épisodes
+    /// Spéciaux », « Movies + Specials », « Saison 2 », « S01 VOSTFR ».
+    /// </summary>
+    public static bool NamesPart(string title)
+    {
+        var words = title.Split([' ', '.', '_', '+', '/', '&', ',', '-', '(', ')'], StringSplitOptions.RemoveEmptyEntries);
+        return words.Any(w => PartWords.Contains(w) || SeasonMarker().IsMatch(w)) && words.All(w => PartWords.Contains(w) || Beside(w) || SeasonMarker().IsMatch(w) || IsTag(w) || NotNames.Contains(w) || TrailingTags.Contains(w));
+        static bool Beside(string word) => word.All(char.IsAsciiDigit) || word.ToLowerInvariant() is "the" or "and" or "et" or "main" or "mainline" or "side" or "all" or "anime";
+    }
+    /// <summary>« SD - HD », « HD (01 à 11) »: nothing but tags and numbers.</summary>
+    public static bool NamesTags(string title) => title.Split([' ', '.', '_', '+', '/', '&', ',', '-', '(', ')'], StringSplitOptions.RemoveEmptyEntries).All(w => w.Length < 3 || w.All(char.IsAsciiDigit) || IsTag(w) || TrailingTags.Contains(w) || NotNames.Contains(w));
+    private static readonly HashSet<string> PartWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "disc", "disk", "disque", "dvd", "cd", "vol", "volume", "part", "partie", "parte", "cour", "arc", "tome",
+        "tv", "series", "serie", "série", "séries", "season", "seasons", "saison", "saisons", "episode", "episodes", "épisode", "épisodes", "speciaux", "spéciaux", "special", "specials", "sp",
+        "movie", "movies", "film", "films", "ova", "ovas", "oav", "oavs", "oad", "oads", "ona", "onas", "extra", "extras", "xtras", "bonus", "shorts", "featurettes", "trailers"
+    };
+    /// <summary>A folder's name before its tags (« Danganronpa The Animation S01 1080p BDRip x265 »: « Danganronpa The Animation »).</summary>
+    public static string BeforeTags(string name)
+    {
+        var text = CutAtTags(name).TrimEnd(' ', '-', '–', '—', ':');
+        return text.Length == name.Length || SeasonMarker().Match(text) is not { Success: true, Index: > 0 } m || m.Index + m.Length < text.Length || Number(m, "s") != 1 ? text : text[..m.Index].TrimEnd(' ', '-', '–', '—', ':');
     }
     public static bool IsCompletePack(string name) => PackMarker(Readable(name, out _)) is not null;
 
@@ -545,7 +616,10 @@ public static partial class ReleaseName
     internal static string[] Parts(string relativePath) => relativePath.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>Folder of bonus material inside the torrent (Extras, Featurettes, NC…), below its top folder.</summary>
-    public static bool InExtrasFolder(string relativePath) => Folders(relativePath).Any(ExtraFolders.Contains);
+    public static bool InExtrasFolder(string relativePath) => Folders(relativePath).Any(x => ExtraFolders.Contains(x) || NumberedExtras().IsMatch(x));
+    // « 4c. Extras », « Extras 1 - Conqueror of Shamballa », « Featurettes 5.1 »: one of the folders of extras a pack numbers.
+    [GeneratedRegex(@"^(?:\d{1,2}[a-z]?\s*[.)_-]+\s*)?(?:Extras?|Featurettes?|Bonus(?:es)?|Special Features|Behind the Scenes|Deleted Scenes)(?:\s*\d{1,2}(?:\.\d)?)?(?:\s+[-–]\s+(?!.*\b(?:Season|Saison|S)\s*\d).*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NumberedExtras();
     public static bool InSpecialsFolder(string relativePath) => Folders(relativePath).Any(SpecialFolders.Contains);
     private static IEnumerable<string> Folders(string relativePath)
     {
@@ -602,12 +676,12 @@ public static partial class ReleaseName
     }
     /// <summary>The show a file names, as <see cref="Key"/> does, without the words of an edition or a dub: « Show VF - 01 » and « Show - 01 » alike.</summary>
     public static string ShowKey(string fileName) => string.Join(' ', Key(Show(fileName).Title).Split(' ').Where(x => !NotNames.Contains(x) && !TrailingTags.Contains(x)));
-    public static int? FolderYearOf(string folder) { var m = FolderYear().Match(folder); return m.Success ? Number(m, "y") : null; }
+    public static int? FolderYearOf(string folder) { var m = FolderYear().Match(Digits.Ascii(folder)); return m.Success ? Number(m, "y") : null; }
     public static int? SeasonOfFolder(string folder)
     {
         if (SpecialFolders.Contains(folder.Trim())) return 0;
-        var m = SeasonFolder().Match(folder.Trim());
-        return m.Success ? Number(m, "n") : null;
+        var m = SeasonFolder().Match(Digits.Ascii(folder.Trim()));
+        return m.Success ? Number(m, "n") : RomanSeasonFolder().Match(folder.Trim()) is { Success: true } roman ? Roman(roman.Groups["r"].Value) : null;
     }
 
     /// <summary>A name Windows and Jellyfin both accept: no reserved characters or device names, no trailing dots, 120 characters at most.</summary>
@@ -651,8 +725,9 @@ public static partial class ReleaseName
     });
     [GeneratedRegex(@"(?<![0-9])(?<w>[0-9]{3,4})\s?[x×*]\s?(?<h>[0-9]{3,4})[pi]?(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex PictureSize();
 
-    private static string StripExtension(string name)
+    internal static string StripExtension(string name)
     {
+        name = Digits.Ascii(name);
         var extension = Path.GetExtension(name);
         var bare = VideoExtensions.Contains(extension) || SubtitleExtensions.Contains(extension) || extension.Equals(".torrent", StringComparison.OrdinalIgnoreCase) ? name[..^extension.Length] : name;
         // « Show - 02.en.forced.ass »: its language and tags follow the number, never part of it.

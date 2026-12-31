@@ -20,8 +20,8 @@ public static partial class TitleFiles
     /// </summary>
     private static readonly HashSet<string> VideoExtensions = new(ReleaseName.VideoExtensions, StringComparer.OrdinalIgnoreCase)
     {
-        ".001", ".3g2", ".3gp", ".amv", ".asf", ".asx", ".bin", ".bivx", ".divx", ".dvr-ms", ".f4v", ".fli", ".ifo", ".img", ".iso", ".m2t", ".m2v", ".mk3d", ".mpe", ".mxf", ".nrg", ".nsv", ".nuv",
-        ".ogg", ".ogm", ".pva", ".qt", ".rec", ".rm", ".rmvb", ".strm", ".svq3", ".tp", ".ty", ".viv", ".vob", ".vp3", ".wtv", ".xvid"
+        ".001", ".3g2", ".3gp", ".amv", ".asf", ".asx", ".bin", ".bivx", ".dvr-ms", ".f4v", ".fli", ".ifo", ".img", ".iso", ".m2t", ".m2v", ".mk3d", ".mpe", ".mxf", ".nrg", ".nsv", ".nuv",
+        ".ogg", ".pva", ".qt", ".rec", ".rm", ".strm", ".svq3", ".tp", ".ty", ".viv", ".vob", ".vp3", ".wtv", ".xvid"
     };
     /// <summary>« theme.ogg » is the title's music, not a video.</summary>
     private static bool IsVideo(string path) => VideoExtensions.Contains(Path.GetExtension(path)) && !(Path.GetFileNameWithoutExtension(path).Equals("theme", StringComparison.OrdinalIgnoreCase) && !ReleaseName.IsVideo(path));

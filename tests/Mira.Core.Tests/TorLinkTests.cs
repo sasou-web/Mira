@@ -586,6 +586,29 @@ internal static class TorLinkTests
             Assert(subtitled.Operations.Where(x => x.Role == "subtitle").Select(Target).Order(StringComparer.Ordinal).SequenceEqual(["ANIME/Saga Next/Season 01/Saga Next - S01E02.fr.ass", "ANIME/Saga Zero/Season 01/Saga Zero - S01E02.fr.ass"]), Targets(subtitled));
             return Task.CompletedTask;
         });
+        await Test("TorLink : de vrais packs aux dossiers inattendus (deux séries « Titre 01 », disques dans une saison), chaque épisode à sa place", () =>
+        {
+            // Read from the file lists of real packs, nothing downloaded (ogsas, 2026-12-31).
+            var dir = Path.Combine(testRoot, "torlink-odd-packs");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            string Target(ImportOperation x) => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/');
+            ImportPlan Pack(string name, params string[] paths) => MediaPlanner.Plan(name, null, paths.Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 1_000_000_000)).ToList(), libraries);
+            static string[] Run(string pattern, int count, int from = 1) => Enumerable.Range(from, count).Select(n => string.Format(System.Globalization.CultureInfo.InvariantCulture, pattern, n)).ToArray();
+            string Shows(ImportPlan plan) => string.Join(" | ", plan.Operations.Where(x => x.Role == "video").GroupBy(x => string.Join('/', Target(x).Split('/')[..^1])).Select(g => $"{g.Key} {g.Count()}").Order(StringComparer.Ordinal))
+                + (plan.Operations.Count(x => x.Role == "extra") is > 0 and var extras ? $" | extras {extras}" : "");
+            void Same(string expected, ImportPlan plan) => Assert(Shows(plan) == expected, $"{plan.Title}: {Shows(plan)}");
+            // Two shows in folders of their names, their files « [Group]_Title_01_(…) »: one film in 49 versions before.
+            const string Two = "[Grp] Clannad + Clannad After Story (1920x1080 Blu-ray FLAC)";
+            Same("ANIME/Clannad After Story/Season 01 25 | ANIME/Clannad/Season 01 24", Pack(Two, [.. Run(Two + "/[Grp]_Clannad_(1920x1080_Blu-ray_FLAC)/[Grp]_Clannad_{0:00}_(1920x1080_Blu-ray_FLAC)_[ABCD12{0:00}].mkv", 24),
+                .. Run(Two + "/[Grp]_Clannad_After_Story_(1920x1080_Blu-ray_FLAC)/[Grp]_Clannad_After_Story_{0:00}_(1920x1080_Blu-ray_FLAC)_[ABCD12{0:00}].mkv", 25)]));
+            // The discs of each season: every episode an extra before.
+            Same("SERIES/Columbo/Season 01 7 | SERIES/Columbo/Season 02 8", Pack("Columbo Complete", [.. Run("Columbo Complete/Season 1/Disc 1/{0:00} - Title.avi", 3), .. Run("Columbo Complete/Season 1/Disc 2/{0:00} - Title.avi", 4, 4),
+                .. Run("Columbo Complete/Season 2/Disc 1/{0:00} - Title.avi", 4), .. Run("Columbo Complete/Season 2/Disc 2/{0:00} - Title.avi", 4, 5)]));
+            // Digits of another script, which a regular expression takes and int.Parse does not: they stopped every search and sorting that met them.
+            Same("ANIME/ドラえもん/Season 01 2 | ANIME/ドラえもん/Season 02 1", Pack("[Grp] ドラえもん", "[Grp] ドラえもん/[Grp] ドラえもん - １２.mkv", "[Grp] ドラえもん/[Grp] ドラえもん S０１E０２.mkv", "[Grp] ドラえもん/Season ２/[Grp] ドラえもん - ٠٣.mkv"));
+            Assert(ReleaseName.SeasonOfFolder("Season ２") == 2 && ReleaseName.FolderYearOf("Show (２０１１)") == 2011 && ReleaseName.EpisodeSpanStart("Show (０１-２４)") == 1 && SearchSources.SeasonWords("Arcane S０２") == "Arcane Season 2", "Digits of another script");
+            return Task.CompletedTask;
+        });
         await Test("TorLink : un épisode « .5 » d'anime (récap, spécial) rangé dans les Extras de sa série, jamais en film ni à la place d'un épisode", () =>
         {
             // « Show - 07.5 » went to Films as a film « Show - 07.5 »; « Show S4 - 12.5 » too; « Show S3 - Episode 12.5 » and
