@@ -9,7 +9,8 @@ namespace Mira.Core;
 /// episode for each of the season's numbers (S02E01–12) beside the held ones, which find no metadata either. A held
 /// season reads as numbered from the start when every one of its episodes is past the season's last number at
 /// TheTVDB and past the episodes of the seasons before, and lands inside the season once those are taken off
-/// (ogsas, 2026-11-18, Shingeki no Kyojin: S02E26–37, S03E38–59, S04E60–89). Its virtual episodes held this way are
+/// (ogsas, 2026-11-18, Shingeki no Kyojin: S02E26–37, S03E38–59, S04E60–89). So do the ones that go on from episodes
+/// already under their season's number, a week after the other (<see cref="Follows"/>). Its virtual episodes held this way are
 /// not missing (<see cref="Unheld"/>), and the files Mira placed get the season's numbers (<see cref="Renames"/>).
 /// The iPhone's AbsoluteNumbers, cases in tests/fixtures/absolute.json.
 /// </summary>
@@ -27,16 +28,20 @@ public static partial class AbsoluteNumbers
         // held, S02E01–12 missing: the second half of a season of 24, never numbered from the start).
         int Last(int season) => known.Where(x => x.ParentIndexNumber == season).Select(x => x.IndexNumber!.Value)
             .Concat(own.Where(x => x.ParentIndexNumber == season && Described(x)).Select(x => x.IndexNumberEnd ?? x.IndexNumber!.Value)).DefaultIfEmpty(0).Max();
-        Spill(own, known, seasons, Last, now ?? DateTimeOffset.UtcNow, found);
+        var at = now ?? DateTimeOffset.UtcNow;
+        Spill(own, known, seasons, Last, at, found);
         var offset = 0;
         foreach (var season in seasons)
         {
             var mine = own.Where(x => x.ParentIndexNumber == season && !found.ContainsKey(x.Id)).ToList();
             var last = Last(season);
             bool Inside(MediaItem x) => x.IndexNumber > last && x.IndexNumber > offset && (x.IndexNumberEnd ?? x.IndexNumber) - offset <= last;
-            if (offset > 0 && last > 0 && mine.Count > 0 && mine.All(Inside))
+            var numbered = mine.Where(x => x.IndexNumber > last).ToList();
+            if (offset > 0 && last > 0 && numbered.Count > 0 && numbered.All(Inside)
+                && (numbered.Count == mine.Count || Follows(mine.Except(numbered).SelectMany(Numbers), numbered.SelectMany(Numbers).Select(n => n - offset).ToList())
+                    && numbered.All(x => known.Any(v => v.ParentIndexNumber == season && v.IndexNumber == x.IndexNumber - offset && v.PremiereDate <= at))))
             {
-                foreach (var x in mine) found[x.Id] = (season, x.IndexNumber!.Value - offset);
+                foreach (var x in numbered) found[x.Id] = (season, x.IndexNumber!.Value - offset);
                 offset += last;
             }
             else offset += Math.Max(last, mine.Select(x => x.IndexNumberEnd ?? x.IndexNumber!.Value).DefaultIfEmpty(0).Max());
@@ -44,13 +49,28 @@ public static partial class AbsoluteNumbers
         return found;
     }
 
+    /// <summary>The numbers a file holds: its own, and those up to its end when it holds several.</summary>
+    private static IEnumerable<int> Numbers(MediaItem x) => Enumerable.Range(x.IndexNumber!.Value, Math.Clamp((x.IndexNumberEnd ?? 0) - x.IndexNumber.Value, 0, 50) + 1);
+
+    /// <summary>
+    /// An anime followed week after week by hand, « Show - 26 » a week after « Show - 25 »: the first one, alone in its season,
+    /// got its number (S02E01), and the next ones go right after it. Only after every one <paramref name="here"/> and with
+    /// nothing missing before the last: an extra TheTVDB doesn't list, or a finale it doesn't describe yet, never fills a gap.
+    /// </summary>
+    private static bool Follows(IEnumerable<int> here, IReadOnlyCollection<int> landing)
+    {
+        var all = here.ToHashSet();
+        if (all.Count == 0 || landing.Count == 0 || landing.Min() <= all.Max() || landing.Any(x => !all.Add(x))) return false;
+        return Enumerable.Range(1, landing.Max()).All(all.Contains);
+    }
+
     /// <summary>
     /// A pack of several seasons numbered from 1 to its end in one season (« Shingeki no Kyojin (Season 1-2) [Batch] », « - 01 »
     /// to « - 37 », all placed in season 1): the held episodes past the season's last number at TheTVDB (S01E26–37, a season
-    /// of 25) belong to the seasons after it (S02E01–12), when those hold nothing, are known to TheTVDB and have aired (a
-    /// season announced is never filled by an episode TheTVDB doesn't list yet). TheTVDB lists a season only announced
-    /// with an episode without a date: not aired (Blue Box, 2026-12-27, its finale S02E12 not described yet, renamed to
-    /// S03E01). All of them land, or none (audit of 2026-11-19, R3).
+    /// of 25) belong to the seasons after it (S02E01–12), when those hold nothing or only the ones right before
+    /// (<see cref="Follows"/>), are known to TheTVDB and have aired (a season announced is never filled by an episode TheTVDB
+    /// doesn't list yet). TheTVDB lists a season only announced with an episode without a date: not aired (Blue Box,
+    /// 2026-12-27, its finale S02E12 not described yet, renamed to S03E01). All of them land, or none (audit of 2026-11-19, R3).
     /// </summary>
     private static void Spill(List<MediaItem> own, List<MediaItem> known, List<int> seasons, Func<int, int> lastOf, DateTimeOffset now, Dictionary<string, (int, int)> found)
     {
@@ -64,12 +84,15 @@ public static partial class AbsoluteNumbers
             var past = own.Where(x => x.ParentIndexNumber == season && x.IndexNumber > last).ToList();
             // Numbered on from the season's own episodes: never a season numbered from the series' start (« S02E26 », Read).
             if (past.Count == 0 || !own.Any(x => x.ParentIndexNumber == season && x.IndexNumber <= last)) continue;
-            // The seasons right after it, held nothing: as many of their numbers as have aired.
+            // The seasons right after it: as many of their numbers as have aired, held ones included. One numbered from the
+            // series' start (« S02E26 ») is read as such, never filled.
             var after = new List<(int Season, int Size)>();
-            for (var next = season + 1; !own.Any(x => x.ParentIndexNumber == next); next++)
+            for (var next = season + 1; ; next++)
             {
                 var listed = known.Where(x => x.ParentIndexNumber == next).ToList();
-                var aired = listed.Where(Aired).Select(x => x.IndexNumber!.Value).DefaultIfEmpty(0).Max();
+                var here = own.Where(x => x.ParentIndexNumber == next).ToList();
+                if (here.Any(x => (x.IndexNumberEnd ?? x.IndexNumber) > lastOf(next))) break;
+                var aired = listed.Where(Aired).Select(x => x.IndexNumber!.Value).Concat(here.SelectMany(Numbers)).DefaultIfEmpty(0).Max();
                 if (aired == 0) break;
                 after.Add((next, aired));
                 if (!listed.All(Aired)) break;
@@ -92,6 +115,9 @@ public static partial class AbsoluteNumbers
                 if (At(x.IndexNumber!.Value) is not { } start || At(x.IndexNumberEnd ?? x.IndexNumber.Value) is not { } end || end.Item1 != start.Item1) { places.Clear(); break; }
                 places[x.Id] = start;
             }
+            // In a season held in part, right after what it holds.
+            var landed = past.Where(x => places.ContainsKey(x.Id)).GroupBy(x => places[x.Id].Item1, x => Numbers(x).Select(n => n - x.IndexNumber!.Value + places[x.Id].Item2));
+            if (landed.Any(x => own.Where(o => o.ParentIndexNumber == x.Key).SelectMany(Numbers).ToList() is { Count: > 0 } here && !Follows(here, x.SelectMany(n => n).ToList()))) continue;
             if (places.Count == 0) continue;
             foreach (var (id, at) in places) { found[id] = at; filled.Add(at.Item1); }
         }

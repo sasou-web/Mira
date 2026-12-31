@@ -1,0 +1,1 @@
+- **Anime added one episode a week (Windows, Mac, iPhone)**: with numbers that go on from one season to the next (“- 25”, “- 26”, “- 27”), only the first episode of a new season found its place; the others stayed past the end of the season before. Each one now goes where it belongs.
