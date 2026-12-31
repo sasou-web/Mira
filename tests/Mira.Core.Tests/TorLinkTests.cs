@@ -1201,6 +1201,44 @@ internal static class TorLinkTests
             var held = new HeldExtras([Op("A", 1)], ImportMode.Move, DateTimeOffset.UtcNow.AddMinutes(-11));
             Assert(ExtrasBatches.Due(held, DateTimeOffset.UtcNow, settled: false) && !ExtrasBatches.Due(held with { At = DateTimeOffset.UtcNow }, DateTimeOffset.UtcNow, settled: false), "Patience");
         });
+        await Test("TorLink : numéros revus une heure après le rangement, jamais avant que Jellyfin ait décrit les épisodes", async () =>
+        {
+            // Season 1 held up to its fifth episode, the last one just sorted; season 2 aired, none of it in the library. Jellyfin lists
+            // a new file before it describes it: season 1 reads as five episodes long, and its last one as the first of season 2.
+            var dir = Path.Combine(testRoot, "torlink-numbers"); var series = Path.Combine(dir, "SERIES"); var downloads = Path.Combine(dir, "downloads");
+            async Task<(string Finale, TorLinkImportEntry Entry)> LookAsync(string profile, params (TimeSpan After, bool Described)[] looks)
+            {
+                var state = new TorLinkState(Path.Combine(dir, profile, "config"), Path.Combine(dir, profile, "data")); var library = Path.Combine(series, profile);
+                foreach (var folder in new[] { state.ConfigDirectory, state.DataDirectory, downloads, library }) Directory.CreateDirectory(folder);
+                File.WriteAllText(state.ConfigFile, JsonSerializer.Serialize(new { downloadDir = downloads }));
+                File.WriteAllBytes(Path.Combine(downloads, "Show.Name.S01E06.1080p.mkv"), new byte[100]);
+                using var torlink = new TorLinkPlacement(state, new TorLinkImporter(Path.Combine(dir, profile, "profile"))); var importer = torlink.Importer; var id = new string('a', 40);
+                File.WriteAllText(state.HistoryFile, JsonSerializer.Serialize(new[] { new { id, name = "Show.Name.S01E06.1080p.mkv", source = "eztv", sizeBytes = 100, dir = downloads, completedAt = importer.Baseline.AddSeconds(5).ToUnixTimeMilliseconds() } }));
+                await importer.ProcessAsync(state, new MediaLibraries(null, library, null), ImportMode.Share, automatic: true);
+                var placed = importer.Find(id)!.Files.Single(f => f.Role == "video").Destination; var described = false;
+                object Episode(int season, int number, string? path, string? overview) => new { Id = $"{season}-{number}", Name = overview is null ? $"Show Name - S{season:00}E{number:00}" : "A title", Type = "Episode", SeriesId = "show", ParentIndexNumber = season, IndexNumber = number, Path = path, Overview = overview, LocationType = path is null ? "Virtual" : "FileSystem", PremiereDate = path is null ? "2020-01-01T00:00:00Z" : null, UserData = new { } };
+                using var client = new JellyfinClient(new("http://localhost/", "user-1", "Alice", "secret", "device"), new Handler(request =>
+                {
+                    var (path, query) = (request.RequestUri!.AbsolutePath, request.RequestUri.Query);
+                    if (path == "/Shows/show/Episodes")
+                        return Task.FromResult(JsonResponse(new { Items = Enumerable.Range(1, 5).Select(n => Episode(1, n, $"/tv/{n}.mkv", "Told")).Append(Episode(1, 6, placed, described ? "Told" : null)) }));
+                    if (path == "/Items" && query.Contains("includeItemTypes=Episode") && query.Contains("Virtual")) return Task.FromResult(JsonResponse(new { Items = Enumerable.Range(1, 6).Select(n => Episode(2, n, null, "Told")), TotalRecordCount = 6 }));
+                    if (path == "/Items" && query.Contains("Movie,Episode")) return Task.FromResult(JsonResponse(new { Items = new[] { Episode(1, 6, placed, null) } }));
+                    return Task.FromResult(new HttpResponseMessage(path == "/Library/Media/Updated" ? HttpStatusCode.NoContent : HttpStatusCode.NotFound));
+                }));
+                await torlink.FindIndexedAsync(client, CancellationToken.None);
+                Assert(importer.Find(id)!.JellyfinId == "show", "Not found: " + importer.Find(id)!.JellyfinId);
+                foreach (var (after, told) in looks) { described = told; await torlink.RenumberAsync(client, CancellationToken.None, importer.Find(id)!.UpdatedAt + after); }
+                return (string.Join(" · ", Directory.GetFiles(library, "*.mkv", SearchOption.AllDirectories).Select(x => Path.GetFileName(x))), importer.Find(id)!);
+            }
+            var (waiting, look) = await LookAsync("just-sorted", (TimeSpan.FromSeconds(20), false), (TimeSpan.FromMinutes(59), false));
+            Assert(waiting.EndsWith("S01E06.mkv") && !look.NumbersChecked, "Renamed before Jellyfin described it: " + waiting);
+            var (kept, done) = await LookAsync("described", (TimeSpan.FromSeconds(20), false), (TimeSpan.FromMinutes(61), true));
+            Assert(kept.EndsWith("S01E06.mkv") && done.NumbersChecked, "Described since, its number stays: " + kept);
+            // Still unknown to TheTVDB an hour later: one of a pack numbered end to end, moved on as before.
+            var (moved, after) = await LookAsync("end-to-end", (TimeSpan.FromMinutes(61), false));
+            Assert(moved.EndsWith("S02E01.mkv") && after.NumbersChecked, "Never renamed: " + moved);
+        });
         await Test("TorLink : rangement automatique, dossiers choisis puis trouvés, tour redemandé et messages", async () =>
         {
             var dir = Path.Combine(testRoot, "torlink-placement"); var state = new TorLinkState(Path.Combine(dir, "config"), Path.Combine(dir, "data"));
