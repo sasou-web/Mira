@@ -490,6 +490,8 @@ public partial class MainWindow
             line.Children.Add(label);
             header.Content = line;
             AutomationProperties.SetName(header, group.Label);
+            // A show's name is often longer than the row.
+            if (contents.Several) header.ToolTip = group.Label;
             header.Click += (_, _) =>
             {
                 if (!link.Open.Remove(group.Label)) link.Open.Add(group.Label);

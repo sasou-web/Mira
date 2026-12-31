@@ -877,12 +877,14 @@ public sealed class TorLinkImporter
             var note = left.Count > 0 ? HeldNote(left.Count) : problems > 0
                 ? Count(problems, "bonus non placé", "bonus non placés", "extra not in place", "extras not in place") + L(" : ", ": ") + (result.Conflicts.FirstOrDefault()?.Reason ?? result.Failures.FirstOrDefault()?.Reason)
                 : null;
+            // What the import said besides (files left in the downloads) stays said once the extras are in.
+            var said = (entry.Message ?? "").Split(" · ").Where(x => x.Length > 0 && x != HeldNote(held.Operations.Count)).Concat(note is null ? [] : [note]).ToList();
             var updated = entry with
             {
                 Files = files,
                 Extras = left.Count > 0 && !result.Canceled ? held with { Operations = left, At = DateTimeOffset.UtcNow } : left.Count > 0 ? held : null,
                 MovedOut = entry.MovedOut || result.Moved,
-                Message = note,
+                Message = said.Count > 0 ? string.Join(" · ", said) : null,
                 // Jellyfin is told about the title's folders again (NotifyAsync): it looks now rather than in a minute.
                 Notified = result.Placed.Count == 0 && entry.Notified,
                 UpdatedAt = DateTimeOffset.UtcNow
