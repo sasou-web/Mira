@@ -27,6 +27,12 @@ public partial class MainWindow
             new(10, $"{season}/Sample/{dotted}.S02.sample.mkv", 60 * MiB)];
         const string saga = "[NoTag] Le Long Voyage - 001-500 [1080p]";
         List<LinkFile> sagaFiles = [.. Enumerable.Range(1, 500).Select(n => new LinkFile(n - 1, $"{saga}/[NoTag] Le Long Voyage - {n:000} [1080p].mkv", 380 * MiB + n % 7 * 11 * MiB))];
+        // Two shows in one link, each numbered from 01, and a film (seen for real on 2026-12-31).
+        const string pair = "Le Long Voyage";
+        string Numbered(string folder, string show, int n) => $"{pair}/{pair} - {folder}/[NoTag] {pair} - {show} - {n:00} [1080p].mkv";
+        List<LinkFile> pairFiles = [.. Enumerable.Range(1, 13).Select(n => new LinkFile(n - 1, Numbered("1 - Au bout de la mer des nuages", "Au bout de la mer des nuages, la série", n), 280 * MiB + n % 5 * 23 * MiB)),
+            .. Enumerable.Range(1, 24).Select(n => new LinkFile(n + 12, Numbered("2 - Le retour des Veilleurs", "Le retour des Veilleurs du phare", n), 190 * MiB + n % 7 * 17 * MiB)),
+            new(37, $"{pair}/{pair} - Film/[NoTag] {pair}, le film (2021) [1080p].mkv", 4 * GiB)];
         const string film = "Le.Dernier.Phare.2019.2160p.UHD.BluRay.x265.10bit.HDR-NOTAG";
         List<LinkFile> filmFiles = [new(0, $"{film}/{film}.mkv", 22 * GiB), new(1, $"{film}/{film}.fr.srt", 80_000), new(2, $"{film}/Sample/sample.mkv", 90 * MiB)];
 
@@ -67,6 +73,16 @@ public partial class MainWindow
             if (choose) PickLinkOption(link, link.Contents, LinkOption.Choose);
             DrawLinkWindow(link); return link;
         }
+        LinkWindow Pair(bool choose)
+        {
+            var link = OpenLinkWindow(Magnet('4', pair), sample: true)!;
+            link.Name = pair; link.Contents = MagnetLinks.Read(pair, pairFiles); link.Place = new LinkPlace("ANIME", pair, false);
+            if (link.Contents is not { Shows.Count: 2, Episodes.Count: 37, FilmCount: 1 }) throw new InvalidOperationException($"Two shows in one link read as {link.Contents.Shows.Count}, {link.Contents.Episodes.Count} episodes, {link.Contents.FilmCount} films.");
+            link.InLibrary = false; link.Stage = "ready"; Propose(link);
+            // The second show alone.
+            if (choose) { PickLinkOption(link, link.Contents, LinkOption.Choose); link.Chosen.Clear(); var second = MagnetLinks.Groups(link.Contents.Episodes)[1]; MagnetLinks.Toggle(link.Chosen, second, link.Owned); link.Open.Add(second.Label); }
+            DrawLinkWindow(link); return link;
+        }
         foreach (var size in new[] { sizes[0], (Width: 1152, Height: 676, Name: "small") })
         {
             await Shot("28-magnet-reading", size, () => { var link = OpenLinkWindow(Magnet('1', season), sample: true)!; link.Stage = "reading"; DrawLinkWindow(link); return link; });
@@ -80,6 +96,8 @@ public partial class MainWindow
                 DrawLinkWindow(link); return link;
             });
         }
+        await Shot("28g-magnet-two-shows", sizes[0], () => Pair(choose: false));
+        await Shot("28h-magnet-two-shows-choose", sizes[0], () => Pair(choose: true));
         await Shot("28e-magnet-film", sizes[0], () =>
         {
             var link = OpenLinkWindow(Magnet('3', film), sample: true)!;

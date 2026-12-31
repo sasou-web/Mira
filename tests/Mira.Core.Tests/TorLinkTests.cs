@@ -15,6 +15,27 @@ using static TestSupport;
 /// <summary>TorLink: release names, files of a .torrent, history and library folders. Free of WPF: also run outside Windows.</summary>
 internal static class TorLinkTests
 {
+    /// <summary>The files of nyaa's 1234625, « Danganronpa » (ogsas, 2026-12-31): paths and sizes as the torrent gives them.</summary>
+    internal static List<(string Path, long Size)> DanganronpaPack()
+    {
+        double[] first = [197.8, 290.8, 167.1, 264.1, 274.2, 332.3, 431.5, 311.1, 248.3, 276.9, 352.5, 229.6, 285.9];
+        double[] third = [209.7, 226.1, 188.4, 209.1, 203.0, 160.9, 226.9, 199.9, 178.5, 170.9, 110.7, 184.7, 212.1, 192.8, 110.3, 147.9, 160.2, 183.2, 136.5, 187.6, 198.3, 184.5, 169.5, 137.9];
+        const string One = "Danganronpa/Danganronpa - 1 - Kibō no gakuen to zetsubō no kōkōsei - The Animation/", Animation = "[zza] Danganronpa - Kibo no gakuen to zetsubo no kokosei - The Animation - ";
+        const string Three = "Danganronpa/Danganronpa - 3 - Ji Endo obu Kibōgamine Gakuen/", End = "/[zza] Danganronpa - Ji Endo obu Kibogamine Gakuen - ", Tail = " [1080p.x265].mkv";
+        var files = new List<(string Path, double Size)> { (One + "OPED/" + Animation + "ED" + Tail, 60), (One + "OPED/" + Animation + "OP" + Tail, 50) };
+        files.AddRange(first.Select((size, i) => ($"{One}{Animation}{i + 1:00}{Tail}", size))); files.Add((One + "folder.jpg", 0.3));
+        foreach (var (arc, from, to) in new[] { ("Arc 1 - Futur", 1, 12), ("Arc 2 - Despair", 13, 23), ("Arc 3 - Hope", 24, 24) })
+        {
+            var folder = Three + "Danganronpa 3 - " + arc;
+            files.AddRange(Enumerable.Range(from, to - from + 1).Select(n => ($"{folder}{End}{n:00}{Tail}", third[n - 1])));
+            if (to < 24) files.AddRange([($"{folder}{End}{arc[8..]} - ED{Tail}", 40), ($"{folder}{End}{arc[8..]} - OP{Tail}", 30)]);
+            files.Add((folder + "/folder.jpg", 0.3));
+        }
+        files.AddRange([("Danganronpa/Danganronpa - OVA - Komaeda Nagito to Sekai no Hakaisha/[zza] Super Danganronpa 2.5 OVA - Komaeda Nagito to Sekai no Hakaisha" + Tail, 148.2),
+            ("Danganronpa/Danganronpa - OVA - Komaeda Nagito to Sekai no Hakaisha/cover.jpg", 0.6), ("Danganronpa/folder.jpg", 0.1)]);
+        return files.Select(x => (x.Path, (long)(x.Size * 1048576))).ToList();
+    }
+
     public static async Task RunAsync(TestRun run)
     {
         var Test = run.Test;
@@ -295,7 +316,7 @@ internal static class TorLinkTests
                 Assert(ReleaseName.InExtrasFolder(string.Join(separator, "Show S02", "Featurettes", "03 - Costumes.mkv")) && ReleaseName.InSpecialsFolder(string.Join(separator, "Show", "Specials", "01.mkv"))
                     && !ReleaseName.InExtrasFolder(string.Join(separator, "Extras", "01.mkv")) && ReleaseName.IsSample(string.Join(separator, "Film", "Sample", "film.mkv")) && !ReleaseName.IsSample(string.Join(separator, "Sample This 2012", "film.mkv")), $"Folders cut at « {separator} »");
             var link = MagnetLinks.Read("Show S02 1080p", [new(0, "Show S02 1080p/Show S02E02.mkv", 2_000_000_000), new(1, "Show S02 1080p/Featurettes/03 - Costumes.mkv", 200_000_000)]);
-            Assert(link.Episodes.Count == 1 && link.Episodes[0].Key == (2, 2), "A featurette offered as an episode: " + string.Join(", ", link.Episodes.Select(x => x.Key)));
+            Assert(link.Episodes.Count == 1 && link.Episodes[0] is { Season: 2, Number: 2 }, "A featurette offered as an episode: " + string.Join(", ", link.Episodes.Select(x => x.Key)));
             return Task.CompletedTask;
         });
         await Test("TorLink : une collection de films aux tailles inégales, chacun rangé en film, jamais annoncé comme un bonus", () =>
@@ -510,6 +531,57 @@ internal static class TorLinkTests
                 "ANIME/Otorimonogatari/Season 01/Otorimonogatari - S01E01.mkv" })
                 Assert(plan.Operations.Any(x => Target(x) == expected), $"Missing {expected}: {targets}");
             Assert(plan.Operations.Count == 7 && plan.Title == "Monogatari Series · 4 séries", $"{plan.Title}: {targets}");
+            return Task.CompletedTask;
+        });
+        await Test("TorLink : deux séries numérotées chacune depuis 01 dans un même lien rangées à part, jamais mélangées ni à moitié laissées", () =>
+        {
+            // « Danganronpa » (ogsas, 2026-12-31): « The Animation » 01-13 and « Danganronpa 3 » 01-24 in one link, folders that say « 1 »
+            // and « 3 » where the files don't. One show « Danganronpa » of 24 episodes, the larger file kept for each number: eleven
+            // of the first show among thirteen of the second, and thirteen episodes left out without a word.
+            var dir = Path.Combine(testRoot, "torlink-two-shows");
+            var libraries = new MediaLibraries(Path.Combine(dir, "FILMS"), Path.Combine(dir, "SERIES"), Path.Combine(dir, "ANIME"));
+            SourceFile File(string path, long size = 1_000_000_000) => new(Path.Combine(dir, "downloads", path), path, size);
+            string Target(ImportOperation x) => Path.GetRelativePath(dir, x.Destination).Replace('\\', '/');
+            string Targets(ImportPlan plan) => string.Join(" | ", plan.Operations.Select(Target).Order(StringComparer.Ordinal));
+            IEnumerable<int> Numbers(ImportPlan plan, string folder) => plan.Operations.Where(x => x.Role == "video" && Target(x).StartsWith(folder + "/", StringComparison.Ordinal)).Select(x => ReleaseName.Episode(Path.GetFileName(x.Destination), allowAbsolute: false)!.Episode).Order();
+            foreach (var separator in new[] { '/', '\\' })
+            {
+                var files = DanganronpaPack().Select(x => File(x.Path, x.Size)).Select(x => x with { RelativePath = x.RelativePath.Replace('/', separator) }).ToList();
+                foreach (var ordered in new[] { files, files.AsEnumerable().Reverse().ToList() })
+                {
+                    var plan = MediaPlanner.Plan("Danganronpa", null, ordered, libraries);
+                    const string First = "ANIME/Danganronpa - Kibo no gakuen to zetsubo no kokosei - The Animation", Third = "ANIME/Danganronpa - Ji Endo obu Kibogamine Gakuen";
+                    Assert(plan.Kind == MediaKind.Anime && plan.Title == "Danganronpa · 2 séries, 1 film", $"{plan.Kind}, {plan.Title}");
+                    Assert(Numbers(plan, First).SequenceEqual(Enumerable.Range(1, 13)) && Numbers(plan, Third).SequenceEqual(Enumerable.Range(1, 24)), Targets(plan));
+                    // Each episode from its own show's file.
+                    Assert(plan.Operations.Where(x => x.Role == "video" && Target(x).StartsWith(First, StringComparison.Ordinal)).All(x => x.RelativePath.Contains("The Animation -"))
+                        && plan.Operations.Where(x => x.Role == "video" && Target(x).StartsWith(Third, StringComparison.Ordinal)).All(x => x.RelativePath.Contains("Ji Endo obu Kibogamine Gakuen -")), Targets(plan));
+                    // The openings with their show; the OVA, which no name says of either, on its own.
+                    Assert(plan.Operations.Count(x => x.Role == "extra" && Target(x).StartsWith(First + "/Extras/", StringComparison.Ordinal)) == 2 && plan.Operations.Count(x => x.Role == "extra" && Target(x).StartsWith(Third + "/Extras/", StringComparison.Ordinal)) == 4, Targets(plan));
+                    Assert(plan.Operations.Any(x => Target(x) == "FILMS/Super Danganronpa 2.5 - Komaeda Nagito to Sekai no Hakaisha/Super Danganronpa 2.5 - Komaeda Nagito to Sekai no Hakaisha.mkv"), Targets(plan));
+                    Assert(plan.Operations.Count == 37 + 6 + 1 && plan.Operations.Select(x => x.Destination).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 44 && !plan.Notes.Any(x => x.Contains("doublon")), string.Join(" · ", plan.Notes));
+                    Assert(plan.Operations.All(x => files.Any(f => f.RelativePath == x.RelativePath && f.Path == x.Source)), "Each file named as the torrent names it");
+                }
+            }
+            ImportPlan Pack(string name, params string[] paths) => MediaPlanner.Plan(name, null, paths.Select(x => File(x)).ToList(), libraries);
+            static string[] Run(string pattern, int count, int from = 1) => Enumerable.Range(from, count).Select(n => string.Format(System.Globalization.CultureInfo.InvariantCulture, pattern, n)).ToArray();
+            string Shows(ImportPlan plan) => string.Join(" | ", plan.Operations.Where(x => x.Role == "video").GroupBy(x => string.Join('/', Target(x).Split('/')[..2])).Select(g => $"{g.Key} {g.Count()}").Order(StringComparer.Ordinal));
+            // No folder at all; one folder for both; one show's arcs in folders of their own, numbered on.
+            Assert(Shows(Pack("Fate Pack", [.. Run("Fate Pack/[Grp] Fate Zero - {0:00}.mkv", 13), .. Run("Fate Pack/[Grp] Fate Apocrypha - {0:00}.mkv", 25)])) == "ANIME/Fate Apocrypha 25 | ANIME/Fate Zero 13", "Flat");
+            Assert(Shows(Pack("Star Wars Shows", [.. Run("Star Wars Shows/The.Mandalorian.S01E{0:00}.1080p.mkv", 8), .. Run("Star Wars Shows/Andor.S01E{0:00}.1080p.mkv", 12)])) == "SERIES/Andor 12 | SERIES/The Mandalorian 8", "Flat, seasons said");
+            Assert(Shows(Pack("Saga", [.. Run("Saga/Disc/[Grp] Saga Zero - {0:00}.mkv", 12), .. Run("Saga/Arc 1/[Grp] Saga Next - {0:00}.mkv", 12), .. Run("Saga/Arc 2/[Grp] Saga Next - {0:00}.mkv", 12, 13)])) == "ANIME/Saga Next 24 | ANIME/Saga Zero 12", "Arcs beside another show");
+            Assert(Shows(Pack("Saga", [.. Run("Saga/1 - Saga Zero/[Grp] Saga Zero - {0:00}.mkv", 12), .. Run("Saga/Saga Next/A/[Grp] Saga Next - Dawn - {0:00}.mkv", 12), .. Run("Saga/Saga Next/B/[Grp] Saga Next - Dusk - {0:00}.mkv", 12, 13)])) == "ANIME/Saga Next 24 | ANIME/Saga Zero 12", "Arcs named in the files, one folder for the show");
+            // One show: two dubs, two qualities, a mini-show beside it, numbers that go on, a season said by the pack. As before.
+            foreach (var (name, plan) in new[] {
+                ("dubs", Pack("Show", [.. Run("Show/VF/[Grp] Show VF - {0:00}.mkv", 12), .. Run("Show/VOSTFR/[Grp] Show VOSTFR - {0:00}.mkv", 12)])),
+                ("qualities", Pack("Show", [.. Run("Show/1080p/[Grp] Show - {0:00} [1080p].mkv", 12), .. Run("Show/720p/[Grp] Show - {0:00} [720p].mkv", 12)])),
+                ("mini", MediaPlanner.Plan("Show", null, [.. Run("Show/[Grp] Show - {0:00}.mkv", 12).Select(x => File(x)), .. Run("Show/Break Time/[Grp] Show Break Time - {0:00}.mkv", 12).Select(x => File(x, 60_000_000))], libraries)),
+                ("one beside", Pack("Show", [.. Run("Show/[Grp] Show - {0:00}.mkv", 12), "Show/[Grp] Show Another Name - 01.mkv"])) })
+                Assert(Shows(plan) == "ANIME/Show 12", name + ": " + Shows(plan));
+            Assert(Shows(Pack("Show", [.. Run("Show/A/[Grp] Show Dawn - {0:00}.mkv", 12), .. Run("Show/B/[Grp] Show Dusk - {0:00}.mkv", 12, 13)])) == "ANIME/Show 24", "Numbered on: one show");
+            // Its subtitles with each episode.
+            var subtitled = Pack("Saga", [.. Run("Saga/[Grp] Saga Zero - {0:00}.mkv", 3), .. Run("Saga/[Grp] Saga Next - {0:00}.mkv", 3), "Saga/Subs/[Grp] Saga Next - 02.fr.ass", "Saga/[Grp] Saga Zero - 02.fr.ass"]);
+            Assert(subtitled.Operations.Where(x => x.Role == "subtitle").Select(Target).Order(StringComparer.Ordinal).SequenceEqual(["ANIME/Saga Next/Season 01/Saga Next - S01E02.fr.ass", "ANIME/Saga Zero/Season 01/Saga Zero - S01E02.fr.ass"]), Targets(subtitled));
             return Task.CompletedTask;
         });
         await Test("TorLink : un épisode « .5 » d'anime (récap, spécial) rangé dans les Extras de sa série, jamais en film ni à la place d'un épisode", () =>
