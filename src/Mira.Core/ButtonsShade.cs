@@ -12,8 +12,8 @@ public static class ButtonsShade
     public const double Height = 108;
     /// <summary>The three buttons, from the window's right edge, and where their glyphs are, from its top.</summary>
     public const double Width = 138, Top = 8, Bottom = 24;
-    /// <summary>The contrast their light grey keeps over the lightest point under them; 3:1 is the least for an icon, and they are thin.</summary>
-    public const double AimedContrast = 4.5;
+    /// <summary>The contrast given to their light grey over the lightest point under them: 4.5:1 at least (3:1 is an icon's least, and they are thin), with room for the page's grain.</summary>
+    public const double AimedContrast = 4.7;
 
     /// <summary>The black veil at the top of an episode's picture, a collection's or Discover's, gone at <paramref name="ends"/> (0 to 1 down the picture).</summary>
     public static Func<double, double> PlainVeil(double ends) => y => .4 * (1 - Math.Clamp(y / ends, 0, 1));
