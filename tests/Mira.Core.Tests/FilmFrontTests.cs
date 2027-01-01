@@ -236,7 +236,7 @@ internal static class FilmFrontTests
         });
         await test("Boutons de la fenêtre : une ombre dosée pour l’image d’une fiche, aucune sur une image sombre", () =>
         {
-            const double wide = 1347, high = 600;
+            const double wide = 1347; var high = 600d;
             static byte[] Picture(Func<int, int, byte> light) { var bytes = new byte[320 * 180 * 4]; for (var y = 0; y < 180; y++) for (var x = 0; x < 320; x++) { var at = (y * 320 + x) * 4; bytes[at] = bytes[at + 1] = bytes[at + 2] = light(x, y); bytes[at + 3] = 255; } return bytes; }
             static double Light(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
             double Strength(Func<int, int, byte> light, Func<double, double> veil) => ButtonsShade.Strength(Picture(light), 320, 180, wide, high, veil);
@@ -248,10 +248,15 @@ internal static class FilmFrontTests
                 Assert(Contrast(255, 0, veil) < 3, "White without the shade: too pale, or this test proves nothing: " + Contrast(255, 0, veil));
                 var white = Strength((_, _) => 255, veil); Assert(white is > .3 and < .8, "White: " + white);
                 Assert(Contrast(255, white, veil) >= ButtonsShade.AimedContrast - .05, $"White at {white}: {Contrast(255, white, veil)}:1");
-                // As the page goes down, the picture's own black leaves and the shade comes: never paler in between.
-                for (var down = 0; down <= 260; down += 10) Assert(Contrast(255, white, veil, down) >= 4.5, $"White, {down} px down: {Contrast(255, white, veil, down)}:1");
                 var sky = Strength((_, _) => 200, veil); Assert(sky > 0 && sky < white, $"A light sky needs less: {sky} against {white}");
                 Assert(Strength((_, _) => 90, veil) == 0, "A dark picture is left as it is");
+                // As the page goes down, the picture's own black leaves (sooner in a small window) and the shade comes: never paler in between.
+                foreach (var tall in new[] { 320d, 440, 600, 900 })
+                {
+                    high = tall; var dose = Strength((_, _) => 255, veil);
+                    for (var down = 0; down <= 260; down += 5) Assert(Contrast(255, dose, veil, down) >= 4.5, $"White, a picture {tall} high, {down} px down: {Contrast(255, dose, veil, down)}:1");
+                }
+                high = 600;
             }
             Assert(ButtonsShade.At(0, 0) == 0 && ButtonsShade.At(0, 80) == .5 && ButtonsShade.At(0, 160) == 1 && ButtonsShade.At(.6, 400) == 1, "Over a dark picture, the shade comes as before");
             // Only what is under the buttons counts: the picture keeps its top left corner, its right edge is cut here or its bottom.
