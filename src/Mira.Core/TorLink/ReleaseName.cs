@@ -57,7 +57,7 @@ public static partial class ReleaseName
     private static readonly HashSet<string> Notes = new(StringComparer.OrdinalIgnoreCase) { "weekly", "movie", "movies", "fixed", "digital", "multiple", "subtitle", "tri" };
     private static readonly HashSet<string> ExtraFolders = new(StringComparer.OrdinalIgnoreCase)
     { "extras", "extra", "featurettes", "featurette", "bonus", "bonuses", "special features", "behind the scenes", "deleted scenes", "interviews", "scenes", "shorts", "trailers", "other", "menus", "nc", "ncop", "nced", "creditless",
-      "menu", "bd menu", "bd menus", "pv", "pvs", "cm", "cms", "cm&pv", "pv&cm", "preview", "previews", "trailer", "teaser", "teasers", "tokuten", "特典", "特典映像", "映像特典" };
+      "menu", "bd menu", "bd menus", "pv", "pvs", "cm", "cms", "cm&pv", "pv&cm", "preview", "previews", "trailer", "teaser", "teasers", "tokuten", "特典", "特典映像", "映像特典", "cds" };
     private static readonly HashSet<string> SpecialFolders = new(StringComparer.OrdinalIgnoreCase) { "specials", "special", "sp", "sps", "ova", "ovas", "oad", "oads" };
     // Full language names are recognised anywhere; ISO codes only at the end of a file name ("Film.en.forced.srt").
     private static readonly Dictionary<string, string> LanguageNames = new(StringComparer.OrdinalIgnoreCase)
@@ -222,13 +222,15 @@ public static partial class ReleaseName
         var all = FirstBrackets().Match(rest).Groups["c"].Captures.Select(x => x.Value.Trim()).ToList();
         static bool Title(string x) => Initials().IsMatch(x) || x.Count(char.IsLetter) > 1 && !IsTagGroup(x) && !NamesTags(x) && !DiscBox().IsMatch(x) && !CountedFirst().IsMatch(x) && !FileKind().IsMatch(x);
         // « [1080P][DBD-Raws][数码宝贝5] »: a tag before the group.
-        var titles = all.SkipWhile(x => !Title(x)).Skip(IsTagGroup(group) ? 1 : 0).SkipWhile(x => !Title(x)).TakeWhile(Title).ToList();
+        // « [2011.06][philosophy-raws][Appleseed XIII Movie] »: so does a date.
+        var titles = all.SkipWhile(x => !Title(x)).Skip(IsTagGroup(group) || Dated().IsMatch(group) ? 1 : 0).SkipWhile(x => !Title(x)).TakeWhile(Title).ToList();
         // « [银河铁道999][銀河鉄道999][Galaxy Express 999] »: of its names, the one metadata knows first.
         // « [Black Butler 2][OVA5] », « [Lucky Star][NCOP] »: what the file is goes with its title.
         if ((titles.Find(x => x.Count(char.IsAsciiLetter) > 2) ?? titles.FirstOrDefault()) is { } title) return all.Skip(all.IndexOf(title) + 1).FirstOrDefault(x => FileKind().IsMatch(x)) is { } kind ? title + " " + kind : title;
         // « [初音岛1][28] »: no group at all.
         return all.Count > 0 && all.All(x => x.All(char.IsAsciiDigit)) && Title(group) ? group : null;
     }
+    [GeneratedRegex(@"^(?:19|20)[0-9]{2}(?:[.-][0-9]{1,2}){1,2}$")] private static partial Regex Dated();
     [GeneratedRegex(@"^(?:\p{Lu}\.){2,}$")] private static partial Regex Initials();
     [GeneratedRegex(@"^(?:BD|DVD|Blu-?ray)[\s_-]*(?:BOX|MV|Rip|Remux)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex DiscBox();
     [GeneratedRegex(@"^(?:(?:NC|Creditless)?[\s_-]*(?:OP|ED)|OVA|OAD|SP|Specials?)[\s_-]*[0-9]{0,2}[a-z]?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex FileKind();
@@ -665,7 +667,7 @@ public static partial class ReleaseName
     /// « [Menu03] », mostly in « SPs »): never a special. « SPs/… - CM23 » was the show's special 23.
     /// </summary>
     public static bool IsClip(string fileName) => Clip().IsMatch(Path.GetFileNameWithoutExtension(fileName));
-    [GeneratedRegex(@"(?:\[|[\s._]-[\s._]|[\s._])(?:CM|PV|TVCM|(?:BD |DVD )?Menu)[\s._]?\d{1,3}(?:_\d)?(?=[\s._]*(?:$|[\[(]|\]))|\[(?:CM|PV|TVCM|Menu)\]|^(?:CM|PV|TVCM|Menu)[\s._]?\d{0,3}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:\[|[\s._]-[\s._]|[\s._])(?:(?:CM|PV|TVCM|(?:BD |DVD )?Menu)[\s._]?|IV)\d{1,3}(?:_\d)?(?=[\s._]*(?:$|[\[(]|\]))|映像特典|特典映像|メニュー画面|ノンテロップ|ノンクレジット|次回予告|(?<=[0-9])(?:予告|おまけ)|\[(?:CM|PV|TVCM|Menu)\]|^(?:CM|PV|TVCM|Menu)[\s._]?\d{0,3}$", RegexOptions.CultureInvariant)]
     private static partial Regex Clip();
 
     /// <summary>"NCOP01", "NCED02" for creditless openings and endings; <paramref name="bare"/> also accepts "OP1" / "ED2".</summary>

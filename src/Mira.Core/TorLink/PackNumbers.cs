@@ -103,7 +103,8 @@ internal static partial class PackNumbers
     private static (string, int, int)? Said(SourceFile file, string? name)
     {
         var parts = ReleaseName.Parts(file.RelativePath); if (name is not null) parts = [.. parts[..^1], name];
-        return MediaPlanner.NumberSaid(parts) is { } number ? (ReleaseName.ShowKey(parts[^1]), number.Season, number.Episode) : null;
+        // « K-ON! 2009 - EP01 » beside « [K-ON!!][01] »: of another year, another show's.
+        return MediaPlanner.NumberSaid(parts) is { } number ? ($"{ReleaseName.ShowKey(parts[^1])}|{ReleaseName.Show(parts[^1]).Year}", number.Season, number.Episode) : null;
     }
 
     /// <summary>Its name says an episode already, alone or, when it starts with its number, in the season its folder or the pack says.</summary>
@@ -132,10 +133,15 @@ internal static partial class PackNumbers
         var films = after.Select(x => ReleaseName.Movie("- " + x)).Select(x => (Title: ReleaseName.Key(x.Title), x.Year)).ToList();
         if (films.Count(x => x.Year is not null) * 2 >= run.Count) return numbers >= 4 && films.Distinct().Count() == 1;
         var size = run.Select(x => x.File.Length).Order().ElementAt(run.Count / 2);
-        if (FilmWords().IsMatch(torrentName) || FilmWords().IsMatch(words)) return numbers >= 10 && size < 600_000_000;
+        var untitled = films.Select(x => x.Title).Distinct().Count() * 2 < run.Count;
+        if (FilmWords().IsMatch(words)) return numbers >= 10 && size < 600_000_000;
+        // « Ranma ½ TV + Movies + OVAs »: 161 numbers are its show's, and so are the thirteen of « 2011 Appleseed XIII_TV ».
+        if (FilmWords().IsMatch(torrentName)) return numbers >= 10 && (size < 600_000_000 || numbers >= 30 && (untitled || ShowWords().IsMatch(torrentName))
+            || run.All(x => Path.GetFileName(Path.GetDirectoryName(x.File.RelativePath)) is { Length: > 0 } folder && folder != torrentName && ShowWords().IsMatch(folder) && !FilmWords().IsMatch(folder)));
         if (ShowWords().IsMatch(torrentName)) return true;
-        return numbers < 10 ? words.Length > 0 && size < 400_000_000
-            : size < 600_000_000 || words.Length > 0 || !MediaPlanner.Collection(torrentName) && Alike(run) || films.Select(x => x.Title).Distinct().Count() * 2 < run.Count;
+        // « The Animatrix 01 » to « 09 », nothing said after their numbers: no films, whose numbers have a name or one digit.
+        return numbers < 10 ? words.Length > 0 && (size < 400_000_000 || numbers > 3 && size < 1_500_000_000 && films.All(x => x.Title.Length == 0) && run.Min(x => x.Spot.Value) < 2 && run.Max(x => x.Spot.Value) == run.Min(x => x.Spot.Value) + numbers - 1)
+            : size < 600_000_000 || words.Length > 0 || !MediaPlanner.Collection(torrentName) && Alike(run) || untitled;
     }
 
     /// <summary>As large as one another, like the episodes of a season (« 01 The Girl Who Fell from the Sky », 26 times 5.7 GB): films never are.</summary>
@@ -158,7 +164,8 @@ internal static partial class PackNumbers
             if (aside.Any(x => x.Index <= m.Index && x.Index + x.Length > m.Index)) continue;
             var before = stem[..m.Index]; var marked = false;
             if (Marker().Match(before) is { Success: true } marker) { marked = marker.Groups["w"].Length > 0 || Counter().IsMatch(stem[(m.Index + m.Length)..]) && marker.Value.Contains('第'); before = before[..marker.Index]; }
-            if (OtherCount().IsMatch(before) && (whole || !NamedSeason().IsMatch(before)) || !marked && m.Index > 0 && char.IsLetter(stem[m.Index - 1]) && Glued().Match(before).Length < 3) continue;
+            // « Railgun S 01 »: its title's letter, never the season of « S01 ».
+            if (OtherCount().IsMatch(before) && !(m.Length > 1 && before.Length < m.Index && before.EndsWith(" S", StringComparison.Ordinal)) && (whole || !NamedSeason().IsMatch(before)) || !marked && m.Index > 0 && char.IsLetter(stem[m.Index - 1]) && Glued().Match(before).Length < 3) continue;
             var value = int.Parse(m.ValueSpan, CultureInfo.InvariantCulture);
             var words = Group().Match(before) is { Success: true } group && before[group.Length..].Any(char.IsLetter) ? before[group.Length..] : before;
             found.Add(new(ReleaseName.Key(words), value, m.Length, before.Length, m.Index + m.Length, marked));
