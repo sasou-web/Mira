@@ -109,6 +109,8 @@ internal static partial class PackNumbers
     [GeneratedRegex(@"(?<![0-9])0?1\s*[-~]\s*0?2(?![0-9])")] private static partial Regex OneAndTwo();
     /// <summary>In a folder that says a show (« [头文字D 最终季][01-04TV全集] », « 2011 Appleseed XIII_TV »), not films.</summary>
     private static bool OfShow(SourceFile file) => ReleaseName.Parts(file.RelativePath) is { Length: > 2 } parts && ShowWords().IsMatch(parts[^2]) && !FilmWords().IsMatch(parts[^2]);
+    /// <summary>In a folder that says films, and no show.</summary>
+    private static bool OfFilm(SourceFile file) => ReleaseName.Parts(file.RelativePath) is { Length: > 2 } parts && FilmWords().IsMatch(parts[^2]) && !ShowWords().IsMatch(parts[^2]);
 
     /// <summary>The show, the season and the episode a file says, under the name it is read by.</summary>
     private static (string, int, int)? Said(SourceFile file, string? name)
@@ -148,6 +150,8 @@ internal static partial class PackNumbers
         if (FilmWords().IsMatch(words)) return numbers >= 10 && size < 600_000_000;
         // « Fairy Tail 100 Years Quest 01 » to « 25 »: one after the other from the first, nothing said after them.
         var row = films.All(x => x.Title.Length == 0) && run.Min(x => x.Spot.Value) < 2 && run.Max(x => x.Spot.Value) == run.Min(x => x.Spot.Value) + numbers - 1;
+        // « [1973.03] Mazinger_MOVIE/08. Mazinger Z! »: films, each in a folder that says so, whatever their numbers and their size.
+        if (words.Length == 0 && run.Count(x => OfFilm(x.File)) * 2 > run.Count) return false;
         // « Ranma ½ TV + Movies + OVAs »: 161 numbers are its show's, and so are the thirteen of « 2011 Appleseed XIII_TV ».
         if (FilmWords().IsMatch(torrentName)) return numbers >= 10 && (size < 600_000_000 || row || numbers >= 30 && (untitled || ShowWords().IsMatch(torrentName)) || run.All(x => OfShow(x.File))) || films.All(x => x.Title.Length == 0) && run.All(x => OfShow(x.File));
         if (ShowWords().IsMatch(torrentName)) return true;
