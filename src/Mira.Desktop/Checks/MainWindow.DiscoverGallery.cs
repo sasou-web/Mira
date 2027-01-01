@@ -103,6 +103,7 @@ public partial class MainWindow
             DiscoverKinds.Children.OfType<RadioButton>().First(x => Equals(x.Tag, DiscoverKind.All)).IsChecked = true; await _magazineFilled; UpdateLayout();
             await OpenDiscoveredAsync(top[0], Magazine.TopRow, Magazine.TopWhy, top); UpdateLayout();
             await CaptureAsync(output, "24-discover-title");
+            List<string> pale = []; await CheckButtonsShadeAsync(DiscoverHero, "a title of Discover", pale); if (pale.Count > 0) throw new InvalidOperationException(string.Join(" ", pale));
             if (DiscoverHead.Visibility == Visibility.Visible || DiscoverHero.Visibility != Visibility.Visible) throw new InvalidOperationException("A title opened from Discover keeps the page's heading.");
             await BackToDiscoverAsync();
             // « Surprise me »: the draw while it lasts, the title drawn, another one (the earlier draws appear), back to the page.
