@@ -193,7 +193,7 @@ public partial class MainWindow
         ShowDiscoverDetail();
         if (changed)
         {
-            DiscoverBackdrop.Source = null; ShadeButtons(DiscoverHero);
+            DiscoverBackdrop.Source = null; DoseButtons(DiscoverHero);
             if (_images is { } images) _ = LoadDiscoverBackdropAsync(images, title);
             if (_client is { } client) _ = LoadDiscoverDetailAsync(client, title);
         }
@@ -202,7 +202,7 @@ public partial class MainWindow
     {
         var bitmap = await images.TmdbAsync(title.Backdrop ?? title.Poster, 1280, first: true);
         if (_discoverShown?.Id != title.Id || bitmap is null) return;
-        DiscoverBackdrop.Source = bitmap; Motion.Fade(DiscoverBackdrop, 1, Motion.Normal, 0, Motion.Soft); ShadeButtons(DiscoverHero, Motion.Normal);
+        DiscoverBackdrop.Source = bitmap; Motion.Fade(DiscoverBackdrop, 1, Motion.Normal, 0, Motion.Soft); DoseButtons(DiscoverHero);
     }
     private async Task LoadDiscoverDetailAsync(JellyfinClient client, DiscoverTitle title)
     {
@@ -250,8 +250,8 @@ public partial class MainWindow
         await Dispatcher.InvokeAsync(() => (DiscoverGet.IsVisible ? DiscoverGet : (UIElement)DiscoverBack).Focus(), DispatcherPriority.Input);
     }
     private async void DiscoverBack_Click(object sender, RoutedEventArgs e) => await BackToDiscoverAsync();
-    /// <summary>The shade under the window's buttons: none at the top of the page, whole once it has gone 160 px down (as a title page's).</summary>
-    private void DiscoverScroll_ScrollChanged(object sender, ScrollChangedEventArgs e) => DiscoverTopShade.Opacity = Math.Clamp(DiscoverScroll.VerticalOffset / 160, 0, 1);
+    /// <summary>The shade under the window's buttons: none at the top of the page (what a title's picture needs), whole once it has gone 160 px down (as a title page's).</summary>
+    private void DiscoverScroll_ScrollChanged(object sender, ScrollChangedEventArgs e) => ShowTopShade(DiscoverHero);
     /// <summary>From a film back to the page, where it was.</summary>
     private async Task BackToDiscoverAsync()
     {

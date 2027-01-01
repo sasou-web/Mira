@@ -97,6 +97,6 @@ public partial class MainWindow
         yield return (DetailAside, 2);
         yield return (DetailBody, 5);
     }
-    private double TopShade => Math.Clamp(DetailScroll.VerticalOffset / 160, 0, 1);
+    private double TopShade => TopShadeOf(DetailHero);
     private AdornerLayer? TitleRing => AdornerLayer.GetAdornerLayer(DetailPlay);
 }

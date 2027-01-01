@@ -3,37 +3,45 @@ using System.Windows.Controls;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Mira.Core;
-using Mira.Desktop.Views;
 
 namespace Mira.Desktop;
 
 /// <summary>
-/// The window's buttons over the picture a page opens on (a title's, a collection's, a title's of Discover): a shade dosed
-/// for that picture, none over a dark one. Values: Core's <see cref="ButtonsShade"/>. Once the page has gone down, its own
-/// shade (DetailTopShade, DiscoverTopShade) takes over.
+/// The shade under the window's buttons on a page that opens on its picture (a title's, a collection's, a title's of
+/// Discover): at the top, what that picture needs, nothing for a dark one; whole once the page has gone down. Values: Core's
+/// <see cref="ButtonsShade"/>.
 /// </summary>
 public partial class MainWindow
 {
-    private readonly Dictionary<Border, (bool Waiting, int Turn)> _buttonsDoses = [];
-    private (Border Shade, Image Picture, Func<double, double> Veil) ButtonsOver(FrameworkElement hero) =>
-        hero == DetailHero ? (DetailButtonsShade, DetailBackdrop, FilmPage || SeriesPage ? FilmFront.VerticalVeil : ButtonsShade.PlainVeil(.2))
-        : hero == DiscoverHero ? (DiscoverButtonsShade, DiscoverBackdrop, ButtonsShade.PlainVeil(.22))
-        : (ShelfButtonsShade, ShelfBackdrop, ButtonsShade.PlainVeil(.22));
-    private void PageHero_SizeChanged(object sender, SizeChangedEventArgs e) => ShadeButtons((FrameworkElement)sender);
+    private readonly Dictionary<FrameworkElement, (bool Waiting, int Turn, double Strength)> _buttonsDoses = [];
+    private (ScrollViewer Page, Border Shade, Image Picture, Func<double, double> Veil) ButtonsOver(FrameworkElement hero) =>
+        hero == DetailHero ? (DetailScroll, DetailTopShade, DetailBackdrop, FilmPage || SeriesPage ? FilmFront.VerticalVeil : ButtonsShade.PlainVeil(.2))
+        : hero == DiscoverHero ? (DiscoverScroll, DiscoverTopShade, DiscoverBackdrop, ButtonsShade.PlainVeil(.22))
+        : (ShelfScroll, ShelfTopShade, ShelfBackdrop, ButtonsShade.PlainVeil(.22));
 
-    /// <summary>The shade worked out again (a new picture, a new size), once the layout settles.</summary>
-    /// <param name="fade">How long it takes to change, in milliseconds: its picture's own fade.</param>
-    private void ShadeButtons(FrameworkElement hero, int fade = 0)
+    /// <summary>The shade where the page is now; a page that shows no picture (Discover's own) has none at its top.</summary>
+    private double TopShadeOf(FrameworkElement hero) =>
+        ButtonsShade.At(hero.Visibility == Visibility.Visible ? _buttonsDoses.GetValueOrDefault(hero).Strength : 0, ButtonsOver(hero).Page.VerticalOffset);
+    private void ShowTopShade(FrameworkElement hero)
     {
-        var shade = ButtonsOver(hero).Shade; var dose = _buttonsDoses.GetValueOrDefault(shade);
-        if (dose.Waiting) return;
-        _buttonsDoses[shade] = (true, dose.Turn + 1);
-        _ = Dispatcher.BeginInvoke(() => DoseButtons(hero, fade), DispatcherPriority.Background);
+        // A title's page opening, or leaving for its playback, draws its own at each frame.
+        if (hero == DetailHero && (_titleOpening is not null || _litWords is not null)) return;
+        ButtonsOver(hero).Shade.Opacity = TopShadeOf(hero);
     }
-    /// <summary>Worked out away from the window's thread for a frozen picture (the cache's), as the shades under the texts.</summary>
-    private async void DoseButtons(FrameworkElement hero, int fade)
+    private void PageHero_SizeChanged(object sender, SizeChangedEventArgs e) => DoseButtons((FrameworkElement)sender);
+    private void PageHero_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) => ShowTopShade((FrameworkElement)sender);
+
+    /// <summary>What the picture needs worked out again (a new picture, a new size), once the layout settles.</summary>
+    private void DoseButtons(FrameworkElement hero)
     {
-        var (shade, image, veil) = ButtonsOver(hero); var turn = _buttonsDoses[shade].Turn; _buttonsDoses[shade] = (false, turn);
+        var dose = _buttonsDoses.GetValueOrDefault(hero); if (dose.Waiting) return;
+        _buttonsDoses[hero] = (true, dose.Turn + 1, dose.Strength);
+        _ = Dispatcher.BeginInvoke(() => MeasureButtons(hero), DispatcherPriority.Background);
+    }
+    /// <summary>Away from the window's thread for a frozen picture (the cache's), as the shades under the texts.</summary>
+    private async void MeasureButtons(FrameworkElement hero)
+    {
+        var (_, _, image, veil) = ButtonsOver(hero); var dose = _buttonsDoses[hero]; _buttonsDoses[hero] = dose with { Waiting = false };
         var source = image.Source; double width = hero.ActualWidth, height = hero.ActualHeight;
         double Measure()
         {
@@ -43,9 +51,7 @@ public partial class MainWindow
         }
         var strength = source is BitmapSource { IsFrozen: true } ? await Task.Run(Measure) : Measure();
         // A newer measure or another picture since: theirs counts.
-        if (turn != _buttonsDoses[shade].Turn || !ReferenceEquals(image.Source, source)) return;
-        if (shade.Tag is double set && Math.Abs(strength - set) < .005) return;
-        shade.Tag = strength;
-        Motion.Fade(shade, strength, fade, null, Motion.Soft);
+        if (dose.Turn != _buttonsDoses[hero].Turn || !ReferenceEquals(image.Source, source)) return;
+        _buttonsDoses[hero] = _buttonsDoses[hero] with { Strength = strength }; ShowTopShade(hero);
     }
 }
