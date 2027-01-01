@@ -3,8 +3,8 @@ namespace Mira.Core;
 /// <summary>
 /// The shade behind the window's own buttons at the top of a page that opens on its picture (a title, a collection, a title
 /// of Discover): none over a dark picture, over a light one just enough for the white buttons to stay readable (ogsas,
-/// 2027-01-01: they paled over Blue Box's sky). Its shape is the player's top shade (<see cref="PlayerShades.Top"/>,
-/// Windows' style TopShade), drawn with the picture: it scrolls with it, where the page's own shade takes over.
+/// 2027-01-01: they paled over Blue Box's sky). It is the shade that comes as the page goes down (the player's top one,
+/// <see cref="PlayerShades.Top"/>, Windows' style TopShade), already there in part: one shade, never two that cross.
 /// </summary>
 public static class ButtonsShade
 {
@@ -18,8 +18,11 @@ public static class ButtonsShade
     /// <summary>The black veil at the top of an episode's picture, a collection's or Discover's, gone at <paramref name="ends"/> (0 to 1 down the picture).</summary>
     public static Func<double, double> PlainVeil(double ends) => y => .4 * (1 - Math.Clamp(y / ends, 0, 1));
 
+    /// <summary>The shade once the page has gone <paramref name="offset"/> down: what its picture needs at the top, whole 160 px down, sooner over a light picture.</summary>
+    public static double At(double strength, double offset) => Math.Clamp(strength + offset / 160, 0, 1);
+
     /// <summary>
-    /// How strong the shade must be (0 to 1) over this picture, drawn as Uniform to Fill from its top left corner, under
+    /// How strong the shade must be (0 to 1) at the top of the page over this picture, drawn as Uniform to Fill from its top left corner, under
     /// <paramref name="veil"/>, the page's own black at a height of the picture (0 to 1); 0 without a picture.
     /// </summary>
     /// <param name="bgra">A small copy of the picture, 4 bytes a pixel (blue, green, red, alpha).</param>

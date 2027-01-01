@@ -195,7 +195,7 @@ public partial class MainWindow
         var lead = box.Shelf is { Count: > 0 } titles ? CollectionShelf.UpNext(titles) is int at ? titles[at] : titles[0] : null;
         ShelfTitle.Text = box.DisplayTitle; ShelfBackdrop.Source = lead is null ? null : DetailBlur(lead); _shelfPicture = null;
         if (ShelfBackdrop.Source is not null) Motion.Fade(ShelfBackdrop, 1, 0);
-        ShadeButtons(ShelfHero);
+        DoseButtons(ShelfHero);
         ShowShelfOrderChoice(byRelease: false);
         ShowFavoriteOf(box);
         RenderShelf(loading: _shelfTitles.Count == 0);
@@ -304,6 +304,8 @@ public partial class MainWindow
             _ = card.LoadImageAsync(_images, false);
         }
     }
+    /// <summary>The shade under the window's buttons, as a title page's: what its picture needs at the top, whole 160 px down.</summary>
+    private void ShelfScroll_ScrollChanged(object sender, ScrollChangedEventArgs e) => ShowTopShade(ShelfHero);
     private double ShelfWidth() => ShelfCards.ActualWidth > 200 ? ShelfCards.ActualWidth : Math.Max(600, ShelfScroll.ActualWidth - 160);
     private void ShelfCards_SizeChanged(object sender, SizeChangedEventArgs e)
     {
@@ -355,7 +357,7 @@ public partial class MainWindow
             {
                 var picture = await cache.PageBackdropAsync(title);
                 if (version != _shelfVersion) return;
-                if (picture is not null) { ShelfBackdrop.Source = picture; _shelfPicture = title.Id; Motion.Fade(ShelfBackdrop, 1, Motion.Banner, 0, Motion.Soft); ShadeButtons(ShelfHero, Motion.Banner); }
+                if (picture is not null) { ShelfBackdrop.Source = picture; _shelfPicture = title.Id; Motion.Fade(ShelfBackdrop, 1, Motion.Banner, 0, Motion.Soft); DoseButtons(ShelfHero); }
             }
         }
         if (title.Type != "Series") { _shelfTarget = title; return; }
