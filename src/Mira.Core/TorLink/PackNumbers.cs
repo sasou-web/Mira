@@ -39,10 +39,10 @@ internal static partial class PackNumbers
 
         // « 1 - Show/01.mp4 » beside « 2 - Saison 2/Show S02E01 »: its folder says the show.
         bool InTitle(SourceFile f) => ReleaseName.Parts(f.RelativePath) is { Length: > 1 } parts && titles.Contains(ReleaseName.Key(MediaPlanner.WithoutOrder(parts[^2])));
-        var spots = unread.ToDictionary(f => f, f => Spots(Stem(f)).Where(s => titles.Count == 0 || titles.Any(t => s.Before == t || s.Before.StartsWith(t + " ", StringComparison.Ordinal)) || s.Before.Length == 0 && InTitle(f)).ToList()); var runs = new Dictionary<string, List<(SourceFile File, Spot Spot)>>(StringComparer.Ordinal);
+        var spots = unread.ToDictionary(f => f, f => Spots(f).Where(s => titles.Count == 0 || titles.Any(t => s.Before == t || s.Before.StartsWith(t + " ", StringComparison.Ordinal)) || s.Before.Length == 0 && InTitle(f)).ToList()); var runs = new Dictionary<string, List<(SourceFile File, Spot Spot)>>(StringComparer.Ordinal);
         // The run of the most files first (« [0350] Advanced Challenge 34 » in « Pokemon 001-704 »), then of the longest words:
         // « Digimon Adventure 02 05 » is one of « Digimon Adventure 02 », never a second « Digimon Adventure 02 ».
-        while (spots.SelectMany(x => x.Value.DistinctBy(s => s.Before).Select(s => (File: x.Key, Spot: s))).GroupBy(x => x.Spot.Before).Select(g => (Words: g.Key, Files: g.ToList()))
+        while (spots.SelectMany(x => x.Value.DistinctBy(s => s.Before).Select(s => (File: x.Key, Spot: s))).GroupBy(x => x.Spot.Before).Select(g => (Words: g.Key, Files: Alone(g.ToList())))
             .Where(x => IsRun(x.Files)).OrderByDescending(x => x.Files.Count).ThenByDescending(x => x.Words.Length).FirstOrDefault() is { Files: { } found } best)
         {
             runs[best.Words] = found;
@@ -76,8 +76,21 @@ internal static partial class PackNumbers
         // Their subtitles say the same number the same way.
         foreach (var file in files.Where(f => ReleaseName.IsSubtitle(f.RelativePath) && !Says(f, season)))
             if (Bracketed().Match(Stem(file)) is { Success: true } m) renamed[file] = Name(file, m.Index, m.Index + m.Length, m.Groups["n"].Value);
-            else if (Spots(Stem(file)).Where(s => runs.ContainsKey(s.Before)).OrderByDescending(s => s.Before.Length).Take(1).ToList() is [var spot]) renamed[file] = Name(file, spot);
+            else if (Spots(file).Where(s => runs.ContainsKey(s.Before)).OrderByDescending(s => s.Before.Length).Take(1).ToList() is [var spot]) renamed[file] = Name(file, spot);
         return files.Select(f => renamed.TryGetValue(f, out var name) ? f with { RelativePath = f.RelativePath[..^ReleaseName.Parts(f.RelativePath)[^1].Length] + name } : f).ToList();
+    }
+
+    /// <summary>
+    /// A run without what says again one of its numbers in another shape: « [Black Butler 2][OVA1] » beside « [Black Butler][02] »,
+    /// whose « 2 » is its title's.
+    /// </summary>
+    private static List<(SourceFile File, Spot Spot)> Alone(List<(SourceFile File, Spot Spot)> files)
+    {
+        static (string?, int) Place((SourceFile File, Spot Spot) x) => (Path.GetDirectoryName(x.File.RelativePath), x.Spot.Value);
+        if (files.Select(Place).Distinct().Count() == files.Count) return files;
+        static char Shape((SourceFile File, Spot Spot) x) => x.Spot.End - x.Spot.Digits is > 0 and var at ? Stem(x.File)[at - 1] : ' ';
+        var usual = files.GroupBy(Shape).MaxBy(g => g.Count())!; var said = usual.Select(Place).ToHashSet();
+        return files.Where(x => Shape(x) == usual.Key || !said.Contains(Place(x))).ToList();
     }
 
     /// <summary>The same words before three numbers or more, or before what announces an episode, hardly ever the same one twice; not years.</summary>
@@ -115,12 +128,14 @@ internal static partial class PackNumbers
         var numbers = run.Select(x => x.Spot.Value).Distinct().Count();
         if (numbers < 10 && run.Any(x => x.Spot.Digits < 2)) return false;
         var after = run.Select(x => Span().Replace(Stem(x.File)[x.Spot.End..], " ")).ToList();
-        if (after.Count(x => ReleaseName.Movie("- " + x).Year is not null) * 2 >= run.Count) return false;
+        // « 01. Princess Tutu (2000) », « 02. Princess Tutu (2000) »: one title and one year after them all, a show's.
+        var films = after.Select(x => ReleaseName.Movie("- " + x)).Select(x => (Title: ReleaseName.Key(x.Title), x.Year)).ToList();
+        if (films.Count(x => x.Year is not null) * 2 >= run.Count) return numbers >= 4 && films.Distinct().Count() == 1;
         var size = run.Select(x => x.File.Length).Order().ElementAt(run.Count / 2);
         if (FilmWords().IsMatch(torrentName) || FilmWords().IsMatch(words)) return numbers >= 10 && size < 600_000_000;
         if (ShowWords().IsMatch(torrentName)) return true;
         return numbers < 10 ? words.Length > 0 && size < 400_000_000
-            : size < 600_000_000 || words.Length > 0 || !MediaPlanner.Collection(torrentName) && Alike(run) || after.Select(x => ReleaseName.Key(ReleaseName.Movie("- " + x).Title)).Distinct().Count() * 2 < run.Count;
+            : size < 600_000_000 || words.Length > 0 || !MediaPlanner.Collection(torrentName) && Alike(run) || films.Select(x => x.Title).Distinct().Count() * 2 < run.Count;
     }
 
     /// <summary>As large as one another, like the episodes of a season (« 01 The Girl Who Fell from the Sky », 26 times 5.7 GB): films never are.</summary>
@@ -133,15 +148,17 @@ internal static partial class PackNumbers
     private static string Stem(SourceFile file) => ReleaseName.StripExtension(ReleaseName.Parts(file.RelativePath)[^1]);
 
     /// <summary>The numbers a name holds that may be an episode's: never a size, a codec, a checksum, a date, a year, nor a volume's, a part's, a season's, a film's or an opening's.</summary>
-    private static List<Spot> Spots(string stem)
+    private static List<Spot> Spots(SourceFile file)
     {
-        var found = new List<Spot>(); var aside = NotNumbers().Matches(stem);
+        var stem = Stem(file); var found = new List<Spot>(); var aside = NotNumbers().Matches(stem);
+        // « 04. Monogatari Series Second Season/… Second Season 01 »: in an order of its own, a title whole, its episodes as they are.
+        var whole = ReleaseName.Parts(file.RelativePath) is { Length: > 1 } parts && MediaPlanner.Ordered(parts[^2]);
         foreach (Match m in AnyNumber().Matches(stem))
         {
             if (aside.Any(x => x.Index <= m.Index && x.Index + x.Length > m.Index)) continue;
             var before = stem[..m.Index]; var marked = false;
             if (Marker().Match(before) is { Success: true } marker) { marked = marker.Groups["w"].Length > 0 || Counter().IsMatch(stem[(m.Index + m.Length)..]) && marker.Value.Contains('第'); before = before[..marker.Index]; }
-            if (OtherCount().IsMatch(before) || !marked && m.Index > 0 && char.IsLetter(stem[m.Index - 1]) && Glued().Match(before).Length < 3) continue;
+            if (OtherCount().IsMatch(before) && (whole || !NamedSeason().IsMatch(before)) || !marked && m.Index > 0 && char.IsLetter(stem[m.Index - 1]) && Glued().Match(before).Length < 3) continue;
             var value = int.Parse(m.ValueSpan, CultureInfo.InvariantCulture);
             var words = Group().Match(before) is { Success: true } group && before[group.Length..].Any(char.IsLetter) ? before[group.Length..] : before;
             found.Add(new(ReleaseName.Key(words), value, m.Length, before.Length, m.Index + m.Length, marked));
@@ -173,7 +190,7 @@ internal static partial class PackNumbers
     private static readonly char[] Around = [' ', '.', '_', '-', '–', '~', '#', '[', '(', '{', '【', '：', ':', ','];
     private static readonly char[] Closing = [' ', '.', '_', '~', ']', ')', '}', '】', ':', '：', ','];
 
-    [GeneratedRegex(@"(?:^|[\\/])BDMV[\\/]", RegexOptions.IgnoreCase)] private static partial Regex Disc();
+    [GeneratedRegex(@"(?:^|[\\/])BDMV[\\/]", RegexOptions.IgnoreCase)] internal static partial Regex Disc();
     [GeneratedRegex(@"[\[({【]\s*(?<n>S\d{1,2}[\s._-]*E\d{1,4}(?:-?E?\d{1,4})?|\d{1,2}x\d{2,3})\s*[\])}】]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Bracketed();
     [GeneratedRegex(@"(?<![\p{L}0-9])S(?:(?:19|20)\d{2}|\d{1,2})[\s._-]*E\d{1,4}(?!\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Coded();
@@ -187,6 +204,9 @@ internal static partial class PackNumbers
     private static partial Regex Marker();
     [GeneratedRegex(@"(?<!\p{L})(?:Vol(?:ume)?|Dis[ck]|CD|DVD|BD|Parte?|Partie|Pt|Movies?|Films?|Filme|Seasons?|Saisons?|Staffel|Temporada|S|Books?|Livre|Tome|OVAs?|OADs?|ONA|SPs?|Specials?|Speciale?|NC\s?(?:OP|ED)|OP|ED|Openings?|Endings?|PVs?|CMs?|Menus?|Trailers?|Teasers?|Previews?|Interviews?|Commentary|Tracks?|Bonus|Extras?|Omake|Credits|Scenes?|Making[ ._-]of|Picture[ ._-]Dramas?|劇場版|剧场版|映画)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex OtherCount();
+    // « Second Season 01 »: the season said already, its episode after it.
+    [GeneratedRegex(@"(?<!\p{L})(?:First|Second|Third|Fourth|Fifth|Final|Last|[0-9](?:st|nd|rd|th))[ ._]+Season$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NamedSeason();
     [GeneratedRegex(@"[A-Za-z]+$")] private static partial Regex Glued();
     [GeneratedRegex(@"^\s*\[(?![0-9\s]*\])[^\[\]]*\]")] private static partial Regex Group();
     [GeneratedRegex(@"^\s*[集話话回화]")] private static partial Regex Counter();
@@ -196,6 +216,6 @@ internal static partial class PackNumbers
     [GeneratedRegex(@"(?:19|20)[0-9]{2}\s*[-–—]\s*(?:19|20)?[0-9]{2}")] private static partial Regex Span();
     [GeneratedRegex(@"(?<!\p{L})(?:TV|Series|S[ée]ries?|OVAs?|OADs?|Seasons?|Saisons?|Eps?|[ÉE]pisodes?)(?!\p{L})|[集話话]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ShowWords();
-    [GeneratedRegex(@"(?<!\p{L})(?:Movies?|Films?|Cinema|(?:Tri|Quadri|Tetra|Penta|Hexa)log(?:y|ie))(?!\p{L})|劇場版|剧场版|映画", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<!\p{L})(?:Movies?|Films?|Cinema|Gekij(?:ou?|ō)[ -]?ban|(?:Tri|Quadri|Tetra|Penta|Hexa)log(?:y|ie))(?!\p{L})|劇場版|剧场版|映画", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     internal static partial Regex FilmWords();
 }

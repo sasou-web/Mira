@@ -131,5 +131,63 @@ internal static class PackTests
                 && ReleaseName.Season("Kaze no Kuni TV + OVA") is null && ReleaseName.Season("Kaguya-sama - OVA") == 0, "Names");
             return Task.CompletedTask;
         });
+
+        await Test("Packs : un nom tout entre crochets (« [DBD-Raws][BanG Dream! Ave Mujica][01][1080P] ») : son titre, et ce que le fichier est", () =>
+        {
+            Same("BanG Dream! Ave Mujica/Season 01 13", "[DBD-Raws][BanG Dream! Ave Mujica][01-13TV全集+特典映像][1080P][BDRip][HEVC-10bit][FLAC][MKV]", Sized(900, Row("[DBD-Raws][BanG Dream! Ave Mujica][01-13TV全集]/[DBD-Raws][BanG Dream! Ave Mujica][{0:00}][1080P][BDRip][HEVC-10bit][FLAC].mkv", 13)));
+            // The name metadata knows, when only the files give it.
+            Same("Lucky Star/Season 01 24 | extras 1", "[DBD-Raws][幸运星][01-24TV全集+OVA+SP][1080P][BDRip][FLACx2][MKV]", [.. Sized(700, Row("[DBD-Raws][幸运星]/[DBD-Raws][Lucky Star][{0:00}][1080P][BDRip][FLACx2].mkv", 24)), ("[DBD-Raws][幸运星]/[DBD-Raws][Lucky Star][NCOP][1080P][BDRip][FLACx2].mkv", 60 * Mb)]);
+            // « Black Butler 2 »: its number is its title's, its OVAs never the second episode of « Black Butler ».
+            Same("Black Butler 2/Season 01 12 | Black Butler/Season 01 24 | extras 7", "[philosophy-raws][Black Butler]", [.. Sized(2200, Row("[philosophy-raws][Black Butler]/[philosophy-raws][Black Butler][{0:00}][BDRIP][1920X1080].mkv", 24)),
+                .. Sized(2200, Row("[philosophy-raws][Black Butler]/[philosophy-raws][Black Butler 2][{0:00}][BDRIP][1920X1080].mkv", 12)), .. Sized(2200, Row("[philosophy-raws][Black Butler]/[philosophy-raws][Black Butler 2][OVA{0}][BDRIP][1920X1080].mkv", 6)),
+                ("[philosophy-raws][Black Butler]/[philosophy-raws][Black Butler][OVA][BDRIP][1920X1080].mkv", 2200 * Mb)]);
+            Assert(ReleaseName.Show("[1080P][DBD-Raws][数码宝贝5：拯救者][01-48TV全集+SP][Remux][MKV]").Title == "数码宝贝5：拯救者" && ReleaseName.Show("[初音岛1][28]").Title == "初音岛1" && ReleaseName.Show("[FatCatRAW][D.C.][BDBOX][BDRIP]").Title == "D.C", "Titles in brackets");
+            Assert(ReleaseName.Show("[Erai-raws][Batch] Show - 01 [1080p].mkv").Title == "Show" && ReleaseName.Show("[Group][Other Group] Show - 01 [1080p].mkv").Title == "Show", "A title beside the brackets");
+            Assert(ReleaseName.Show("[Kawaiika-Raws] (2006) Bartender [BDRip 1920x1080 HEVC FLAC]") == ("Bartender", 2006) && ReleaseName.Movie("(1986) Castle in the Sky.mkv") == ("Castle in the Sky", 1986) && ReleaseName.Movie("(500) Days of Summer (2009).mkv").Year == 2009, "The year first");
+            return Task.CompletedTask;
+        });
+        await Test("Packs : une saison dans un dossier à elle (« Jujutsu Kaisen S2 », « Yama no Susume Second Season ») : une saison de la série, pas une autre", () =>
+        {
+            Same("FILMS/Gekijouban Jujutsu Kaisen 0 1 | Jujutsu Kaisen/Season 01 24 | Jujutsu Kaisen/Season 02 23", "[VCB-Studio] Jujutsu Kaisen", [.. Sized(1500, Row("[VCB-Studio] Jujutsu Kaisen/[VCB-Studio] Jujutsu Kaisen [Ma10p_1080p]/[VCB-Studio] Jujutsu Kaisen [{0:00}][Ma10p_1080p][x265_flac].mkv", 24)),
+                .. Sized(1500, Row("[VCB-Studio] Jujutsu Kaisen/[VCB-Studio] Jujutsu Kaisen S2 [Ma10p_1080p]/[VCB-Studio] Jujutsu Kaisen S2 [{0:00}][Ma10p_1080p][x265_flac].mkv", 23)),
+                ("[VCB-Studio] Jujutsu Kaisen/[VCB-Studio] Gekijouban Jujutsu Kaisen 0 [Ma10p_1080p]/[VCB-Studio] Gekijouban Jujutsu Kaisen 0 [Ma10p_1080p][x265_flac].mkv", 9000 * Mb)]);
+            Same("Yama no Susume/Season 01 12 | Yama no Susume/Season 02 24", "[VCB-Studio] Yama no Susume", [.. Sized(300, Row("[VCB-Studio] Yama no Susume/[VCB-Studio] Yama no Susume [Ma10p_1080p]/[VCB-Studio] Yama no Susume [{0:00}][Ma10p_1080p][x265_flac].mkv", 12)),
+                .. Sized(800, Row("[VCB-Studio] Yama no Susume/[VCB-Studio] Yama no Susume Second Season [Ma10p_1080p]/[VCB-Studio] Yama no Susume Second Season [{0:00}][Ma10p_1080p][x265_flac].mkv", 24))]);
+            // A year each and the same name: two shows.
+            Same("K-ON! 2009/Season 01 14 | K-ON!! 2010/Season 01 27", "K-ON! All", [.. Sized(2500, Row("K-ON! All/K-ON! 2009 [BD 1920x1080 AVC FLAC]/K-ON! 2009 - EP{0:00} [BD 1920x1080 AVC FLACx3].mkv", 14)), .. Sized(2500, Row("K-ON! All/K-ON!! 2010 [BD 1920x1080 AVC FLAC]/K-ON!! 2010 - EP{0:00} [BD 1920x1080 AVC FLACx3].mkv", 27))]);
+            // In an order of its own, each folder stays a title (2026-11-16).
+            Same("Owarimonogatari 2nd Season/Season 01 7 | Owarimonogatari/Season 01 12", "Monogatari", [.. Sized(1500, Row("Monogatari/13. Owarimonogatari/Owarimonogatari {0:00} - Ougi Formula.mkv", 12)), .. Sized(1500, Row("Monogatari/14. Owarimonogatari 2nd Season/Owarimonogatari 2nd Season {0:00} - Mayoi Hell.mkv", 7))]);
+            return Task.CompletedTask;
+        });
+        await Test("Packs : un même titre et une même année après chaque numéro : des épisodes ; des films courts et des films numérotés : des films", () =>
+        {
+            Same("Princess Tutu (2002)/Season 01 26", "Princess Tutu (2002) [kuchikirukia]", Sized(1900, Row("Princess Tutu (2002) [kuchikirukia]/{0:00}. Princess Tutu (2000) [BD 1080p Hi10P][kuchikirukia].mkv", 26)));
+            Same("FILMS/Byousoku 5 Centimeter 1 | FILMS/Hoshi wo Ou Kodomo 1 | FILMS/Kotonoha no Niwa 1 | FILMS/Kumo no Mukou 1", "[Kamigami] 新海誠 Shinkai Makoto", ("Shinkai/[Kamigami] Byousoku 5 Centimeter [BD x264 1920x1080].mkv", 5300 * Mb), ("Shinkai/[Kamigami] Hoshi wo Ou Kodomo [BD x264 1920x1080].mkv", 8000 * Mb),
+                ("Shinkai/[Kamigami] Kumo no Mukou [BD x264 1920x1080].mkv", 7000 * Mb), ("Shinkai/[Kamigami] Kotonoha no Niwa [BD x264 1920x1080].mkv", 3500 * Mb));
+            Same(string.Join(" | ", Row("FILMS/Gekijouban Kara no Kyoukai - {0}. Fuukei {0} 1", 7)), "[TPN] Kara no Kyoukai", Sized(3900, Row("[TPN] Kara no Kyoukai/[TPN] Gekijouban Kara no Kyoukai - {0}. Fuukei {0} [BD 1920x1080 x264 FLAC].mkv", 7)));
+            return Task.CompletedTask;
+        });
+        await Test("Packs : menus, pubs et clips d'un disque : jamais des épisodes spéciaux ni des films ; deux séries dans un dossier ; un générique sans nom de série", () =>
+        {
+            Same("Show/Season 01 12 | extras 8", "[VCB-Studio] Show [Ma10p_1080p]", [.. Sized(900, Row("[VCB-Studio] Show/[VCB-Studio] Show [{0:00}][Ma10p_1080p][x265_flac].mkv", 12)), .. Sized(20, Row("[VCB-Studio] Show/SPs/[VCB-Studio] Show [CM{0:00}][Ma10p_1080p][x265_flac].mkv", 5)), .. Sized(40, Row("[VCB-Studio] Show/SPs/[VCB-Studio] Show [Menu{0:00}][Ma10p_1080p][x265_flac].mkv", 3))]);
+            Same("Show/Season 01 12 | extras 30", "[ReinForce] Show (BDRip 1920x1080 x264 FLAC)", [.. Sized(900, Row("[ReinForce] Show/[ReinForce] Show - {0:00} (BDRip 1920x1080 x264 FLAC).mkv", 12)), .. Sized(300, Row("[ReinForce] Show/10-th Anniversary BD-BOX/Menu/Disc {0:00}.mkv", 20)), .. Sized(50, Row("[ReinForce] Show/10-th Anniversary BD-BOX/PV/PV{0:00}.mkv", 10))]);
+            Assert(!Placed("Show BD-BOX", null, Sized(3000, Row("Show BD-BOX/BDMV/STREAM/{0:00000}.m2ts", 6, 4))).Contains("FILMS/00004", StringComparison.Ordinal), "A disc's clips are no films");
+            Same("Show 3 - Mirai Hen/Season 01 12 | Show 3 - Zetsubou Hen/Season 01 11 | Show/Season 01 13", "[LoliHouse] Show", [.. Sized(700, Row("[LoliHouse] Show/[LoliHouse] Show [BDRip 1080p]/[LoliHouse] Show - {0:00} [BDRip 1080p].mkv", 13)),
+                .. Sized(700, Row("[LoliHouse] Show/[LoliHouse] Show 3 [BDRip 1080p]/[LoliHouse] Show 3 - Mirai Hen - {0:00} [BDRip 1080p].mkv", 12)), .. Sized(700, Row("[LoliHouse] Show/[LoliHouse] Show 3 [BDRip 1080p]/[LoliHouse] Show 3 - Zetsubou Hen - {0:00} [BDRip 1080p].mkv", 11))]);
+            var files = Row("Mirai Nikki/Mirai Nikki - {0:00}.mkv", 3).Append("Mirai Nikki/NC/NCED1 - Blood Teller.mkv").Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 900 * Mb)).ToList();
+            var extras = string.Join(", ", MediaPlanner.Plan("Mirai Nikki", "nyaa", files, libraries).Operations.Where(x => x.Role == "extra").Select(x => Path.GetFileName(x.Destination)));
+            Assert(extras == "Mirai Nikki - NCED01.mkv", $"An ending takes its show's name: {extras}");
+            return Task.CompletedTask;
+        });
+        await Test("Packs : des milliers de sous-titres et de scans, lus en moins de cinq secondes", () =>
+        {
+            var files = Row("Moon/Moon.S01E01.1080p.mkv", 1).Concat(Row("Moon/Subs/Moon.S01E01.{0}.ass", 20_000)).Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 300_000)).ToList();
+            var apart = Row("Two/A/Alpha - {0:00}.mkv", 12).Concat(Row("Two/B/Beta - {0:00}.mkv", 12)).Concat(Row("Two/A/Scans/{0:00000}.jpg", 20_000)).Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 300_000)).ToList();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Assert(MediaPlanner.Plan("Moon.S01E01.1080p", "eztv", files, libraries).Operations.Select(x => x.Destination).Distinct(StringComparer.OrdinalIgnoreCase).Count() == files.Count, "Each subtitle under its own name");
+            Assert(MediaPlanner.Plan("Two", "nyaa", apart, libraries).Folders.Count == 2, "Two shows");
+            Assert(clock.Elapsed < TimeSpan.FromSeconds(5), $"{clock.Elapsed.TotalSeconds:0.0} s");
+            return Task.CompletedTask;
+        });
     }
 }

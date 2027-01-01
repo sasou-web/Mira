@@ -56,7 +56,8 @@ public static partial class ReleaseName
     // all: what two releases share in parentheses alone never makes them one show (MediaPlanner.KnownAs, SeriesFollowing.Choose).
     private static readonly HashSet<string> Notes = new(StringComparer.OrdinalIgnoreCase) { "weekly", "movie", "movies", "fixed", "digital", "multiple", "subtitle", "tri" };
     private static readonly HashSet<string> ExtraFolders = new(StringComparer.OrdinalIgnoreCase)
-    { "extras", "extra", "featurettes", "featurette", "bonus", "bonuses", "special features", "behind the scenes", "deleted scenes", "interviews", "scenes", "shorts", "trailers", "other", "menus", "nc", "ncop", "nced", "creditless" };
+    { "extras", "extra", "featurettes", "featurette", "bonus", "bonuses", "special features", "behind the scenes", "deleted scenes", "interviews", "scenes", "shorts", "trailers", "other", "menus", "nc", "ncop", "nced", "creditless",
+      "menu", "bd menu", "bd menus", "pv", "pvs", "cm", "cms", "cm&pv", "pv&cm", "preview", "previews", "trailer", "teaser", "teasers", "tokuten", "特典", "特典映像", "映像特典" };
     private static readonly HashSet<string> SpecialFolders = new(StringComparer.OrdinalIgnoreCase) { "specials", "special", "sp", "sps", "ova", "ovas", "oad", "oads" };
     // Full language names are recognised anywhere; ISO codes only at the end of a file name ("Film.en.forced.srt").
     private static readonly Dictionary<string, string> LanguageNames = new(StringComparer.OrdinalIgnoreCase)
@@ -188,6 +189,7 @@ public static partial class ReleaseName
         var lead = LeadingGroup().Match(text);
         if (lead.Success) { group = lead.Groups["g"].Value.Trim(); text = text[lead.Length..]; }
         var bare = SquareOrCurly().Replace(text, " ");
+        if (lead.Success && InBrackets(group!, text, bare) is { } enclosed) bare = (enclosed.Contains(' ') || enclosed.Split('.').All(x => x.Length < 2) ? enclosed : enclosed.Replace('.', ' ')) + " " + bare;
         var fansub = lead.Success;
         text = Parenthesized().Replace(bare, m =>
         {
@@ -209,6 +211,29 @@ public static partial class ReleaseName
         return Spaces().Replace(text.Replace('_', ' '), " ").Trim();
     }
 
+    /// <summary>
+    /// The title of a name all in brackets, its number maybe beside them (« [DBD-Raws][BanG Dream! Ave Mujica][01-13TV全集][1080P] »,
+    /// « [philosophy-raws][Black Butler] - 01 [BDRIP] »): the first that is no tag, after the group's. Null when a title is beside them.
+    /// </summary>
+    private static string? InBrackets(string group, string rest, string beside)
+    {
+        beside = SubtitleEnd().Replace(beside, "");
+        if (beside[..new[] { SeasonEpisode(), AbsoluteEpisode(), EpisodeWord() }.Select(x => x.Match(beside)).Where(x => x.Success).Select(x => x.Index).DefaultIfEmpty(beside.Length).Min()].Any(char.IsLetter)) return null;
+        var all = FirstBrackets().Match(rest).Groups["c"].Captures.Select(x => x.Value.Trim()).ToList();
+        static bool Title(string x) => Initials().IsMatch(x) || x.Count(char.IsLetter) > 1 && !IsTagGroup(x) && !NamesTags(x) && !DiscBox().IsMatch(x) && !CountedFirst().IsMatch(x) && !FileKind().IsMatch(x);
+        // « [1080P][DBD-Raws][数码宝贝5] »: a tag before the group.
+        // « [Black Butler 2][OVA5] », « [Lucky Star][NCOP] »: what the file is goes with its title.
+        if (all.Where(Title).Skip(IsTagGroup(group) ? 1 : 0).FirstOrDefault() is { } title) return all.Skip(all.IndexOf(title) + 1).FirstOrDefault(x => FileKind().IsMatch(x)) is { } kind ? title + " " + kind : title;
+        // « [初音岛1][28] »: no group at all.
+        return all.Count > 0 && all.All(x => x.All(char.IsAsciiDigit)) && Title(group) ? group : null;
+    }
+    [GeneratedRegex(@"^(?:\p{Lu}\.){2,}$")] private static partial Regex Initials();
+    [GeneratedRegex(@"^(?:BD|DVD|Blu-?ray)[\s_-]*(?:BOX|MV|Rip|Remux)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex DiscBox();
+    [GeneratedRegex(@"^(?:(?:NC|Creditless)?[\s_-]*(?:OP|ED)|OVA|OAD|SP|Specials?)[\s_-]*[0-9]{0,2}[a-z]?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex FileKind();
+    [GeneratedRegex(@"^(?:\s*[\[【](?<c>[^\]】]*)[\]】])+")] private static partial Regex FirstBrackets();
+    [GeneratedRegex(@"^\s*[0-9]{1,4}\s*[-~+&]\s*[0-9]{1,4}")] private static partial Regex CountedFirst();
+    [GeneratedRegex(@"^\s*\.[\p{L}&_-]{2,12}$")] private static partial Regex SubtitleEnd();
+
     /// <summary>Film title and year: "L'argent.1983.Criterion.1080p…" gives ("L'argent", 1983).</summary>
     public static (string Title, int? Year) Movie(string name)
     {
@@ -219,8 +244,13 @@ public static partial class ReleaseName
         foreach (Match m in Year().Matches(text)) if (m.Index > 0 && int.Parse(m.Groups["y"].Value, CultureInfo.InvariantCulture) <= limit) chosen = m;
         if (chosen is not null && Tidy(CutAtTags(text[..chosen.Index], followed: true)) is { Length: > 0 } title)
             return FirstTitle(title, int.Parse(chosen.Groups["y"].Value, CultureInfo.InvariantCulture));
-        return FirstTitle(Tidy(CutAtTags(text)), null);
+        return YearFirst(name, Tidy(CutAtTags(text))) ?? FirstTitle(Tidy(CutAtTags(text)), null);
     }
+
+    /// <summary>« [Kawaiika-Raws] (2006) Bartender », « (1986) Castle in the Sky »: a year in parentheses before the title, its own.</summary>
+    private static (string Title, int? Year)? YearFirst(string name, string title) =>
+        EnclosedYear().Match(name) is { Success: true } m && title.StartsWith(m.Groups["y"].Value + " ", StringComparison.Ordinal) && Number(m, "y") <= DateTime.UtcNow.Year + 1 && Tidy(title[5..]) is var rest && rest.Any(char.IsLetter) ? FirstTitle(rest, Number(m, "y")) : null;
+    [GeneratedRegex(@"^\s*(?:\[(?![0-9]{4}\])[^\[\]]*\]\s*)?\((?<y>(?:19|20)[0-9]{2})\)")] private static partial Regex EnclosedYear();
 
     /// <summary>
     /// The films of one pack, each named as the others are: « 2016 - Zootopia », « (1986) Castle in the Sky » (the year first),
@@ -282,6 +312,7 @@ public static partial class ReleaseName
         // « Hunter x Hunter (2011) - Complete »: the year before a dash is the show's.
         var head = CutAtTags(text[..cut], followed: cut < text.Length).TrimEnd(' ', '-', '–', '—', ':');
         // « Hellsing (2001) (Dual Audio) », « Sharpe (1993) All 16 Eps »: what follows a year in parentheses is about the release.
+        if (YearFirst(name, head) is { } first) return first;
         if (ParenthesizedYear().Match(StripExtension(name)) is { Success: true } own && head.IndexOf(' ' + own.Groups["y"].Value + ' ', StringComparison.Ordinal) is > 0 and var at && head[..at].Any(char.IsLetter)) head = head[..(at + 5)];
         var year = TrailingYear().Match(head);
         // « Bubblegum Crisis 2040 »: a year to come is a word of the title.
@@ -626,6 +657,14 @@ public static partial class ReleaseName
         var parts = Parts(relativePath);
         return parts.Length <= 2 ? [] : parts[1..^1].Select(x => x.Trim());
     }
+
+    /// <summary>
+    /// A disc's menu, an advertisement, a promotional video, as groups number them beside the episodes (« [CM01] », « - PV 2 »,
+    /// « [Menu03] », mostly in « SPs »): never a special. « SPs/… - CM23 » was the show's special 23.
+    /// </summary>
+    public static bool IsClip(string fileName) => Clip().IsMatch(Path.GetFileNameWithoutExtension(fileName));
+    [GeneratedRegex(@"(?:\[|[\s._]-[\s._]|[\s._])(?:CM|PV|TVCM|(?:BD |DVD )?Menu)[\s._]?\d{1,3}(?:_\d)?(?=[\s._]*(?:$|[\[(]|\]))|\[(?:CM|PV|TVCM|Menu)\]|^(?:CM|PV|TVCM|Menu)[\s._]?\d{0,3}$", RegexOptions.CultureInvariant)]
+    private static partial Regex Clip();
 
     /// <summary>"NCOP01", "NCED02" for creditless openings and endings; <paramref name="bare"/> also accepts "OP1" / "ED2".</summary>
     public static string? CreditlessLabel(string fileName, bool bare)
