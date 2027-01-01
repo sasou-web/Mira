@@ -213,6 +213,32 @@ internal static class PackTests
                 && !ReleaseName.IsClip("Final Fantasy IV 01.mkv") && !ReleaseName.IsClip("Rocky IV.mkv") && !ReleaseName.IsClip("[AI-Raws] 天地無用！魎皇鬼 #01.mkv"), "Clips");
             return Task.CompletedTask;
         });
+        await Test("Packs : un nombre dans le titre d'une série (« 100 Years Quest 06 »), des saisons au nom plus long dans « S2/ », la même série en plusieurs éditions", () =>
+        {
+            const string Tail = "[anime4life.] Fairy Tail Complete Series + 100 Years Quest + Movies BD_1080p";
+            Same("FILMS/Fairy Tail Phoenix Priestess Movie 01 1 | Fairy Tail 100 Years Quest/Season 01 25 | Fairy Tail/Season 01 328", Tail, [.. Sized(1100, Row(Tail + "/Season 01/[anime4life.] Fairy Tail {0:000} [BD_1080p].mkv", 328)), .. Sized(1400, Row(Tail + "/100 Years Quest/[anime4life.] Fairy Tail 100 Years Quest {0:00} [BD_1080p].mkv", 25)),
+                .. Sized(5200, Tail + "/Movies/[anime4life.] Fairy Tail Phoenix Priestess Movie 01 [BD_1080p].mkv")]);
+            const string Sins = "[ReinForce] Nanatsu no Taizai (BDRip 1920x1080 x264 FLAC)";
+            Same("Nanatsu no Taizai/Season 01 24 | Nanatsu no Taizai/Season 02 24 | Nanatsu no Taizai/Season 03 24", Sins, [.. Sized(1900, Row(Sins + "/S1/[ReinForce] Nanatsu no Taizai - {0:00} (BDRip 1920x1080 x264 FLAC).mkv", 24)), .. Sized(1900, Row(Sins + "/S2/[ReinForce] Nanatsu no Taizai ~Imashime no Fukkatsu~ {0:00} (BDRip 1920x1080 x264 FLAC).mkv", 24)),
+                .. Sized(1900, Row(Sins + "/S3/[ReinForce] Nanatsu no Taizai ~Kamigami no Gekirin~ {0:00} (BDRip 1920x1080 x264 FLAC).mkv", 24))]);
+            // The folder that gives a season a title of its own: a page of its own.
+            Same("Mo〜tto! Ojamajo Doremi/Season 03 50 | Ojamajo Doremi Na-i-sho/Season 03 13 | Ojamajo Doremi Sharp/Season 02 49 | Ojamajo Doremi/Season 01 51", "Ojamajo Doremi (Complete)", [.. Sized(300, Row("Ojamajo Doremi (Complete)/S1 Ojamajo Doremi/[Doremi].Ojamajo.Doremi.{0:00}.[640x480].mkv", 51)), .. Sized(300, Row("Ojamajo Doremi (Complete)/S2 Ojamajo Doremi #/[Doremi].Ojamajo.Doremi.Sharp.{0:00}.[640x480].mkv", 49)),
+                .. Sized(300, Row("Ojamajo Doremi (Complete)/S3 Mo〜tto! Ojamajo Doremi/Mo〜tto! Ojamajo Doremi - {0:00} - [HDTV AAC x264 720p].mkv", 50)), .. Sized(300, Row("Ojamajo Doremi (Complete)/S3∞ Ojamajo Doremi Na・i・sho/[s4s] Ojamajo Doremi Na-i-sho {0:00}.mkv", 13))]);
+            const string Hell = "Hellsing_TV.OVA/[2001-2002] HELLSING_TV", Ultimate = "Hellsing_TV.OVA/[2006-2012] Hellsing Ultimate OVA Series_OVA";
+            Same("Hellsing/Season 00 10 | Hellsing/Season 01 13 | extras 1 | left 23", "Hellsing_TV.OVA", [.. Sized(137, Row(Hell + "/DVDRip.656x480/[Hellsing][{0:00}][DVDRIP][H264_MP3].mkv", 13)), .. Sized(260, Row(Hell + "/DVDRip.720x480/Hellsing - {0:00} (R2DVD 720x480 x264 AC3).mkv", 13)),
+                .. Sized(1000, Row(Ultimate + "/BDRip.1080P/[SAIO-Raws] Hellsing Ultimate {0:00} [BD 1920x1080 HEVC-10bit OPUS ASSx2].mkv", 10)), .. Sized(4500, Row(Ultimate + "/BDRip.1080P.RAW/[Hellsing][{0:00}][BDRIP][1080P][H264_FLACx2].mkv", 10)), .. Sized(120, Ultimate + "/BDRip.1080P.RAW/[Hellsing][Vol.06][SP01][EP06 Yokoku][BDRIP][1080P][H264_FLACx2].mkv")]);
+            Same("Amagami SS/Season 01 26 | extras 13", "Amagami SS", [.. Sized(1300, Row("Amagami SS/[ReinForce] Amagami SS - {0:00} (BD 1920x1080 x264 FLAC).mkv", 26)), .. Sized(1500, Row("Amagami SS/[ReinForce] Amagami SS+ {0:00} (BD 1920x1080 x264 FLAC).mkv", 13))]);
+            return Task.CompletedTask;
+        });
+        await Test("Packs : tout entre crochets, en chinois : deux ou quatre épisodes que leur dossier compte, des films du même nom", () =>
+        {
+            const string Group = "[DBD-Raws][头文字D", Tags = "[1080P][BDRip][HEVC-10bit][FLAC]", Pack = Group + "][全六季+特别篇+剧场版]" + Tags;
+            Same("FILMS/头文字D 新剧场版1 1 | FILMS/头文字D 新剧场版2 1 | FILMS/头文字D 第三季 1 | 头文字D 最终季/Season 01 4 | 头文字D 番外篇/Season 01 2 | 头文字D 第一季/Season 01 26 | extras 2", Pack, [.. Sized(800, Row($"{Pack}/{Group} 第一季][01-26TV全集]{Tags}/{Group} 第一季][{{0:00}}]{Tags}.mkv", 26)),
+                .. Sized(1700, Row($"{Pack}/{Group} 最终季][01-04TV全集]{Tags}/{Group} 最终季][{{0:00}}]{Tags}.mkv", 4)), .. Sized(1600, Row($"{Pack}/{Group} 番外篇][01-02合集]{Tags}/{Group} 番外篇][{{0:00}}]{Tags}.mkv", 2)), .. Sized(4700, $"{Pack}/{Group} 第三季][剧场版]{Tags}/{Group} 第三季][剧场版]{Tags}.mkv"),
+                .. Sized(3000, $"{Pack}/{Group}][新剧场版1][觉醒]{Tags}/{Group}][新剧场版1][觉醒]{Tags}.mkv", $"{Pack}/{Group}][新剧场版2][斗走]{Tags}/{Group}][新剧场版2][斗走]{Tags}.mkv"),
+                .. Sized(40, $"{Pack}/{Group}][新剧场版1][觉醒]{Tags}/PV/{Group}][新剧场版1][觉醒][PV][01]{Tags}.mkv", $"{Pack}/{Group}][新剧场版2][斗走]{Tags}/PV/{Group}][新剧场版2][斗走][PV][01]{Tags}.mkv")]);
+            return Task.CompletedTask;
+        });
         await Test("Packs : des milliers de sous-titres et de scans, lus en moins de cinq secondes", () =>
         {
             var files = Row("Moon/Moon.S01E01.1080p.mkv", 1).Concat(Row("Moon/Subs/Moon.S01E01.{0}.ass", 20_000)).Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 300_000)).ToList();

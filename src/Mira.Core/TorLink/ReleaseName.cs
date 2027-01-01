@@ -224,6 +224,9 @@ public static partial class ReleaseName
         // « [1080P][DBD-Raws][数码宝贝5] »: a tag before the group.
         // « [2011.06][philosophy-raws][Appleseed XIII Movie] »: so does a date.
         var titles = all.SkipWhile(x => !Title(x)).Skip(IsTagGroup(group) || Dated().IsMatch(group) ? 1 : 0).SkipWhile(x => !Title(x)).TakeWhile(Title).ToList();
+        // « [Patlabor_TV][BDRip][01] », « [Patlabor_OVA][EARLY_DAYS][01] »: a show and what it is, where a group's name stands.
+        if (NamedKind().Match(group) is { Success: true } named && (titles.Count == 0 || named.Groups["k"].Value != "TV"))
+            return named.Groups["t"].Value + (named.Groups["k"].Value == "TV" ? "" : " " + (titles.Find(x => !x.EndsWith("OVA", StringComparison.Ordinal)) ?? "OVA"));
         // « [银河铁道999][銀河鉄道999][Galaxy Express 999] »: of its names, the one metadata knows first.
         // « [Black Butler 2][OVA5] », « [Lucky Star][NCOP] »: what the file is goes with its title.
         if ((titles.Find(x => x.Count(char.IsAsciiLetter) > 2) ?? titles.FirstOrDefault()) is { } title) return all.Skip(all.IndexOf(title) + 1).FirstOrDefault(x => FileKind().IsMatch(x)) is { } kind ? title + " " + kind : title;
@@ -231,6 +234,7 @@ public static partial class ReleaseName
         return all.Count > 0 && all.All(x => x.All(char.IsAsciiDigit)) && Title(group) ? group : null;
     }
     [GeneratedRegex(@"^(?:19|20)[0-9]{2}(?:[.-][0-9]{1,2}){1,2}$")] private static partial Regex Dated();
+    [GeneratedRegex(@"^(?<t>.*\p{L}{2}.*?)_(?<k>TV|OVA)$", RegexOptions.CultureInvariant)] private static partial Regex NamedKind();
     [GeneratedRegex(@"^(?:\p{Lu}\.){2,}$")] private static partial Regex Initials();
     [GeneratedRegex(@"^(?:BD|DVD|Blu-?ray)[\s_-]*(?:BOX|MV|Rip|Remux)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex DiscBox();
     [GeneratedRegex(@"^(?:(?:NC|Creditless)?[\s_-]*(?:OP|ED)|OVA|OAD|SP|Specials?)[\s_-]*[0-9]{0,2}[a-z]?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex FileKind();
@@ -263,6 +267,10 @@ public static partial class ReleaseName
     public static List<(string Title, int? Year)> Movies(IReadOnlyList<string> names)
     {
         var films = names.Select(Movie).ToList();
+        // « [头文字D][新剧场版1][觉醒] », « [头文字D][新剧场版2][斗走] »: what follows a title tells its films apart.
+        foreach (var same in films.Select((x, i) => (Film: x, Index: i)).GroupBy(x => (Key(x.Film.Title), x.Film.Year)).Where(g => g.Count() > 1))
+            if (same.Select(x => (x.Index, x.Film, After: BracketsAfter(names[x.Index], x.Film.Title))).ToList() is var told && told.All(x => x.After.Length > 0) && told.Select(x => Key(x.After)).Distinct().Count() == told.Count)
+                foreach (var (index, film, after) in told) films[index] = film with { Title = film.Title + " " + after };
         if (names.Count < 3) return films;
         var limit = DateTime.UtcNow.Year + 1;
         for (var i = 0; i < films.Count; i++)
@@ -282,6 +290,11 @@ public static partial class ReleaseName
                 else if (OrderedName().IsMatch(names[i]) && films[i].Title.TrimStart('0', '1', '2', '3', '4', '5', '6', '7', '8', '9').TrimStart() is var bare && Key(bare).Length > 0) films[i] = films[i] with { Title = bare };
         return films;
     }
+    /// <summary>The brackets after a title's that are no tags (« 新剧场版1 觉醒 »), in a name all in brackets, up to those in other letters.</summary>
+    internal static string BracketsAfter(string name, string title) => AllBrackets().Match(StripExtension(name)) is not { Success: true } m ? "" : Tidy(string.Join(' ',
+        m.Groups["c"].Captures.Select(x => x.Value.Trim()).SkipWhile(x => Key(x) != Key(title)).Skip(1).TakeWhile(x => x.Count(char.IsLetter) > 1 && x.Any(Ideograph) == title.Any(Ideograph) && !IsTagGroup(x) && !NamesTags(x) && !DiscBox().IsMatch(x) && !CountedFirst().IsMatch(x) && !FileKind().IsMatch(x))));
+    private static bool Ideograph(char c) => c is >= '\u3040' and < '\ud7b0';
+    [GeneratedRegex(@"^(?:\s*\[(?<c>[^\[\]]*)\])+\s*$")] private static partial Regex AllBrackets();
     [GeneratedRegex(@"[\[(](?<y>(?:19|20)[0-9]{2})[\])]")] private static partial Regex BracketedYear();
     [GeneratedRegex(@"^\s*(?:\[(?![0-9]{4}\])[^\[\]]*\]\s*)?(?:[\[(](?<y>(?:19|20)[0-9]{2})[\])]\s*[-–.:_]?\s*(?=\S)|(?<y>(?:19|20)[0-9]{2})(?:\s+[-–]\s+(?=\S)|\s*[-–.:_]\s*(?=[^\s\d])))")] private static partial Regex LeadingYear();
     [GeneratedRegex(@"^\s*[0-9]{1,3}\s*[.)_-]\s*[^\s0-9]")] private static partial Regex OrderedName();
@@ -483,13 +496,14 @@ public static partial class ReleaseName
         var values = SeasonMarker().Matches(text).Concat(SeasonWord().Matches(text)).Concat(OrdinalSeason().Matches(text))
             .Select(x => Number(x, "s")).Concat(BookSeason().Matches(text).Where(x => x.Index > 0).Select(x => Roman(x.Groups["r"].Value))).Distinct().ToList();
         // « Show - Specials », « Kaguya-sama - OVA »: season 0, when no other season is said (« Steins;Gate Season 1 + OVA »), nor
-        // the show itself beside them (« Show TV + OVA », « Show, OVAs and Movies »: its whole pack went to season 0).
-        if (values.Count == 0 && SpecialsWord().Match(text) is { Success: true, Index: > 0 } m && !Beside().IsMatch(text[..m.Index]) && !BesideNext().IsMatch(text[(m.Index + m.Length)..]) && !OtherKind().IsMatch(text)) return 0;
+        // the show itself beside them (« Show TV + OVA », « Show_TV.OVA », « Show, OVAs and Movies »: its whole pack went to season 0).
+        if (values.Count == 0 && SpecialsWord().Match(text) is { Success: true, Index: > 0 } m && !Beside().IsMatch(text[..m.Index]) && !BesideNext().IsMatch(text[(m.Index + m.Length)..]) && !OtherKind().IsMatch(text) && !KindsInRow().IsMatch(name)) return 0;
         return values.Count == 1 ? values[0] : null;
     }
     [GeneratedRegex(@"(?:[+&,/]|\b(?:and|et|y))\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Beside();
     [GeneratedRegex(@"^\s*(?:[+&,/]|(?:and|et|y)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex BesideNext();
     [GeneratedRegex(@"\b(?:TV(?!\s*[-–]?\s*(?:Specials|OVA|OAD))|Movies?|Films?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex OtherKind();
+    [GeneratedRegex(@"_(?:TV|OVA)\.(?:TV|OVA|MOVIE)(?![A-Za-z])", RegexOptions.CultureInvariant)] private static partial Regex KindsInRow();
 
     /// <summary>
     /// Other names a release gives its show in parentheses, as fansub and anime groups do: "[ToonsHub] JoJos Bizarre
@@ -652,8 +666,8 @@ public static partial class ReleaseName
 
     /// <summary>Folder of bonus material inside the torrent (Extras, Featurettes, NC…), below its top folder.</summary>
     public static bool InExtrasFolder(string relativePath) => Folders(relativePath).Any(x => ExtraFolders.Contains(x) || NumberedExtras().IsMatch(x));
-    // « 4c. Extras », « Extras 1 - Conqueror of Shamballa », « Featurettes 5.1 »: one of the folders of extras a pack numbers.
-    [GeneratedRegex(@"^(?:\d{1,2}[a-z]?\s*[.)_-]+\s*)?(?:Extras?|Featurettes?|Bonus(?:es)?|Special Features|Behind the Scenes|Deleted Scenes)(?:\s*\d{1,2}(?:\.\d)?)?(?:\s+[-–]\s+(?!.*\b(?:Season|Saison|S)\s*\d).*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // « 4c. Extras », « Extras 1 - Conqueror of Shamballa », « Featurettes 5.1 », « bonus_映像特典 »: one of the folders of extras a pack numbers.
+    [GeneratedRegex(@"^(?:\d{1,2}[a-z]?\s*[.)_-]+\s*)?(?:Extras?|Featurettes?|Bonus(?:es)?|Special Features|Behind the Scenes|Deleted Scenes)(?:\s*\d{1,2}(?:\.\d)?)?(?:\s+[-–]\s+(?!.*\b(?:Season|Saison|S)\s*\d).*)?$|^(?:Bonus|Extras?)_", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NumberedExtras();
     public static bool InSpecialsFolder(string relativePath) => Folders(relativePath).Any(SpecialFolders.Contains);
     private static IEnumerable<string> Folders(string relativePath)
@@ -667,7 +681,7 @@ public static partial class ReleaseName
     /// « [Menu03] », mostly in « SPs »): never a special. « SPs/… - CM23 » was the show's special 23.
     /// </summary>
     public static bool IsClip(string fileName) => Clip().IsMatch(Path.GetFileNameWithoutExtension(fileName));
-    [GeneratedRegex(@"(?:\[|[\s._]-[\s._]|[\s._])(?:(?:CM|PV|TVCM|(?:BD |DVD )?Menu)[\s._]?|IV)\d{1,3}(?:_\d)?(?=[\s._]*(?:$|[\[(]|\]))|映像特典|特典映像|メニュー画面|ノンテロップ|ノンクレジット|次回予告|(?<=[0-9])(?:予告|おまけ)|\[(?:CM|PV|TVCM|Menu)\]|^(?:CM|PV|TVCM|Menu)[\s._]?\d{0,3}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:\[|[\s._]-[\s._]|[\s._])(?:(?:CM|PV|TVCM|(?:BD |DVD )?Menu)[\s._]?|IV)\d{1,3}(?:_\d)?(?=[\s._]*(?:$|[\[(]|\]))|映像特典|特典映像|メニュー画面|ノンテロップ|ノンクレジット|次回予告|(?<=[0-9])(?:予告|おまけ)|\[(?:CM|PV|TVCM|Menu(?:\([^()]*\))?)\]|(?<=[\s._-])(?:Trailer|Teaser)s?[\s._]*(?:$|[\[(])|(?<=[\s\[])Yokoku\]|^(?:CM|PV|TVCM|Menu)[\s._-]?(?:D\d-)?\d{0,3}$", RegexOptions.CultureInvariant)]
     private static partial Regex Clip();
 
     /// <summary>"NCOP01", "NCED02" for creditless openings and endings; <paramref name="bare"/> also accepts "OP1" / "ED2".</summary>

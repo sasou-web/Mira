@@ -56,13 +56,17 @@ internal static partial class PackNumbers
             // Three storyboards numbered beside films (« Storyboard 2 »): a pack of what its numbers do not count.
             if (numbered.Count == 0 && runs.Values.SelectMany(x => x).Sum(x => x.File.Length) * 5 < videos.Except(runs.Values.SelectMany(x => x).Select(x => x.File)).Sum(x => x.Length)) runs.Clear();
             var taken = videos.Except(runs.Values.SelectMany(x => x).Select(x => x.File)).Select(f => Said(f, renamed.GetValueOrDefault(f))).OfType<(string, int, int)>().ToHashSet();
+            var places = numbered.Select(f => (Path.GetDirectoryName(f.RelativePath), Said(f, null)?.Item3)).ToHashSet();
             foreach (var (words, run) in runs.OrderByDescending(x => x.Value.Count).ToList())
             {
                 // « Aria - Picture Drama 1 » beside the episodes: what accompanies a show, much smaller, keeps no number of it. Nor
                 // what says again numbers its show already has (« Show OAD - Lost Girls 01 » beside « Show OAD - 01 »).
                 var said = run.Select(x => Said(x.File, Name(x.File, x.Spot))).OfType<(string, int, int)>().ToList();
                 // Beside « S01E01 », a few numbers of no season (« Turn 12.06 », « Turn 12.31 ») are no episodes.
-                if (titles.Count > 0 && run.Count < 6 && !run.Any(x => ReleaseName.InSpecialsFolder(x.File.RelativePath) || MediaPlanner.SeasonOfFolders(ReleaseName.Parts(x.File.RelativePath)) is not null) || sizes.Any(x => words.StartsWith(x.Words + " ", StringComparison.Ordinal) && Middle(run.Select(y => y.File)) * 3 < x.Size) || !Episodes(torrentName, words, run, asked, lasts) || said.Count(taken.Contains) * 2 >= run.Count) runs.Remove(words);
+                if (titles.Count > 0 && run.Count < 6 && !run.Any(x => ReleaseName.InSpecialsFolder(x.File.RelativePath) || MediaPlanner.SeasonOfFolders(ReleaseName.Parts(x.File.RelativePath)) is not null) || sizes.Any(x => words.StartsWith(x.Words + " ", StringComparison.Ordinal) && Middle(run.Select(y => y.File)) * 3 < x.Size) || !Episodes(torrentName, words, run, asked, lasts) || said.Count(taken.Contains) * 2 >= run.Count
+                    // « [Hellsing][01] » beside « Hellsing - 01 », in a folder of its own: the same show in another edition, its numbers
+                    // said twice, never a film. In one folder (« Amagami SS - 01 », « Amagami SS+ 01 »): something else.
+                    && !(said.All(x => x.Item1.StartsWith(words + "|", StringComparison.Ordinal)) && !run.Any(x => places.Contains((Path.GetDirectoryName(x.File.RelativePath), x.Spot.Value))))) runs.Remove(words);
                 else taken.UnionWith(said);
             }
         }
@@ -82,12 +86,15 @@ internal static partial class PackNumbers
 
     /// <summary>
     /// A run without what says again one of its numbers in another shape: « [Black Butler 2][OVA1] » beside « [Black Butler][02] »,
-    /// whose « 2 » is its title's.
+    /// whose « 2 » is its title's; nor what only has that number in its title.
     /// </summary>
     private static List<(SourceFile File, Spot Spot)> Alone(List<(SourceFile File, Spot Spot)> files)
     {
         static (string?, int) Place((SourceFile File, Spot Spot) x) => (Path.GetDirectoryName(x.File.RelativePath), x.Spot.Value);
         if (files.Select(Place).Distinct().Count() == files.Count) return files;
+        // « Fairy Tail 100 Years Quest 06 » beside « Fairy Tail 099 »: one number said again and again, those of its files after it.
+        if (files.GroupBy(Place).Where(g => g.Count() > 3).ToList() is [var same] && same.Count() < files.Count && same.SelectMany(x => Spots(x.File).Where(s => s.Start > x.Spot.Start).Select(s => (x.File, Spot: s))).GroupBy(x => x.Spot.Before).MaxBy(g => g.Count())?.ToList() is { Count: > 3 } after
+            && after.Select(x => x.Spot.Value).Distinct().Count() == after.Count) files = files.Where(x => after.All(y => y.File != x.File)).ToList();
         static char Shape((SourceFile File, Spot Spot) x) => x.Spot.End - x.Spot.Digits is > 0 and var at ? Stem(x.File)[at - 1] : ' ';
         var usual = files.GroupBy(Shape).MaxBy(g => g.Count())!; var said = usual.Select(Place).ToHashSet();
         return files.Where(x => Shape(x) == usual.Key || !said.Contains(Place(x))).ToList();
@@ -95,9 +102,13 @@ internal static partial class PackNumbers
 
     /// <summary>The same words before three numbers or more, or before what announces an episode, hardly ever the same one twice; not years.</summary>
     private static bool IsRun(List<(SourceFile File, Spot Spot)> files) =>
-        (files.Select(x => x.Spot.Value).Distinct().Count() >= 3 || files.All(x => x.Spot.Marked && x.Spot.Digits > 1))
+        (files.Select(x => x.Spot.Value).Distinct().Count() is var count && count >= 3 || count == 2 && files.All(x => x.Spot is { Digits: 2, Value: 1 or 2 } && OfShow(x.File) && OneAndTwo().IsMatch(ReleaseName.Parts(x.File.RelativePath)[^2])) || files.All(x => x.Spot.Marked && x.Spot.Digits > 1))
         && files.Select(x => (Path.GetDirectoryName(x.File.RelativePath), x.Spot.Value)).Distinct().Count() * 5 >= files.Count * 4
         && files.Count(x => x.Spot is { Marked: false, Digits: 4, Value: >= 1900 and < 2100 }) * 2 < files.Count;
+
+    [GeneratedRegex(@"(?<![0-9])0?1\s*[-~]\s*0?2(?![0-9])")] private static partial Regex OneAndTwo();
+    /// <summary>In a folder that says a show (« [头文字D 最终季][01-04TV全集] », « 2011 Appleseed XIII_TV »), not films.</summary>
+    private static bool OfShow(SourceFile file) => ReleaseName.Parts(file.RelativePath) is { Length: > 2 } parts && ShowWords().IsMatch(parts[^2]) && !FilmWords().IsMatch(parts[^2]);
 
     /// <summary>The show, the season and the episode a file says, under the name it is read by.</summary>
     private static (string, int, int)? Said(SourceFile file, string? name)
@@ -135,12 +146,13 @@ internal static partial class PackNumbers
         var size = run.Select(x => x.File.Length).Order().ElementAt(run.Count / 2);
         var untitled = films.Select(x => x.Title).Distinct().Count() * 2 < run.Count;
         if (FilmWords().IsMatch(words)) return numbers >= 10 && size < 600_000_000;
+        // « Fairy Tail 100 Years Quest 01 » to « 25 »: one after the other from the first, nothing said after them.
+        var row = films.All(x => x.Title.Length == 0) && run.Min(x => x.Spot.Value) < 2 && run.Max(x => x.Spot.Value) == run.Min(x => x.Spot.Value) + numbers - 1;
         // « Ranma ½ TV + Movies + OVAs »: 161 numbers are its show's, and so are the thirteen of « 2011 Appleseed XIII_TV ».
-        if (FilmWords().IsMatch(torrentName)) return numbers >= 10 && (size < 600_000_000 || numbers >= 30 && (untitled || ShowWords().IsMatch(torrentName))
-            || run.All(x => Path.GetFileName(Path.GetDirectoryName(x.File.RelativePath)) is { Length: > 0 } folder && folder != torrentName && ShowWords().IsMatch(folder) && !FilmWords().IsMatch(folder)));
+        if (FilmWords().IsMatch(torrentName)) return numbers >= 10 && (size < 600_000_000 || row || numbers >= 30 && (untitled || ShowWords().IsMatch(torrentName)) || run.All(x => OfShow(x.File))) || films.All(x => x.Title.Length == 0) && run.All(x => OfShow(x.File));
         if (ShowWords().IsMatch(torrentName)) return true;
         // « The Animatrix 01 » to « 09 », nothing said after their numbers: no films, whose numbers have a name or one digit.
-        return numbers < 10 ? words.Length > 0 && (size < 400_000_000 || numbers > 3 && size < 1_500_000_000 && films.All(x => x.Title.Length == 0) && run.Min(x => x.Spot.Value) < 2 && run.Max(x => x.Spot.Value) == run.Min(x => x.Spot.Value) + numbers - 1)
+        return numbers < 10 ? words.Length > 0 && (size < 400_000_000 || numbers > 3 && size < 1_500_000_000 && row)
             : size < 600_000_000 || words.Length > 0 || !MediaPlanner.Collection(torrentName) && Alike(run) || untitled;
     }
 
@@ -192,8 +204,12 @@ internal static partial class PackNumbers
         // « Gintama (Suberanai Hanashi 01) »: what was open before the number is closed.
         if (before.LastIndexOf('(') > before.LastIndexOf(')')) before += ')';
         if (before.LastIndexOf('[') > before.LastIndexOf(']')) before += ']';
+        // « Hellsing_TV/[Hellsing][01][DVDRIP] »: a title where a group's name stands, its folder says so; the brackets stay, an anime's.
+        if (OnlyGroup().Match(before) is { Success: true } only && ReleaseName.Key(only.Groups["t"].Value) is { Length: > 0 } words
+            && ReleaseName.Parts(file.RelativePath).SkipLast(1).Any(x => (ReleaseName.Key(ReleaseName.Show(x).Title) + " ").StartsWith(words + " ", StringComparison.Ordinal))) before += " " + only.Groups["t"].Value;
         return $"{before} {number} {after}".Trim() + Path.GetExtension(file.RelativePath);
     }
+    [GeneratedRegex(@"^\s*\[(?<t>[^\[\]]*\p{L}[^\[\]]*)\]$")] private static partial Regex OnlyGroup();
     private static readonly char[] Around = [' ', '.', '_', '-', '–', '~', '#', '[', '(', '{', '【', '：', ':', ','];
     private static readonly char[] Closing = [' ', '.', '_', '~', ']', ')', '}', '】', ':', '：', ','];
 
