@@ -239,6 +239,17 @@ internal static class PackTests
                 .. Sized(40, $"{Pack}/{Group}][新剧场版1][觉醒]{Tags}/PV/{Group}][新剧场版1][觉醒][PV][01]{Tags}.mkv", $"{Pack}/{Group}][新剧场版2][斗走]{Tags}/PV/{Group}][新剧场版2][斗走][PV][01]{Tags}.mkv")]);
             return Task.CompletedTask;
         });
+        await Test("Packs : des films numérotés, courts, chacun dans un dossier qui dit « MOVIE », à côté de leur série : jamais des épisodes", () =>
+        {
+            const string Root = "[1972-2014] Mazinger_鐵金剛系列(マジンガー)_TV.MOVIE.OVA", Tv = Root + "/[1972-1974] Mazinger_無敵鐵金剛(マジンガーZ)_TV (raw)/";
+            string[] films = ["[1973.07] Mazinger_対デビルマン_MOVIE/01. Mazinger Z Vs Devilman", "[1974.07] Mazinger_対暗黒大将軍_MOVIE/02. Mazinger Z Vs Ankoku Daishogun", "[1975.03.21] Great Mazinger_対ゲッターロボ_MOVIE/03. Great Mazinger Vs Getter Robo", "[1975.07.26] Great Mazinger_空中大激突_MOVIE/04. Great Mazinger Vs Getter Robo G",
+                "[1976.03] Grendizer_対グレートマジンガー_MOVIE/05. UFO Robo Grendizer Vs Great Mazinger", "[1976.07] Grendizer_決戦! 大海獣_MOVIE/06. Decisive Battle! The Great Sea Monster", "[1975.03.21] UFO_空飛ぶ円盤_MOVIE/07. That's a UFO! The Flying Saucer", "[1973.03] Mazinger_無敵鐵金剛(マジンガーZ)_MOVIE/08. Mazinger Z!",
+                "[1974.03] Mazinger_対ドクターヘル_MOVIE/09. Mazinger Z Vs Dr Hell", "[1975.07.26] Gattaiger_宇宙円盤大戦争_MOVIE/11. The Great Battle Of The Flying Saucers"];
+            (string Path, long Size)[] files = [.. Sized(240, Row(Tv + "[アニメ] マジンガーＺ 第{0:00}話 「T」 (DVD 640x480 WMV9).avi", 92)), .. Sized(390, Row(Root + "/[1990-1991] CB Character_CBキャラ_OVA/[CB.Character.Go.Nagai.World][DVDRIP][X264_AACx2][OVA][{0:00}].mkv", 3)),
+                .. Sized(260, films.Select(x => $"{Root}/{x}.avi").ToArray()), .. Sized(8, films.Where(x => !x.Contains("/08", StringComparison.Ordinal) && !x.Contains("/09", StringComparison.Ordinal)).Select(x => $"{Root}/{x} Trailer.avi").ToArray())];
+            Same("Mazinger 鐵金剛系列 マジンガー TV MOVIE/Season 00 3 | Mazinger 鐵金剛系列 マジンガー TV MOVIE/Season 01 92 | extras 18", Root, files);
+            return Task.CompletedTask;
+        });
         await Test("Packs : des milliers de sous-titres et de scans, lus en moins de cinq secondes", () =>
         {
             var files = Row("Moon/Moon.S01E01.1080p.mkv", 1).Concat(Row("Moon/Subs/Moon.S01E01.{0}.ass", 20_000)).Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 300_000)).ToList();
