@@ -399,10 +399,22 @@ public static partial class MediaPlanner
         var skip = cut.All(x => x.Parts.Length > 1) && cut.Select(x => x.Parts[0]).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1 ? 1 : 0;
         var numbered = cut.Where(x => ReleaseName.IsVideo(x.File.RelativePath) && !ReleaseName.IsSample(x.File.RelativePath) && !IsBonus(x.File))
             .Select(x => (x.File, x.Parts, Key: ReleaseName.ShowKey(x.Parts[^1]), Number: NumberSaid(x.Parts))).Where(x => x.Number is not null && x.Key.Length > 0).ToList();
-        // « Rozen Maiden - 01 », « Rozen Maiden ~2013~ 01 »: one name, another year, the same numbers: two shows.
+        // « [Hellsing][01] » in the folder of « Hellsing Ultimate - 01 », where another folder holds « Hellsing »: what its folder says.
+        string Top(string[] parts) => parts.Length > skip + 1 ? parts[skip] : "";
+        foreach (var folder in numbered.GroupBy(x => Top(x.Parts), StringComparer.OrdinalIgnoreCase).Where(g => g.Key.Length > 0).ToList())
+            foreach (var key in folder.Select(x => x.Key).Distinct().ToList())
+                if (folder.Select(x => x.Key).Where(x => x.StartsWith(key + " ", StringComparison.Ordinal) && (ReleaseName.Key(FranchiseTitle(folder.Key)) + " ").StartsWith(x + " ", StringComparison.Ordinal)).MaxBy(x => x.Length) is { } longer
+                    && numbered.Any(x => x.Key == key && !Top(x.Parts).Equals(folder.Key, StringComparison.OrdinalIgnoreCase)))
+                    numbered = numbered.Select(x => x.Key == key && Top(x.Parts).Equals(folder.Key, StringComparison.OrdinalIgnoreCase) ? x with { Key = longer } : x).ToList();
+        // « Rozen Maiden - 01 », « Rozen Maiden ~2013~ 01 »: one name, another year, the same numbers: two shows, unless one folder holds both.
+        var years = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var name in numbered.GroupBy(x => x.Key).Select(g => g.GroupBy(x => ReleaseName.Show(x.Parts[^1]).Year).ToList()).Where(g => g.Count > 1).ToList())
-            if (name.OrderByDescending(g => g.Count()).Select(g => g.Select(x => (x.Number!.Season, x.Number.Episode)).ToHashSet()).ToList() is var counts && counts.Skip(1).All(x => x.Count > 2 && x.Intersect(counts[0]).Count() > 2))
+            if (name.OrderByDescending(g => g.Count()).Select(g => g.Select(x => (x.Number!.Season, x.Number.Episode)).ToHashSet()).ToList() is var counts && counts.Skip(1).All(x => x.Count > 2 && x.Intersect(counts[0]).Count() > 2)
+                && !name.SelectMany(g => g.Select(x => Top(x.Parts)).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)).GroupBy(x => x, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
+            {
+                years[name[0].First().Key] = name.MaxBy(g => g.Count())!.Key is { } most ? $"{name[0].First().Key} {most}" : name[0].First().Key;
                 numbered = numbered.Select(x => x.Key == name[0].First().Key && ReleaseName.Show(x.Parts[^1]).Year is { } year ? x with { Key = $"{x.Key} {year}" } : x).ToList();
+            }
         var shows = numbered.GroupBy(x => x.Key).ToDictionary(g => g.Key, g => (Numbers: g.Select(x => (x.Number!.Season, x.Number.Episode)).ToHashSet(), Size: g.Select(x => x.File.Length).Order().ElementAt(g.Count() / 2)));
         if (shows.Count < 2) return null;
         // « Re Zero Break Time - 01 », a few minutes long beside « Re Zero - 01 »: no other show.
@@ -411,6 +423,9 @@ public static partial class MediaPlanner
         if (!shows.Keys.Any(a => shows.Keys.Any(b => a != b && !Beside(a, b) && !Beside(b, a) && shows[a].Numbers.Intersect(shows[b].Numbers).Count() > 1))) return null;
         // One show under several names: what is beside it, and the arcs of one folder that number on (« Show - Dawn - 12 », « Show - Dusk - 13 »).
         var show = shows.Keys.ToDictionary(x => x, x => shows.Keys.Where(b => Beside(x, b)).MaxBy(b => b.Length) ?? x);
+        // « S2/Show - Return 01 » beside « S1/Show - 01 »: its season 2, whatever it is called. Not « S2 Show Return/ », a title of its own.
+        foreach (var later in numbered.Where(x => x.Parts.Length > 1).GroupBy(x => x.Key).Where(g => show[g.Key] == g.Key && g.All(x => ReleaseName.SeasonOfFolder(x.Parts[^2]) is > 1 && SeasonAlone().IsMatch(x.Parts[^2]))).ToList())
+            if (shows.Keys.Where(x => later.Key.StartsWith(x + " ", StringComparison.Ordinal) && !shows[x].Numbers.Any(n => shows[later.Key].Numbers.Any(m => m.Season == n.Season))).MaxBy(x => x.Length) is { } first) show[later.Key] = show[first];
         foreach (var folder in numbered.Where(x => x.Parts.Length > skip + 1).GroupBy(x => x.Parts[skip], StringComparer.OrdinalIgnoreCase))
             if (folder.Select(x => show[x.Key]).Distinct().ToList() is { Count: > 1 } names && !names.Any(a => names.Any(b => a != b && Same(a, b)))
                 && !numbered.Any(x => names.Contains(show[x.Key]) && (x.Parts.Length <= skip + 1 || !x.Parts[skip].Equals(folder.Key, StringComparison.OrdinalIgnoreCase))) && (FranchiseTitle(folder.Key) is var called && ReleaseName.NamesPart(called) ? FranchiseTitle(torrentName) : called) is { Length: > 0 } whole)
@@ -459,11 +474,13 @@ public static partial class MediaPlanner
             var folder = parts.Length > skip + 1 && !ReleaseName.InSpecialsFolder("x/" + string.Join('/', parts)) ? parts[at] : null;
             // « Films » holds films, as long as their names have no episode's number.
             var part = folder is not null && ReleaseName.NamesPart(FranchiseTitle(folder)); var films = part && PackNumbers.FilmWords().IsMatch(folder!) && ReleaseName.LeadingEpisode(parts[^1], "") is null;
-            if ((Around(file, parts) ?? (folder is null ? Named(parts) : part && !films ? largest : null) ?? Beneath(file, parts)) is not { } own)
+            if ((Around(file, parts) ?? (OvaWord().IsMatch(ReleaseName.Readable(parts[^1], out _)) && years.TryGetValue(ReleaseName.ShowKey(parts[^1]), out var kin) ? show[kin] : null) ?? (folder is null ? Named(parts) : part && !films ? largest : null) ?? Beneath(file, parts)) is not { } own)
             {
                 // Alone in its folder, its own name says more than the folder's (« Super Danganronpa 2.5 OVA - … »).
-                var alone = folder is null || cut.Count(x => ReleaseName.IsVideo(x.File.RelativePath) && x.Parts.Length > at + 1 && x.Parts[at].Equals(folder, StringComparison.OrdinalIgnoreCase)) == 1;
-                var title = alone && ReleaseName.Movie(OvaWord().Replace(ReleaseName.Readable(parts[^1], out _), " ")) is { Title.Length: > 0 } film ? ReleaseName.SafeName(film.Year is { } y ? $"{film.Title} ({y})" : film.Title) : FranchiseTitle(folder ?? parts[^1]);
+                var with = cut.Where(x => folder is not null && ReleaseName.IsVideo(x.File.RelativePath) && x.Parts.Length > at + 1 && x.Parts[at].Equals(folder, StringComparison.OrdinalIgnoreCase)).ToList();
+                var title = with.Count < 2 && ReleaseName.Movie(OvaWord().Replace(ReleaseName.Readable(parts[^1], out _), " ")) is { Title.Length: > 0 } film ? ReleaseName.SafeName(film.Year is { } y ? $"{film.Title} ({y})" : film.Title) : FranchiseTitle(folder ?? parts[^1]);
+                // « [头文字D][新剧场版1][觉醒] » beside another folder of « 头文字D »: what follows the title in its name tells it apart.
+                if (folder is not null && with.Count(x => !IsBonus(x.File)) < 2 && ReleaseName.Key(title) is var key && cut.Any(x => x.Parts.Length > at + 1 && !x.Parts[at].Equals(folder, StringComparison.OrdinalIgnoreCase) && ReleaseName.Key(FranchiseTitle(x.Parts[at])) == key) && ReleaseName.BracketsAfter(parts[^1], title) is { Length: > 0 } more) title = ReleaseName.SafeName($"{title} {more}");
                 // « ~Alicization~ 18.5 » in « Alicization/ », which holds two shows: the one of that name, never another of its name.
                 own = titles.FirstOrDefault(x => ReleaseName.Key(x.Value) == ReleaseName.Key(title)).Key ?? "/" + title;
                 titles.TryAdd(own, title);
@@ -479,6 +496,8 @@ public static partial class MediaPlanner
     // « Show 18.5 », « [Show][18.5] », « Show 00 »: an episode between two or before the first, in a folder of two shows.
     [System.Text.RegularExpressions.GeneratedRegex(@"[\s\[(#_-](?:[0-9]{1,3}\.5|00)(?=[\s\])_-])")]
     private static partial System.Text.RegularExpressions.Regex HalfNumber();
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\s*(?:S|Season|Saison)[\s._-]*[0-9]{1,2}\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex SeasonAlone();
     [System.Text.RegularExpressions.GeneratedRegex(@"(?:^|/)SPs?/", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
     private static partial System.Text.RegularExpressions.Regex SpecialsFolder();
 
@@ -694,15 +713,16 @@ public static partial class MediaPlanner
 
     /// <summary>
     /// Most videos numbered one after the other under one title, whatever else is beside them (a special, a recap, a second
-    /// season): a show, even from a source that says nothing of it. A pasted link's whole series was a film in 87 versions.
+    /// season, the same episodes again in the folder of another edition): a show, even from a source that says nothing of it.
+    /// A pasted link's whole series was a film in 87 versions.
     /// </summary>
     private static bool MostNumbered(string torrentName, List<SourceFile> mains, bool collection)
     {
         if (mains.Count < 4 || Films(mains, collection)) return false;
         // « (001-220 + Movies) »: films beside the show. Thirty numbers are no films'.
         var least = PackNumbers.FilmWords().IsMatch(BesideFilms().Replace(torrentName, " ")) ? 30 : 4;
-        var numbered = mains.Select(v => Path.GetFileName(v.RelativePath)).Select(x => (Key: ReleaseName.ShowKey(x).TrimStart('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ' '), Number: ReleaseName.Episode(x, allowAbsolute: true))).Where(x => x.Number is not null).ToList();
-        return numbered.GroupBy(x => x.Key).Where(g => g.Select(x => x.Number!.Episode).Distinct().Count() is var different && different >= least && different * 2 > g.Count()).Sum(g => g.Count()) * 2 > mains.Count;
+        var numbered = mains.Select(v => (Folder: Path.GetDirectoryName(v.RelativePath), Name: Path.GetFileName(v.RelativePath))).Select(x => (x.Folder, Key: ReleaseName.ShowKey(x.Name).TrimStart('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ' '), Number: ReleaseName.Episode(x.Name, allowAbsolute: true))).Where(x => x.Number is not null).ToList();
+        return numbered.GroupBy(x => x.Key).Where(g => g.Select(x => x.Number!.Episode).Distinct().Count() >= least && g.Select(x => (x.Folder, x.Number!.Episode)).Distinct().Count() * 2 > g.Count()).Sum(g => g.Count()) * 2 > mains.Count;
     }
     [System.Text.RegularExpressions.GeneratedRegex(@"(?:[+&,]|\band)\s*(?:the\s+|\d+\s+)?(?:movies?|films?)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
     private static partial System.Text.RegularExpressions.Regex BesideFilms();
