@@ -195,6 +195,7 @@ public partial class MainWindow
         var lead = box.Shelf is { Count: > 0 } titles ? CollectionShelf.UpNext(titles) is int at ? titles[at] : titles[0] : null;
         ShelfTitle.Text = box.DisplayTitle; ShelfBackdrop.Source = lead is null ? null : DetailBlur(lead); _shelfPicture = null;
         if (ShelfBackdrop.Source is not null) Motion.Fade(ShelfBackdrop, 1, 0);
+        ShadeButtons(ShelfHero);
         ShowShelfOrderChoice(byRelease: false);
         ShowFavoriteOf(box);
         RenderShelf(loading: _shelfTitles.Count == 0);
@@ -354,7 +355,7 @@ public partial class MainWindow
             {
                 var picture = await cache.PageBackdropAsync(title);
                 if (version != _shelfVersion) return;
-                if (picture is not null) { ShelfBackdrop.Source = picture; _shelfPicture = title.Id; Motion.Fade(ShelfBackdrop, 1, Motion.Banner, 0, Motion.Soft); }
+                if (picture is not null) { ShelfBackdrop.Source = picture; _shelfPicture = title.Id; Motion.Fade(ShelfBackdrop, 1, Motion.Banner, 0, Motion.Soft); ShadeButtons(ShelfHero, Motion.Banner); }
             }
         }
         if (title.Type != "Series") { _shelfTarget = title; return; }

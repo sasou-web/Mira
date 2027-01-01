@@ -115,10 +115,10 @@ public static class FilmFront
     /// The least strength (0 to 1) of a shade for light grey text to keep <paramref name="aimed"/>:1 over the lightest point
     /// of <paramref name="area"/>, under veils that keep <paramref name="kept"/> of the light at a point of the page;
     /// <paramref name="shade"/> is that shade's own opacity there, at full strength. <paramref name="align"/>: where a
-    /// picture larger than its place is held, 0 its top left corner, .5 its middle; <paramref name="down"/>: the same from top to bottom, when it is not held alike both ways. Null without a picture.
+    /// picture larger than its place is held, 0 its top left corner, .5 its middle; <paramref name="down"/>: the same from top to bottom, when it is not held alike both ways; <paramref name="ink"/>: the grey of what is read over it. Null without a picture.
     /// </summary>
     internal static double? Dose(ReadOnlySpan<byte> bgra, int width, int height, double heroWidth, double heroHeight, (double Left, double Top, double Right, double Bottom) area, double align,
-        Func<double, double, double> kept, Func<double, double, double> shade, double aimed, double? down = null)
+        Func<double, double, double> kept, Func<double, double, double> shade, double aimed, double? down = null, byte ink = 0xC7)
     {
         var (left, top, right, bottom) = area;
         if (width < 1 || height < 1 || bgra.Length < width * height * 4 || !(heroWidth > 0) || !(heroHeight > 0) || !(right > left) || !(bottom > top)) return null;
@@ -135,7 +135,7 @@ public static class FilmFront
                 var at = (py * width + px) * 4;
                 samples.Add((bgra[at + 2] / 255d, bgra[at + 1] / 255d, bgra[at] / 255d, kept(x, y), shade(x, y)));
             }
-        var ceiling = (Luminance(0xC7 / 255d, 0xC7 / 255d, 0xC7 / 255d) + .05) / aimed - .05;
+        var ceiling = (Luminance(ink / 255d, ink / 255d, ink / 255d) + .05) / aimed - .05;
         bool Readable(double strength)
         {
             var lights = samples.Select(s => { var keep = s.Veil * (1 - strength * s.Shade); return Luminance(s.R * keep, s.G * keep, s.B * keep); }).Order().ToList();

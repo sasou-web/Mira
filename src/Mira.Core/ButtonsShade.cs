@@ -1,0 +1,29 @@
+namespace Mira.Core;
+
+/// <summary>
+/// The shade behind the window's own buttons at the top of a page that opens on its picture (a title, a collection, a title
+/// of Discover): none over a dark picture, over a light one just enough for the white buttons to stay readable (ogsas,
+/// 2027-01-01: they paled over Blue Box's sky). Its shape is the player's top shade (<see cref="PlayerShades.Top"/>,
+/// Windows' style TopShade), drawn with the picture: it scrolls with it, where the page's own shade takes over.
+/// </summary>
+public static class ButtonsShade
+{
+    /// <summary>The shade's height, the style TopShade's.</summary>
+    public const double Height = 108;
+    /// <summary>The three buttons, from the window's right edge, and where their glyphs are, from its top.</summary>
+    public const double Width = 138, Top = 8, Bottom = 24;
+    /// <summary>The contrast their light grey keeps over the lightest point under them; 3:1 is the least for an icon, and they are thin.</summary>
+    public const double AimedContrast = 4.5;
+
+    /// <summary>The black veil at the top of an episode's picture, a collection's or Discover's, gone at <paramref name="ends"/> (0 to 1 down the picture).</summary>
+    public static Func<double, double> PlainVeil(double ends) => y => .4 * (1 - Math.Clamp(y / ends, 0, 1));
+
+    /// <summary>
+    /// How strong the shade must be (0 to 1) over this picture, drawn as Uniform to Fill from its top left corner, under
+    /// <paramref name="veil"/>, the page's own black at a height of the picture (0 to 1); 0 without a picture.
+    /// </summary>
+    /// <param name="bgra">A small copy of the picture, 4 bytes a pixel (blue, green, red, alpha).</param>
+    public static double Strength(ReadOnlySpan<byte> bgra, int width, int height, double heroWidth, double heroHeight, Func<double, double> veil) =>
+        FilmFront.Dose(bgra, width, height, heroWidth, heroHeight, (heroWidth - Width, Top, heroWidth, Bottom), 0,
+            (_, y) => 1 - veil(y / heroHeight), (_, y) => PlayerShades.Top(y / Height), AimedContrast, ink: 0xF5) ?? 0;
+}

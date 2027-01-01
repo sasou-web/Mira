@@ -92,13 +92,7 @@ struct LibraryView: View {
         // button floats alone at the top right; a shade under the status bar keeps the time readable over a poster.
         .scrollEdgeEffectHidden(true, for: .top)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        .overlay(alignment: .top) {
-            LinearGradient(colors: [Palette.bg.opacity(0.85), Palette.bg.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: statusBar + 12)
-                .ignoresSafeArea(edges: .top)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+        .overlay(alignment: .top) { TopShade(statusBar: statusBar) }
         .background(Palette.bg)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle(title)

@@ -193,7 +193,7 @@ public partial class MainWindow
         ShowDiscoverDetail();
         if (changed)
         {
-            DiscoverBackdrop.Source = null;
+            DiscoverBackdrop.Source = null; ShadeButtons(DiscoverHero);
             if (_images is { } images) _ = LoadDiscoverBackdropAsync(images, title);
             if (_client is { } client) _ = LoadDiscoverDetailAsync(client, title);
         }
@@ -202,7 +202,7 @@ public partial class MainWindow
     {
         var bitmap = await images.TmdbAsync(title.Backdrop ?? title.Poster, 1280, first: true);
         if (_discoverShown?.Id != title.Id || bitmap is null) return;
-        DiscoverBackdrop.Source = bitmap; Motion.Fade(DiscoverBackdrop, 1, Motion.Normal, 0, Motion.Soft);
+        DiscoverBackdrop.Source = bitmap; Motion.Fade(DiscoverBackdrop, 1, Motion.Normal, 0, Motion.Soft); ShadeButtons(DiscoverHero, Motion.Normal);
     }
     private async Task LoadDiscoverDetailAsync(JellyfinClient client, DiscoverTitle title)
     {

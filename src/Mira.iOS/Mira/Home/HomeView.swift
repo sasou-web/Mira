@@ -92,13 +92,7 @@ struct HomeView: View {
         .scrollIndicators(.hidden)
         .foldsTabBar()
         .ignoresSafeArea(edges: .top)
-        .overlay(alignment: .top) {
-            LinearGradient(colors: [Palette.bg.opacity(0.85), Palette.bg.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: top + 12)
-                .ignoresSafeArea(edges: .top)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+        .overlay(alignment: .top) { TopShade(statusBar: top) }
         .background(Palette.bg)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .refreshable { await load() }

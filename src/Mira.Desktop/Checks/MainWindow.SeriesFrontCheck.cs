@@ -102,6 +102,7 @@ public partial class MainWindow
             for (var i = 0; i < 60 && ratio < 4.5; i++) { await Task.Delay(50); ratio = Contrast(); }
             Wrong(ratio < 4.5, $"over a white picture the text has {ratio:0.0}:1, its shade at {_seriesShade!.Opacity:0.00}"); if (name != "usual") await draw("title-front-white-" + name);
             if (name == "his") await CheckSummaryCardAsync("a series on a white picture", false, wrong, draw, "title-card-white");
+            await CheckButtonsShadeAsync(DetailHero, $"a series at {Width:0} × {Height:0}", wrong);
             Keyboard.ClearFocus();
         }
 
@@ -134,8 +135,11 @@ public partial class MainWindow
         // The same card on a film, beside its right column and without it, and on an episode.
         async Task Plain(MediaItem item) { _demo = true; await ShowDetailsAsync(item); _demo = false; for (var i = 0; i < 150 && _titleOpening is not null; i++) await Task.Delay(20); await Settled(); }
         await Plain(film with { Overview = summary + "\n\n" + summary }); await CheckSummaryCardAsync("a film", false, wrong, draw, "title-card-film");
+        await CheckButtonsShadeAsync(DetailHero, "a film", wrong);
         Width = 960; Height = 600; UpdateLayout(); await Settled(); await CheckSummaryCardAsync("a film", false, wrong, draw, null);
         Width = 1347; Height = 851; UpdateLayout(); await Plain(episodes[0] with { Overview = summary }); await CheckSummaryCardAsync("an episode", false, wrong, draw, null);
+        await CheckButtonsShadeAsync(DetailHero, "an episode", wrong);
+        ShelfOverlay.Visibility = Visibility.Visible; UpdateLayout(); await CheckButtonsShadeAsync(ShelfHero, "a collection", wrong); ShelfOverlay.Visibility = Visibility.Collapsed;
         await Open(series); Placed("opened again after a film");
         Wrong(More() is null || !Said().StartsWith(summary[..40], StringComparison.Ordinal) || AutomationProperties.GetName(DetailOverview) != summary, $"opened again after a film, its summary reads « {Said()} »");
 
@@ -152,14 +156,10 @@ public partial class MainWindow
         // The least contrast (all but one point in a hundred) of the facts' grey over what is drawn under them, their words taken away.
         double Contrast()
         {
-            DetailHeroText.Opacity = 0; UpdateLayout();
-            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(DetailHero.ActualWidth), (int)Math.Ceiling(DetailHero.ActualHeight), 96, 96, PixelFormats.Pbgra32); bitmap.Render(DetailHero);
-            DetailHeroText.Opacity = 1;
             var from = DetailMeta.TransformToAncestor(DetailHero).Transform(new Point()); var to = DetailOverview.TransformToAncestor(DetailHero).Transform(new Point(DetailOverview.ActualWidth, DetailOverview.ActualHeight));
-            int left = (int)from.X, top = (int)from.Y, across = (int)(to.X - from.X), down = (int)(to.Y - from.Y); var pixels = new byte[across * down * 4]; bitmap.CopyPixels(new Int32Rect(left, top, across, down), pixels, across * 4, 0);
-            static double Light(double r, double g, double b) { static double Line(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4); return .2126 * Line(r) + .7152 * Line(g) + .0722 * Line(b); }
-            var under = Enumerable.Range(0, across * down).Select(i => Light(pixels[4 * i + 2] / 255d, pixels[4 * i + 1] / 255d, pixels[4 * i] / 255d)).Order().ToList(); var grey = ((SolidColorBrush)DetailMeta.Foreground).Color;
-            return (Light(grey.R / 255d, grey.G / 255d, grey.B / 255d) + .05) / (under[(int)(.99 * (under.Count - 1))] + .05);
+            DetailHeroText.Opacity = 0; UpdateLayout();
+            try { return LeastContrast(DetailHero, new Int32Rect((int)from.X, (int)from.Y, (int)(to.X - from.X), (int)(to.Y - from.Y)), ((SolidColorBrush)DetailMeta.Foreground).Color); }
+            finally { DetailHeroText.Opacity = 1; }
         }
     }
 }

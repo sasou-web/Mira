@@ -234,6 +234,30 @@ internal static class FilmFrontTests
             Assert(veils[At(0, 599) + 3] >= 250, "The bottom left corner, near black: " + veils[At(0, 599) + 3]);
             return Task.CompletedTask;
         });
+        await test("Boutons de la fenêtre : une ombre dosée pour l’image d’une fiche, aucune sur une image sombre", () =>
+        {
+            const double wide = 1347, high = 600;
+            static byte[] Picture(Func<int, int, byte> light) { var bytes = new byte[320 * 180 * 4]; for (var y = 0; y < 180; y++) for (var x = 0; x < 320; x++) { var at = (y * 320 + x) * 4; bytes[at] = bytes[at + 1] = bytes[at + 2] = light(x, y); bytes[at + 3] = 255; } return bytes; }
+            static double Light(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
+            double Strength(Func<int, int, byte> light, Func<double, double> veil) => ButtonsShade.Strength(Picture(light), 320, 180, wide, high, veil);
+            // The lightest point under the glyphs, the page's own black and the shade over it.
+            double Contrast(byte light, double strength, Func<double, double> veil) => Enumerable.Range((int)ButtonsShade.Top, (int)(ButtonsShade.Bottom - ButtonsShade.Top))
+                .Min(y => (Light(0xF5 / 255d) + .05) / (Light(light / 255d * (1 - veil(y / high)) * (1 - strength * PlayerShades.Top(y / ButtonsShade.Height))) + .05));
+            foreach (var veil in new[] { FilmFront.VerticalVeil, SeriesFront.VerticalVeil, ButtonsShade.PlainVeil(.2), ButtonsShade.PlainVeil(.22) })
+            {
+                Assert(Contrast(255, 0, veil) < 3, "White without the shade: too pale, or this test proves nothing: " + Contrast(255, 0, veil));
+                var white = Strength((_, _) => 255, veil); Assert(white is > .3 and < .8, "White: " + white);
+                Assert(Contrast(255, white, veil) >= ButtonsShade.AimedContrast - .05, $"White at {white}: {Contrast(255, white, veil)}:1");
+                var sky = Strength((_, _) => 200, veil); Assert(sky > 0 && sky < white, $"A light sky needs less: {sky} against {white}");
+                Assert(Strength((_, _) => 90, veil) == 0, "A dark picture is left as it is");
+            }
+            // Only what is under the buttons counts: the picture keeps its top left corner, its right edge is cut here or its bottom.
+            Assert(Strength((x, _) => (byte)(x < 250 ? 255 : 20), FilmFront.VerticalVeil) == 0, "Light on the left");
+            Assert(Strength((_, y) => (byte)(y > 40 ? 255 : 20), FilmFront.VerticalVeil) == 0, "Light lower down");
+            Assert(Strength((x, y) => (byte)(x > 290 && y < 10 ? 255 : 20), FilmFront.VerticalVeil) > .3, "Light under the buttons alone");
+            Assert(ButtonsShade.Strength([], 0, 0, wide, high, FilmFront.VerticalVeil) == 0 && ButtonsShade.Strength(Picture((_, _) => 255), 320, 180, 0, 0, FilmFront.VerticalVeil) == 0, "No picture, no page yet");
+            return Task.CompletedTask;
+        });
         await test("Lecteur : les ombres derrière les barres se fondent sans ligne là où elles finissent", () =>
         {
             Assert(Math.Abs(PlayerShades.Top(0) - .65) < 1e-9 && PlayerShades.Top(1) == 0, "Top shade from .65 at the edge to nothing");

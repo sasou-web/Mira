@@ -357,11 +357,11 @@ public partial class MainWindow
         if (ReferenceEquals(DetailBackdrop.Source, image)) return;
         var previous = DetailBackdrop.Source; DetailBackdrop.Source = image;
         ScaleBackdrop();
-        if (!animate || previous is null && image is null) { Motion.Fade(DetailBackdrop, 1, 0); MeasureShade(); return; }
+        if (!animate || previous is null && image is null) { Motion.Fade(DetailBackdrop, 1, 0); MeasureShade(); ShadeButtons(DetailHero); return; }
         DetailBackdropPrevious.Source = previous;
         Motion.Fade(DetailBackdrop, 1, Motion.Banner, 0, Motion.Soft);
         // The shade under its text dosed for this picture, with its fade.
-        MeasureShade(fade: true);
+        MeasureShade(fade: true); ShadeButtons(DetailHero, Motion.Banner);
     }
     private async Task LoadDetailBackdropAsync(MediaItem item, int version)
     {
