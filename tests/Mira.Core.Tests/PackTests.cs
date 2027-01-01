@@ -179,6 +179,40 @@ internal static class PackTests
             Assert(extras == "Mirai Nikki - NCED01.mkv", $"An ending takes its show's name: {extras}");
             return Task.CompletedTask;
         });
+        await Test("Packs : deux séries dans un même dossier, leur « 18.5 », leur « 00 » et leurs bandes-annonces ; un même nom et une autre année", () =>
+        {
+            const string Sao = "[ReinForce] Sword Art Online (BDRip 1920x1080 x264 FLAC)";
+            Same("Sword Art Online ~Alicization/Season 01 24 | Sword Art Online ~Alicization~ War of Underworld/Season 00 1 | Sword Art Online ~Alicization~ War of Underworld/Season 01 23 | Sword Art Online/Season 01 25 | extras 10", Sao, [.. Sized(1503, Row(Sao + "/[ReinForce] Sword Art Online I/[ReinForce] Sword Art Online - {0:00} (BDRip 1920x1080 x264 FLAC).mkv", 25)),
+                .. Sized(2430, Row(Sao + "/[ReinForce] Sword Art Online ~Alicization~/[ReinForce] Sword Art Online ~Alicization~ {0:00} (BDRip 1920x1080 x264 FLAC).mkv", 24)),
+                .. Sized(1505, Row(Sao + "/[ReinForce] Sword Art Online ~Alicization~/[ReinForce] Sword Art Online ~Alicization~ War of Underworld {0:00} (BDRip 1920x1080 x264 FLAC).mkv", 24, 0)),
+                .. Sized(1400, Sao + "/[ReinForce] Sword Art Online ~Alicization~/[ReinForce] Sword Art Online ~Alicization~ 18.5 (BDRip 1920x1080 x264 FLAC).mkv"),
+                .. Sized(70, Row(Sao + "/[ReinForce] Sword Art Online ~Alicization~/Extra/PV/PV{0:00}.mkv", 9))]);
+            Same("Rozen Maiden 2013/Season 01 13 | Rozen Maiden ~Träumend/Season 01 12 | Rozen Maiden/Season 01 12", "Rozen Maiden", [.. Sized(786, Row("Rozen Maiden/Rozen Maiden/[ReinForce] Rozen Maiden - {0:00} (BDRip 1280x720 x264 FLAC).mkv", 12)), .. Sized(726, Row("Rozen Maiden/Rozen Maiden ~Träumend~/[ReinForce] Rozen Maiden ~Träumend~ {0:00} (BDRip 1280x720 x264 FLAC).mkv", 12)),
+                .. Sized(1183, Row("Rozen Maiden/Rozen Maiden ~Zurückspulen~/[ReinForce] Rozen Maiden ~2013~ {0:00} (BDRip 1920x1080 x264 FLAC).mkv", 13))]);
+            Same("K-ON! 2009/Season 01 14 | K-ON!!/Season 01 27", "K-ON! All", [.. Sized(943, Row("K-ON! All/K-ON! 2009 [BD 1920x1080 AVC FLAC]/K-ON! 2009 - EP{0:00} [BD 1920x1080 AVC FLACx3].mkv", 14)), .. Sized(1355, Row("K-ON! All/[philosophy-raws][K-ON!!]/[philosophy-raws][K-ON!!][{0:00}][BDRIP][Hi10P FLAC][1920X1080].mkv", 27))]);
+            return Task.CompletedTask;
+        });
+        await Test("Packs : une série et ses films dans un nom (« Ranma ½ TV + Movies + OVAs »), neuf courts sans titre, la lettre d'un titre devant son numéro", () =>
+        {
+            const string Ranma = "[Refha] Ranma ½ TV + Movies + OVAs [BD 1080p HEVC FLAC+AAC] [Multiple languages]";
+            Same("Ranma ½/Season 01 161 | extras 4", Ranma, [.. Sized(1576, Row(Ranma + "/[Refha] Ranma ½ {0:000} [9E3779B1].mkv", 161)), .. Sized(4000, Ranma + "/Movies/[Refha] Ranma ½ Movie 1 - Big Trouble in Nekonron, China.mkv"), .. Sized(62, Row(Ranma + "/Bonus/Specials/Ranma ½ Special - Fever {0:00}.mkv", 3))]);
+            const string Kindaichi = "[1080P][DBD-Raws][金田一少年事件簿][001-148TV全集+剧场版+SP][Remux][简繁外挂][AC3][MKV]";
+            Same("Kindaichi Shounen no Jikenbo/Season 01 148", Kindaichi, Sized(3355, Row(Kindaichi + "/[1080P][DBD-Raws][Kindaichi Shounen no Jikenbo][{0:000}][Remux][ENG][AC3].mkv", 148)));
+            Same("Appleseed/Season 01 13 | extras 1", "[1988-2014] Appleseed_OVA.MOVIE.TV", [.. Sized(2104, Row("[1988-2014] Appleseed_OVA.MOVIE.TV/[2011.06.03] Appleseed_APPLESEED XIII_TV.U2/[philosophy-raws][appleseed XIII][{0:00}][BDRIP][Hi10P FLAC][1920X1080].mkv", 13)),
+                .. Sized(7093, "[1988-2014] Appleseed_OVA.MOVIE.TV/[2011.06.13] Appleseed XIII_MOVIE.U2/[2011.10][philosophy-raws][Appleseed XIII Movie][Ouranos][BDRIP][Hi10P FLAC][1920X1080].mkv")]);
+            Same("The Animatrix (2003)/Season 01 9", "[Kawaiika-Raws] (2003) The Animatrix [BDRip 1920x804 HEVC FLAC]", Sized(600, Row("[Kawaiika-Raws] (2003) The Animatrix [BDRip 1920x804 HEVC FLAC]/[Kawaiika-Raws] The Animatrix {0:00} [BDRip 1920x804 HEVC FLAC].mkv", 9)));
+            Same("A Certain Scientific Railgun 2009/Season 01 24 | A Certain Scientific Railgun S 2013/Season 01 24", "[NoobSubs] Toaru Series", [.. Sized(434, Row("[NoobSubs] Toaru Series/2. A Certain Scientific Railgun (2009)/[NoobSubs] Toaru Kagaku no Railgun {0:00} (720p Blu-ray 8bit AAC).mp4", 24)), .. Sized(397, Row("[NoobSubs] Toaru Series/5. A Certain Scientific Railgun S (2013)/[NoobSubs] Toaru Kagaku no Railgun S {0:00} (720p Blu-ray 8bit AAC).mp4", 24))]);
+            return Task.CompletedTask;
+        });
+        await Test("Packs : des films numérotés dans une franchise ; les clips d'un disque dits en japonais, par leur piste ou « IV01 »", () =>
+        {
+            Same("FILMS/Gekijouban Soushuuhen Made in Abyss 01 - Tabidachi no Yoake 1 | FILMS/Gekijouban Soushuuhen Made in Abyss 02 - Hourou Suru Tasogare 1 | Made in Abyss Retsujitsu no Ougonkyou/Season 01 12 | Made in Abyss/Season 01 13", "[S3rNx] Made in Abyss", [.. Sized(2254, Row("[S3rNx] Made in Abyss/[S3rNx] Made in Abyss (BDRip)/[S3rNx] Made in Abyss {0:00} (BDRip 1920x1080 x264 FLAC).mkv", 13)), .. Sized(2254, Row("[S3rNx] Made in Abyss/[S3rNx] Made in Abyss Retsujitsu no Ougonkyou (BDRip)/[S3rNx] Made in Abyss Retsujitsu no Ougonkyou {0:00} (BDRip 1920x1080 x264 FLAC).mkv", 12)),
+                .. Sized(9000, "[S3rNx] Made in Abyss/[S3rNx] Gekijouban Soushuuhen Made in Abyss (BDRip)/[S3rNx] Gekijouban Soushuuhen Made in Abyss 01 - Tabidachi no Yoake (BDRip 1920x1080 x264 FLAC).mkv", "[S3rNx] Made in Abyss/[S3rNx] Gekijouban Soushuuhen Made in Abyss (BDRip)/[S3rNx] Gekijouban Soushuuhen Made in Abyss 02 - Hourou Suru Tasogare (BDRip 1920x1080 x264 FLAC).mkv")]);
+            Same("Record of Lodoss War/Season 01 27 | extras 10", "[Techmod] Record of Lodoss War", [.. Sized(1503, Row("[Techmod] Record of Lodoss War/[Techmod] Record of Lodoss War - {0:00} [9E3779B1].mkv", 27)), .. Sized(142, Row("[Techmod] Record of Lodoss War/specials/disc 01-{0:000} [5C5581D4].mkv", 10))]);
+            Assert(ReleaseName.IsClip("[LoliHouse] Danganronpa 3 - IV01 [BDRip 1080p].mkv") && ReleaseName.IsClip("[アニメ BD] 魔法少女リリカルなのはA's Disc6 映像特典 ノンテロップED.mkv") && ReleaseName.IsClip("[AI-Raws] 天地無用！魎皇鬼 第四期 ノンクレジットED#2.mkv")
+                && !ReleaseName.IsClip("Final Fantasy IV 01.mkv") && !ReleaseName.IsClip("Rocky IV.mkv") && !ReleaseName.IsClip("[AI-Raws] 天地無用！魎皇鬼 #01.mkv"), "Clips");
+            return Task.CompletedTask;
+        });
         await Test("Packs : des milliers de sous-titres et de scans, lus en moins de cinq secondes", () =>
         {
             var files = Row("Moon/Moon.S01E01.1080p.mkv", 1).Concat(Row("Moon/Subs/Moon.S01E01.{0}.ass", 20_000)).Select(x => new SourceFile(Path.Combine(dir, "downloads", x), x, 300_000)).ToList();
