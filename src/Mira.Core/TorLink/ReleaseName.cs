@@ -222,8 +222,10 @@ public static partial class ReleaseName
         var all = FirstBrackets().Match(rest).Groups["c"].Captures.Select(x => x.Value.Trim()).ToList();
         static bool Title(string x) => Initials().IsMatch(x) || x.Count(char.IsLetter) > 1 && !IsTagGroup(x) && !NamesTags(x) && !DiscBox().IsMatch(x) && !CountedFirst().IsMatch(x) && !FileKind().IsMatch(x);
         // « [1080P][DBD-Raws][数码宝贝5] »: a tag before the group.
+        var titles = all.SkipWhile(x => !Title(x)).Skip(IsTagGroup(group) ? 1 : 0).SkipWhile(x => !Title(x)).TakeWhile(Title).ToList();
+        // « [银河铁道999][銀河鉄道999][Galaxy Express 999] »: of its names, the one metadata knows first.
         // « [Black Butler 2][OVA5] », « [Lucky Star][NCOP] »: what the file is goes with its title.
-        if (all.Where(Title).Skip(IsTagGroup(group) ? 1 : 0).FirstOrDefault() is { } title) return all.Skip(all.IndexOf(title) + 1).FirstOrDefault(x => FileKind().IsMatch(x)) is { } kind ? title + " " + kind : title;
+        if ((titles.Find(x => x.Count(char.IsAsciiLetter) > 2) ?? titles.FirstOrDefault()) is { } title) return all.Skip(all.IndexOf(title) + 1).FirstOrDefault(x => FileKind().IsMatch(x)) is { } kind ? title + " " + kind : title;
         // « [初音岛1][28] »: no group at all.
         return all.Count > 0 && all.All(x => x.All(char.IsAsciiDigit)) && Title(group) ? group : null;
     }
